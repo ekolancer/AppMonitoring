@@ -1,0 +1,1472 @@
+use bytes::Bytes;
+use futures_util::TryStreamExt;
+use http_body_util::{BodyExt, Empty};
+use hyper::{Request, client::conn::http1};
+use hyper_util::rt::TokioIo;
+use ipnet::IpNet;
+use rustls::{ClientConfig, RootCertStore, pki_types::ServerName};
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeSet,
+    io,
+    net::{IpAddr, SocketAddr},
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::{Duration, Instant},
+};
+use tokio::{
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, BufReader},
+    net::TcpStream,
+    sync::Semaphore,
+};
+use tokio_rustls::TlsConnector;
+use tokio_util::{io::StreamReader, sync::CancellationToken};
+use url::Url;
+
+const BODY_CAP: usize = 1024 * 1024;
+const STEP: Duration = Duration::from_secs(5);
+
+pub struct NetworkChecker {
+    permits: Arc<Semaphore>,
+    low: Arc<Semaphore>,
+    tls: Arc<ClientConfig>,
+    #[cfg(test)]
+    fixture: Option<(Vec<IpAddr>, SocketAddr)>,
+    #[cfg(test)]
+    fixture_lookups: Arc<AtomicUsize>,
+    #[cfg(test)]
+    fixture_rebind: bool,
+    #[cfg(test)]
+    fixture_http: Option<SocketAddr>,
+}
+impl Default for NetworkChecker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+impl NetworkChecker {
+    pub fn new() -> Self {
+        let roots = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let tls =
+            ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+                .with_safe_default_protocol_versions()
+                .expect("supported TLS versions")
+                .with_root_certificates(roots)
+                .with_no_client_auth();
+        Self {
+            permits: Arc::new(Semaphore::new(16)),
+            low: Arc::new(Semaphore::new(4)),
+            tls: Arc::new(tls),
+            #[cfg(test)]
+            fixture: None,
+            #[cfg(test)]
+            fixture_lookups: Arc::new(AtomicUsize::new(0)),
+            #[cfg(test)]
+            fixture_rebind: false,
+            #[cfg(test)]
+            fixture_http: None,
+        }
+    }
+    pub async fn check(
+        &self,
+        host: &str,
+        policy: &Value,
+        timeout: Duration,
+        tls_port: u16,
+        cancel: CancellationToken,
+    ) -> Value {
+        self.check_priority(host, policy, timeout, tls_port, cancel, true)
+            .await
+    }
+    pub async fn check_priority(
+        &self,
+        host: &str,
+        policy: &Value,
+        timeout: Duration,
+        tls_port: u16,
+        cancel: CancellationToken,
+        low: bool,
+    ) -> Value {
+        let started = Instant::now();
+        let mut result = empty_result(host);
+        let work = async {
+            let _low = if low {
+                Some(self.low.acquire().await.map_err(|_| "CANCELLED")?)
+            } else {
+                None
+            };
+            let authority = if host.contains(':') {
+                format!("[{host}]")
+            } else {
+                host.to_owned()
+            };
+            let url = Url::parse(&format!("https://{authority}/")).map_err(|_| "INVALID_TARGET")?;
+            let mut fetched = self.fetch(url, policy, &mut result).await;
+            if let Err(code) = fetched
+                && policy["allow_http_fallback"].as_bool() == Some(true)
+                && [
+                    "CONNECT_FAILED",
+                    "CONNECT_TIMEOUT",
+                    "TLS_VERIFICATION_FAILED",
+                    "TLS_TIMEOUT",
+                ]
+                .contains(&code)
+            {
+                let fallback =
+                    Url::parse(&format!("http://{authority}/")).map_err(|_| "INVALID_TARGET")?;
+                result["http"]["note"] = json!("Explicit administrator HTTP fallback");
+                fetched = self.fetch(fallback, policy, &mut result).await;
+            }
+            if tls_port != 443 && !matches!(fetched, Err("TARGET_NOT_ALLOWED" | "INVALID_TARGET")) {
+                let url = Url::parse(&format!("https://{authority}:{tls_port}/"))
+                    .map_err(|_| "INVALID_TARGET")?;
+                match self.probe_tls(&url, policy).await {
+                    Ok(metadata) => result["ssl"] = metadata,
+                    Err(code) => {
+                        result["ssl"] = empty_result("")["ssl"].clone();
+                        result["ssl"]["error"] = json!(code);
+                        result["evidence"]["ssl_error_code"] = json!(code);
+                        result["evidence"]["ssl_failure_stage"] = json!(stage(code));
+                    }
+                }
+            }
+            fetched?;
+            Ok::<(), &'static str>(())
+        };
+        let outcome = tokio::select! {
+            _ = cancel.cancelled() => Err("CANCELLED"),
+            value = tokio::time::timeout(timeout.min(Duration::from_secs(20)),work) => value.unwrap_or(Err("DEADLINE_EXCEEDED")),
+        };
+        if let Err(code) = outcome {
+            result["evidence"]["failure_stage"] = json!(stage(code));
+            result["evidence"]["error_code"] = json!(code);
+            if matches!(code, "CANCELLED" | "DEADLINE_EXCEEDED")
+                && result["http"]["status_code"].is_number()
+            {
+                result["evidence"]["body_truncated"] = json!(true);
+            }
+            result["http"]["error"] = json!(code);
+            if matches!(
+                code,
+                "TARGET_NOT_ALLOWED"
+                    | "INVALID_TARGET"
+                    | "HTTPS_DOWNGRADE_DENIED"
+                    | "REDIRECT_LOOP"
+                    | "REDIRECT_LIMIT"
+                    | "INVALID_REDIRECT"
+            ) {
+                result["http"]["online"] = json!(false);
+            }
+            if tls_port == 443 && code.starts_with("TLS") {
+                result["ssl"]["error"] = json!(code);
+                result["ssl"]["verified"] = json!(false);
+            }
+        }
+        result["evidence"]["total_duration_ms"] = json!(started.elapsed().as_secs_f64() * 1000.0);
+        result
+    }
+    pub async fn admit(
+        &self,
+        host: &str,
+        policy: &Value,
+        tls_port: u16,
+    ) -> Result<(), &'static str> {
+        let host = crate::domains::canonicalize(host).map_err(|_| "INVALID_TARGET")?;
+        let authority = if host.contains(':') {
+            format!("[{host}]")
+        } else {
+            host
+        };
+        let url = Url::parse(&format!("https://{authority}/")).map_err(|_| "INVALID_TARGET")?;
+        self.plan(&url, policy).await?;
+        if tls_port != 443 {
+            let url = Url::parse(&format!("https://{authority}:{tls_port}/"))
+                .map_err(|_| "INVALID_TARGET")?;
+            self.plan(&url, policy).await?;
+        }
+        Ok(())
+    }
+    #[cfg(test)]
+    pub(crate) async fn test_fixture() -> (Self, Arc<AtomicUsize>, tokio::task::JoinHandle<()>) {
+        tests::fixture(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec(),
+            true,
+            false,
+        )
+        .await
+    }
+    #[cfg(test)]
+    pub(crate) async fn test_dns_failure_fixture()
+    -> (Self, Arc<AtomicUsize>, tokio::task::JoinHandle<()>) {
+        let (mut checker, requests, task) = Self::test_fixture().await;
+        if let Some((answers, _)) = &mut checker.fixture {
+            answers.clear();
+        }
+        (checker, requests, task)
+    }
+    pub fn active_probes(&self) -> usize {
+        16usize.saturating_sub(self.permits.available_permits())
+    }
+    async fn plan(&self, url: &Url, policy: &Value) -> Result<ConnectionPlan, &'static str> {
+        #[cfg(test)]
+        if let Some((answers, _)) = &self.fixture {
+            validate_url(url)?;
+            let host = url.host_str().ok_or("INVALID_TARGET")?.to_owned();
+            let port = url.port_or_known_default().ok_or("INVALID_TARGET")?;
+            let lookup = self.fixture_lookups.fetch_add(1, Ordering::SeqCst);
+            let answers = if self.fixture_rebind && lookup > 0 {
+                vec!["127.0.0.1".parse().unwrap()]
+            } else {
+                answers.clone()
+            };
+            let actual = host.parse::<IpAddr>().map(|ip| vec![ip]).unwrap_or(answers);
+            let approved = validate_addresses(&host, port, url.scheme(), &actual, policy)?;
+            return Ok(ConnectionPlan {
+                host,
+                address: SocketAddr::new(approved[0], port),
+            });
+        }
+        resolve(url, policy).await
+    }
+    async fn dial(&self, address: SocketAddr) -> Result<TcpStream, &'static str> {
+        #[cfg(test)]
+        if let Some((_, mapped)) = self.fixture {
+            return connect(if address.port() == 80 {
+                self.fixture_http.unwrap_or(mapped)
+            } else {
+                mapped
+            })
+            .await;
+        }
+        connect(address).await
+    }
+    async fn probe_tls(&self, url: &Url, policy: &Value) -> Result<Value, &'static str> {
+        let plan = self.plan(url, policy).await?;
+        let _permit = self.permits.acquire().await.map_err(|_| "CANCELLED")?;
+        let tcp = self.dial(plan.address).await?;
+        let name = ServerName::try_from(plan.host.clone()).map_err(|_| "INVALID_TARGET")?;
+        match tokio::time::timeout(
+            STEP,
+            TlsConnector::from(self.tls.clone()).connect(name, tcp),
+        )
+        .await
+        {
+            Err(_) => Err("TLS_TIMEOUT"),
+            Ok(Err(_)) => self.diagnostic(&plan, policy).await,
+            Ok(Ok(tls)) => Ok(certificate(tls.get_ref().1, &policy["settings"])),
+        }
+    }
+    async fn diagnostic(
+        &self,
+        plan: &ConnectionPlan,
+        policy: &Value,
+    ) -> Result<Value, &'static str> {
+        // Caller already owns the same permit through verification and this sequential probe.
+        let tcp = self.dial(plan.address).await?;
+        let name = ServerName::try_from(plan.host.clone()).map_err(|_| "INVALID_TARGET")?;
+        let mut config = (*self.tls).clone();
+        config
+            .dangerous()
+            .set_certificate_verifier(Arc::new(DiagnosticVerifier));
+        let tls = tokio::time::timeout(
+            STEP,
+            TlsConnector::from(Arc::new(config)).connect(name, tcp),
+        )
+        .await
+        .map_err(|_| "TLS_TIMEOUT")?
+        .map_err(|_| "TLS_DIAGNOSTIC_FAILED")?;
+        let mut metadata = certificate(tls.get_ref().1, &policy["settings"]);
+        metadata["verified"] = json!(false);
+        metadata["valid"] = json!(false);
+        metadata["certificate_valid_now"] = json!(false);
+        metadata["note"] = json!("Unverified certificate diagnostic only; no content fetched");
+        metadata["error"] = json!("TLS_VERIFICATION_FAILED");
+        Ok(metadata)
+    }
+    async fn fetch(
+        &self,
+        mut url: Url,
+        policy: &Value,
+        result: &mut Value,
+    ) -> Result<(), &'static str> {
+        let started = Instant::now();
+        let mut visited = BTreeSet::new();
+        let mut chain = Vec::new();
+        for hop in 0..=3 {
+            if !visited.insert(url.to_string()) {
+                return Err("REDIRECT_LOOP");
+            }
+            let plan = self.plan(&url, policy).await?;
+            result["evidence"]["approved_ip"] = json!(plan.address.ip().to_string());
+            result["http"]["resolved_ip"] = json!(plan.address.ip().to_string());
+            let mut last_error = "CONNECT_FAILED";
+            let mut connection = None;
+            for _ in 0..1 {
+                let permit = self.permits.acquire().await.map_err(|_| "CANCELLED")?;
+                match self.dial(plan.address).await {
+                    Ok(tcp) => {
+                        connection = Some((tcp, permit));
+                        break;
+                    }
+                    Err(code) => {
+                        last_error = code;
+                        if code != "CONNECT_FAILED" {
+                            break;
+                        }
+                    }
+                }
+            }
+            let (tcp, _permit) = connection.ok_or(last_error)?;
+            let (response, guard) = if url.scheme() == "https" {
+                let name = ServerName::try_from(plan.host.clone()).map_err(|_| "INVALID_TARGET")?;
+                let tls = match tokio::time::timeout(
+                    STEP,
+                    TlsConnector::from(self.tls.clone()).connect(name, tcp),
+                )
+                .await
+                {
+                    Err(_) => return Err("TLS_TIMEOUT"),
+                    Ok(Err(_)) => {
+                        // This second socket is certificate-only: no HTTP request is ever sent.
+                        if let Ok(metadata) = self.diagnostic(&plan, policy).await {
+                            result["ssl"] = metadata;
+                        }
+                        return Err("TLS_VERIFICATION_FAILED");
+                    }
+                    Ok(Ok(tls)) => tls,
+                };
+                if hop == 0 {
+                    result["ssl"] = certificate(tls.get_ref().1, &policy["settings"]);
+                }
+                request(tls, &url).await?
+            } else {
+                request(tcp, &url).await?
+            };
+            let status = response.status();
+            result["http"]["reachable"] = json!(true);
+            result["http"]["status_code"] = json!(status.as_u16());
+            result["http"]["status_text"] = json!(status.canonical_reason().unwrap_or("Unknown"));
+            result["http"]["online"] = json!(if policy["health_policy"].as_str()
+                == Some("healthy_2xx3xx")
+            {
+                status.is_success() || status.is_redirection()
+            } else {
+                status.as_u16() < 500
+            });
+            result["http"]["latency_ms"] = json!(started.elapsed().as_secs_f64() * 1000.0);
+            result["http"]["http_version"] = json!("HTTP/1.1");
+            result["http"]["redirect_count"] = json!(hop);
+            result["http"]["redirect_chain"] = json!(chain);
+            result["http"]["final_url"] = json!(sanitize(&url));
+            for (header, key, max) in [
+                ("server", "server", 255),
+                ("content-type", "content_type", 100),
+            ] {
+                if let Some(v) = response.headers().get(header).and_then(|v| v.to_str().ok()) {
+                    result["http"][key] = json!(
+                        v.chars()
+                            .filter(|v| !v.is_control())
+                            .take(max)
+                            .collect::<String>()
+                    );
+                }
+            }
+            // Only expose stable descriptive fields, never cookies, auth, Location or arbitrary target headers.
+            result["http"]["headers"] = json!({"server":result["http"]["server"],"content-type":result["http"]["content_type"]});
+            if status.is_redirection() && [301, 302, 303, 307, 308].contains(&status.as_u16()) {
+                let destination = response
+                    .headers()
+                    .get("location")
+                    .and_then(|v| v.to_str().ok())
+                    .ok_or("INVALID_REDIRECT")?;
+                if destination.len() > 2048
+                    || destination.chars().any(char::is_control)
+                    || destination.contains('\\')
+                {
+                    return Err("INVALID_REDIRECT");
+                }
+                let next = url.join(destination).map_err(|_| "INVALID_REDIRECT")?;
+                validate_url(&next)?;
+                if url.scheme() == "https"
+                    && next.scheme() == "http"
+                    && policy["allow_http_fallback"].as_bool() != Some(true)
+                {
+                    return Err("HTTPS_DOWNGRADE_DENIED");
+                }
+                if hop == 3 {
+                    return Err("REDIRECT_LIMIT");
+                }
+                chain.push(sanitize(&url));
+                drop(response);
+                drop(guard);
+                drop(_permit);
+                url = next;
+                continue;
+            }
+            let encoding = response
+                .headers()
+                .get("content-encoding")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("identity")
+                .to_ascii_lowercase();
+            let count = Arc::new(AtomicUsize::new(0));
+            let counter = count.clone();
+            let body = response
+                .into_body()
+                .into_data_stream()
+                .map_err(io::Error::other)
+                .and_then(move |chunk| {
+                    let over = counter
+                        .fetch_add(chunk.len(), Ordering::Relaxed)
+                        .saturating_add(chunk.len())
+                        > BODY_CAP;
+                    async move {
+                        if over {
+                            Err(io::Error::other("encoded body cap"))
+                        } else {
+                            Ok(chunk)
+                        }
+                    }
+                });
+            let reader = BufReader::new(StreamReader::new(Box::pin(body)));
+            let mut reader: std::pin::Pin<Box<dyn AsyncRead + Send>> = match encoding.as_str() {
+                "identity" | "" => Box::pin(reader),
+                "gzip" => {
+                    let mut decoder = async_compression::tokio::bufread::GzipDecoder::new(reader);
+                    decoder.multiple_members(true);
+                    Box::pin(decoder)
+                }
+                "deflate" => Box::pin(async_compression::tokio::bufread::ZlibDecoder::new(reader)),
+                "br" => Box::pin(async_compression::tokio::bufread::BrotliDecoder::new(
+                    reader,
+                )),
+                "zstd" => {
+                    let mut decoder =
+                        async_compression::tokio::bufread::ZstdDecoder::new_for_http(reader);
+                    decoder.multiple_members(true);
+                    Box::pin(decoder)
+                }
+                _ => {
+                    result["evidence"]["body_truncated"] = json!(true);
+                    return Err("UNSUPPORTED_ENCODING");
+                }
+            };
+            let mut size = 0usize;
+            let mut buffer = [0u8; 8192];
+            loop {
+                let next = tokio::time::timeout(STEP, reader.read(&mut buffer)).await;
+                let length = match next {
+                    Err(_) => {
+                        result["evidence"]["body_truncated"] = json!(true);
+                        return Err("BODY_TIMEOUT");
+                    }
+                    Ok(Err(_)) => {
+                        result["evidence"]["body_truncated"] = json!(true);
+                        return Err("BODY_LIMIT_OR_ENCODING");
+                    }
+                    Ok(Ok(n)) => n,
+                };
+                if length == 0 {
+                    break;
+                }
+                size += length;
+                result["http"]["response_size_bytes"] = json!(size.min(BODY_CAP));
+                result["evidence"]["encoded_bytes"] =
+                    json!(count.load(Ordering::Relaxed).min(BODY_CAP));
+                if size > BODY_CAP {
+                    result["evidence"]["body_truncated"] = json!(true);
+                    return Err("BODY_TOO_LARGE");
+                }
+            }
+            drop(guard);
+            return Ok(());
+        }
+        Err("REDIRECT_LIMIT")
+    }
+}
+// Count plaintext header bytes before Hyper sees them; its buffer cap alone permits overshoot.
+struct HeaderBound<T> {
+    inner: T,
+    count: usize,
+    delimiter: u8,
+    complete: bool,
+    prefix: Vec<u8>,
+    wire_count: usize,
+}
+impl<T> HeaderBound<T> {
+    fn new(inner: T) -> Self {
+        Self {
+            inner,
+            count: 0,
+            delimiter: 0,
+            complete: false,
+            prefix: Vec::with_capacity(12),
+            wire_count: 0,
+        }
+    }
+}
+impl<T: AsyncRead + Unpin> AsyncRead for HeaderBound<T> {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buffer: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<io::Result<()>> {
+        let before = buffer.filled().len();
+        match std::pin::Pin::new(&mut self.inner).poll_read(cx, buffer) {
+            std::task::Poll::Ready(Ok(())) => {
+                self.wire_count = self
+                    .wire_count
+                    .saturating_add(buffer.filled().len() - before);
+                if self.wire_count > BODY_CAP + 32768 {
+                    return std::task::Poll::Ready(Err(io::Error::other("wire budget exceeded")));
+                }
+                if !self.complete {
+                    for byte in &buffer.filled()[before..] {
+                        self.count += 1;
+                        if self.prefix.len() < 12 {
+                            self.prefix.push(*byte);
+                        }
+                        if self.count > 32768 {
+                            return std::task::Poll::Ready(Err(io::Error::other(
+                                "header budget exceeded",
+                            )));
+                        }
+                        self.delimiter = match (self.delimiter, *byte) {
+                            (0, b'\r') => 1,
+                            (1, b'\n') => 2,
+                            (2, b'\r') => 3,
+                            (3, b'\n') => 4,
+                            (_, b'\r') => 1,
+                            _ => 0,
+                        };
+                        if self.delimiter == 4 {
+                            if self.prefix.get(9) == Some(&b'1') {
+                                self.prefix.clear();
+                                self.delimiter = 0;
+                            } else {
+                                self.complete = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                std::task::Poll::Ready(Ok(()))
+            }
+            other => other,
+        }
+    }
+}
+impl<T: AsyncWrite + Unpin> AsyncWrite for HeaderBound<T> {
+    fn poll_write(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        data: &[u8],
+    ) -> std::task::Poll<io::Result<usize>> {
+        std::pin::Pin::new(&mut self.inner).poll_write(cx, data)
+    }
+    fn poll_flush(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_flush(cx)
+    }
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
+struct ConnectionGuard(tokio::task::JoinHandle<()>);
+impl Drop for ConnectionGuard {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+async fn request<T>(
+    io: T,
+    url: &Url,
+) -> Result<(hyper::Response<hyper::body::Incoming>, ConnectionGuard), &'static str>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    let (mut sender, connection) = http1::Builder::new()
+        .max_buf_size(32768)
+        .max_headers(100)
+        .handshake::<_, Empty<Bytes>>(TokioIo::new(HeaderBound::new(io)))
+        .await
+        .map_err(|_| "HTTP_PROTOCOL_ERROR")?;
+    let guard = ConnectionGuard(tokio::spawn(async move {
+        let _ = connection.await;
+    }));
+    let host = &url[url::Position::BeforeHost..url::Position::AfterPort];
+    let target = &url[url::Position::BeforePath..url::Position::AfterQuery];
+    let req = Request::builder()
+        .method("GET")
+        .uri(target)
+        .header("host", host)
+        .header("connection", "close")
+        .header("accept-encoding", "gzip, deflate, br, zstd")
+        .header("user-agent", "App-Mon-Rust/0.1")
+        .body(Empty::<Bytes>::new())
+        .map_err(|_| "INVALID_TARGET")?;
+    let response = tokio::time::timeout(STEP, sender.send_request(req))
+        .await
+        .map_err(|_| "HEADER_TIMEOUT")?
+        .map_err(|_| "HEADER_LIMIT_OR_PROTOCOL")?;
+    Ok((response, guard))
+}
+async fn connect(address: SocketAddr) -> Result<TcpStream, &'static str> {
+    tokio::time::timeout(STEP, TcpStream::connect(address))
+        .await
+        .map_err(|_| "CONNECT_TIMEOUT")?
+        .map_err(|_| "CONNECT_FAILED")
+}
+#[derive(Debug)]
+pub struct ConnectionPlan {
+    pub host: String,
+    pub address: SocketAddr,
+}
+pub fn normalize_ip(ip: IpAddr) -> IpAddr {
+    match ip {
+        IpAddr::V6(v) => v.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(ip),
+        _ => ip,
+    }
+}
+fn permanent(ip: IpAddr) -> bool {
+    match normalize_ip(ip) {
+        IpAddr::V4(v) => {
+            let o = v.octets();
+            v.is_unspecified()
+                || v.is_loopback()
+                || v.is_multicast()
+                || v.is_link_local()
+                || o[0] == 0
+                || o[0] >= 240
+                || v == std::net::Ipv4Addr::new(100, 100, 100, 200)
+                || v == std::net::Ipv4Addr::new(168, 63, 129, 16)
+        }
+        IpAddr::V6(v) => {
+            v.is_unspecified()
+                || v.is_loopback()
+                || v.is_multicast()
+                || (v.segments()[0] & 0xffc0) == 0xfe80
+                || v == "fd00:ec2::254"
+                    .parse::<std::net::Ipv6Addr>()
+                    .expect("metadata address")
+        }
+    }
+}
+fn global(ip: IpAddr) -> bool {
+    let ranges: &[&str] = match normalize_ip(ip) {
+        IpAddr::V4(_) => &[
+            "0.0.0.0/8",
+            "10.0.0.0/8",
+            "100.64.0.0/10",
+            "127.0.0.0/8",
+            "169.254.0.0/16",
+            "172.16.0.0/12",
+            "192.0.0.0/24",
+            "192.0.2.0/24",
+            "192.88.99.0/24",
+            "192.168.0.0/16",
+            "198.18.0.0/15",
+            "198.51.100.0/24",
+            "203.0.113.0/24",
+            "224.0.0.0/4",
+            "240.0.0.0/4",
+        ],
+        IpAddr::V6(_) => &[
+            "::/96",
+            "64:ff9b::/96",
+            "64:ff9b:1::/48",
+            "100::/64",
+            "2001::/23",
+            "2001:db8::/32",
+            "2002::/16",
+            "3fff::/20",
+            "5f00::/16",
+            "fc00::/7",
+            "fe80::/10",
+            "fec0::/10",
+            "ff00::/8",
+        ],
+    };
+    !permanent(ip)
+        && ranges.iter().all(|range| {
+            !range
+                .parse::<IpNet>()
+                .expect("constant CIDR")
+                .contains(&normalize_ip(ip))
+        })
+        && match normalize_ip(ip) {
+            IpAddr::V6(v) => (v.segments()[0] & 0xe000) == 0x2000,
+            IpAddr::V4(_) => true,
+        }
+}
+pub fn validate_addresses(
+    host: &str,
+    port: u16,
+    scheme: &str,
+    answers: &[IpAddr],
+    policy: &Value,
+) -> Result<Vec<IpAddr>, &'static str> {
+    if answers.is_empty() || answers.len() > 64 {
+        return Err("DNS_FAILED");
+    }
+    let entries = policy
+        .get("private_target_allowlist")
+        .and_then(Value::as_array);
+    let host_bound =
+        entries.is_some_and(|entries| entries.iter().any(|e| e["host"].as_str() == Some(host)));
+    let mut normalized = BTreeSet::new();
+    for raw in answers {
+        let ip = normalize_ip(*raw);
+        if permanent(ip) {
+            return Err("TARGET_NOT_ALLOWED");
+        }
+        let allowed = entries.is_some_and(|entries| {
+            entries.iter().any(|entry| {
+                entry["host"].as_str() == Some(host)
+                    && entry["ports"]
+                        .as_array()
+                        .is_some_and(|v| v.iter().any(|p| p.as_u64() == Some(u64::from(port))))
+                    && entry["schemes"]
+                        .as_array()
+                        .is_some_and(|v| v.iter().any(|s| s.as_str() == Some(scheme)))
+                    && entry["cidrs"].as_array().is_some_and(|cidrs| {
+                        cidrs.iter().any(|v| {
+                            v.as_str()
+                                .and_then(|s| s.parse::<IpNet>().ok())
+                                .is_some_and(|cidr| cidr.contains(&ip))
+                        })
+                    })
+            })
+        });
+        if !allowed
+            && (host_bound
+                || !(global(ip)
+                    && ((scheme == "https" && port == 443) || (scheme == "http" && port == 80))))
+        {
+            return Err("TARGET_NOT_ALLOWED");
+        }
+        normalized.insert(ip);
+    }
+    Ok(normalized.into_iter().collect())
+}
+fn validate_url(url: &Url) -> Result<(), &'static str> {
+    if !["http", "https"].contains(&url.scheme())
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+        || url.as_str().len() > 2048
+        || url.host_str().is_none()
+    {
+        return Err("INVALID_TARGET");
+    }
+    crate::domains::canonicalize(url.host_str().unwrap().trim_matches(['[', ']']))
+        .map_err(|_| "INVALID_TARGET")?;
+    Ok(())
+}
+async fn resolve(url: &Url, policy: &Value) -> Result<ConnectionPlan, &'static str> {
+    validate_url(url)?;
+    let host = crate::domains::canonicalize(url.host_str().unwrap().trim_matches(['[', ']']))
+        .map_err(|_| "INVALID_TARGET")?;
+    let port = url.port_or_known_default().ok_or("INVALID_TARGET")?;
+    let answers = if let Ok(ip) = host.parse() {
+        vec![ip]
+    } else {
+        tokio::time::timeout(STEP, tokio::net::lookup_host((host.as_str(), port)))
+            .await
+            .map_err(|_| "DNS_TIMEOUT")?
+            .map_err(|_| "DNS_FAILED")?
+            .take(65)
+            .map(|a| a.ip())
+            .collect()
+    };
+    let answers = validate_addresses(&host, port, url.scheme(), &answers, policy)?;
+    Ok(ConnectionPlan {
+        host,
+        address: SocketAddr::new(answers[0], port),
+    })
+}
+fn sanitize(url: &Url) -> String {
+    let mut v = url.clone();
+    v.set_query(None);
+    v.set_fragment(None);
+    v.to_string()
+}
+fn stage(code: &str) -> &'static str {
+    if code.starts_with("DNS") {
+        "dns"
+    } else if code.starts_with("CONNECT") {
+        "connect"
+    } else if code.starts_with("TLS") {
+        "tls"
+    } else if code.starts_with("BODY") || code == "UNSUPPORTED_ENCODING" {
+        "body"
+    } else if matches!(
+        code,
+        "TARGET_NOT_ALLOWED" | "INVALID_TARGET" | "HTTPS_DOWNGRADE_DENIED"
+    ) {
+        "policy"
+    } else if code == "DEADLINE_EXCEEDED" || code == "CANCELLED" {
+        "deadline"
+    } else {
+        "http"
+    }
+}
+fn empty_result(host: &str) -> Value {
+    json!({"domain":host,"checked_at":chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis,true),"http":{"reachable":false,"online":false,"status_code":null,"status_text":null,"latency_ms":null,"resolved_ip":null,"http_version":null,"server":null,"content_type":null,"response_size_bytes":0,"redirect_count":0,"redirect_chain":[],"final_url":null,"headers":{},"note":null,"error":null},"ssl":{"valid":false,"subject":null,"issuer":null,"issuer_detail":{},"subject_detail":{},"expiry_date":null,"issued_date":null,"days_remaining":null,"tls_version":null,"cipher_suite":null,"cipher_bits":null,"san_domains":[],"wildcard":false,"grade":null,"serial_number":null,"self_signed":false,"verified":false,"note":null,"error":null},"error":null,"monitoring_paused":false,"evidence":{"failure_stage":null,"error_code":null,"approved_ip":null,"total_duration_ms":0,"body_truncated":false,"encoded_bytes":0}})
+}
+fn certificate(connection: &rustls::ClientConnection, settings: &Value) -> Value {
+    let mut out = empty_result("")["ssl"].clone();
+    out["verified"] = json!(true);
+    out["tls_version"] = json!(connection.protocol_version().map(|v| match v {
+        rustls::ProtocolVersion::TLSv1_3 => "TLSv1.3",
+        rustls::ProtocolVersion::TLSv1_2 => "TLSv1.2",
+        _ => "Unknown",
+    }));
+    if let Some(cipher) = connection.negotiated_cipher_suite() {
+        let name = format!("{:?}", cipher.suite());
+        out["cipher_bits"] = json!(if name.contains("AES_128") { 128 } else { 256 });
+        out["cipher_suite"] = json!(name);
+    }
+    if let Some(der) = connection.peer_certificates().and_then(|v| v.first())
+        && let Ok((_, cert)) = x509_parser::parse_x509_certificate(der.as_ref())
+    {
+        let now = chrono::Utc::now().timestamp();
+        let expires = cert.validity().not_after.timestamp();
+        let days = (expires - now).div_euclid(86400);
+        let name = |value: &x509_parser::x509::X509Name<'_>| {
+            let mut map = serde_json::Map::new();
+            for attr in value.iter_attributes() {
+                if let Ok(v) = attr.as_str() {
+                    let oid = attr.attr_type().to_id_string();
+                    let key = match oid.as_str() {
+                        "2.5.4.3" => "commonName",
+                        "2.5.4.10" => "organizationName",
+                        "2.5.4.6" => "countryName",
+                        "2.5.4.4" => "surname",
+                        "2.5.4.5" => "serialNumber",
+                        "2.5.4.7" => "localityName",
+                        "2.5.4.8" => "stateOrProvinceName",
+                        "2.5.4.9" => "streetAddress",
+                        "2.5.4.11" => "organizationalUnitName",
+                        "2.5.4.12" => "title",
+                        "2.5.4.42" => "givenName",
+                        "0.9.2342.19200300.100.1.25" => "domainComponent",
+                        "1.2.840.113549.1.9.1" => "emailAddress",
+                        _ => oid.as_str(),
+                    };
+                    map.insert(
+                        key.into(),
+                        json!(
+                            v.chars()
+                                .filter(|c| !c.is_control())
+                                .take(255)
+                                .collect::<String>()
+                        ),
+                    );
+                }
+            }
+            Value::Object(map)
+        };
+        let subject = name(cert.subject());
+        let issuer = name(cert.issuer());
+        out["subject"] = subject.get("commonName").cloned().unwrap_or(Value::Null);
+        out["issuer"] = issuer
+            .get("organizationName")
+            .or_else(|| issuer.get("commonName"))
+            .cloned()
+            .unwrap_or(Value::Null);
+        out["subject_detail"] = subject;
+        out["issuer_detail"] = issuer;
+        out["expiry_date"] = json!(
+            chrono::DateTime::from_timestamp(expires, 0).map(|v| v.format("%Y-%m-%d").to_string())
+        );
+        out["issued_date"] = json!(
+            chrono::DateTime::from_timestamp(cert.validity().not_before.timestamp(), 0)
+                .map(|v| v.format("%Y-%m-%d").to_string())
+        );
+        out["days_remaining"] = json!(days);
+        out["valid"] = json!(days > 0);
+        out["certificate_valid_now"] =
+            json!(expires > now && cert.validity().not_before.timestamp() <= now);
+        out["not_after"] = json!(
+            chrono::DateTime::from_timestamp(expires, 0)
+                .map(|v| v.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
+        );
+        let sans = cert
+            .subject_alternative_name()
+            .ok()
+            .flatten()
+            .map(|ext| {
+                ext.value
+                    .general_names
+                    .iter()
+                    .filter_map(|n| {
+                        if let x509_parser::extensions::GeneralName::DNSName(s) = n {
+                            Some(s.chars().take(253).collect::<String>())
+                        } else {
+                            None
+                        }
+                    })
+                    .take(100)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        out["wildcard"] = json!(sans.iter().any(|s| s.starts_with("*.")));
+        out["san_domains"] = json!(sans);
+        out["self_signed"] = json!(cert.subject() == cert.issuer());
+        out["serial_number"] = json!(
+            cert.raw_serial_as_string()
+                .replace(':', "")
+                .to_ascii_uppercase()
+        );
+        let score_value = |name: &str, default: i64| settings[name].as_i64().unwrap_or(default);
+        let tls = out["tls_version"].as_str().unwrap_or("");
+        let cipher = out["cipher_suite"].as_str().unwrap_or("");
+        let score = if tls.contains("1.3") {
+            score_value("grade_tls13_score", 50)
+        } else {
+            score_value("grade_tls12_score", 35)
+        } + if cipher.contains("AES_256") || cipher.contains("CHACHA20") {
+            score_value("grade_aes256_score", 30)
+        } else {
+            score_value("grade_aes128_score", 20)
+        } + if days > 60 {
+            score_value("grade_days60_score", 20)
+        } else if days > 14 {
+            score_value("grade_days14_score", 10)
+        } else {
+            0
+        };
+        out["grade"] = json!(if days <= 0 {
+            "F"
+        } else if score >= score_value("grade_a_threshold", 90) {
+            "A"
+        } else if score >= score_value("grade_b_threshold", 75) {
+            "B"
+        } else if score >= score_value("grade_c_threshold", 60) {
+            "C"
+        } else {
+            "D"
+        });
+    }
+    out
+}
+
+/// Validate admission using the same DNS/address policy as every subsequent dial.
+pub async fn admit(host: &str, policy: &Value, tls_port: u16) -> Result<(), &'static str> {
+    let host = crate::domains::canonicalize(host).map_err(|_| "INVALID_TARGET")?;
+    let authority = if host.contains(':') {
+        format!("[{host}]")
+    } else {
+        host
+    };
+    let url = Url::parse(&format!("https://{authority}/")).map_err(|_| "INVALID_TARGET")?;
+    resolve(&url, policy).await?;
+    if tls_port != 443 {
+        let url = Url::parse(&format!("https://{authority}:{tls_port}/"))
+            .map_err(|_| "INVALID_TARGET")?;
+        resolve(&url, policy).await?;
+    }
+    Ok(())
+}
+
+#[derive(Debug)]
+struct DiagnosticVerifier;
+impl rustls::client::danger::ServerCertVerifier for DiagnosticVerifier {
+    fn verify_server_cert(
+        &self,
+        _: &rustls::pki_types::CertificateDer<'_>,
+        _: &[rustls::pki_types::CertificateDer<'_>],
+        _: &ServerName<'_>,
+        _: &[u8],
+        _: rustls::pki_types::UnixTime,
+    ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+        Ok(rustls::client::danger::ServerCertVerified::assertion())
+    }
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &rustls::pki_types::CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &rustls::crypto::ring::default_provider().signature_verification_algorithms,
+        )
+    }
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &rustls::pki_types::CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &rustls::crypto::ring::default_provider().signature_verification_algorithms,
+        )
+    }
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        rustls::crypto::ring::default_provider()
+            .signature_verification_algorithms
+            .supported_schemes()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use base64::Engine;
+    use tokio::io::AsyncWriteExt;
+    const CERT: &str = "MIIDIjCCAgqgAwIBAgIUf/Qb4qSdcD30yqzlfq4LX4TNBUQwDQYJKoZIhvcNAQELBQAwGjEYMBYGA1UEAwwPZml4dHVyZS5leGFtcGxlMB4XDTI2MTEyNjE1MjYxNloXDTM1MDIxMjE1MjYxNlowGjEYMBYGA1UEAwwPZml4dHVyZS5leGFtcGxlMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAid6yT0WoqxElU5e62x9xRZgifosDhzLrjZWQB9C8zaAG1jsICUhxo40kbvkJCVkP2GdujzhhByH1aK11COAKw0OdDABBx5i7WYJVNH0Liqe+/ALRu8n9B27vWyhnYcOjcIbI71N12f4QoZJL7rAo6/4XqYJ9t16HpMkQIXa2frK2XB7xOvyEOJ0IWyX5uOJwUCn4uQ+ygkDtRzcYlFgz9Uh3vKAaPshHcMHNAlen2GFDjug4TlG6w3flHM0w4LdJrAArkWUZGs5k0LMRqXzEjYYE1ewiOVFaHHXSJH4Yv0kBtQAYBXfFgfTPUMwG3x63eD3vtyAgbIb4MG+iity4VQIDAQABo2AwXjAdBgNVHQ4EFgQU6BZq0X6Dcs5Zy/zmd8xMHI4BuWwwGgYDVR0RBBMwEYIPZml4dHVyZS5leGFtcGxlMAwGA1UdEwEB/wQCMAAwEwYDVR0lBAwwCgYIKwYBBQUHAwEwDQYJKoZIhvcNAQELBQADggEBAIHc4nAnC7p3oU/CO7P/4UyA/aoChbbz8sCGDp6C3maC8EbhMyVBj6A2XRJFBMS2FVbGLy+XTQoM0tL2hR5nF0CNwv0cDQpXc437fH2rleQBKz4Xacbqd0nFuvu354MNfp/F2iMukYY8Nc0moVdFKYlDPtEl6dW6lxtO+CleudfAGxh3YZ6pQfIboiXwvKXwevsU2Mw7wY8FH9PjnyxtOESKkvtTdYfuvW5x2yk4KaGyKJ5H2nE08AzSaMCS/aSIRG/mk4TXePgoQIkL035gwo+XrVUSXgpNmqIjphDbFzajJUURSInTVtbSR8HLc9FsJttDGWIrw6XkJ2UCPmLwn2M=";
+    const KEY: &str = "MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQCJ3rJPRairESVTl7rbH3FFmCJ+iwOHMuuNlZAH0LzNoAbWOwgJSHGjjSRu+QkJWQ/YZ26POGEHIfVorXUI4ArDQ50MAEHHmLtZglU0fQuKp778AtG7yf0Hbu9bKGdhw6NwhsjvU3XZ/hChkkvusCjr/hepgn23XoekyRAhdrZ+srZcHvE6/IQ4nQhbJfm44nBQKfi5D7KCQO1HNxiUWDP1SHe8oBo+yEdwwc0CV6fYYUOO6DhOUbrDd+UczTDgt0msACuRZRkazmTQsxGpfMSNhgTV7CI5UVocddIkfhi/SQG1ABgFd8WB9M9QzAbfHrd4Pe+3ICBshvgwb6KK3LhVAgMBAAECggEAB3DWbMLUrI7bVdydgA/9XAUu72dvRE+yOMz2ngVc+zgExnEfKOkZAPuwGLEmFLQSz9odNGuViP4DMagS5ey5h/pRMoGdCzmp+tW25YNOKSiOfSllyl3HYyxQjLnsgnE9k+giVhBKDv7QRPgRUwt82ee3vTVGtavLZFBZp4SxqrrEJofJijb9K25IQ0urbcdQ2686MLn83GhgkPdfJxpY7j5L3DAQLWPHWunNIerBEZ7fkBLXee1SO1FimpQD3s/RYfYY//Zj7ccXS6C1BFDvc5Eo0L9QSGrTlYaw1SL6IyjgEdaTAwkQ8hDANvQ9z+o7Zvo4KqnhdWFUs65SoEVdLQKBgQC/bu1dTStRp6OFAIpQSdv/rpPE/nM724T56KyffM49HM1Cxx6QnDHx4+Ewo5oISGVUIsFm5K6r27BGzoAoutbCLMHQcmIfnZW+UUwqovKEP1S2/7rOYnFOqunqouoo1dsg8iN7Xnb0Lae8UZV1gu+1cBkjnph8GkqUDrMLLB1/uwKBgQC4XudQLus5xhEz6eu7R07qlm8zFLVkKpbSoTSNUsezM7uwHGDebdO6nKT34DuPwcjAPGzph/pVknliPCljt+KvwUooBKNMkQ0lZWsNvvZBbVfai7Toc0aIDW2f3V3Z5ivaVx362BHT7OUxIJ5f16glMTWUFXyPKwW9ce3uQLX/LwKBgHia4U571MPf8sRTf9Bvh/wAt7ZPfLgEaDWuYjskvSaBY8wjeN0wmsLDh9dF60A2pCgqsWAqyOUbRmaFqPaAJ9czrXOu7KTweivqOitOd63b3HpiiQWHvc0LHs4lj5LkkOajxrjt3dGeheO+HoRnVrAfjKcFPxpI0h2PWTu7smYLAoGAYc4Gi2S4aAeIbK+0275yQMPY7ZIYv7BQHiBiTm4RfiD9eek0Agrk/OPIJ66OKi60njXv2NrHk8mGFvSvSDTuTioNerkrH5z7ClGIvtwEqqSkrEzchUtRqS7mbp3yAXu227bHMqCYpIHQ+4TAPzuZ+VDniUz0rMY3302m2HL/mQUCgYAEfwbC0Vi6WfTzmmkMa7Ca5Pv5Hq4XBremJXw1V78cokagJYt/983Wvi8OFF+8fN95lScde6gs4e0T29thVPyKDc1v5kyFidOoMnQ0qVmnXqXaSXAElXSnqS3Fh6rjgFQt20EQ0M7GWsGthhEPhzebpnnsQtoAnZ2CHkYarSAISQ==";
+    fn decode(v: &str) -> Vec<u8> {
+        base64::engine::general_purpose::STANDARD.decode(v).unwrap()
+    }
+    fn policy() -> Value {
+        json!({"private_target_allowlist":[]})
+    }
+    #[test]
+    fn address_policy_denies_mixed_mapped_metadata_and_special_use() {
+        let p = policy();
+        let public = "8.8.8.8".parse().unwrap();
+        assert!(validate_addresses("fixture.example", 443, "https", &[public], &p).is_ok());
+        for raw in [
+            "127.0.0.1",
+            "::ffff:127.0.0.1",
+            "169.254.169.254",
+            "100.100.100.200",
+            "168.63.129.16",
+            "fd00:ec2::254",
+            "0.0.0.0",
+            "224.0.0.1",
+            "192.0.2.1",
+            "2001:db8::1",
+            "64:ff9b::808:808",
+            "fc00::1",
+            "::1",
+            "fe80::1",
+        ] {
+            assert_eq!(
+                validate_addresses(
+                    "fixture.example",
+                    443,
+                    "https",
+                    &[public, raw.parse().unwrap()],
+                    &p
+                )
+                .unwrap_err(),
+                "TARGET_NOT_ALLOWED",
+                "{raw}"
+            );
+        }
+        let private = json!({"private_target_allowlist":[{"host":"fixture.example","ports":[443],"schemes":["https"],"cidrs":["10.0.0.0/8","127.0.0.0/8"]}]});
+        assert!(
+            validate_addresses(
+                "fixture.example",
+                443,
+                "https",
+                &["10.1.2.3".parse().unwrap()],
+                &private
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_addresses(
+                "other.example",
+                443,
+                "https",
+                &["10.1.2.3".parse().unwrap()],
+                &private
+            )
+            .is_err()
+        );
+        assert!(
+            validate_addresses(
+                "fixture.example",
+                80,
+                "http",
+                &["10.1.2.3".parse().unwrap()],
+                &private
+            )
+            .is_err()
+        );
+        assert!(
+            validate_addresses(
+                "fixture.example",
+                443,
+                "https",
+                &["127.0.0.1".parse().unwrap()],
+                &private
+            )
+            .is_err()
+        );
+    }
+    pub(super) async fn fixture(
+        response: Vec<u8>,
+        trusted: bool,
+        slow: bool,
+    ) -> (
+        NetworkChecker,
+        Arc<AtomicUsize>,
+        tokio::task::JoinHandle<()>,
+    ) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let cert = rustls::pki_types::CertificateDer::from(decode(CERT));
+        let key = rustls::pki_types::PrivateKeyDer::Pkcs8(
+            rustls::pki_types::PrivatePkcs8KeyDer::from(decode(KEY)),
+        );
+        let server = rustls::ServerConfig::builder_with_provider(Arc::new(
+            rustls::crypto::ring::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![cert.clone()], key)
+        .unwrap();
+        let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(server));
+        let requests = Arc::new(AtomicUsize::new(0));
+        let requests2 = requests.clone();
+        let task = tokio::spawn(async move {
+            loop {
+                let Ok((tcp, _)) = listener.accept().await else {
+                    break;
+                };
+                let acceptor = acceptor.clone();
+                let response = response.clone();
+                let requests = requests2.clone();
+                tokio::spawn(async move {
+                    if let Ok(mut tls) = acceptor.accept(tcp).await {
+                        assert_eq!(tls.get_ref().1.server_name(), Some("fixture.example"));
+                        let mut raw = [0u8; 8192];
+                        if let Ok(Ok(n)) =
+                            tokio::time::timeout(Duration::from_millis(300), tls.read(&mut raw))
+                                .await
+                            && n > 0
+                        {
+                            requests.fetch_add(1, Ordering::SeqCst);
+                            let request = String::from_utf8_lossy(&raw[..n]);
+                            assert!(request.contains("host: fixture.example"), "{request}");
+                            let _ = tls.write_all(&response).await;
+                            if slow {
+                                tokio::time::sleep(Duration::from_secs(7)).await;
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        let mut checker = NetworkChecker::new();
+        checker.fixture = Some((vec!["8.8.8.8".parse().unwrap()], address));
+        if trusted {
+            let mut roots = RootCertStore::empty();
+            roots.add(cert).unwrap();
+            checker.tls = Arc::new(
+                ClientConfig::builder_with_provider(Arc::new(
+                    rustls::crypto::ring::default_provider(),
+                ))
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_root_certificates(roots)
+                .with_no_client_auth(),
+            );
+        }
+        (checker, requests, task)
+    }
+    #[tokio::test]
+    async fn tls_invalid_is_diagnostic_without_unverified_http() {
+        let (checker, requests, task) = fixture(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec(),
+            false,
+            false,
+        )
+        .await;
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy(),
+                Duration::from_secs(3),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["evidence"]["error_code"], "TLS_VERIFICATION_FAILED");
+        assert_eq!(result["ssl"]["verified"], false);
+        assert_eq!(result["ssl"]["valid"], false);
+        assert!(result["ssl"]["subject"].as_str().is_some());
+        assert_eq!(requests.load(Ordering::SeqCst), 0);
+        task.abort();
+    }
+    #[tokio::test]
+    async fn verified_http_ttfb_body_cap_redirect_and_deadline() {
+        for (response, expected) in [
+            (
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\nSet-Cookie: SECRET\r\n\r\nok"
+                    .to_vec(),
+                "ok",
+            ),
+            (
+                b"HTTP/1.1 302 Found\r\nLocation: https://127.0.0.1/\r\nContent-Length: 0\r\n\r\n"
+                    .to_vec(),
+                "TARGET_NOT_ALLOWED",
+            ),
+            (
+                b"HTTP/1.1 302 Found\r\nLocation: /\r\nContent-Length: 0\r\n\r\n".to_vec(),
+                "REDIRECT_LOOP",
+            ),
+            (
+                {
+                    let mut v = b"HTTP/1.1 200 OK\r\nContent-Length: 2000000\r\n\r\n".to_vec();
+                    v.extend(vec![b'a'; BODY_CAP + 100000]);
+                    v
+                },
+                "BODY_LIMIT_OR_ENCODING",
+            ),
+            (
+                {
+                    let mut v = b"HTTP/1.1 200 OK\r\nX-Large: ".to_vec();
+                    v.extend(vec![b'a'; 40000]);
+                    v.extend(b"\r\nContent-Length: 0\r\n\r\n");
+                    v
+                },
+                "HEADER_LIMIT_OR_PROTOCOL",
+            ),
+        ] {
+            let (checker, requests, task) = fixture(response, true, false).await;
+            let result = checker
+                .check(
+                    "fixture.example",
+                    &policy(),
+                    Duration::from_secs(3),
+                    443,
+                    CancellationToken::new(),
+                )
+                .await;
+            if expected == "ok" {
+                assert_eq!(result["http"]["status_code"], 404);
+                assert_eq!(result["http"]["online"], true);
+                assert_eq!(result["ssl"]["verified"], true);
+                assert_eq!(
+                    result["ssl"]["serial_number"],
+                    "7FF41BE2A49D703DF4CAACE57EAE0B5F84CD0544"
+                );
+                assert!(!result.to_string().contains("SECRET"));
+                assert!(result["http"]["latency_ms"].as_f64().unwrap() > 0.0);
+            } else {
+                assert_eq!(result["evidence"]["error_code"], expected, "{result}");
+            }
+            assert!(requests.load(Ordering::SeqCst) <= 1);
+            task.abort();
+        }
+        let (checker, _, task) = fixture(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nx".to_vec(),
+            true,
+            true,
+        )
+        .await;
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy(),
+                Duration::from_millis(150),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["evidence"]["error_code"], "DEADLINE_EXCEEDED");
+        assert_eq!(result["http"]["online"], true);
+        task.abort();
+    }
+    #[tokio::test]
+    async fn compressed_bomb_rebinding_and_permit_cancellation_are_bounded() {
+        let mut compressed = decode(
+            "H4sIAAAAAAACE+3BAQ0AAADCoNqPbw8HFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8GOwNKZCBOEAA=",
+        );
+        let mut members = decode("H4sIAAAAAAACA8vPBgBH3dx5AgAAAA==");
+        members.append(&mut compressed);
+        let compressed = members;
+        let mut response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: {}\r\n\r\n",
+            compressed.len()
+        )
+        .into_bytes();
+        response.extend(compressed);
+        let (checker, _, task) = fixture(response, true, false).await;
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy(),
+                Duration::from_secs(2),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["evidence"]["error_code"], "BODY_TOO_LARGE");
+        assert_eq!(result["evidence"]["body_truncated"], true);
+        assert_eq!(result["http"]["response_size_bytes"], BODY_CAP);
+        assert_eq!(checker.active_probes(), 0);
+        task.abort();
+        let (mut checker, requests, task) = NetworkChecker::test_fixture().await;
+        checker.fixture_rebind = true;
+        checker
+            .admit("fixture.example", &policy(), 443)
+            .await
+            .unwrap();
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy(),
+                Duration::from_secs(2),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["evidence"]["error_code"], "TARGET_NOT_ALLOWED");
+        assert_eq!(requests.load(Ordering::SeqCst), 0);
+        assert_eq!(checker.fixture_lookups.load(Ordering::SeqCst), 2);
+        task.abort();
+        let (checker, requests, task) = NetworkChecker::test_fixture().await;
+        let permit = checker.permits.acquire_many(16).await.unwrap();
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy(),
+                Duration::from_millis(30),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["evidence"]["error_code"], "DEADLINE_EXCEEDED");
+        assert_eq!(requests.load(Ordering::SeqCst), 0);
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy(),
+                Duration::from_secs(2),
+                443,
+                cancel,
+            )
+            .await;
+        assert_eq!(result["evidence"]["error_code"], "CANCELLED");
+        drop(permit);
+        assert_eq!(checker.active_probes(), 0);
+        assert_eq!(checker.low.available_permits(), 4);
+        task.abort();
+    }
+    #[tokio::test]
+    async fn http_fallback_is_explicit_and_tls_port_observation_independent() {
+        let (mut checker, requests, tls_task) =
+            fixture(b"invalid HTTP response".to_vec(), false, false).await;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        checker.fixture_http = Some(listener.local_addr().unwrap());
+        let plain_count = Arc::new(AtomicUsize::new(0));
+        let count = plain_count.clone();
+        let http_task = tokio::spawn(async move {
+            let (mut tcp, _) = listener.accept().await.unwrap();
+            let mut buffer = [0u8; 4096];
+            let n = tcp.read(&mut buffer).await.unwrap();
+            assert!(String::from_utf8_lossy(&buffer[..n]).contains("host: fixture.example"));
+            count.fetch_add(1, Ordering::SeqCst);
+            tcp.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\nok")
+                .await
+                .unwrap();
+        });
+        let mut policy = policy();
+        policy["allow_http_fallback"] = json!(true);
+        policy["health_policy"] = json!("healthy_2xx3xx");
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy,
+                Duration::from_secs(2),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["http"]["status_code"], 404);
+        assert_eq!(result["http"]["reachable"], true);
+        assert_eq!(result["http"]["online"], false);
+        assert_eq!(result["ssl"]["verified"], false);
+        assert_eq!(plain_count.load(Ordering::SeqCst), 1);
+        assert_eq!(requests.load(Ordering::SeqCst), 0);
+        http_task.await.unwrap();
+        tls_task.abort();
+        let (checker, requests, task) =
+            fixture(b"invalid HTTP response".to_vec(), true, false).await;
+        let mut policy = json!({});
+        policy["private_target_allowlist"] = json!([{"host":"fixture.example","ports":[443,8443],"schemes":["https"],"cidrs":["8.8.8.8/32"]}]);
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy,
+                Duration::from_secs(2),
+                8443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["http"]["error"], "HEADER_LIMIT_OR_PROTOCOL");
+        assert_eq!(result["ssl"]["verified"], true);
+        assert_eq!(requests.load(Ordering::SeqCst), 1);
+        task.abort();
+    }
+    #[tokio::test]
+    async fn informational_headers_share_cap_and_bound_private_dns_binding() {
+        let mut response =
+            b"HTTP/1.1 103 Early Hints\r\nLink: </style.css>\r\n\r\nHTTP/1.1 200 OK\r\nX-Large: "
+                .to_vec();
+        response.extend(vec![b'x'; 40000]);
+        response.extend(b"\r\nContent-Length: 0\r\n\r\n");
+        let (checker, _, task) = fixture(response, true, false).await;
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy(),
+                Duration::from_secs(2),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["evidence"]["error_code"], "HEADER_LIMIT_OR_PROTOCOL");
+        task.abort();
+        let p = json!({"private_target_allowlist":[{"host":"fixture.example","ports":[443],"schemes":["https"],"cidrs":["10.0.0.0/8","fd00::/8","168.63.129.16/32"]}]});
+        for raw in ["fd00:ec2::254", "168.63.129.16"] {
+            assert!(
+                validate_addresses("fixture.example", 443, "https", &[raw.parse().unwrap()], &p)
+                    .is_err()
+            );
+        }
+        assert!(
+            validate_addresses(
+                "fixture.example",
+                443,
+                "https",
+                &["10.0.0.1".parse().unwrap(), "8.8.8.8".parse().unwrap()],
+                &p
+            )
+            .is_err()
+        );
+        assert!(
+            validate_addresses(
+                "fixture.example",
+                443,
+                "https",
+                &vec!["8.8.8.8".parse().unwrap(); 65],
+                &policy()
+            )
+            .is_err()
+        );
+    }
+}

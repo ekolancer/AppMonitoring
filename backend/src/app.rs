@@ -22,6 +22,7 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    pub monitoring: Arc<crate::monitoring::MonitoringService>,
     pub auth: Arc<AuthService>,
     pub configuration: Arc<ConfigurationService>,
     pub cancel: CancellationToken,
@@ -37,6 +38,7 @@ impl AppState {
     ) -> Self {
         Self {
             pool,
+            monitoring: Arc::new(crate::monitoring::MonitoringService::new()),
             auth,
             configuration,
             cancel: CancellationToken::new(),
@@ -66,6 +68,7 @@ fn error(status: StatusCode, code: &'static str, detail: &'static str, id: Strin
 async fn boundary(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
     let id = Uuid::new_v4().to_string();
     request.extensions_mut().insert(id.clone());
+    request.extensions_mut().insert(tokio::time::Instant::now());
     state.requests.fetch_add(1, Ordering::Relaxed);
     let started = Instant::now();
     let method = request.method().clone();
@@ -187,6 +190,8 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::auth::router())
         .merge(crate::configuration::router())
         .merge(crate::domains::router())
+        .merge(crate::history::router())
+        .merge(crate::monitoring::router())
         .layer(axum::extract::DefaultBodyLimit::max(1024 * 1024))
         .route("/health/live", get(live))
         .route("/health/ready", get(ready))
@@ -198,13 +203,14 @@ pub fn router(state: AppState) -> Router {
 async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
     let applied_revision = state.configuration.snapshot().await.revision;
     let body = format!(
-        "# TYPE app_mon_requests_total counter\napp_mon_requests_total {}\n# TYPE app_mon_server_errors_total counter\napp_mon_server_errors_total {}\n# TYPE app_mon_uptime_seconds gauge\napp_mon_uptime_seconds {}\n# TYPE app_mon_db_connections gauge\napp_mon_db_connections {}\n# TYPE app_mon_draining gauge\napp_mon_draining {}\n# TYPE app_mon_config_applied_revision gauge\napp_mon_config_applied_revision {}\n",
+        "# TYPE app_mon_requests_total counter\napp_mon_requests_total {}\n# TYPE app_mon_server_errors_total counter\napp_mon_server_errors_total {}\n# TYPE app_mon_uptime_seconds gauge\napp_mon_uptime_seconds {}\n# TYPE app_mon_db_connections gauge\napp_mon_db_connections {}\n# TYPE app_mon_draining gauge\napp_mon_draining {}\n# TYPE app_mon_config_applied_revision gauge\napp_mon_config_applied_revision {}\n# TYPE app_mon_active_network_probes gauge\napp_mon_active_network_probes {}\n",
         state.requests.load(Ordering::Relaxed),
         state.errors.load(Ordering::Relaxed),
         state.started.elapsed().as_secs(),
         state.pool.size(),
         u8::from(state.cancel.is_cancelled()),
-        applied_revision
+        applied_revision,
+        state.monitoring.active_probes()
     );
     ([("content-type", "text/plain; version=0.0.4")], body)
 }

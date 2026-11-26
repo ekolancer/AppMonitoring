@@ -113,7 +113,7 @@ async fn list(
     _principal: Principal,
 ) -> Result<Json<Vec<Value>>, ApiError> {
     let rows = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(d) FROM monitored_domains d WHERE retired_at IS NULL ORDER BY domain LIMIT 1001",
+        "SELECT to_jsonb(d) FROM monitored_domains d WHERE retired_at IS NULL AND managed=true ORDER BY domain LIMIT 1001",
     )
     .fetch_all(&state.pool)
     .await
@@ -134,7 +134,7 @@ async fn detail(
 ) -> Result<Json<Value>, ApiError> {
     let host = canonicalize(&raw)?;
     let row = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(d) FROM monitored_domains d WHERE domain=$1 AND retired_at IS NULL",
+        "SELECT to_jsonb(d) FROM monitored_domains d WHERE domain=$1 AND retired_at IS NULL AND managed=true",
     )
     .bind(host)
     .fetch_optional(&state.pool)
@@ -184,9 +184,9 @@ async fn add(
         .await
         .map_err(|_| ApiError::storage())?;
         match row {
-            Some(row) if row["retired_at"].is_null() => continue,
+            Some(row) if row["retired_at"].is_null() && row["managed"] == true => continue,
             Some(_) => {
-                sqlx::query("UPDATE monitored_domains SET retired_at=NULL,is_active=true,in_use=true,generation=generation+1,schedule_revision=schedule_revision+1 WHERE domain=$1").bind(&domain).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+                sqlx::query("UPDATE monitored_domains SET managed=true,retired_at=NULL,is_active=true,in_use=true,generation=generation+1,schedule_revision=schedule_revision+1 WHERE domain=$1").bind(&domain).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
             }
             None => {
                 sqlx::query("INSERT INTO monitored_domains(domain,added_at,tags,is_public,is_active,in_use) VALUES($1,now(),'',true,true,true)").bind(&domain).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
@@ -210,11 +210,12 @@ async fn add(
         .await?;
         added.push(domain);
     }
-    let total: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM monitored_domains WHERE retired_at IS NULL")
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(|_| ApiError::storage())?;
+    let total: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM monitored_domains WHERE retired_at IS NULL AND managed=true",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| ApiError::storage())?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(Json(json!({"added":added,"total":total})))
 }
@@ -226,8 +227,14 @@ fn validate_metadata(input: &Map<String, Value>) -> Result<(), ApiError> {
             "description" => 10000,
             "environment" => 50,
             "public_label" | "service_type" => 100,
-            "is_public" | "is_active" | "in_use" => {
+            "is_public" | "is_active" | "in_use" | "allow_http_fallback" => {
                 if !value.is_boolean() {
+                    return Err(ApiError::validation());
+                }
+                continue;
+            }
+            "health_policy" => {
+                if !matches!(value.as_str(), Some("legacy_lt500" | "healthy_2xx3xx")) {
                     return Err(ApiError::validation());
                 }
                 continue;
@@ -268,16 +275,18 @@ async fn update(
             .fetch_one(&mut *tx)
             .await
             .map_err(|_| ApiError::storage())?;
-    let before=sqlx::query_scalar::<_,Value>("SELECT to_jsonb(d) FROM monitored_domains d WHERE domain=$1 AND retired_at IS NULL FOR UPDATE").bind(&domain).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?.ok_or_else(ApiError::not_found)?;
+    let before=sqlx::query_scalar::<_,Value>("SELECT to_jsonb(d) FROM monitored_domains d WHERE domain=$1 AND retired_at IS NULL AND managed=true FOR UPDATE").bind(&domain).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?.ok_or_else(ApiError::not_found)?;
     let mut after = before.clone();
     for (key, value) in input {
         after[key] = value;
     }
-    let changed_generation =
-        before["is_active"] != after["is_active"] || before["in_use"] != after["in_use"];
+    let changed_generation = before["is_active"] != after["is_active"]
+        || before["in_use"] != after["in_use"]
+        || before["allow_http_fallback"] != after["allow_http_fallback"]
+        || before["health_policy"] != after["health_policy"];
     let changed_schedule = before["scan_interval_override"] != after["scan_interval_override"];
-    sqlx::query("UPDATE monitored_domains SET tags=$2,unit_owner=$3,pic_name=$4,pic_contact=$5,description=$6,environment=$7,is_public=$8,is_active=$9,in_use=$10,service_type=$11,scan_interval_override=$12,public_label=$13,generation=generation+$14,schedule_revision=schedule_revision+$15 WHERE domain=$1")
-        .bind(&domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    sqlx::query("UPDATE monitored_domains SET tags=$2,unit_owner=$3,pic_name=$4,pic_contact=$5,description=$6,environment=$7,is_public=$8,is_active=$9,in_use=$10,service_type=$11,scan_interval_override=$12,public_label=$13,generation=generation+$14,schedule_revision=schedule_revision+$15,allow_http_fallback=$16,health_policy=$17 WHERE domain=$1")
+        .bind(&domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     if changed_generation || changed_schedule {
         lifecycle(&mut tx, &domain, &principal.username, "domain.update").await?;
     }
@@ -325,7 +334,7 @@ async fn remove(
             .fetch_one(&mut *tx)
             .await
             .map_err(|_| ApiError::storage())?;
-    let updated=sqlx::query("UPDATE monitored_domains SET retired_at=now(),is_active=false,generation=generation+1,schedule_revision=schedule_revision+1 WHERE domain=$1 AND retired_at IS NULL").bind(&domain).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let updated=sqlx::query("UPDATE monitored_domains SET retired_at=now(),is_active=false,generation=generation+1,schedule_revision=schedule_revision+1 WHERE domain=$1 AND retired_at IS NULL AND managed=true").bind(&domain).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     if updated.rows_affected() != 1 {
         return Err(ApiError::not_found());
     }
@@ -338,11 +347,12 @@ async fn remove(
         &json!({"purge_data":false}),
     )
     .await?;
-    let total: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM monitored_domains WHERE retired_at IS NULL")
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(|_| ApiError::storage())?;
+    let total: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM monitored_domains WHERE retired_at IS NULL AND managed=true",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| ApiError::storage())?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(Json(
         json!({"removed":domain,"total":total,"purged_history":0}),

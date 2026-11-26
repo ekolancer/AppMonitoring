@@ -1,0 +1,240 @@
+table_name,column_name,data_type,is_nullable
+_sqlx_migrations,version,bigint,NO
+_sqlx_migrations,description,text,NO
+_sqlx_migrations,installed_on,timestamp with time zone,NO
+_sqlx_migrations,success,boolean,NO
+_sqlx_migrations,checksum,bytea,NO
+_sqlx_migrations,execution_time,bigint,NO
+agents,id,uuid,NO
+agents,name,character varying,NO
+agents,server_hostname,character varying,YES
+agents,server_ip,character varying,YES
+agents,api_key_hash,character varying,NO
+agents,watch_dirs,jsonb,YES
+agents,status,character varying,YES
+agents,agent_version,character varying,YES
+agents,last_heartbeat,timestamp with time zone,YES
+agents,config,jsonb,YES
+agents,created_at,timestamp with time zone,YES
+alert_outbox,import_hold,boolean,NO
+alert_outbox,id,integer,NO
+alert_outbox,domain,character varying,NO
+alert_outbox,payload,text,NO
+alert_outbox,severity,character varying,NO
+alert_outbox,event_type,character varying,YES
+alert_outbox,status,character varying,NO
+alert_outbox,attempts,integer,NO
+alert_outbox,created_at,timestamp with time zone,NO
+alert_outbox,sent_at,timestamp with time zone,YES
+alert_state,domain,character varying,NO
+alert_state,last_alert_at,timestamp with time zone,YES
+alert_state,last_status,character varying,YES
+alert_state,last_ssl_grade,character varying,YES
+alert_state,last_days_remain,integer,YES
+alert_state,alerted_offline,boolean,YES
+alert_state,consecutive_failures,integer,YES
+alert_state,alerted_ssl_warn,boolean,YES
+alert_state,alerted_ssl_crit,boolean,YES
+alert_state,ssl_warn_last_date,date,YES
+alert_state,ssl_crit_last_date,date,YES
+alert_state,ssl_exp_last_date,date,YES
+alert_state,ssl_digest_last_date,date,YES
+alert_state,offline_since,timestamp with time zone,YES
+alert_state,last_escalation_at,timestamp with time zone,YES
+alert_state,last_escalation_step,integer,YES
+alert_state,latency_spike_last_at,timestamp with time zone,YES
+alert_state,consecutive_anomalies,integer,YES
+alert_state,recovered_at,timestamp with time zone,YES
+alert_state,status_change_count,integer,YES
+alert_state,flap_window_start,timestamp with time zone,YES
+alert_state,flap_last_alert_at,timestamp with time zone,YES
+alert_state,is_flapping,boolean,YES
+alert_state,muted_until,timestamp with time zone,YES
+alert_state,muted_until_resolved,boolean,YES
+alerts_webshield,id,uuid,NO
+alerts_webshield,scan_result_id,uuid,YES
+alerts_webshield,level,character varying,NO
+alerts_webshield,message,text,YES
+alerts_webshield,notified_via,jsonb,YES
+alerts_webshield,notified_at,timestamp with time zone,YES
+alerts_webshield,acknowledged,boolean,YES
+alerts_webshield,acknowledged_by,character varying,YES
+alerts_webshield,acknowledged_at,timestamp with time zone,YES
+app_config,key,character varying,NO
+app_config,value,text,NO
+audit_events,id,bigint,NO
+audit_events,actor,text,NO
+audit_events,action,text,NO
+audit_events,object_id,text,NO
+audit_events,details,jsonb,NO
+audit_events,created_at,timestamp with time zone,NO
+backup_log,id,integer,NO
+backup_log,filename,text,NO
+backup_log,size_bytes,integer,YES
+backup_log,status,character varying,YES
+backup_log,error,text,YES
+backup_log,created_at,timestamp with time zone,NO
+check_commit_ledger,job_id,uuid,NO
+check_commit_ledger,history_id,integer,NO
+check_commit_ledger,checked_at,timestamp with time zone,NO
+check_history,id,integer,NO
+check_history,domain,character varying,NO
+check_history,checked_at,timestamp with time zone,NO
+check_history,http_online,boolean,YES
+check_history,http_status_code,integer,YES
+check_history,http_latency_ms,double precision,YES
+check_history,http_version,character varying,YES
+check_history,http_server,character varying,YES
+check_history,http_content_type,character varying,YES
+check_history,http_response_size,integer,YES
+check_history,http_redirect_count,integer,YES
+check_history,http_final_url,text,YES
+check_history,http_note,text,YES
+check_history,http_error,text,YES
+check_history,ssl_valid,boolean,YES
+check_history,ssl_subject,character varying,YES
+check_history,ssl_issuer,character varying,YES
+check_history,ssl_expiry_date,character varying,YES
+check_history,ssl_issued_date,character varying,YES
+check_history,ssl_days_remaining,integer,YES
+check_history,ssl_tls_version,character varying,YES
+check_history,ssl_cipher_suite,character varying,YES
+check_history,ssl_grade,character varying,YES
+check_history,ssl_wildcard,boolean,YES
+check_history,ssl_self_signed,boolean,YES
+check_history,ssl_verified,boolean,YES
+check_history,ssl_note,text,YES
+check_history,ssl_error,text,YES
+check_history,job_id,uuid,YES
+check_history,domain_id,uuid,YES
+check_history,generation,bigint,YES
+check_history,config_revision,bigint,YES
+check_history,completed_at,timestamp with time zone,YES
+check_history,total_duration_ms,double precision,YES
+check_history,failure_stage,text,YES
+check_history,evidence,jsonb,YES
+check_history,result_json,jsonb,YES
+config_state,singleton,boolean,NO
+config_state,revision,bigint,NO
+file_baselines,id,uuid,NO
+file_baselines,agent_id,uuid,YES
+file_baselines,file_path,text,NO
+file_baselines,file_hash,character varying,NO
+file_baselines,file_size,integer,YES
+file_baselines,last_seen_clean,timestamp with time zone,YES
+foundation_metadata,singleton,boolean,NO
+foundation_metadata,created_at,timestamp with time zone,NO
+incidents,id,integer,NO
+incidents,domain,character varying,NO
+incidents,started_at,timestamp with time zone,NO
+incidents,resolved_at,timestamp with time zone,YES
+incidents,duration_secs,integer,YES
+incidents,trigger_reason,character varying,YES
+incidents,resolved,boolean,NO
+jobs,job_id,uuid,NO
+jobs,parent_job_id,uuid,YES
+jobs,job_role,text,NO
+jobs,job_type,text,NO
+jobs,source_kind,text,NO
+jobs,owner_id,uuid,NO
+jobs,owner_name,text,NO
+jobs,idempotency_key,text,YES
+jobs,payload_hash,text,NO
+jobs,domain,text,YES
+jobs,domain_id,uuid,YES
+jobs,generation,bigint,YES
+jobs,config_revision,bigint,YES
+jobs,timeout_seconds,integer,NO
+jobs,tls_port,integer,NO
+jobs,override_pause,boolean,NO
+jobs,status,text,YES
+jobs,submitted_at,timestamp with time zone,NO
+jobs,started_at,timestamp with time zone,YES
+jobs,network_not_after,timestamp with time zone,YES
+jobs,finished_at,timestamp with time zone,YES
+jobs,error_code,text,YES
+jobs,result,jsonb,YES
+monitor_latest_results,domain_id,uuid,NO
+monitor_latest_results,generation,bigint,NO
+monitor_latest_results,history_id,integer,NO
+monitor_latest_results,checked_at,timestamp with time zone,NO
+monitor_latest_results,result_json,jsonb,NO
+monitor_lifecycle_events,id,bigint,NO
+monitor_lifecycle_events,domain_id,uuid,NO
+monitor_lifecycle_events,generation,bigint,NO
+monitor_lifecycle_events,effective_at,timestamp with time zone,NO
+monitor_lifecycle_events,schedule_revision,bigint,NO
+monitor_lifecycle_events,config_revision,bigint,NO
+monitor_lifecycle_events,action,text,NO
+monitor_lifecycle_events,is_active,boolean,NO
+monitor_lifecycle_events,in_use,boolean,NO
+monitor_lifecycle_events,retired,boolean,NO
+monitor_lifecycle_events,interval_seconds,integer,YES
+monitor_lifecycle_events,actor,text,NO
+monitored_domains,domain,character varying,NO
+monitored_domains,added_at,timestamp with time zone,NO
+monitored_domains,tags,character varying,YES
+monitored_domains,unit_owner,character varying,YES
+monitored_domains,pic_name,character varying,YES
+monitored_domains,pic_contact,character varying,YES
+monitored_domains,description,text,YES
+monitored_domains,environment,character varying,YES
+monitored_domains,is_public,boolean,NO
+monitored_domains,is_active,boolean,NO
+monitored_domains,in_use,boolean,NO
+monitored_domains,service_type,character varying,YES
+monitored_domains,scan_interval_override,integer,YES
+monitored_domains,public_label,character varying,YES
+monitored_domains,domain_id,uuid,NO
+monitored_domains,generation,bigint,NO
+monitored_domains,schedule_revision,bigint,NO
+monitored_domains,retired_at,timestamp with time zone,YES
+monitored_domains,managed,boolean,NO
+monitored_domains,allow_http_fallback,boolean,NO
+monitored_domains,health_policy,text,NO
+scan_jobs,id,uuid,NO
+scan_jobs,agent_id,uuid,YES
+scan_jobs,job_type,character varying,YES
+scan_jobs,status,character varying,YES
+scan_jobs,started_at,timestamp with time zone,YES
+scan_jobs,finished_at,timestamp with time zone,YES
+scan_jobs,summary,jsonb,YES
+scan_jobs,created_at,timestamp with time zone,YES
+scan_results,id,uuid,NO
+scan_results,agent_id,uuid,YES
+scan_results,file_path,text,NO
+scan_results,file_hash,character varying,YES
+scan_results,file_size,integer,YES
+scan_results,risk_score,integer,YES
+scan_results,risk_level,character varying,YES
+scan_results,threat_type,character varying,YES
+scan_results,yara_matches,jsonb,YES
+scan_results,ast_findings,jsonb,YES
+scan_results,entropy_score,double precision,YES
+scan_results,ml_confidence,double precision,YES
+scan_results,metadata_json,jsonb,YES
+scan_results,status,character varying,YES
+scan_results,scanned_at,timestamp with time zone,YES
+security_scans,id,integer,NO
+security_scans,domain,character varying,NO
+security_scans,scanned_at,timestamp with time zone,NO
+security_scans,overall_score,integer,YES
+security_scans,overall_grade,character varying,YES
+security_scans,result_json,jsonb,NO
+users,username,character varying,NO
+users,password_hash,character varying,NO
+users,role,character varying,NO
+users,is_active,boolean,NO
+users,created_at,timestamp with time zone,YES
+users,last_login_at,timestamp with time zone,YES
+users,user_id,uuid,NO
+users,auth_revision,bigint,NO
+yara_rules,id,uuid,NO
+yara_rules,name,character varying,NO
+yara_rules,content,text,NO
+yara_rules,category,character varying,YES
+yara_rules,is_active,boolean,YES
+yara_rules,version,integer,YES
+yara_rules,created_by,character varying,YES
+yara_rules,created_at,timestamp with time zone,YES
+yara_rules,updated_at,timestamp with time zone,YES

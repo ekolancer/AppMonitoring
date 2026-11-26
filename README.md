@@ -2,8 +2,9 @@
 
 Migrasi NetWatch ke Rust/Axum/Tokio/SQLx, PostgreSQL/TimescaleDB dan frontend React.
 
-**Status 2026-11-26:** Fase 0–3 selesai untuk review. Database baseline, auth, config dan domain sudah diimplementasikan dan diuji terisolasi; Fase 4 menunggu konfirmasi. Belum menjadi pengganti aplikasi NetWatch lengkap.
+**Status 2026-11-26:** Fase 0–4 selesai untuk review. HTTP/TLS, histori lengkap dan fondasi job manual telah ditambahkan dan diuji terisolasi; Fase 5 menunggu konfirmasi. Belum menjadi pengganti aplikasi NetWatch lengkap.
 
+- [Hasil Fase 4 dan bukti G4](docs/migration/phase-4/README.md)
 - [Hasil Fase 3, cara menjalankan dan bukti G3](docs/migration/phase-3/README.md)
 - [Hasil Fase 2, cara menjalankan dan bukti G2](docs/migration/phase-2/README.md)
 - [Rencana implementasi dan checkpoint](docs/migration/implementation-plan.md)
@@ -15,4 +16,4 @@ Workspace memiliki satu crate backend; startup normal tidak mengubah schema. Mig
 
 Snapshot frontend 81 file berasal dari NetWatch commit `8d7cb4a`, [manifest](docs/migration/phase-2/frontend-origin.json); source belum diubah untuk API Rust. Source aplikasi lama tetap berada di folder sejajar `NetWatch/`. Crate agent dibuat pada Fase 9.
 
-Setiap fase berhenti untuk konfirmasi pengguna sebelum fase berikutnya. Tidak ada deployment, restore/reset database produksi, agent atau pengiriman Telegram pada Fase 2–3. Build/runtime lokal ARM64 lulus; workflow GitHub CI disediakan tetapi belum dijalankan hosted/AMD64.
+Setiap fase berhenti untuk konfirmasi pengguna sebelum fase berikutnya. Tidak ada deployment, restore/reset database produksi, agent atau pengiriman Telegram pada Fase 2–4. Build/runtime lokal ARM64 lulus; workflow GitHub CI disediakan tetapi belum dijalankan hosted/AMD64.

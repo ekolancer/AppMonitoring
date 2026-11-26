@@ -15,7 +15,7 @@ services:
       timeout: 2s
       retries: 20
   migrate:
-    image: app-mon-rust-backend:phase3
+    image: app-mon-rust-backend:phase4
     build: {context: ..}
     command: ["migrate"]
     environment:
@@ -24,7 +24,7 @@ services:
       db: {condition: service_healthy}
     profiles: ["tools"]
   backend: &backend
-    image: app-mon-rust-backend:phase3
+    image: app-mon-rust-backend:phase4
     build: {context: ..}
     environment: &backend-environment
       DATABASE_URL: postgres://appmon:${APPMON_DB_PASSWORD:?required}@db:5432/appmon

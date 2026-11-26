@@ -1,0 +1,41 @@
+{
+  "status": "PASS",
+  "source_tables": 15,
+  "source_columns_preserved": 161,
+  "legacy_source_files_unchanged": 112,
+  "frontend_snapshot_files_unchanged": 81,
+  "openapi_operations": 28,
+  "legacy_public_dto_fields": {
+    "HTTPResult": 15,
+    "SSLResult": 19,
+    "DomainCheckResult": 6
+  },
+  "tests": {
+    "status": "PASS",
+    "platform": "local macOS ARM64; PostgreSQL16/Timescale2.17.2 Docker ARM64",
+    "normal_passed": 35,
+    "database_passed": 8,
+    "fmt": "PASS",
+    "clippy": "PASS",
+    "native_build": "PASS",
+    "fresh_disposable_databases": [
+      "phase3_phase4_final_1795707598",
+      "phase3_phase4_import_1795707598"
+    ],
+    "ci_hosted": "not run",
+    "amd64": "not run",
+    "production": "not accessed",
+    "gate": "G4 PASS on local controlled fixtures",
+    "docker_image": "sha256:1be6a0bc820007db69aa94536443ab42338da3c5252c0a396bebdeea6307aa69 linux/arm64",
+    "compose": "PASS",
+    "unverified": [
+      "production targets/backup/cutover",
+      "hosted CI and Linux AMD64",
+      "deployment TCP blackhole behavior",
+      "50 domains/minute resource/load benchmark",
+      "phase5 renewable leases/fencing/scheduler/incidents/alerts"
+    ]
+  },
+  "compose_smoke": "PASS",
+  "docker_image": "PASS"
+}

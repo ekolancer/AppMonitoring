@@ -165,6 +165,7 @@ async fn run() -> Result<(), &'static str> {
     let metrics = TcpListener::bind(settings.metrics_bind)
         .await
         .map_err(|_| "METRICS_BIND_FAILED")?;
+    let worker = tokio::spawn(app_mon_backend::monitoring::run(state.clone()));
     let api_cancel = state.cancel.clone();
     let metrics_cancel = state.cancel.clone();
     let api = axum::serve(
@@ -180,12 +181,18 @@ async fn run() -> Result<(), &'static str> {
             .map_err(|_| "SERVER_FAILED")
     };
     tokio::pin!(servers);
-    tokio::select! {
-        result = &mut servers => { state.cancel.cancel(); return result; }
-        _ = signal() => { state.cancel.cancel(); tracing::info!("draining"); }
-    }
+    let completed = tokio::select! {
+        result = &mut servers => Some(result),
+        _ = signal() => None,
+    };
+    state.cancel.cancel();
+    tracing::info!("draining");
     let result = tokio::time::timeout(Duration::from_secs(29), async {
-        let result = servers.await;
+        let result = match completed {
+            Some(result) => result,
+            None => servers.await,
+        };
+        worker.await.map_err(|_| "WORKER_FAILED")?;
         pool.close().await;
         result
     })

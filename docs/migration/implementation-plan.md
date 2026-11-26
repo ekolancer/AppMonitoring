@@ -1,7 +1,7 @@
 # Rencana Implementasi NetWatch Rust
 
 > **Document Type:** Implementation Plan / dasar Technical Design Specification (TDS)
-> **Status:** Fase 0–3 selesai untuk review; Fase 4 menunggu konfirmasi pengguna
+> **Status:** Fase 0–4 selesai untuk review; Fase 5 menunggu konfirmasi pengguna
 > **Owner:** Pengembang NetWatch; penanggung jawab operasional TBD
 > **Last Updated:** 2026-11-26
 > **Related Documents:** [Indeks](README.md), [Assessment awal](../../Optimization_Report.md), [Arsitektur lama](../../../NetWatch/ARCHITECTURE.md)
@@ -17,7 +17,8 @@ Sesuai instruksi pengguna, setelah setiap fase selesai, hasil dan keterbatasanny
 | 1 — TDS | Desain selesai untuk review pada2026-11-26 | [Laporan G1 dan TDS](phase-1/README.md) |
 | 2 — Fondasi | Selesai pada 2026-11-26; G2 diuji lokal ARM64 | [Laporan G2 dan bukti](phase-2/README.md) |
 | 3 — Baseline/auth/config/domain | Selesai pada2026-11-26; G3 diuji lokal ARM64 dengan fixture | [Laporan G3 dan bukti](phase-3/README.md) |
-| 4–11 | Belum dimulai | Mengikuti dependensi dan gerbang di bawah |
+| 4 — HTTP/TLS dan histori | Selesai pada 2026-11-26; G4 diuji lokal ARM64 dengan fixture jaringan dan PostgreSQL | [Laporan G4 dan bukti](phase-4/README.md) |
+| 5–11 | Belum dimulai | Mengikuti dependensi dan gerbang di bawah |
 
 Kebutuhan dari pengguna: **50 domain, interval 60 detik, server 2 vCPU/4 GB RAM/100 GB storage, downtime maksimal 24 jam**. Pengguna menerima reset/restore database karena memiliki backup. Timestamp backup, delta sesudah backup dan batas kehilangan data kuantitatif dilengkapi sebelum cutover; tidak menjanjikan RPO nol. Target internal/private dikonfirmasi dan memakai allowlist admin dengan CIDR/port aktual menyusul. Source agent Python tersedia di `git@github.com:ekolancer/NetWatch-Agent.git`, commit baseline `f5fb569`. Lihat [profil operasional](phase-0/operational-profile.md) dan [baseline agent](phase-0/agent-baseline.md).
 
@@ -219,6 +220,8 @@ Estimasi di bawah adalah hari kerja aktif satu engineer yang memahami Rust dan a
 - Implement histori, summary, detail dan pagination dengan batas query.
 
 **Gerbang G4:** alur login → tambah domain → check → history → reload API bekerja; schema field parity diuji; DNS campuran, redirect internal, rebinding simulasi, huge body, slow body, cert invalid dan koneksi timeout punya hasil yang terkontrol tanpa akses jaringan uji yang dilarang.
+
+Checkpoint G4: satu jalur manual single/bulk/trigger memakai checker dan commit service bersama; pending job tersimpan dan hasil/history/latest/ledger/completion atomik. Fase4 menyediakan registry/admission manual minimum untuk memenuhi kontrak 202, bukan menyelesaikan seluruh Fase5. Ownership sementara memakai session advisory lock dan running job terputus menjadi WORKER_INTERRUPTED sesudah deadline; renewable lease/fencing/retry serta scheduler/incident/outbox tetap wajib pada G5. Hasil uji, perbedaan latency/DN/headers, dan batas lingkungan ada pada [laporan G4](phase-4/README.md).
 
 ### Fase 5 — Scheduler tahan restart, incident dan alert (7–12 hari)
 
@@ -436,4 +439,4 @@ Jalur utama: baseline → TDS → fondasi → auth/data/domain → network/check
 | Fitur produksi yang wajib pada rilis pertama | Semua existing punya keputusan parity eksplisit | Sebelum G1 dan cek ulang G10 |
 | Pemilik review dan operasi | TBD | Sebelum pilot bersama dan cutover |
 
-Fase0–1 menghasilkan baseline dan desain. Fase2–3 membangun fondasi, schema/importer, auth, konfigurasi dan domain di `App-Mon-Rust`, dengan pemeriksaan lokal terisolasi. Pekerjaan berikutnya adalah Fase4 setelah konfirmasi pengguna. Tidak ada DB produksi yang dimigrasikan atau service monitoring/Telegram yang diaktifkan; backup aktual dan cutover tetap melalui gerbang Fase10–11.
+Fase0–1 menghasilkan baseline dan desain. Fase2–3 membangun fondasi, schema/importer, auth, konfigurasi dan domain di `App-Mon-Rust`, dengan pemeriksaan lokal terisolasi. Fase4 menambahkan primitive HTTP/TLS aman, histori lengkap dan fondasi job manual durable yang diperlukan oleh alur G4. Pekerjaan berikutnya adalah Fase5 setelah konfirmasi pengguna; renewable lease/fencing, scheduler berkala, incident dan alert belum diaktifkan. Tidak ada DB produksi yang dimigrasikan atau service monitoring/Telegram yang diaktifkan; backup aktual dan cutover tetap melalui gerbang Fase10–11.

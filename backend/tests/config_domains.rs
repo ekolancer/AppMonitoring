@@ -460,6 +460,51 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
     let policy_revision:i64=sqlx::query_scalar("SELECT config_revision FROM monitor_lifecycle_events WHERE action='config.policy' ORDER BY id DESC LIMIT 1").fetch_one(&pool).await.unwrap();
     assert_eq!(policy_revision, revision + 1);
 
+    let (_, before_network_options) = request(
+        &router,
+        "GET",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        None,
+        None,
+    )
+    .await;
+    let (status, network_options) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"allow_http_fallback":true,"health_policy":"healthy_2xx3xx"})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{network_options}");
+    assert_eq!(network_options["allow_http_fallback"], true);
+    assert_eq!(
+        network_options["generation"].as_i64(),
+        before_network_options["generation"].as_i64().map(|v| v + 1)
+    );
+    let (status, _) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"health_policy":"accept_everything"})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, _) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&user_token),
+        Some(json!({"allow_http_fallback":false})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)

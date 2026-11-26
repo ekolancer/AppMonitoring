@@ -1,0 +1,284 @@
+use app_mon_backend::{
+    app::{self, AppState},
+    auth::{self, AuthOptions, AuthService},
+    configuration::ConfigurationService,
+    database, history,
+};
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{Request, StatusCode},
+};
+use serde_json::{Value, json};
+use sqlx::{PgPool, postgres::PgPoolOptions};
+use std::{collections::BTreeMap, sync::Arc};
+use tower::ServiceExt;
+use uuid::Uuid;
+async fn get(router: &Router, path: &str, token: Option<&str>) -> (StatusCode, Value) {
+    let mut request = Request::builder().uri(path);
+    if let Some(token) = token {
+        request = request.header("authorization", format!("Bearer {token}"));
+    }
+    let response = router
+        .clone()
+        .oneshot(request.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let data = to_bytes(response.into_body(), 1_048_576).await.unwrap();
+    (status, serde_json::from_slice(&data).unwrap())
+}
+async fn isolated() -> (PgPool, PgPool, String, AppState, String) {
+    let url = std::env::var("TEST_DATABASE_URL").expect("isolated TEST_DATABASE_URL");
+    assert!(
+        url::Url::parse(&url)
+            .unwrap()
+            .path()
+            .starts_with("/phase3_")
+    );
+    let admin = PgPoolOptions::new()
+        .max_connections(2)
+        .connect(&url)
+        .await
+        .unwrap();
+    let schema = format!("history_{}", Uuid::new_v4().simple());
+    sqlx::query(&format!("CREATE SCHEMA {schema}"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let search = schema.clone();
+    let pool = PgPoolOptions::new()
+        .max_connections(5)
+        .after_connect(move |conn, _| {
+            let search = search.clone();
+            Box::pin(async move {
+                sqlx::query("SELECT set_config('search_path',$1,false)")
+                    .bind(format!("{search},public"))
+                    .execute(conn)
+                    .await?;
+                Ok(())
+            })
+        })
+        .connect(&url)
+        .await
+        .unwrap();
+    database::MIGRATOR.run(&pool).await.unwrap();
+    let auth = Arc::new(
+        AuthService::new(AuthOptions {
+            signing_keys: BTreeMap::from([("test".into(), vec![17; 32])]),
+            active_kid: "test".into(),
+            issuer: "phase4-test".into(),
+            audience: "phase4-ui".into(),
+            argon2_enabled: false,
+            ttl_seconds: 3600,
+        })
+        .unwrap(),
+    );
+    auth::bootstrap(&pool, &auth, "owner", "fixture-password-admin".into())
+        .await
+        .unwrap();
+    let id: Uuid = sqlx::query_scalar("SELECT user_id FROM users WHERE username='owner'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let token = auth.issue_token("owner", id, "admin", 1).unwrap();
+    let configuration = Arc::new(ConfigurationService::new([23; 32], "test".into()).unwrap());
+    configuration.initialize(&pool).await.unwrap();
+    let state = AppState::new(pool.clone(), auth, configuration);
+    (admin, pool, schema, state, token)
+}
+fn result(checked_at: &str, status: i32) -> Value {
+    json!({"domain":"untrusted.example","checked_at":checked_at,"error":null,"http":{"online":true,"status_code":status,"latency_ms":12.25,"http_version":"HTTP/1.1","server":"fixture","content_type":"text/plain","response_size_bytes":12,"redirect_count":0,"final_url":"https://example.com/","note":null,"error":null,"resolved_ip":"93.184.216.34","headers":{},"redirect_chain":[]},"ssl":{"valid":true,"subject":"example.com","issuer":"fixtureCA","expiry_date":"2030-01-01","issued_date":"2026-01-01","days_remaining":100,"tls_version":"TLSv1.3","cipher_suite":"TLS_AES_128_GCM_SHA256","grade":"A","wildcard":false,"self_signed":false,"verified":true,"note":null,"error":null},"evidence":{"total_duration_ms":15.5,"failure_stage":null,"connected_ip":"93.184.216.34"}})
+}
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn history_commit_reload_parity_pagination_stale_and_rollback() {
+    let (admin, pool, schema, state, token) = isolated().await;
+    let domain_id:Uuid=sqlx::query_scalar("INSERT INTO monitored_domains(domain,added_at) VALUES('example.com',now()) RETURNING domain_id").fetch_one(&pool).await.unwrap();
+    let revision: i64 = sqlx::query_scalar("SELECT revision FROM config_state")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let router = app::router(state.clone());
+    assert_eq!(
+        get(&router, "/history", None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        get(&router, "/monitor/results", Some(&token)).await.1["results"][0]["checked_at"],
+        Value::Null
+    );
+    let first = history::commit(
+        &pool,
+        "example.com",
+        domain_id,
+        1,
+        revision,
+        result("2026-01-01T16:59:59Z", 404),
+    )
+    .await
+    .unwrap();
+    assert_eq!(first["domain"], "example.com");
+    assert!(first["history_id"].is_number());
+    let second = history::commit(
+        &pool,
+        "example.com",
+        domain_id,
+        1,
+        revision,
+        result("2026-01-01T17:00:00Z", 200),
+    )
+    .await
+    .unwrap();
+    let stored: Value = sqlx::query_scalar("SELECT to_jsonb(h) FROM check_history h WHERE id=$1")
+        .bind(second["history_id"].as_i64().unwrap() as i32)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    for (column, expected) in [
+        ("http_online", json!(true)),
+        ("http_status_code", json!(200)),
+        ("http_latency_ms", json!(12.25)),
+        ("http_version", json!("HTTP/1.1")),
+        ("http_server", json!("fixture")),
+        ("http_content_type", json!("text/plain")),
+        ("http_response_size", json!(12)),
+        ("http_redirect_count", json!(0)),
+        ("http_final_url", json!("https://example.com/")),
+        ("http_note", Value::Null),
+        ("http_error", Value::Null),
+        ("ssl_valid", json!(true)),
+        ("ssl_subject", json!("example.com")),
+        ("ssl_issuer", json!("fixtureCA")),
+        ("ssl_expiry_date", json!("2030-01-01")),
+        ("ssl_issued_date", json!("2026-01-01")),
+        ("ssl_days_remaining", json!(100)),
+        ("ssl_tls_version", json!("TLSv1.3")),
+        ("ssl_cipher_suite", json!("TLS_AES_128_GCM_SHA256")),
+        ("ssl_grade", json!("A")),
+        ("ssl_wildcard", json!(false)),
+        ("ssl_self_signed", json!(false)),
+        ("ssl_verified", json!(true)),
+        ("ssl_note", Value::Null),
+        ("ssl_error", Value::Null),
+    ] {
+        assert_eq!(stored[column], expected, "legacy storage field {column}");
+    }
+    assert_eq!(stored["total_duration_ms"], 15.5);
+    assert_eq!(
+        history::commit(
+            &pool,
+            "example.com",
+            domain_id,
+            1,
+            revision + 1,
+            result("2026-01-02T00:00:00Z", 200)
+        )
+        .await
+        .unwrap_err()
+        .code,
+        "STALE_OBSERVATION"
+    );
+    let fresh = app::router(AppState::new(
+        pool.clone(),
+        state.auth.clone(),
+        state.configuration.clone(),
+    ));
+    let (_, latest) = get(&fresh, "/monitor/results/example.com", Some(&token)).await;
+    assert_eq!(latest["history_id"], second["history_id"]);
+    assert_eq!(latest["http"]["status_code"], 200);
+    assert_eq!(latest["ssl"]["subject"], "example.com");
+    assert_eq!(latest["stale"], false);
+    let (_, page) = get(
+        &fresh,
+        "/history?domain=example.com&limit=1&with_total=true",
+        Some(&token),
+    )
+    .await;
+    assert_eq!(page["total"], 2);
+    assert_eq!(page["has_more"], true);
+    assert_eq!(page["results"][0]["http"]["status_code"], 200);
+    assert_eq!(page["results"][0]["ssl"]["tls_version"], "TLSv1.3");
+    let (_, page) = get(&fresh, "/history?limit=1&offset=1", Some(&token)).await;
+    assert_eq!(page["total"], Value::Null);
+    assert_eq!(page["has_more"], false);
+    assert_eq!(page["results"][0]["http"]["status_code"], 404);
+    for query in [
+        "limit=0",
+        "limit=1001",
+        "offset=-1",
+        "offset=100001",
+        "unknown=x",
+    ] {
+        assert_eq!(
+            get(&fresh, &format!("/history?{query}"), Some(&token))
+                .await
+                .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    let (_, stats) = get(&fresh, "/history/stats?domain=example.com", Some(&token)).await;
+    assert_eq!(stats["online"], 2);
+    assert_eq!(stats["avg_latency"], 12.25);
+    let (_, daily) = get(
+        &fresh,
+        "/history/daily-summary?domain=example.com&year=2026",
+        Some(&token),
+    )
+    .await;
+    assert_eq!(daily["days"][0]["date"], "2026-01-01");
+    assert_eq!(daily["days"][1]["date"], "2026-01-02");
+    sqlx::query(
+        "UPDATE monitored_domains SET generation=2,in_use=false WHERE domain='example.com'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (_, latest) = get(&fresh, "/monitor/results/example.com", Some(&token)).await;
+    assert_eq!(latest["stale"], true);
+    assert_eq!(latest["monitoring_paused"], true);
+    assert_eq!(
+        history::commit(
+            &pool,
+            "example.com",
+            domain_id,
+            1,
+            revision,
+            result("2026-01-02T00:00:00Z", 200)
+        )
+        .await
+        .unwrap_err()
+        .code,
+        "STALE_OBSERVATION"
+    );
+    // A storage failure after INSERT must roll back history and preserve the old latest.
+    sqlx::query("CREATE FUNCTION reject_latest() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture'; END $$").execute(&pool).await.unwrap();
+    sqlx::query("CREATE TRIGGER reject_latest BEFORE UPDATE ON monitor_latest_results FOR EACH ROW EXECUTE FUNCTION reject_latest()").execute(&pool).await.unwrap();
+    assert_eq!(
+        history::commit(
+            &pool,
+            "example.com",
+            domain_id,
+            2,
+            revision,
+            result("2026-01-02T00:00:00Z", 500)
+        )
+        .await
+        .unwrap_err()
+        .code,
+        "STORAGE_UNAVAILABLE"
+    );
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM check_history")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 2);
+    let (_, latest) = get(&fresh, "/monitor/results/example.com", Some(&token)).await;
+    assert_eq!(latest["history_id"], second["history_id"]);
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

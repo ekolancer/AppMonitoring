@@ -1,0 +1,907 @@
+use crate::{app::AppState, auth::Principal, domains::canonicalize, error::ApiError};
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use sqlx::{PgPool, Row};
+use std::{collections::BTreeSet, sync::Arc, time::Duration};
+use tokio::sync::{Notify, Semaphore};
+use uuid::Uuid;
+
+pub struct MonitoringService {
+    wake: Notify,
+    slots: Arc<Semaphore>,
+    checker: crate::network::NetworkChecker,
+}
+impl MonitoringService {
+    pub fn active_probes(&self) -> usize {
+        self.checker.active_probes()
+    }
+}
+impl Default for MonitoringService {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+impl MonitoringService {
+    pub fn new() -> Self {
+        Self {
+            wake: Notify::new(),
+            slots: Arc::new(Semaphore::new(2)),
+            checker: crate::network::NetworkChecker::new(),
+        }
+    }
+}
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Submit {
+    domains: Vec<String>,
+    #[serde(default = "default_timeout")]
+    timeout_seconds: u32,
+    #[serde(default = "default_port")]
+    tls_port: u16,
+    #[serde(default)]
+    override_pause: bool,
+}
+fn default_timeout() -> u32 {
+    20
+}
+fn default_port() -> u16 {
+    443
+}
+fn normalize(mut input: Submit) -> Result<Submit, ApiError> {
+    if input.domains.is_empty()
+        || input.domains.len() > 50
+        || !(1..=20).contains(&input.timeout_seconds)
+        || input.tls_port == 0
+    {
+        return Err(ApiError::validation());
+    }
+    input.domains = input
+        .domains
+        .iter()
+        .map(|s| canonicalize(s))
+        .collect::<Result<BTreeSet<_>, _>>()?
+        .into_iter()
+        .collect();
+    Ok(input)
+}
+fn key(headers: &HeaderMap, required: bool) -> Result<String, ApiError> {
+    match headers.get("idempotency-key") {
+        Some(v) => {
+            let v = v.to_str().map_err(|_| ApiError::validation())?;
+            if v.is_empty() || v.len() > 128 || !v.bytes().all(|b| (33..=126).contains(&b)) {
+                return Err(ApiError::validation());
+            }
+            Ok(v.to_owned())
+        }
+        None if required => Err(ApiError::validation()),
+        None => Ok(Uuid::new_v4().to_string()),
+    }
+}
+fn payload_hash(input: &Submit) -> String {
+    format!("{:x}",Sha256::digest(serde_json::to_vec(&json!({"domains":input.domains,"timeout":input.timeout_seconds,"port":input.tls_port,"override_pause":input.override_pause})).expect("serializable")))
+}
+fn accepted(id: Uuid, status: &str, time: Value, request_id: &str) -> Value {
+    json!({"job_id":id,"kind":"monitoring","status":status,"submitted_at":time,"status_url":format!("/api/jobs/{id}"),"request_id":request_id})
+}
+fn admission_result(result: Result<(), &'static str>) -> Result<(), ApiError> {
+    match result {
+        Ok(()) | Err("DNS_FAILED" | "DNS_TIMEOUT") => Ok(()),
+        Err(_) => Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "TARGET_NOT_ALLOWED",
+            "Target is not allowed by network policy",
+        )),
+    }
+}
+async fn submit(
+    state: &AppState,
+    principal: &Principal,
+    input: Submit,
+    key: String,
+    request_id: &str,
+) -> Result<Value, ApiError> {
+    principal.require_admin()?;
+    let input = normalize(input)?;
+    let hash = payload_hash(&input);
+    let snapshot = state.configuration.snapshot().await;
+    let policy = snapshot
+        .settings
+        .get("network_policy")
+        .cloned()
+        .unwrap_or_else(|| json!({"private_target_allowlist":[]}));
+    tokio::time::timeout(Duration::from_secs(20), async {
+        for host in &input.domains {
+            admission_result(
+                state
+                    .monitoring
+                    .checker
+                    .admit(host, &policy, input.tls_port)
+                    .await,
+            )?;
+        }
+
+        Ok::<(), ApiError>(())
+    })
+    .await
+    .map_err(|_| {
+        ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "ADMISSION_TIMEOUT",
+            "Target admission exceeded its deadline",
+        )
+    })??;
+    let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
+    let revision: i64 =
+        sqlx::query_scalar("SELECT revision FROM config_state WHERE singleton FOR UPDATE")
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|_| ApiError::storage())?;
+    if snapshot.revision != revision {
+        return Err(ApiError::storage());
+    }
+    // Admission shares the configuration lock with lifecycle edits and all other submissions.
+    let actor:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM users WHERE user_id=$1 AND role='admin' AND is_active AND auth_revision=$2)").bind(principal.user_id).bind(principal.auth_revision).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    if !actor {
+        return Err(ApiError::forbidden());
+    }
+    let mut identities = Vec::new();
+    for host in &input.domains {
+        let found=sqlx::query("SELECT domain_id,generation,is_active,in_use,retired_at IS NOT NULL AS retired FROM monitored_domains WHERE domain=$1 FOR UPDATE").bind(host).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        if let Some(row) = found {
+            if !row.get::<bool, _>("is_active")
+                || row.get::<bool, _>("retired")
+                || (!row.get::<bool, _>("in_use") && !input.override_pause)
+            {
+                return Err(ApiError::conflict(
+                    "DOMAIN_NOT_ELIGIBLE",
+                    "Domain is disabled, retired or paused",
+                ));
+            }
+            identities.push((
+                host.clone(),
+                row.get::<Uuid, _>("domain_id"),
+                row.get::<i64, _>("generation"),
+            ));
+        } else {
+            let count: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM monitored_domains WHERE retired_at IS NULL",
+            )
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|_| ApiError::storage())?;
+            if count >= 1000 {
+                return Err(ApiError::conflict(
+                    "DOMAIN_LIMIT",
+                    "Domain identity capacity is full",
+                ));
+            }
+            let id = Uuid::new_v4();
+            sqlx::query("INSERT INTO monitored_domains(domain,added_at,domain_id,managed) VALUES($1,clock_timestamp(),$2,false)").bind(host).bind(id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+            identities.push((host.clone(), id, 1));
+        }
+    }
+    if let Some(row)=sqlx::query("SELECT job_id,payload_hash,submitted_at FROM jobs WHERE owner_id=$1 AND job_type='monitoring' AND idempotency_key=$2").bind(principal.user_id).bind(&key).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?{
+  if row.get::<String,_>("payload_hash")!=hash{return Err(ApiError::conflict("JOB_PAYLOAD_CONFLICT","Idempotency key has a different payload"))}
+  let id=row.get::<Uuid,_>("job_id");tx.commit().await.map_err(|_|ApiError::storage())?;let v=job_view(&state.pool,id,principal,request_id).await?;return Ok(accepted(id,v["status"].as_str().unwrap_or("pending"),v["submitted_at"].clone(),request_id));
+ }
+    let counts=sqlx::query("SELECT count(*) AS total,count(*) FILTER(WHERE job_role<>'child') AS top FROM jobs j WHERE status IN ('pending','running') OR (job_role='parent' AND EXISTS(SELECT 1 FROM jobs c WHERE c.parent_job_id=j.job_id AND c.status IN ('pending','running')))").fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let rows = input.domains.len() as i64 + i64::from(input.domains.len() > 1);
+    if counts.get::<i64, _>("total") + rows > 100 || counts.get::<i64, _>("top") >= 20 {
+        return Err(ApiError::new(
+            StatusCode::TOO_MANY_REQUESTS,
+            "QUEUE_FULL",
+            "Monitoring queue is full",
+        ));
+    }
+    let id = Uuid::new_v4();
+    if identities.len() > 1 {
+        sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,idempotency_key,payload_hash,timeout_seconds,tls_port,status) VALUES($1,'parent','monitoring','manual',$2,$3,$4,$5,$6,$7,NULL)").bind(id).bind(principal.user_id).bind(&principal.username).bind(&key).bind(&hash).bind(input.timeout_seconds as i32).bind(input.tls_port as i32).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    }
+    for (host, domain_id, generation) in identities {
+        let child = if input.domains.len() == 1 {
+            id
+        } else {
+            child_id(id, &host)
+        };
+        sqlx::query("INSERT INTO jobs(job_id,parent_job_id,job_role,job_type,source_kind,owner_id,owner_name,idempotency_key,payload_hash,domain,domain_id,generation,config_revision,timeout_seconds,tls_port,override_pause,status) VALUES($1,$2,$3,'monitoring','manual',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'pending')").bind(child).bind((input.domains.len()>1).then_some(id)).bind(if input.domains.len()>1{"child"}else{"standalone"}).bind(principal.user_id).bind(&principal.username).bind((input.domains.len()==1).then_some(key.clone())).bind(&hash).bind(host).bind(domain_id).bind(generation).bind(revision).bind(input.timeout_seconds as i32).bind(input.tls_port as i32).bind(input.override_pause).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    }
+    crate::audit::record(
+        &mut tx,
+        &principal.username,
+        "monitoring.submit",
+        &id.to_string(),
+        &json!({"domains":input.domains.len()}),
+    )
+    .await?;
+    let time: chrono::DateTime<chrono::Utc> =
+        sqlx::query_scalar("SELECT submitted_at FROM jobs WHERE job_id=$1")
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|_| ApiError::storage())?;
+    tx.commit().await.map_err(|_| ApiError::storage())?;
+    state.monitoring.wake.notify_one();
+    Ok(accepted(id, "pending", json!(time), request_id))
+}
+fn child_id(parent: Uuid, host: &str) -> Uuid {
+    let mut hasher = Sha256::new();
+    hasher.update(parent.as_bytes());
+    hasher.update(host.as_bytes());
+    let digest = hasher.finalize();
+    let mut bytes = [0; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    bytes[6] = (bytes[6] & 15) | 80;
+    bytes[8] = (bytes[8] & 63) | 128;
+    Uuid::from_bytes(bytes)
+}
+fn aggregate(statuses: &[&str]) -> &'static str {
+    if statuses.iter().all(|s| *s == "completed") {
+        "completed"
+    } else if statuses.iter().all(|s| *s == "cancelled") {
+        "cancelled"
+    } else if statuses
+        .iter()
+        .all(|s| matches!(*s, "completed" | "failed" | "cancelled"))
+    {
+        "failed"
+    } else if statuses.iter().all(|s| *s == "pending") {
+        "pending"
+    } else {
+        "running"
+    }
+}
+async fn job_view(
+    pool: &PgPool,
+    id: Uuid,
+    principal: &Principal,
+    request_id: &str,
+) -> Result<Value, ApiError> {
+    let rows=sqlx::query_scalar::<_,Value>("SELECT to_jsonb(j) FROM jobs j WHERE (job_id=$1 OR parent_job_id=$1) AND ((source_kind='manual' AND owner_id=$2) OR $3) ORDER BY (job_role='parent') DESC,domain LIMIT 51").bind(id).bind(principal.user_id).bind(principal.role=="admin").fetch_all(pool).await.map_err(|_|ApiError::storage())?;
+    let top = rows
+        .iter()
+        .find(|r| r["job_id"] == id.to_string())
+        .ok_or_else(ApiError::not_found)?;
+    let children: Vec<_> = if top["job_role"] == "parent" {
+        rows.iter().filter(|r| r["job_role"] == "child").collect()
+    } else {
+        vec![top]
+    };
+    let statuses: Vec<_> = children
+        .iter()
+        .filter_map(|r| r["status"].as_str())
+        .collect();
+    let status = aggregate(&statuses);
+    let completed = statuses.iter().filter(|s| **s == "completed").count();
+    let failed = statuses
+        .iter()
+        .filter(|s| matches!(**s, "failed" | "cancelled"))
+        .count();
+    let mut result = json!({"job_id":id,"kind":"monitoring","status":status,"submitted_at":top["submitted_at"],"finished_at":if matches!(status,"pending"|"running"){Value::Null}else{children.iter().filter_map(|r|r["finished_at"].as_str()).max().map_or(Value::Null,|s|json!(s))},"progress":{"total":children.len(),"completed":completed,"failed":failed},"request_id":request_id,"results":children.iter().map(|r|json!({"domain":r["domain"],"status":r["status"],"error_code":r["error_code"],"result_url":if r["status"]=="completed"{json!(format!("/api/history?job_id={}",r["job_id"].as_str().unwrap_or_default()))}else{Value::Null},"result":r["result"]})).collect::<Vec<_>>()});
+    if top["job_role"] != "parent" {
+        result["result"] = top["result"].clone();
+        result["error_code"] = top["error_code"].clone();
+    } else if status == "failed" {
+        result["error_code"] = json!("PARTIAL_BATCH_FAILURE");
+    }
+    Ok(result)
+}
+async fn canonical(
+    State(state): State<AppState>,
+    principal: Principal,
+    headers: HeaderMap,
+    axum::Extension(request_id): axum::Extension<String>,
+    Json(input): Json<Submit>,
+) -> Result<Response, ApiError> {
+    let result = submit(&state, &principal, input, key(&headers, true)?, &request_id).await?;
+    Ok(job_response(result, false))
+}
+fn job_response(result: Value, deprecated: bool) -> Response {
+    let location = result["status_url"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    let mut r = (
+        StatusCode::ACCEPTED,
+        [("location", location), ("cache-control", "no-store".into())],
+        Json(result),
+    )
+        .into_response();
+    if deprecated {
+        r.headers_mut()
+            .insert("deprecation", "true".parse().unwrap());
+    }
+    r
+}
+async fn get_job(
+    State(state): State<AppState>,
+    principal: Principal,
+    Path(id): Path<Uuid>,
+    axum::Extension(request_id): axum::Extension<String>,
+) -> Result<Json<Value>, ApiError> {
+    Ok(Json(
+        job_view(&state.pool, id, &principal, &request_id).await?,
+    ))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyQuery {
+    port: Option<u16>,
+    timeout: Option<f64>,
+    #[serde(default)]
+    override_pause: bool,
+}
+async fn single(
+    State(state): State<AppState>,
+    principal: Principal,
+    Path(host): Path<String>,
+    query: Result<Query<LegacyQuery>, axum::extract::rejection::QueryRejection>,
+    headers: HeaderMap,
+    axum::Extension(request_id): axum::Extension<String>,
+    axum::Extension(ingress): axum::Extension<tokio::time::Instant>,
+) -> Result<Response, ApiError> {
+    let Query(q) = query.map_err(|_| ApiError::validation())?;
+    let deadline = ingress + Duration::from_secs(20);
+    let accepted = tokio::time::timeout_at(
+        deadline,
+        submit(
+            &state,
+            &principal,
+            Submit {
+                domains: vec![host],
+                timeout_seconds: legacy_timeout(q.timeout.unwrap_or(20.0))?,
+                tls_port: q.port.unwrap_or(443),
+                override_pause: q.override_pause,
+            },
+            key(&headers, false)?,
+            &request_id,
+        ),
+    )
+    .await
+    .map_err(|_| {
+        ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "ADMISSION_TIMEOUT",
+            "Admission deadline expired; retry with the same idempotency key",
+        )
+    })??;
+    let id = Uuid::parse_str(accepted["job_id"].as_str().ok_or_else(ApiError::storage)?)
+        .map_err(|_| ApiError::storage())?;
+    while tokio::time::Instant::now() < deadline {
+        let result = match tokio::time::timeout_at(
+            deadline,
+            job_view(&state.pool, id, &principal, &request_id),
+        )
+        .await
+        {
+            Ok(value) => value?,
+            Err(_) => break,
+        };
+        if result["status"] == "completed" {
+            let mut response = Json(result["result"].clone()).into_response();
+            response
+                .headers_mut()
+                .insert("cache-control", "no-store".parse().unwrap());
+            response
+                .headers_mut()
+                .insert("deprecation", "true".parse().unwrap());
+            return Ok(response);
+        }
+        if matches!(result["status"].as_str(), Some("failed" | "cancelled")) {
+            return Ok(job_response(accepted, true));
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    Ok(job_response(accepted, true))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Bulk {
+    domains: Vec<String>,
+    #[serde(default = "legacy_default_timeout")]
+    timeout: f64,
+}
+fn legacy_default_timeout() -> f64 {
+    20.0
+}
+fn legacy_timeout(value: f64) -> Result<u32, ApiError> {
+    if !value.is_finite() || !(1.0..=20.0).contains(&value) {
+        return Err(ApiError::validation());
+    }
+    // The integer job budget only tightens fractional legacy timeouts.
+    Ok(value.floor() as u32)
+}
+async fn bulk(
+    State(state): State<AppState>,
+    principal: Principal,
+    headers: HeaderMap,
+    axum::Extension(request_id): axum::Extension<String>,
+    Json(input): Json<Bulk>,
+) -> Result<Response, ApiError> {
+    let result = submit(
+        &state,
+        &principal,
+        Submit {
+            domains: input.domains,
+            timeout_seconds: legacy_timeout(input.timeout)?,
+            tls_port: 443,
+            override_pause: false,
+        },
+        key(&headers, false)?,
+        &request_id,
+    )
+    .await?;
+    Ok(job_response(result, true))
+}
+async fn trigger(
+    State(state): State<AppState>,
+    principal: Principal,
+    headers: HeaderMap,
+    axum::Extension(request_id): axum::Extension<String>,
+) -> Result<Response, ApiError> {
+    principal.require_admin()?;
+    let domains=sqlx::query_scalar::<_,String>("SELECT domain FROM monitored_domains WHERE managed AND is_active AND in_use AND retired_at IS NULL ORDER BY domain LIMIT 51").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let result = submit(
+        &state,
+        &principal,
+        Submit {
+            domains,
+            timeout_seconds: 20,
+            tls_port: 443,
+            override_pause: false,
+        },
+        key(&headers, false)?,
+        &request_id,
+    )
+    .await?;
+    Ok(job_response(result, true))
+}
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/jobs/monitoring", post(canonical))
+        .route("/jobs/{job_id}", get(get_job))
+        .route("/check/bulk", post(bulk))
+        .route("/check/{domain}", get(single))
+        .route("/monitor/trigger", post(trigger))
+}
+
+pub async fn run(state: AppState) {
+    let mut workers = tokio::task::JoinSet::new();
+    loop {
+        if state.cancel.is_cancelled() {
+            break;
+        }
+        while let Some(result) = workers.try_join_next() {
+            if result.is_err() {
+                tracing::error!(code = "MONITOR_WORKER_FAILED", "monitor worker terminated");
+            }
+        }
+        if let Ok(permit) = state.monitoring.slots.clone().try_acquire_owned() {
+            match claim(&state).await {
+                Ok(Some(job)) => {
+                    let state = state.clone();
+                    workers.spawn(async move {
+                        let _permit = permit;
+                        execute(&state, job).await;
+                    });
+                }
+                Ok(None) => {}
+                Err(_) => {}
+            }
+        }
+        tokio::select! {_ = state.cancel.cancelled()=>break,_=state.monitoring.wake.notified()=>{},_=tokio::time::sleep(Duration::from_millis(100))=>{}}
+    }
+    while workers.join_next().await.is_some() {}
+}
+async fn claim(state: &AppState) -> Result<Option<Value>, ApiError> {
+    // Running jobs interrupted by a crash remain terminally failed once the old network budget expires.
+    // Phase 5 replaces this conservative policy with fenced renewable leases and restart recovery.
+    sqlx::query("UPDATE jobs SET status='failed',error_code='WORKER_INTERRUPTED',finished_at=clock_timestamp() WHERE status='running' AND network_not_after + interval '5 seconds' < clock_timestamp()").execute(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
+    let row=sqlx::query_scalar::<_,Value>("WITH candidate AS (SELECT job_id FROM jobs WHERE status='pending' AND job_role<>'parent' ORDER BY submitted_at,job_id FOR UPDATE SKIP LOCKED LIMIT 1) UPDATE jobs j SET status='running',started_at=clock_timestamp(),network_not_after=clock_timestamp()+make_interval(secs=>timeout_seconds) FROM candidate c WHERE j.job_id=c.job_id RETURNING to_jsonb(j)").fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    tx.commit().await.map_err(|_| ApiError::storage())?;
+    Ok(row)
+}
+async fn finish(pool: &PgPool, id: Uuid, code: &'static str) {
+    let _=sqlx::query("UPDATE jobs SET status='failed',error_code=$2,finished_at=clock_timestamp() WHERE job_id=$1 AND status='running'").bind(id).bind(code).execute(pool).await;
+}
+async fn execute(state: &AppState, job: Value) {
+    let Some(id) = job["job_id"].as_str().and_then(|s| Uuid::parse_str(s).ok()) else {
+        return;
+    };
+    let result = execute_inner(state, &job, id).await;
+    if let Err(e) = result {
+        finish(&state.pool, id, e.code).await;
+    }
+}
+async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), ApiError> {
+    let host = job["domain"].as_str().ok_or_else(ApiError::storage)?;
+    let domain_id = job["domain_id"]
+        .as_str()
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(ApiError::storage)?;
+    let generation = job["generation"].as_i64().ok_or_else(ApiError::storage)?;
+    let mut connection = state
+        .pool
+        .acquire()
+        .await
+        .map_err(|_| ApiError::storage())?
+        .detach();
+    let lock_key = i64::from_be_bytes(domain_id.as_bytes()[..8].try_into().expect("UUID"));
+    // Session ownership survives short transactions but is released on every exit by dropping the physical connection.
+    let locked: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
+        .bind(lock_key)
+        .fetch_one(&mut connection)
+        .await
+        .map_err(|_| ApiError::storage())?;
+    if !locked {
+        sqlx::query("UPDATE jobs SET status='pending',started_at=NULL,network_not_after=NULL WHERE job_id=$1 AND status='running'").bind(id).execute(&state.pool).await.map_err(|_|ApiError::storage())?;
+        return Ok(());
+    }
+    let result = run_owned(state, job, id, host, domain_id, generation, &mut connection).await;
+    if sqlx::query("SELECT pg_advisory_unlock($1)")
+        .bind(lock_key)
+        .execute(&mut connection)
+        .await
+        .is_err()
+    {
+        tracing::warn!(
+            code = "OWNERSHIP_RELEASE_FAILED",
+            "connection closed after ownership release failure"
+        );
+    }
+    result
+}
+async fn run_owned(
+    state: &AppState,
+    job: &Value,
+    id: Uuid,
+    host: &str,
+    domain_id: Uuid,
+    generation: i64,
+    ownership: &mut sqlx::PgConnection,
+) -> Result<(), ApiError> {
+    let snapshot = state.configuration.snapshot().await;
+    let revision = snapshot.revision;
+    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,retired_at IS NOT NULL AS retired FROM monitored_domains WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
+    if current.get::<i64, _>("generation") != generation
+        || !current.get::<bool, _>("is_active")
+        || current.get::<bool, _>("retired")
+        || (!current.get::<bool, _>("in_use") && !job["override_pause"].as_bool().unwrap_or(false))
+    {
+        return Err(ApiError::conflict(
+            "DOMAIN_NOT_ELIGIBLE",
+            "Domain changed after admission",
+        ));
+    }
+    sqlx::query("UPDATE jobs SET config_revision=$2 WHERE job_id=$1 AND status='running'")
+        .bind(id)
+        .bind(revision)
+        .execute(&state.pool)
+        .await
+        .map_err(|_| ApiError::storage())?;
+    let mut policy = snapshot
+        .settings
+        .get("network_policy")
+        .cloned()
+        .unwrap_or_else(|| json!({"private_target_allowlist":[]}));
+    policy["allow_http_fallback"] = json!(current.get::<bool, _>("allow_http_fallback"));
+    policy["health_policy"] = json!(current.get::<String, _>("health_policy"));
+    policy["settings"] = json!(snapshot.settings);
+    let remaining:f64=sqlx::query_scalar("SELECT GREATEST(0,EXTRACT(EPOCH FROM network_not_after-clock_timestamp()))::float8 FROM jobs WHERE job_id=$1 AND status='running'").bind(id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
+    if remaining <= 0.0 {
+        return Err(ApiError::conflict(
+            "NETWORK_DEADLINE_EXPIRED",
+            "The network deadline expired before execution",
+        ));
+    }
+    let cancel = state.cancel.child_token();
+    let watchdog_cancel = cancel.clone();
+    let watch_state = state.clone();
+    let watchdog = tokio::spawn(async move {
+        loop {
+            tokio::select! {_=watchdog_cancel.cancelled()=>break,_=tokio::time::sleep(Duration::from_millis(100))=>{}}
+            let valid=sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM monitored_domains d CROSS JOIN config_state c WHERE d.domain_id=$1 AND d.generation=$2 AND d.is_active AND d.retired_at IS NULL AND c.revision=$3)").bind(domain_id).bind(generation).bind(revision).fetch_one(&watch_state.pool).await.unwrap_or(false);
+            if !valid {
+                watchdog_cancel.cancel();
+                break;
+            }
+        }
+    });
+    let mut network = state
+        .monitoring
+        .checker
+        .check(
+            host,
+            &policy,
+            Duration::from_secs_f64(remaining),
+            job["tls_port"].as_u64().unwrap_or(443) as u16,
+            cancel.clone(),
+        )
+        .await;
+    let cancelled = cancel.is_cancelled();
+    cancel.cancel();
+    let _ = watchdog.await;
+    if cancelled {
+        return Err(ApiError::conflict(
+            "CHECK_CANCELLED",
+            "Check cancelled after lifecycle or policy change",
+        ));
+    }
+    if network["evidence"]["failure_stage"] == "policy" {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "TARGET_NOT_ALLOWED",
+            "Target policy rejected the accepted check",
+        ));
+    }
+    // A dropped ownership session must never authorize a result transaction on another connection.
+    sqlx::query("SELECT 1")
+        .execute(ownership)
+        .await
+        .map_err(|_| ApiError::storage())?;
+    network["evidence"]["policy_revision"] = json!(revision);
+    crate::history::commit_job(
+        &state.pool,
+        host,
+        domain_id,
+        generation,
+        revision,
+        network,
+        id,
+    )
+    .await?;
+    Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn dns_failure_is_an_observation_while_policy_denial_rejects_admission() {
+        assert!(admission_result(Err("DNS_FAILED")).is_ok());
+        assert!(admission_result(Err("DNS_TIMEOUT")).is_ok());
+        assert_eq!(
+            admission_result(Err("TARGET_NOT_ALLOWED"))
+                .unwrap_err()
+                .status,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            admission_result(Err("INVALID_TARGET")).unwrap_err().status,
+            StatusCode::FORBIDDEN
+        );
+    }
+    #[test]
+    fn normalization_hash_and_tree() {
+        assert_eq!(legacy_timeout(10.0).unwrap(), 10);
+        assert_eq!(legacy_timeout(1.9).unwrap(), 1);
+        assert!(legacy_timeout(f64::NAN).is_err());
+        assert!(legacy_timeout(20.1).is_err());
+        let a = normalize(Submit {
+            domains: vec![
+                "EXAMPLE.com".into(),
+                "example.org".into(),
+                "example.com".into(),
+            ],
+            timeout_seconds: 20,
+            tls_port: 443,
+            override_pause: false,
+        })
+        .unwrap();
+        let mut b = a.clone();
+        b.domains.reverse();
+        let b = normalize(b).unwrap();
+        assert_eq!(payload_hash(&a), payload_hash(&b));
+        let id = Uuid::new_v4();
+        assert_eq!(child_id(id, "example.com"), child_id(id, "example.com"));
+        assert_ne!(child_id(id, "example.com"), child_id(id, "example.org"));
+        assert_eq!(aggregate(&["completed", "failed"]), "failed");
+        assert_eq!(aggregate(&["pending", "completed"]), "running");
+        assert_eq!(aggregate(&["cancelled", "cancelled"]), "cancelled");
+        assert_eq!(aggregate(&["completed", "completed"]), "completed");
+    }
+}
+
+#[cfg(test)]
+mod pipeline {
+    use super::*;
+    use crate::{
+        auth::{self, AuthOptions, AuthService},
+        configuration::ConfigurationService,
+        database,
+    };
+    use axum::{
+        body::{Body, to_bytes},
+        http::Request,
+    };
+    use sqlx::postgres::PgPoolOptions;
+    use std::collections::BTreeMap;
+    use tower::ServiceExt;
+    async fn call(
+        router: &Router,
+        method: &str,
+        path: &str,
+        token: Option<&str>,
+        body: Value,
+    ) -> (StatusCode, Value) {
+        let mut builder = Request::builder().method(method).uri(path);
+        if let Some(token) = token {
+            builder = builder.header("authorization", format!("Bearer {token}"));
+        }
+        let mut request = builder
+            .header("content-type", "application/json")
+            .body(if method == "POST" {
+                Body::from(body.to_string())
+            } else {
+                Body::empty()
+            })
+            .unwrap();
+        request.extensions_mut().insert(axum::extract::ConnectInfo(
+            "127.0.0.1:12345".parse::<std::net::SocketAddr>().unwrap(),
+        ));
+        let response = router.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), 1048576).await.unwrap();
+        (status, serde_json::from_slice(&bytes).unwrap())
+    }
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn login_add_check_history_and_reload_use_real_tls_transport() {
+        run_pipeline(false).await;
+    }
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn unresolved_dns_is_committed_as_down_without_any_dial() {
+        run_pipeline(true).await;
+    }
+    async fn run_pipeline(dns_failed: bool) {
+        let url = std::env::var("TEST_DATABASE_URL").unwrap();
+        assert!(
+            url::Url::parse(&url)
+                .unwrap()
+                .path()
+                .starts_with("/phase3_")
+        );
+        let admin = PgPoolOptions::new()
+            .max_connections(2)
+            .connect(&url)
+            .await
+            .unwrap();
+        let schema = format!("pipeline_{}", Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE SCHEMA {schema}"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        let search = schema.clone();
+        let pool = PgPoolOptions::new()
+            .max_connections(10)
+            .after_connect(move |connection, _| {
+                let search = search.clone();
+                Box::pin(async move {
+                    sqlx::query("SELECT set_config('search_path',$1,false)")
+                        .bind(format!("{search},public"))
+                        .execute(connection)
+                        .await?;
+                    Ok(())
+                })
+            })
+            .connect(&url)
+            .await
+            .unwrap();
+        database::MIGRATOR.run(&pool).await.unwrap();
+        let auth = Arc::new(
+            AuthService::new(AuthOptions {
+                signing_keys: BTreeMap::from([("test".into(), vec![17; 32])]),
+                active_kid: "test".into(),
+                issuer: "test".into(),
+                audience: "test".into(),
+                argon2_enabled: false,
+                ttl_seconds: 3600,
+            })
+            .unwrap(),
+        );
+        auth::bootstrap(&pool, &auth, "owner", "fixture-password-admin".into())
+            .await
+            .unwrap();
+        let configuration = Arc::new(ConfigurationService::new([23; 32], "test".into()).unwrap());
+        configuration.initialize(&pool).await.unwrap();
+        let mut state = AppState::new(pool.clone(), auth.clone(), configuration.clone());
+        let (checker, requests, fixture) = if dns_failed {
+            crate::network::NetworkChecker::test_dns_failure_fixture().await
+        } else {
+            crate::network::NetworkChecker::test_fixture().await
+        };
+        state.monitoring = Arc::new(MonitoringService {
+            wake: Notify::new(),
+            slots: Arc::new(Semaphore::new(2)),
+            checker,
+        });
+        let router = crate::app::router(state.clone());
+        let (status, login) = call(
+            &router,
+            "POST",
+            "/auth/login",
+            None,
+            json!({"username":"owner","password":"fixture-password-admin"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{login}");
+        let token = login["access_token"].as_str().unwrap();
+        let (status, added) = call(
+            &router,
+            "POST",
+            "/monitor/domains",
+            Some(token),
+            json!({"domains":["fixture.example"]}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{added}");
+        let worker = tokio::spawn(run(state.clone()));
+        let (status, result) = call(
+            &router,
+            "GET",
+            "/check/fixture.example",
+            Some(token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{result}");
+        assert_eq!(result["http"]["online"], !dns_failed);
+        assert_eq!(result["ssl"]["verified"], !dns_failed);
+        assert_eq!(
+            result["http"]["status_code"],
+            if dns_failed { Value::Null } else { json!(200) }
+        );
+        if dns_failed {
+            assert_eq!(result["evidence"]["failure_stage"], "dns");
+            assert_eq!(result["http"]["error"], "DNS_FAILED");
+        }
+        let (status, history) = call(
+            &router,
+            "GET",
+            "/history?domain=fixture.example&with_total=true",
+            Some(token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{history}");
+        assert_eq!(history["total"], 1);
+        assert_eq!(
+            history["results"][0]["http"]["status_code"],
+            if dns_failed { Value::Null } else { json!(200) }
+        );
+        state.cancel.cancel();
+        worker.await.unwrap();
+        let reloaded = crate::app::router(AppState::new(pool.clone(), auth, configuration));
+        let (status, latest) = call(
+            &reloaded,
+            "GET",
+            "/monitor/results/fixture.example",
+            Some(token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{latest}");
+        assert_eq!(latest["checked_at"], result["checked_at"]);
+        assert_eq!(latest["ssl"]["verified"], !dns_failed);
+        if dns_failed {
+            assert_eq!(requests.load(std::sync::atomic::Ordering::Relaxed), 0);
+        } else {
+            assert!(requests.load(std::sync::atomic::Ordering::Relaxed) >= 1);
+        }
+        fixture.abort();
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+}

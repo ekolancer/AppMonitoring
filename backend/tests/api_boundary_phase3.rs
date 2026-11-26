@@ -34,9 +34,20 @@ fn state() -> AppState {
     )
 }
 #[tokio::test]
-async fn all_phase3_protected_actions_reject_anonymous_and_attach_server_request_id() {
+async fn all_implemented_protected_actions_reject_anonymous_and_attach_server_request_id() {
     let router = app::router(state());
     for (method, path) in [
+        ("GET", "/check/example.com"),
+        ("POST", "/check/bulk"),
+        ("POST", "/monitor/trigger"),
+        ("POST", "/jobs/monitoring"),
+        ("GET", "/jobs/00000000-0000-0000-0000-000000000001"),
+        ("GET", "/history"),
+        ("GET", "/history/stats"),
+        ("GET", "/history/daily-summary?domain=example.com"),
+        ("GET", "/monitor/results"),
+        ("GET", "/monitor/results/summary"),
+        ("GET", "/monitor/results/example.com"),
         ("GET", "/auth/me"),
         ("GET", "/auth/users"),
         ("POST", "/auth/users"),
