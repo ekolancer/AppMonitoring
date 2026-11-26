@@ -1,0 +1,43 @@
+{
+  "status": "pass-document-consistency-checks",
+  "scope": "Fase1 design only; no Rust/runtime test or benchmark result",
+  "source_commit": "8d7cb4aa9e36efadc8c7040c2f7b7cd7e2ef9701",
+  "checked_utc": "2026-11-26T14:13:25.565354+00:00",
+  "requirements": 13,
+  "planned_tests": 60,
+  "baseline_features_mapped": 45,
+  "baseline_application_operations_mapped": 69,
+  "api_decisions": {
+    "change": 34,
+    "preserve": 18,
+    "deprecate": 2,
+    "adapter": 15
+  },
+  "json_examples_parsed": 8,
+  "checks": [
+    "local Markdown links",
+    "balanced code fences",
+    "unique test/feature/API IDs",
+    "all69 endpoint set equality",
+    "all45 feature ID equality",
+    "13requirement test coverage",
+    "all feature test references",
+    "RAM/storage budget arithmetic",
+    "concurrency/deadline/admission/freshness invariants",
+    "existing source hashes unchanged",
+    "empty existing application source diff"
+  ],
+  "capacity_arithmetic": {
+    "normal_theoretical_checks_per_minute_at6s": 80.0,
+    "network_only_upper_bound_at20s": 24.0,
+    "upper_bound_with5s_commit": 19.2,
+    "required_checks_per_minute": 50
+  },
+  "limitations": [
+    "Design check does not prove implementation correctness",
+    "All60targettests are planned,not executed",
+    "Fase0existing116pass not rerun for docs-only change",
+    "No liveDB/schema/runtimeREA capture/performance benchmark",
+    "No phase2appfoundation initialized"
+  ]
+}

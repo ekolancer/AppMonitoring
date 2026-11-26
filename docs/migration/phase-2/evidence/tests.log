@@ -1,0 +1,31 @@
+   Compiling app-mon-backend v0.1.0 (/private/tmp/netwatch-phase2-stage/backend)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.15s
+     Running unittests src/lib.rs (target/debug/build/app-mon-backend/6b7823df6dee0e5c/out/app_mon_backend-6b7823df6dee0e5c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/app-mon-backend/ba89771e1456875e/out/app_mon_backend-ba89771e1456875e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/foundation.rs (target/debug/build/app-mon-backend/12718004b19b66c6/out/foundation-12718004b19b66c6)
+
+running 5 tests
+test migration_and_schema_readiness ... ignored, requires isolated PostgreSQL TEST_DATABASE_URL
+test invalid_config_is_rejected_without_echoing_secret ... ok
+test unsupported_method_uses_safe_error_envelope ... ok
+test metrics_are_separate_and_requests_do_not_reflect_untrusted_ids ... ok
+test liveness_and_readiness_are_independent_without_database ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests app_mon_backend
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,139 @@
+use app_mon_backend::{
+    app::{self, AppState},
+    config::Settings,
+    database,
+};
+use axum::{
+    body::{Body, to_bytes},
+    http::{Request, StatusCode},
+};
+use tower::ServiceExt;
+fn settings() -> Settings {
+    Settings::parse(|k| {
+        (k == "DATABASE_URL").then(|| "postgres://test:foundation-password@127.0.0.1:1/test".into())
+    })
+    .unwrap()
+}
+#[test]
+fn invalid_config_is_rejected_without_echoing_secret() {
+    assert!(Settings::parse(|_| None).is_err());
+    let error = Settings::parse(|k| {
+        (k == "DATABASE_URL").then(|| "postgres://test:SECRET@localhost/test".into())
+    })
+    .unwrap_err();
+    assert!(!error.contains("SECRET"));
+    assert!(!format!("{:?}", settings()).contains("foundation-password"));
+}
+#[tokio::test]
+async fn liveness_and_readiness_are_independent_without_database() {
+    let state = AppState::new(database::pool(&settings()));
+    let router = app::router(state.clone());
+    let live = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/health/live")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(live.status(), StatusCode::OK);
+    assert!(live.headers().contains_key("x-request-id"));
+    let ready = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/health/ready")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ready.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let value: serde_json::Value =
+        serde_json::from_slice(&to_bytes(ready.into_body(), 4096).await.unwrap()).unwrap();
+    assert_eq!(value["code"], "NOT_READY");
+    assert!(!value.to_string().contains("foundation-password"));
+    state.cancel.cancel();
+    let drain = router
+        .oneshot(
+            Request::builder()
+                .uri("/health/ready")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(drain.status(), StatusCode::SERVICE_UNAVAILABLE);
+}
+#[tokio::test]
+async fn metrics_are_separate_and_requests_do_not_reflect_untrusted_ids() {
+    let state = AppState::new(database::pool(&settings()));
+    let response = app::router(state.clone())
+        .oneshot(
+            Request::builder()
+                .uri("/metrics")
+                .header("x-request-id", "untrusted")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    assert_ne!(response.headers()["x-request-id"], "untrusted");
+    let response = app::metrics_router(state)
+        .oneshot(
+            Request::builder()
+                .uri("/metrics")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+}
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL TEST_DATABASE_URL"]
+async fn migration_and_schema_readiness() {
+    let url = std::env::var("TEST_DATABASE_URL").expect("TEST_DATABASE_URL");
+    assert!(
+        url::Url::parse(&url)
+            .unwrap()
+            .path()
+            .starts_with("/phase2_"),
+        "test database name must start with phase2_"
+    );
+    let settings = Settings::parse(|k| (k == "DATABASE_URL").then(|| url.clone())).unwrap();
+    let pool = database::pool(&settings);
+    assert!(!database::schema_ready(&pool).await);
+    database::MIGRATOR.run(&pool).await.unwrap();
+    assert!(database::schema_ready(&pool).await);
+    database::MIGRATOR.run(&pool).await.unwrap();
+    sqlx::query("UPDATE _sqlx_migrations SET checksum = decode('00','hex')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(!database::schema_ready(&pool).await);
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn unsupported_method_uses_safe_error_envelope() {
+    let router = app::router(AppState::new(database::pool(&settings())));
+    let response = router
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/health/live")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+    let value: serde_json::Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), 4096).await.unwrap()).unwrap();
+    assert_eq!(value["code"], "METHOD_NOT_ALLOWED");
+    assert!(value["request_id"].as_str().is_some());
+}

@@ -1,0 +1,99 @@
+{
+  "fixture_version": 1,
+  "classification": "synthetic",
+  "anchor_utc": "2026-11-26T00:00:00Z",
+  "network": "mock-only; never fetch fixture URLs",
+  "evidence_scope": "source-derived expectations; executed cases reported separately",
+  "source": [
+    "backend/sla.py:46-117",
+    "backend/sla.py:201-287"
+  ],
+  "cases": [
+    {
+      "id": "INCIDENT-RECOVERY",
+      "domain": "monitor.example.test",
+      "events": [
+        {
+          "at": "2026-11-26T00:00:00Z",
+          "online": true
+        },
+        {
+          "at": "2026-11-26T00:01:00Z",
+          "online": false
+        },
+        {
+          "at": "2026-11-26T00:02:00Z",
+          "online": false
+        },
+        {
+          "at": "2026-11-26T00:03:00Z",
+          "online": true
+        }
+      ],
+      "expected_target": {
+        "incidents": 1,
+        "resolved": true,
+        "duration_secs": 120
+      },
+      "expected_current": "Uses wall clock at processing, not result.checked_at; freeze clock per event to reproduce"
+    },
+    {
+      "id": "SLA-NO-DATA",
+      "period_start": "2026-11-01T00:00:00Z",
+      "period_end": "2026-12-01T00:00:00Z",
+      "samples": [],
+      "expected_current": {
+        "total_checks": 0,
+        "uptime_pct": 0.0
+      },
+      "expected_target": "unknown/no-data semantics decided in phase1"
+    },
+    {
+      "id": "SLA-SAMPLE-COUNTS",
+      "samples": [
+        true,
+        true,
+        false,
+        true
+      ],
+      "expected_current": {
+        "total_checks": 4,
+        "online_checks": 3,
+        "uptime_pct": 75.0
+      }
+    },
+    {
+      "id": "SLA-CROSS-PERIOD",
+      "period_start": "2026-11-01T00:00:00Z",
+      "period_end": "2026-12-01T00:00:00Z",
+      "incident_start": "2026-10-31T23:59:00Z",
+      "incident_end": "2026-11-01T00:01:00Z",
+      "expected_current": "filter started_at excludes this incident",
+      "expected_target": {
+        "overlap_downtime_secs": 60
+      }
+    },
+    {
+      "id": "SLA-WIB-MONTH",
+      "timezone": "Asia/Jakarta",
+      "month_start_local": "2026-11-01T00:00:00+07:00",
+      "month_start_utc": "2026-10-31T17:00:00Z",
+      "expected_target": "explicit month boundary; old timezone assumptions must be reconciled"
+    },
+    {
+      "id": "INCIDENT-LATE-RESULT",
+      "arrivals": [
+        {
+          "checked_at": "2026-11-26T00:02:00Z",
+          "online": true
+        },
+        {
+          "checked_at": "2026-11-26T00:01:00Z",
+          "online": false
+        }
+      ],
+      "expected_target": "old result must not reopen current incident",
+      "expected_current": "no per-domain observation ordering guard identified"
+    }
+  ]
+}

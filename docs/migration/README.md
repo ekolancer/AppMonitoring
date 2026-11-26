@@ -1,0 +1,17 @@
+# Migrasi NetWatch ke Rust
+
+> **Document Type:** Documentation Index
+> **Status:** Draft
+> **Owner:** Pengembang NetWatch
+> **Last Updated:** 2026-11-26
+> **Related Documents:** [Portal proyek](../../README.md), [Assessment awal](../../Optimization_Report.md)
+
+| Dokumen | Isi |
+|---|---|
+| [Hasil Fase 2](phase-2/README.md) | Fondasi Rust, migration runner, health/metrics, shutdown, Compose/CI dan bukti G2; Fase3 menunggu konfirmasi |
+| [Hasil Fase 1](phase-1/README.md) | TDS, kontrak API, desain data/network/migrasi, kapasitas dan60testplanned; desain diterapkan bertahap |
+| [Hasil Fase 0](phase-0/README.md) | Inventory, test baseline, agent dan unknown ledger pada checkpoint G0 |
+| [Rencana implementasi](implementation-plan.md) | Fase 0–11, bukti source, target modul, kriteria selesai, pengujian, estimasi dan rollback |
+| [Assessment awal](../../Optimization_Report.md) | Dasar teknis rencana; scope statis terbatas dan keterbatasannya |
+
+Urutan baca: rencana bagian 1–6 untuk scope/tahapan, bagian 8–12 untuk data dan operasi, bagian 13–14 untuk estimasi dan pekerjaan berikutnya. Rencana belum merupakan implementasi atau izin menjalankan perubahan produksi. Dokumen existing pada `docs/runbooks/` tetap menjadi referensi operasi versi Python.

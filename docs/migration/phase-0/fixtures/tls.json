@@ -1,0 +1,58 @@
+{
+  "fixture_version": 1,
+  "classification": "synthetic",
+  "anchor_utc": "2026-11-26T00:00:00Z",
+  "network": "mock-only; never fetch fixture URLs",
+  "evidence_scope": "source-derived expectations; executed cases reported separately",
+  "source": [
+    "backend/checker.py:228-251"
+  ],
+  "cases": [
+    {
+      "id": "TLS-VERIFIED",
+      "days_after_anchor": 90,
+      "verified": true,
+      "expected_current": {
+        "valid": true,
+        "verified": true
+      }
+    },
+    {
+      "id": "TLS-UNVERIFIED",
+      "days_after_anchor": 90,
+      "verified": false,
+      "expected_current": {
+        "valid": true,
+        "verified": false
+      },
+      "target_note": "valid in legacy means days remaining, not chain validity"
+    },
+    {
+      "id": "TLS-EXPIRED",
+      "days_after_anchor": -1,
+      "verified": true,
+      "expected_current": {
+        "valid": false,
+        "verified": true
+      }
+    },
+    {
+      "id": "TLS-EXPIRING-TODAY",
+      "days_after_anchor": 0,
+      "verified": true,
+      "expected_current": {
+        "valid": false,
+        "verified": true
+      }
+    },
+    {
+      "id": "TLS-MISSING-EXPIRY",
+      "notAfter": null,
+      "verified": true,
+      "expected_current": {
+        "valid": false,
+        "error": "Missing expiry date"
+      }
+    }
+  ]
+}

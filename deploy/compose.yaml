@@ -1,0 +1,43 @@
+name: app-mon-rust
+services:
+  db:
+    image: timescale/timescaledb:2.17.2-pg16@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12
+    environment:
+      POSTGRES_USER: appmon
+      POSTGRES_DB: appmon
+      POSTGRES_PASSWORD: ${APPMON_DB_PASSWORD:?set a separate password of at least 16 bytes}
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["appmon_pgdata:/var/lib/postgresql/data"]
+    mem_limit: 1536m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U appmon -d appmon"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  migrate:
+    image: app-mon-rust-backend:phase2
+    build: {context: ..}
+    command: ["migrate"]
+    environment:
+      DATABASE_URL: postgres://appmon:${APPMON_DB_PASSWORD:?required}@db:5432/appmon
+    depends_on:
+      db: {condition: service_healthy}
+    profiles: ["tools"]
+  backend:
+    image: app-mon-rust-backend:phase2
+    build: {context: ..}
+    environment:
+      DATABASE_URL: postgres://appmon:${APPMON_DB_PASSWORD:?required}@db:5432/appmon
+      BIND_ADDR: 0.0.0.0:8000
+      METRICS_BIND_ADDR: 0.0.0.0:9000
+    ports: ["127.0.0.1:8223:8000"]
+    expose: ["9000"]
+    mem_limit: 768m
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 40s
+    depends_on:
+      db: {condition: service_healthy}
+volumes:
+  appmon_pgdata:

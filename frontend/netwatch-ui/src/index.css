@@ -1,0 +1,335 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@100;200;300;400;500;600;700;800;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Design Tokens — TailAdmin Dark (from design.md) ─── */
+@layer base {
+  :root {
+    /* Surfaces */
+    --nw-bg:          #1C2434;
+    --nw-surface:     #24303F;
+    --nw-surface-2:   #1C2434;
+    --nw-surface-muted: #101828;
+
+    /* Borders */
+    --nw-border:      #2E3A47;
+    --nw-border-muted:#1d2939;
+    --nw-border-strong:#344054;
+
+    /* Text */
+    --nw-text:        #DEE4EE;
+    --nw-text-secondary: #98a2b3;
+    --nw-text-tertiary:  #d0d5dd;
+    --nw-text-muted:     #64748b;
+
+    /* Accent — Primary */
+    --nw-primary:     #3C50E0;
+    --nw-primary-dim: #3347cc;
+    --nw-primary-glow:rgba(60, 80, 224, 0.25);
+
+    /* Status */
+    --nw-success:     #10b981;
+    --nw-warning:     #f59e0b;
+    --nw-danger:      #ef4444;
+    --nw-info:        #3b82f6;
+
+    /* Radius — from design.md */
+    --radius-xs: 6px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+
+    /* Motion — from design.md */
+    --dur-instant: 150ms;
+    --dur-fast:    300ms;
+
+    /* shadcn tokens mapped to dark */
+    --background:          222 47% 13%;
+    --foreground:          213 27% 89%;
+    --card:                218 40% 19%;
+    --card-foreground:     213 27% 89%;
+    --popover:             218 40% 19%;
+    --popover-foreground:  213 27% 89%;
+    --primary:             231 60% 56%;
+    --primary-foreground:  0 0% 100%;
+    --secondary:           218 40% 22%;
+    --secondary-foreground:213 27% 89%;
+    --muted:               218 40% 22%;
+    --muted-foreground:    215 16% 57%;
+    --accent:              218 40% 22%;
+    --accent-foreground:   213 27% 89%;
+    --destructive:         0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border:              218 27% 28%;
+    --input:               218 27% 28%;
+    --ring:                231 60% 56%;
+    --radius:              0.5rem;
+  }
+}
+
+/* ─── Base ─── */
+@layer base {
+  html { color-scheme: dark; }
+
+  body {
+    @apply antialiased font-sans;
+    background-color: var(--nw-bg);
+    color: var(--nw-text);
+    min-height: 100vh;
+    font-family: 'Outfit', sans-serif;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 600;
+    color: var(--nw-text);
+    letter-spacing: -0.01em;
+  }
+
+  * { border-color: var(--nw-border); }
+
+  :focus-visible {
+    outline: 2px solid var(--nw-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* ─── Core Dark Utilities ─── */
+@layer components {
+
+  /* === Cards === */
+  .nw-card {
+    background-color: var(--nw-surface);
+    border: 1px solid var(--nw-border);
+    border-radius: var(--radius-md);
+    transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+  }
+  .nw-card:hover {
+    border-color: var(--nw-border-strong);
+  }
+
+  /* === Sidebar === */
+  .nw-sidebar {
+    background-color: var(--nw-surface);
+    border-right: 1px solid var(--nw-border);
+  }
+
+  /* === Header / Topbar === */
+  .nw-header {
+    background-color: var(--nw-surface);
+    border-bottom: 1px solid var(--nw-border);
+  }
+
+  /* === Nav Item === */
+  .nw-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--nw-text-secondary);
+    transition: all var(--dur-instant) ease;
+    cursor: pointer;
+    user-select: none;
+    border: 1px solid transparent;
+  }
+  .nw-nav-item:hover {
+    color: var(--nw-text);
+    background-color: rgba(255,255,255,0.05);
+  }
+  .nw-nav-item.active {
+    color: #fff;
+    background-color: var(--nw-primary);
+    border-color: transparent;
+  }
+  .nw-nav-item.active svg {
+    color: #fff;
+  }
+
+  /* === Section Label (MENU, SUPPORT) === */
+  .nw-section-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--nw-text-muted);
+    padding: 0 12px;
+    margin-bottom: 4px;
+  }
+
+  /* === Buttons === */
+  .nw-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background-color: var(--nw-primary);
+    color: #fff;
+    font-weight: 600;
+    font-size: 14px;
+    padding: 10px 20px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    transition: background-color var(--dur-instant) ease, transform var(--dur-instant) ease;
+    cursor: pointer;
+  }
+  .nw-btn-primary:hover {
+    background-color: var(--nw-primary-dim);
+  }
+  .nw-btn-primary:active { transform: scale(0.98); }
+
+  .nw-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background-color: transparent;
+    color: var(--nw-text);
+    font-weight: 500;
+    font-size: 14px;
+    padding: 9px 18px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--nw-border);
+    transition: all var(--dur-instant) ease;
+    cursor: pointer;
+  }
+  .nw-btn-secondary:hover {
+    background-color: rgba(255,255,255,0.05);
+    border-color: var(--nw-border-strong);
+  }
+
+  .nw-btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background-color: transparent;
+    color: var(--nw-text-secondary);
+    font-weight: 500;
+    font-size: 13px;
+    padding: 7px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    transition: all var(--dur-instant) ease;
+    cursor: pointer;
+  }
+  .nw-btn-ghost:hover {
+    color: var(--nw-text);
+    background-color: rgba(255,255,255,0.05);
+  }
+
+  /* === Inputs === */
+  .nw-input {
+    width: 100%;
+    background-color: var(--nw-surface-2);
+    border: 1px solid var(--nw-border);
+    border-radius: var(--radius-sm);
+    color: var(--nw-text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color var(--dur-instant) ease;
+  }
+  .nw-input::placeholder { color: var(--nw-text-muted); }
+  .nw-input:focus { border-color: var(--nw-primary); }
+
+  /* === Stat Badge === */
+  .nw-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 20px;
+  }
+  .nw-badge-success {
+    background-color: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+  }
+  .nw-badge-danger {
+    background-color: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+  }
+  .nw-badge-warning {
+    background-color: rgba(245, 158, 11, 0.15);
+    color: #f59e0b;
+  }
+  .nw-badge-info {
+    background-color: rgba(59, 130, 246, 0.15);
+    color: #3b82f6;
+  }
+  .nw-badge-primary {
+    background-color: rgba(60, 80, 224, 0.15);
+    color: #3C50E0;
+  }
+
+  /* === Status Dot === */
+  .nw-dot-online  { width: 8px; height: 8px; border-radius: 50%; background: var(--nw-success); box-shadow: 0 0 0 3px rgba(16,185,129,0.2); }
+  .nw-dot-offline { width: 8px; height: 8px; border-radius: 50%; background: var(--nw-danger);  box-shadow: 0 0 0 3px rgba(239,68,68,0.2); }
+  .nw-dot-check   { width: 8px; height: 8px; border-radius: 50%; background: var(--nw-primary); box-shadow: 0 0 0 3px rgba(60,80,224,0.2); }
+
+  /* === Scrollbar === */
+  .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+  .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--nw-border);
+    border-radius: 10px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: var(--nw-border-strong);
+  }
+
+  /* === Progress Bar === */
+  .nw-progress-track {
+    height: 6px;
+    background-color: var(--nw-border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .nw-progress-fill {
+    height: 100%;
+    border-radius: 10px;
+    transition: width 0.6s ease;
+  }
+
+  /* === Animate Pulse Ring === */
+  @keyframes pulse-ring {
+    0%   { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(60, 80, 224, 0.4); }
+    70%  { transform: scale(1);    box-shadow: 0 0 0 10px rgba(60, 80, 224, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0  rgba(60, 80, 224, 0); }
+  }
+  .nw-pulse { animation: pulse-ring 2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite; }
+
+  /* Fade in animation */
+  @keyframes nw-fadein {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .nw-fadein { animation: nw-fadein 0.3s ease forwards; }
+
+  /* Glass card kept for legacy use, now dark */
+  .glass-card {
+    background-color: var(--nw-surface);
+    border: 1px solid var(--nw-border);
+    border-radius: var(--radius-md);
+  }
+  .glass-panel {
+    background-color: var(--nw-surface);
+    border-right: 1px solid var(--nw-border);
+  }
+  .glass-nav {
+    background-color: var(--nw-surface);
+    border-bottom: 1px solid var(--nw-border);
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+}

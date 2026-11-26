@@ -1,0 +1,15 @@
+{
+  "python": "3.12.13",
+  "suite": {
+    "tests": 116.0,
+    "failures": 0.0,
+    "errors": 0.0,
+    "skipped": 0.0,
+    "time": 25.518
+  },
+  "pytest_exit_code": 0,
+  "fixture_observations": 19,
+  "docker": "client29.4.0; daemon socket unavailable",
+  "environment": "disposable source copy and SQLite, actual DNS/socket egress denied",
+  "source_unchanged": true
+}

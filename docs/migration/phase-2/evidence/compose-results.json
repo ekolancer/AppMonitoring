@@ -1,0 +1,10 @@
+{
+  "compose_config": true,
+  "image_live": 200,
+  "before_migration": 503,
+  "after_migration": 200,
+  "db_unavailable_ready": 503,
+  "db_unavailable_live": 200,
+  "db_recovered_ready": 200,
+  "container_sigterm_drained": true
+}

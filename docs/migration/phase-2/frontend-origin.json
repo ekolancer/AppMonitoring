@@ -1,0 +1,330 @@
+{
+  "source_commit": "8d7cb4aa9e36efadc8c7040c2f7b7cd7e2ef9701",
+  "files": [
+    {
+      "path": "frontend/netwatch-ui/.dockerignore",
+      "sha256": "9333a8ce26484df363592c26f6c80216b2c0a5d301c3f47cd248e5da1e4e038d"
+    },
+    {
+      "path": "frontend/netwatch-ui/.gitignore",
+      "sha256": "d50ab07e11fa4bf3b1c7c3312e1d7baeab56cca756832ccf40476823ad2a38b7"
+    },
+    {
+      "path": "frontend/netwatch-ui/Dockerfile",
+      "sha256": "c4b6d6aa2a9f0a6d0b3e850cce260f5893bdfbc7c092e1f2cd98438550955472"
+    },
+    {
+      "path": "frontend/netwatch-ui/README.md",
+      "sha256": "0592a648101d2fb3057915284295c2c8b4cb794ad2e7fcb87caa2b67a6bbb0d3"
+    },
+    {
+      "path": "frontend/netwatch-ui/components.json",
+      "sha256": "075ac538110c0b70754bb2630fe943e97b84341c167d13591e8332857524efc2"
+    },
+    {
+      "path": "frontend/netwatch-ui/eslint.config.js",
+      "sha256": "f6477b521c0d4c5ab0ac73d8cc8ce484795d23bece7cbbd0cd2a9f4301337532"
+    },
+    {
+      "path": "frontend/netwatch-ui/index.html",
+      "sha256": "2dd6380823f73c298251b6c5220cb23fb75429e0ec935ee346d51c10ae46194f"
+    },
+    {
+      "path": "frontend/netwatch-ui/jsconfig.json",
+      "sha256": "7a8452e291290b1b38dcafab7682494b1d40c2df7791326ae4ae73309662b98b"
+    },
+    {
+      "path": "frontend/netwatch-ui/nginx.conf",
+      "sha256": "d893083b3560e2ac6181574a55b87b724d273ee8fe9ca62bad21cb8dee815853"
+    },
+    {
+      "path": "frontend/netwatch-ui/package-lock.json",
+      "sha256": "79ade76adbb0089b6036f5a5457ca625a2be4762406c95f6ac2b449bc3aa3e2c"
+    },
+    {
+      "path": "frontend/netwatch-ui/package.json",
+      "sha256": "52c36d4b321b3e7122b42c6134be52eb96f57ba5422cde871c63638f4f37a9f8"
+    },
+    {
+      "path": "frontend/netwatch-ui/postcss.config.js",
+      "sha256": "374f669f08b18e67d0a7264fa45b71228017e604fe7f6db8a5c1bd5ba27e5c98"
+    },
+    {
+      "path": "frontend/netwatch-ui/public/Logo_BNPB.png",
+      "sha256": "30f551cf3014de9d4e8f728485646597acac566bad64bf5c3d6a0d45568dafd2"
+    },
+    {
+      "path": "frontend/netwatch-ui/public/NetwatchLogo.png",
+      "sha256": "e1b33fe32b71b235d4354de70741b992be40f086c34e3425a6680198469f20fc"
+    },
+    {
+      "path": "frontend/netwatch-ui/public/logo.png",
+      "sha256": "cfa42dd73b2dcb78de7784442246f3280d87c43cbc2b4fa7b9a1ec81a7663b89"
+    },
+    {
+      "path": "frontend/netwatch-ui/public/vite.svg",
+      "sha256": "f7651e629805ccf1f300da6376c15379275dbe62a8fb7b9f229dd0427fd2a17d"
+    },
+    {
+      "path": "frontend/netwatch-ui/public/vite_bak.svg",
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/App.css",
+      "sha256": "1b75716b5511ad178574cd3e3656e5e8dd94544456944b4ff1d253c9ecc614d4"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/App.jsx",
+      "sha256": "fcebeecb0ea3651acb090c4433fc99deff907879ef08214844e1fed3b415720e"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/assets/react.svg",
+      "sha256": "35ef61ed53b323ae94a16a8ec659b3d0af3880698791133f23b084085ab1c2e5"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/CommandPalette.jsx",
+      "sha256": "89f6ca22dc002042cfb020ad429bfc90c3378ee5cedb285fd92ba2a4c3ad279f"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/HealthMatrix.jsx",
+      "sha256": "b979998b1ddca2162bd74c1727eb0276ac0bb2ce85544489e3a5fbbf3a971f66"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/LatencyChart.jsx",
+      "sha256": "c5491e1d0a1ec7f1458a90eda275e1302245050f773d7e9429c36c2b0d0097a4"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/LivePulse.jsx",
+      "sha256": "ec322ff6376bbd485cf9addbf6d73c00a4fb899a403c097cfd4bf5a3a43e32f8"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/MonitorRow.jsx",
+      "sha256": "bfc8db676717225f0a879f8a6628b43698d9551e61bd2dc8b57dd32008f1a660"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/TagFilter.jsx",
+      "sha256": "8baf50b51ca4338ff54087f407d748bad6f52ff23252fff5cbaa5c5cacab563f"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/TimeseriesPanel.jsx",
+      "sha256": "03740f769a94c24dd6cdf43e1bc587828a1fab8a608bb23d858e3ba630fa0c26"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/modals/AddModal.jsx",
+      "sha256": "7703c39d060ee2487f4d19eabf400f52f4bd5c99ff95cee9557066d85da82ab0"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/modals/ConfigModal.jsx",
+      "sha256": "503f0369dfbd757091ce87977059fadfce9a1a0bb189748ced4505e23bf878bd"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/PBar.jsx",
+      "sha256": "a92de17189b099b84a3cbe1b75953d86327951a6c5de9b0e3d1b89481e43d66a"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/Pill.jsx",
+      "sha256": "b36230fe25f5e2093c0d8d007f0e025d7856891a9630f64493a8de55216e2ea5"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/SectionLabel.jsx",
+      "sha256": "5a4ee84dbfbfcf7d8d92a26388e642242e8811db6799fc45cbc3612e1d4e8a85"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/Sparkline.jsx",
+      "sha256": "7bd9f636b9fb19da0370955e631e46c03f93b63e22657e92b55fbfa08bc58068"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/Spinner.jsx",
+      "sha256": "f10c6f9d7e13093332e907a0d174be771dee669286f0266bf2e42ae68c58d10b"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/StatCard.jsx",
+      "sha256": "b28212bbce280fa7137be3feaeb99bbff1222664c17e35f8a990cd460549edaa"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/StatusDot.jsx",
+      "sha256": "ec80bdcc944c694ba331e7791105f01af61c0f8a6851a465c88fc5bc9f711b6c"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/alert.jsx",
+      "sha256": "c5baf27fb6a4bf130236fa0f336c21084fee192e8215bb6b20c87436c27f3b38"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/badge.jsx",
+      "sha256": "554288f758ddfa477d59c4c2b76d0248512b23292013a081350c862494b4d554"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/button.jsx",
+      "sha256": "7c38cddc46140a216f103484918b4af0c6411206cbc24ba34e9b7b0a266b5cc9"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/card.jsx",
+      "sha256": "6f8643fbbca5dda589e67ea43514ae2e9dc8543fef8e2c51382d2f3875004993"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/dialog.jsx",
+      "sha256": "79b0ffde28b2c2451d3e76d617d4a9f048dbf00861baf6001f1d7a31bacfb5f2"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/dropdown-menu.jsx",
+      "sha256": "f9c5772d2cef683672a1fc98e6fcd259efacbb65297441f712de70aff52e569a"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/input.jsx",
+      "sha256": "2a27117ac6630d5d0f2939aa9db9e57d3db2baf45af290a6156c35772285ecfa"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/label.jsx",
+      "sha256": "37c6425d2a5c798ade4e60f89f86054d703433a8977e12d796de2b5bb4e3d0b7"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/scroll-area.jsx",
+      "sha256": "d932a4919d0c2ca50af440cab3e8c8b8ba1dbc2b3bf7583cdfb7a9c8e286e62d"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/select.jsx",
+      "sha256": "ce8fc0afd10942d8c9466538035d4e4885af55320e465ede930fcdfb0672eaa2"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/separator.jsx",
+      "sha256": "2c82247abd573d0f4a93eb259166e3b778365b58c0d18921b4739d5ba4b29e7e"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/sheet.jsx",
+      "sha256": "36315ebbfc028e962fdaf98703ac5fac26bf383758b5ca0fc294ee86eb8aa7f7"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/switch.jsx",
+      "sha256": "684f7079fad73f6115b65a1eb046f13395b71f7cca3c2e984e4bc6faf746ee5f"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/table.jsx",
+      "sha256": "5a764e8626f94992df878b9b4e8a825480ed3cacf0adddb336b20981eafa23f5"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/tabs.jsx",
+      "sha256": "57591bdfb3fa931b06edcf4168b6881a79785c674ad0618003d12cd656072350"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/textarea.jsx",
+      "sha256": "6b2c6dd8023a32be3b52af960d7615018488c5601fb05cec97ed76d1141ae2f4"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/tooltip.jsx",
+      "sha256": "6f5b14ca183b6b4b64427102af2c0773dbde38658a568aaa53ef4de4c7b8045e"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/context/AuthContext.jsx",
+      "sha256": "52d2a94dcb4544dcb79d15dcd53f967f2312a40b358caa90464c6187a00a4e5a"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/context/DarkContext.jsx",
+      "sha256": "419ed976b2244d496112255f2871de33e8413cd66e57cc2a85bae5122439d6b0"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/globals.css",
+      "sha256": "266f3093dd565a0e7f2cc3def46fd75af32cac9e42a6d7c96cc483b939d277dc"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/index.css",
+      "sha256": "d00a10f92fd2de5748bc83172986cdc40064b308ddf2d453f1704e6c42c521d5"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/api.js",
+      "sha256": "bd79ec4e5113a86e4e675d3a19b1eff9278d8b7d7debabd3bc143c02ded2e31c"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/helpers.js",
+      "sha256": "2162885716a15f9edc39a1ef8a6cd111da9136fd398a010d082ed048224ee43a"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/i18n.js",
+      "sha256": "6ce892d033cf1513cdc269a286dca00dc53da528dab608cb50ad786386a47f22"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/utils.js",
+      "sha256": "3bcac7a07bceaa00186a5ae6a950ea0fda278ad068cf71b7d1061ea58cd8de78"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/webshield_api.js",
+      "sha256": "d79b776b487688bb695ca912efab97746366e389ad7f2f1012b881615e08207d"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/main.jsx",
+      "sha256": "9534cd1bc825e3966aad24351b48ea9a1cf00a9970a8f54820462fdf8339e2de"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/DashboardPage.jsx",
+      "sha256": "88e9a489a845f389b9c652de8a3a6cdd5a5fba71a427595256264994bc6ec397"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/DetailPage.jsx",
+      "sha256": "927fddb73600605a2d65cda614ab039f9ab2bfeb5cb41fc7eece68dbd03e383c"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/DomainManagementPage.jsx",
+      "sha256": "c259b67fec73ab512a016eb791203233c6bf0ecf1b7b947673835c5c58e3d38f"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/HelpPage.jsx",
+      "sha256": "7df74d8c2b940c34bdea0d8c87b7291ea1fc939fe806581e2884ca747187f1c9"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/LoginPage.jsx",
+      "sha256": "12160aa0f2f9a7c619a0b4e2a0e4f3e06826225ce3fcf1cf7a7dfc8edc273d4d"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/ReportPage.jsx",
+      "sha256": "d88070886496d80869c6b80d00e3cb6c7e98e6e9828c8bea9bd0cda3254c258b"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/SLAPage.jsx",
+      "sha256": "ec05c4d087785691aff04f67c5ab425e384ea288946d99a330260b6b74e2e79d"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/SecurityPage.jsx",
+      "sha256": "def1bd14e3347b97717e58aa6de1c84a4ff0586185ae6c6992c8e194cf13e96f"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/WebShieldPage.jsx",
+      "sha256": "133f067d5e5b7e0d14d17d851f4d031e1f31f7800c8099ba1f2a12ad02bc48f7"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/webshield/AgentsTab.jsx",
+      "sha256": "781042f34ff9b37be0d1e71ac5559d359f465a189ed64581af80fab2569f1e68"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/webshield/BlackboxTab.jsx",
+      "sha256": "56f65da2c5934c2bd5966feec1e78cab8bdbbb87f2430705b52ba9948962d62c"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/webshield/OverviewTab.jsx",
+      "sha256": "623bf47c6039aff734421c46032c8c439bd5fe09d02c192bc8af21af2957bdb7"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/webshield/ReportsTab.jsx",
+      "sha256": "c75651cee32629760e858bd9f2d3e57bc1a896640cfde1a154d0adb75f9816eb"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/webshield/ResultsTab.jsx",
+      "sha256": "fec597bc04d6933d3a8b2ca6e4b31f27c803c16651c388fe718f95a8e1707cf1"
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/webshield/RulesTab.jsx",
+      "sha256": "392ea84910af29756fbf60e63cabf3d9d78aa3664da865cdea97cd33d030d3ea"
+    },
+    {
+      "path": "frontend/netwatch-ui/tailwind.config.js",
+      "sha256": "99518fdd6acf42d96846123b8747e25cfd62e2da4f5402c8fc3c12261f51f7ea"
+    },
+    {
+      "path": "frontend/netwatch-ui/update_styles.py",
+      "sha256": "82cfd4eb2c139c7e22aeb91c1c596fb2339369e639097ee78ee66a247a09346d"
+    },
+    {
+      "path": "frontend/netwatch-ui/vite.config.js",
+      "sha256": "eba3c2862763f405a391d099e49710589040bacb2ebeb6264c121a743d90cb4e"
+    }
+  ],
+  "status": "unmodified source snapshot; API migration Phase 6"
+}

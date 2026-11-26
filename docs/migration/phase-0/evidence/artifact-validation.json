@@ -1,0 +1,13 @@
+{
+  "result": "pass",
+  "application_operations": 69,
+  "application_paths": 59,
+  "inventory_rows_including_framework": 74,
+  "features": 45,
+  "fixture_scenarios": 39,
+  "fixture_observations": 19,
+  "all_local_markdown_links_resolve": true,
+  "source_hashes_match": true,
+  "existing_application_source_diff_empty": true,
+  "limitations": "Not a runtime/production acceptance check; see baseline-test-results.md and unknown ledger"
+}

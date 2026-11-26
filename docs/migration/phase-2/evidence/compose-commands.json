@@ -1,0 +1,80 @@
+[
+  {
+    "args": [
+      "config",
+      "--quiet"
+    ],
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "args": [
+      "up",
+      "-d",
+      "--wait",
+      "db"
+    ],
+    "exit": 0,
+    "output": " Volume appmon-phase2-smoke_appmon_pgdata Creating \n Volume appmon-phase2-smoke_appmon_pgdata Creating \n Network appmon-phase2-smoke_default Creating \n Network appmon-phase2-smoke_default Creating \n Volume appmon-phase2-smoke_appmon_pgdata Created \n Volume appmon-phase2-smoke_appmon_pgdata Created \n Network appmon-phase2-smoke_default Created \n Network appmon-phase2-smoke_default Created \n Container appmon-phase2-smoke-db-1 Creating \n Container appmon-phase2-smoke-db-1 Created \n Container appmon-phase2-smoke-db-1 Starting \n Container appmon-phase2-smoke-db-1 Started \n Container appmon-phase2-smoke-db-1 Waiting \n Container appmon-phase2-smoke-db-1 Healthy \n"
+  },
+  {
+    "args": [
+      "up",
+      "-d",
+      "backend"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase2-smoke-db-1 Running \n Container appmon-phase2-smoke-backend-1 Creating \n Container appmon-phase2-smoke-backend-1 Created \n Container appmon-phase2-smoke-db-1 Waiting \n Container appmon-phase2-smoke-db-1 Healthy \n Container appmon-phase2-smoke-backend-1 Starting \n Container appmon-phase2-smoke-backend-1 Started \n"
+  },
+  {
+    "args": [
+      "run",
+      "--rm",
+      "migrate"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase2-smoke-db-1 Running \n Container appmon-phase2-smoke-db-1 Waiting \n Container appmon-phase2-smoke-db-1 Healthy \n Container appmon-phase2-smoke-migrate-run-b8c54529c8bb Creating \n Container appmon-phase2-smoke-migrate-run-b8c54529c8bb Created \n"
+  },
+  {
+    "args": [
+      "stop",
+      "db"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase2-smoke-db-1 Stopping \n Container appmon-phase2-smoke-db-1 Stopped \n"
+  },
+  {
+    "args": [
+      "start",
+      "--wait",
+      "db"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase2-smoke-db-1 Starting \n Container appmon-phase2-smoke-db-1 Started \n Container appmon-phase2-smoke-db-1 Waiting \n Container appmon-phase2-smoke-db-1 Healthy \n"
+  },
+  {
+    "args": [
+      "stop",
+      "backend"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase2-smoke-backend-1 Stopping \n Container appmon-phase2-smoke-backend-1 Stopped \n"
+  },
+  {
+    "args": [
+      "logs",
+      "--no-color",
+      "backend"
+    ],
+    "exit": 0,
+    "output": "backend-1  | {\"timestamp\":\"2026-11-26T14:34:56.168079Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"f1ca3fff-b4c5-4b9e-a567-009c5220c145\",\"method\":\"GET\",\"status\":200,\"elapsed_ms\":0}}\nbackend-1  | {\"timestamp\":\"2026-11-26T14:34:56.174674Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"05a21b1a-005c-40fe-9c07-a625aefbae01\",\"method\":\"GET\",\"status\":503,\"elapsed_ms\":5}}\nbackend-1  | {\"timestamp\":\"2026-11-26T14:34:57.052223Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"8d967801-8c59-441d-8d56-3021b20a06d8\",\"method\":\"GET\",\"status\":200,\"elapsed_ms\":3}}\nbackend-1  | {\"timestamp\":\"2026-11-26T14:34:57.340939Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"d86a78b2-2809-4bd5-a83c-45c786883115\",\"method\":\"GET\",\"status\":503,\"elapsed_ms\":10}}\nbackend-1  | {\"timestamp\":\"2026-11-26T14:34:57.342192Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"76560cc2-a7f1-4c23-ab19-f753c5aafd69\",\"method\":\"GET\",\"status\":200,\"elapsed_ms\":0}}\nbackend-1  | {\"timestamp\":\"2026-11-26T14:35:01.072784Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"15569869-75f5-4906-84ed-ec44ec0064b7\",\"method\":\"GET\",\"status\":200,\"elapsed_ms\":17}}\nbackend-1  | {\"timestamp\":\"2026-11-26T14:35:01.219478Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"draining\"}}\nbackend-1  | {\"timestamp\":\"2026-11-26T14:35:01.219792Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"shutdown complete\"}}\n"
+  },
+  {
+    "args": [
+      "down",
+      "--volumes"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase2-smoke-backend-1 Stopping \n Container appmon-phase2-smoke-backend-1 Stopped \n Container appmon-phase2-smoke-backend-1 Removing \n Container appmon-phase2-smoke-backend-1 Removed \n Container appmon-phase2-smoke-db-1 Stopping \n Container appmon-phase2-smoke-db-1 Stopped \n Container appmon-phase2-smoke-db-1 Removing \n Container appmon-phase2-smoke-db-1 Removed \n Volume appmon-phase2-smoke_appmon_pgdata Removing \n Network appmon-phase2-smoke_default Removing \n Volume appmon-phase2-smoke_appmon_pgdata Removed \n Network appmon-phase2-smoke_default Removed \n"
+  }
+]

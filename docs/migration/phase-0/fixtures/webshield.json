@@ -1,0 +1,79 @@
+{
+  "fixture_version": 1,
+  "classification": "synthetic",
+  "anchor_utc": "2026-11-26T00:00:00Z",
+  "network": "mock-only; never fetch fixture URLs",
+  "evidence_scope": "source-derived expectations; executed cases reported separately",
+  "source": [
+    "backend/webshield.py:172-220",
+    "backend/webshield.py:433-489"
+  ],
+  "cases": [
+    {
+      "id": "WS-CLEAN",
+      "html": "<html><body>Informasi layanan</body></html>",
+      "expected_current": {
+        "findings_count": 0,
+        "risk_level": "clean"
+      }
+    },
+    {
+      "id": "WS-KEYWORD",
+      "html": "<html><body>slot gacor</body></html>",
+      "expected_current": {
+        "findings_count": 1,
+        "risk_level": "high",
+        "finding_type": "gambling_content"
+      }
+    },
+    {
+      "id": "WS-HIDDEN-IFRAME",
+      "html": "<iframe style=\"display:none\" src=\"https://embed.example.test\"></iframe>",
+      "expected_current": {
+        "findings_count": 1,
+        "risk_level": "high",
+        "finding_type": "hidden_iframe"
+      }
+    },
+    {
+      "id": "WS-LINK-AMBIGUOUS",
+      "html": "<a href=\"https://docs.example.test/beta\">Dokumentasi</a>",
+      "expected_current": {
+        "findings_count": 1,
+        "risk_level": "high",
+        "finding_type": "suspicious_link"
+      },
+      "target_note": "legacy substring bet marks beta link; false positive candidate, not malware proof"
+    },
+    {
+      "id": "WS-AGENT-HIGH",
+      "payload": {
+        "file_path": "/srv/synthetic/sample.php",
+        "risk_score": 60,
+        "file_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expected_current": "high alert when score >=60"
+    },
+    {
+      "id": "WS-AGENT-CRITICAL",
+      "payload": {
+        "file_path": "/srv/synthetic/sample.php",
+        "risk_score": 80,
+        "file_hash": "1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      "expected_current": "critical alert when score >=80"
+    },
+    {
+      "id": "WS-TRIAGE-MISMATCH",
+      "frontend": {
+        "method": "PUT",
+        "path": "/v1/webshield/results/{id}"
+      },
+      "backend": {
+        "method": "PATCH",
+        "path": "/v1/webshield/results/{result_id}/action"
+      },
+      "expected_target": "frontend and backend contract agree; status change is not filesystem quarantine"
+    }
+  ]
+}

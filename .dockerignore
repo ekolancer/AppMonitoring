@@ -1,0 +1,9 @@
+target
+.git
+.env
+.env.*
+**/node_modules
+**/dist
+docs
+frontend
+deploy/secrets

@@ -1,0 +1,12 @@
+{
+  "policy": "deny real socket egress and DNS; mocked calls still allowed",
+  "blocked_events": [
+    "socket.getaddrinfo",
+    "socket.getaddrinfo",
+    "socket.getaddrinfo",
+    "socket.getaddrinfo",
+    "socket.getaddrinfo",
+    "socket.getaddrinfo"
+  ],
+  "pytest_exit_code": 0
+}

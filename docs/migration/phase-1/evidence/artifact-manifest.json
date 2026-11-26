@@ -1,0 +1,21 @@
+{
+  "phase": 1,
+  "type": "documentation-snapshot",
+  "files": {
+    "README.md": "4b695f99c197bf1a27887c4dfe7a90eafa3590217df336bd81735f982f85f374",
+    "api-design.md": "b9c95ba3af15dcc1d552b8d16e029b923484160c544e815a77bf0fa43d1e3e51",
+    "api-migration-map.csv": "73a2ce752373cf756ebec92a5a9cca2c60ab5d7dc909419892cefc75ac5c8162",
+    "capacity-profile.md": "134e36e8ddfbcf54cf11637a6e20f7562035d785eacd49010fe66bb079cfaf61",
+    "decisions.md": "a175121a2492f105f01be5d6156edd8f05ca18dbc7bce17d15efff621e0d02e6",
+    "design-constraints.json": "7a5e93e6f74700321219ab524c879ffb7c8625132dfd32ea38ec0c4d65098130",
+    "evidence/design-validation.json": "2ec1449e3f55bcf155c5e09918f2ea1aff8bd99d79c05f173ec5c69ec04a5d00",
+    "evidence/validate-design.py": "c9e1de98706c0eaa0b1ab29db10f0c95352d8999e06d627a4b1fbfac2693d7b0",
+    "feature-traceability.csv": "00e55eb9c9ab15cc97decf3f8a83cfe77733038d46bbbb228c2485cb75f92995",
+    "glossary.md": "ca228037fe8322e169b21f74c1135c456781adc5ebf45098d12292db67f60f0f",
+    "migration-and-rollback-design.md": "8027df159e0df5481f1d868137b8eb0aa71362d5924a23942d30f33b3669ce9b",
+    "network-and-security-design.md": "9d5401f8bedc693f1023cdc63f2216b3fdc004f5397305717ab0e2958818cfe0",
+    "scheduler-and-data-design.md": "8122c8f7788a74f2bc55c5e115b8b087e0d93e7773975906e3d6e14d7cd511a2",
+    "technical-design-specification.md": "d8e0fbb79cd1a2b0e847360b0d37d3a3ebcc746d1edb17047326472444cc6922",
+    "test-matrix.csv": "3fabc16ea5725fe7a3e0fd04e0c48600c00eb16234cb2cfa842f653066733300"
+  }
+}

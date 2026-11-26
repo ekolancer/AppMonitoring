@@ -1,0 +1,11 @@
+{
+  "invalid_config_exit": 1,
+  "empty_schema_readiness": 503,
+  "migrated_schema_readiness": 200,
+  "public_metrics": 404,
+  "private_metrics": 200,
+  "sigterm_exit": 0,
+  "sigterm_seconds": 0.001271833000000111,
+  "structured_logs": true,
+  "credential_redaction": true
+}

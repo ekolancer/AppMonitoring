@@ -1,0 +1,3341 @@
+{
+  "document_type": "source-derived-database-inventory",
+  "status": "source inventory complete; live schema unknown",
+  "recorded_date": "2026-11-26",
+  "baseline": {
+    "branch": "master",
+    "commit": "8d7cb4aa9e36efadc8c7040c2f7b7cd7e2ef9701"
+  },
+  "evidence_type": "static AST/text inspection; no application import, DB connection or DDL execution",
+  "sources": [
+    {
+      "path": "backend/models.py",
+      "sha256": "46b9fd885ce3c0e4e643c9b236f066726347a18e24c57a51e387422c426cc00f"
+    },
+    {
+      "path": "backend/main.py",
+      "sha256": "1e67ebfc4bd778fd2d719b70f82801b50d57fa0d3ff4f2a1853074edc111121f"
+    },
+    {
+      "path": "backend/migrations/001_timescaledb.sql",
+      "sha256": "a08f92b83d98bcdf3937115d2bd0bf3ec0a8740a10433d8c9279644c98de9686"
+    },
+    {
+      "path": "backend/migrations/002_add_in_use.sql",
+      "sha256": "659709eaebb6742a79e78b9f21c19ac7526686a0b83d785230efb38848f73303"
+    },
+    {
+      "path": "backend/migrations/003_add_public_label.sql",
+      "sha256": "6e4969f2b08a33627cc1879769635cd7d7e1be8382d48863e41733676ebfdbe2"
+    },
+    {
+      "path": "backend/migrations/004_add_service_type.sql",
+      "sha256": "2f8aa93d9923b8542391da3449f8124424cb1752c20e77385b7f8b5900f82f54"
+    },
+    {
+      "path": "backend/migrations/run_all.sh",
+      "sha256": "dd5185031867a99d7ce34c1860e5d3a3a2e38d63a604c4221383805cc1fb9709"
+    }
+  ],
+  "tables": [
+    {
+      "name": "check_history",
+      "model": "CheckHistoryDB",
+      "columns": [
+        {
+          "name": "id",
+          "declared_type": "Integer",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": true,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:21"
+        },
+        {
+          "name": "domain",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": true,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:22"
+        },
+        {
+          "name": "checked_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": true,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:23"
+        },
+        {
+          "name": "http_online",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:24"
+        },
+        {
+          "name": "http_status_code",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:25"
+        },
+        {
+          "name": "http_latency_ms",
+          "declared_type": "Float",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:26"
+        },
+        {
+          "name": "http_version",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:27"
+        },
+        {
+          "name": "http_server",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:28"
+        },
+        {
+          "name": "http_content_type",
+          "declared_type": "String(100)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:29"
+        },
+        {
+          "name": "http_response_size",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:30"
+        },
+        {
+          "name": "http_redirect_count",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:31"
+        },
+        {
+          "name": "http_final_url",
+          "declared_type": "Text",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:32"
+        },
+        {
+          "name": "http_note",
+          "declared_type": "Text",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:33"
+        },
+        {
+          "name": "http_error",
+          "declared_type": "Text",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:34"
+        },
+        {
+          "name": "ssl_valid",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:35"
+        },
+        {
+          "name": "ssl_subject",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:36"
+        },
+        {
+          "name": "ssl_issuer",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:37"
+        },
+        {
+          "name": "ssl_expiry_date",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:38"
+        },
+        {
+          "name": "ssl_issued_date",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:39"
+        },
+        {
+          "name": "ssl_days_remaining",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:40"
+        },
+        {
+          "name": "ssl_tls_version",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:41"
+        },
+        {
+          "name": "ssl_cipher_suite",
+          "declared_type": "String(100)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:42"
+        },
+        {
+          "name": "ssl_grade",
+          "declared_type": "String(5)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:43"
+        },
+        {
+          "name": "ssl_wildcard",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:44"
+        },
+        {
+          "name": "ssl_self_signed",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:45"
+        },
+        {
+          "name": "ssl_verified",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:46"
+        },
+        {
+          "name": "ssl_note",
+          "declared_type": "Text",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:47"
+        },
+        {
+          "name": "ssl_error",
+          "declared_type": "Text",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:48"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ix_check_history_domain_checked_at",
+          "columns": [
+            "domain",
+            "checked_at"
+          ],
+          "unique": false,
+          "evidence": "backend/models.py:52"
+        },
+        {
+          "name": "ix_check_history_domain",
+          "name_basis": "inferred SQLAlchemy default convention, not live schema",
+          "columns": [
+            "domain"
+          ],
+          "unique": false,
+          "evidence": "backend/models.py:22"
+        },
+        {
+          "name": "ix_check_history_checked_at",
+          "name_basis": "inferred SQLAlchemy default convention, not live schema",
+          "columns": [
+            "checked_at"
+          ],
+          "unique": false,
+          "evidence": "backend/models.py:23"
+        }
+      ],
+      "evidence": "backend/models.py:19"
+    },
+    {
+      "name": "app_config",
+      "model": "AppConfigDB",
+      "columns": [
+        {
+          "name": "key",
+          "declared_type": "String(100)",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:57"
+        },
+        {
+          "name": "value",
+          "declared_type": "Text",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:58"
+        }
+      ],
+      "primary_key": [
+        "key"
+      ],
+      "indexes": [],
+      "evidence": "backend/models.py:55"
+    },
+    {
+      "name": "monitored_domains",
+      "model": "MonitoredDomainDB",
+      "columns": [
+        {
+          "name": "domain",
+          "declared_type": "String(255)",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:62"
+        },
+        {
+          "name": "added_at",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:63"
+        },
+        {
+          "name": "tags",
+          "declared_type": "String(500)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "''",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:64"
+        },
+        {
+          "name": "unit_owner",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:66"
+        },
+        {
+          "name": "pic_name",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:67"
+        },
+        {
+          "name": "pic_contact",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:68"
+        },
+        {
+          "name": "description",
+          "declared_type": "Text",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:69"
+        },
+        {
+          "name": "environment",
+          "declared_type": "String(50)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:70"
+        },
+        {
+          "name": "is_public",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": "True",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:71"
+        },
+        {
+          "name": "is_active",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": "True",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:72"
+        },
+        {
+          "name": "in_use",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": "True",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:73"
+        },
+        {
+          "name": "service_type",
+          "declared_type": "String(100)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:74"
+        },
+        {
+          "name": "scan_interval_override",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:75"
+        },
+        {
+          "name": "public_label",
+          "declared_type": "String(100)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:76"
+        }
+      ],
+      "primary_key": [
+        "domain"
+      ],
+      "indexes": [],
+      "evidence": "backend/models.py:60"
+    },
+    {
+      "name": "incidents",
+      "model": "IncidentDB",
+      "columns": [
+        {
+          "name": "id",
+          "declared_type": "Integer",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": true,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:81"
+        },
+        {
+          "name": "domain",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": true,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:82"
+        },
+        {
+          "name": "started_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:83"
+        },
+        {
+          "name": "resolved_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:84"
+        },
+        {
+          "name": "duration_secs",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:85"
+        },
+        {
+          "name": "trigger_reason",
+          "declared_type": "String(500)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:86"
+        },
+        {
+          "name": "resolved",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": "False",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:87"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ix_incidents_domain_started",
+          "columns": [
+            "domain",
+            "started_at"
+          ],
+          "unique": false,
+          "evidence": "backend/models.py:90"
+        },
+        {
+          "name": "ix_incidents_domain",
+          "name_basis": "inferred SQLAlchemy default convention, not live schema",
+          "columns": [
+            "domain"
+          ],
+          "unique": false,
+          "evidence": "backend/models.py:82"
+        }
+      ],
+      "evidence": "backend/models.py:79"
+    },
+    {
+      "name": "alert_state",
+      "model": "AlertStateDB",
+      "columns": [
+        {
+          "name": "domain",
+          "declared_type": "String(255)",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:96"
+        },
+        {
+          "name": "last_alert_at",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:97"
+        },
+        {
+          "name": "last_status",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:98"
+        },
+        {
+          "name": "last_ssl_grade",
+          "declared_type": "String(5)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:99"
+        },
+        {
+          "name": "last_days_remain",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:100"
+        },
+        {
+          "name": "alerted_offline",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "False",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:101"
+        },
+        {
+          "name": "consecutive_failures",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "0",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:103"
+        },
+        {
+          "name": "alerted_ssl_warn",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "False",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:105"
+        },
+        {
+          "name": "alerted_ssl_crit",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "False",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:106"
+        },
+        {
+          "name": "ssl_warn_last_date",
+          "declared_type": "Date",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:108"
+        },
+        {
+          "name": "ssl_crit_last_date",
+          "declared_type": "Date",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:109"
+        },
+        {
+          "name": "ssl_exp_last_date",
+          "declared_type": "Date",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:110"
+        },
+        {
+          "name": "ssl_digest_last_date",
+          "declared_type": "Date",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:111"
+        },
+        {
+          "name": "offline_since",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:113"
+        },
+        {
+          "name": "last_escalation_at",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:114"
+        },
+        {
+          "name": "last_escalation_step",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:115"
+        },
+        {
+          "name": "latency_spike_last_at",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:117"
+        },
+        {
+          "name": "consecutive_anomalies",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "0",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:119"
+        },
+        {
+          "name": "recovered_at",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:120"
+        },
+        {
+          "name": "status_change_count",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "0",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:122"
+        },
+        {
+          "name": "flap_window_start",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:123"
+        },
+        {
+          "name": "flap_last_alert_at",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:124"
+        },
+        {
+          "name": "is_flapping",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "False",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:125"
+        },
+        {
+          "name": "muted_until",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:127"
+        },
+        {
+          "name": "muted_until_resolved",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "False",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:129"
+        }
+      ],
+      "primary_key": [
+        "domain"
+      ],
+      "indexes": [],
+      "evidence": "backend/models.py:94"
+    },
+    {
+      "name": "alert_outbox",
+      "model": "AlertOutboxDB",
+      "columns": [
+        {
+          "name": "id",
+          "declared_type": "Integer",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": true,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:134"
+        },
+        {
+          "name": "domain",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": true,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:135"
+        },
+        {
+          "name": "payload",
+          "declared_type": "Text",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:136"
+        },
+        {
+          "name": "severity",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": "'info'",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:137"
+        },
+        {
+          "name": "event_type",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:139"
+        },
+        {
+          "name": "status",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": "'pending'",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:140"
+        },
+        {
+          "name": "attempts",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": "0",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:141"
+        },
+        {
+          "name": "created_at",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": "lambda: datetime.now(timezone.utc)",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:142"
+        },
+        {
+          "name": "sent_at",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:143"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ix_alert_outbox_domain",
+          "name_basis": "inferred SQLAlchemy default convention, not live schema",
+          "columns": [
+            "domain"
+          ],
+          "unique": false,
+          "evidence": "backend/models.py:135"
+        }
+      ],
+      "evidence": "backend/models.py:132"
+    },
+    {
+      "name": "users",
+      "model": "UserDB",
+      "columns": [
+        {
+          "name": "username",
+          "declared_type": "String(100)",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:148"
+        },
+        {
+          "name": "password_hash",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:149"
+        },
+        {
+          "name": "role",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": "'viewer'",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:150"
+        },
+        {
+          "name": "is_active",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": "True",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:151"
+        },
+        {
+          "name": "created_at",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:152"
+        },
+        {
+          "name": "last_login_at",
+          "declared_type": "DateTime",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:153"
+        }
+      ],
+      "primary_key": [
+        "username"
+      ],
+      "indexes": [],
+      "evidence": "backend/models.py:146"
+    },
+    {
+      "name": "security_scans",
+      "model": "SecurityScanDB",
+      "columns": [
+        {
+          "name": "id",
+          "declared_type": "Integer",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": true,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:656"
+        },
+        {
+          "name": "domain",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": true,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:657"
+        },
+        {
+          "name": "scanned_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": "lambda: datetime.now(timezone.utc)",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:658"
+        },
+        {
+          "name": "overall_score",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:660"
+        },
+        {
+          "name": "overall_grade",
+          "declared_type": "String(2)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:661"
+        },
+        {
+          "name": "result_json",
+          "declared_type": "JSON",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:662"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ix_security_scans_domain_scanned_at",
+          "columns": [
+            "domain",
+            "scanned_at"
+          ],
+          "unique": false,
+          "evidence": "backend/models.py:665"
+        },
+        {
+          "name": "ix_security_scans_domain",
+          "name_basis": "inferred SQLAlchemy default convention, not live schema",
+          "columns": [
+            "domain"
+          ],
+          "unique": false,
+          "evidence": "backend/models.py:657"
+        }
+      ],
+      "evidence": "backend/models.py:654"
+    },
+    {
+      "name": "agents",
+      "model": "AgentDB",
+      "columns": [
+        {
+          "name": "id",
+          "declared_type": "PG_UUID(as_uuid=True)",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "uuid.uuid4",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:671"
+        },
+        {
+          "name": "name",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:672"
+        },
+        {
+          "name": "server_hostname",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:673"
+        },
+        {
+          "name": "server_ip",
+          "declared_type": "String(45)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:674"
+        },
+        {
+          "name": "api_key_hash",
+          "declared_type": "String(64)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": true,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:675"
+        },
+        {
+          "name": "watch_dirs",
+          "declared_type": "JSON",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:676"
+        },
+        {
+          "name": "status",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "'offline'",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:677"
+        },
+        {
+          "name": "agent_version",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:678"
+        },
+        {
+          "name": "last_heartbeat",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:679"
+        },
+        {
+          "name": "config",
+          "declared_type": "JSON",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:680"
+        },
+        {
+          "name": "created_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "lambda: datetime.now(timezone.utc)",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:681"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "evidence": "backend/models.py:669"
+    },
+    {
+      "name": "scan_jobs",
+      "model": "ScanJobDB",
+      "columns": [
+        {
+          "name": "id",
+          "declared_type": "PG_UUID(as_uuid=True)",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "uuid.uuid4",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:685"
+        },
+        {
+          "name": "agent_id",
+          "declared_type": "PG_UUID(as_uuid=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": true,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [
+            {
+              "reference": "agents.id",
+              "options": {
+                "ondelete": "CASCADE"
+              }
+            }
+          ],
+          "evidence": "backend/models.py:686"
+        },
+        {
+          "name": "job_type",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:687"
+        },
+        {
+          "name": "status",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "'pending'",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:688"
+        },
+        {
+          "name": "started_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:689"
+        },
+        {
+          "name": "finished_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:690"
+        },
+        {
+          "name": "summary",
+          "declared_type": "JSON",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:691"
+        },
+        {
+          "name": "created_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "lambda: datetime.now(timezone.utc)",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:692"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ix_scan_jobs_agent_id",
+          "name_basis": "inferred SQLAlchemy default convention, not live schema",
+          "columns": [
+            "agent_id"
+          ],
+          "unique": false,
+          "evidence": "backend/models.py:686"
+        }
+      ],
+      "evidence": "backend/models.py:683"
+    },
+    {
+      "name": "scan_results",
+      "model": "ScanResultDB",
+      "columns": [
+        {
+          "name": "id",
+          "declared_type": "PG_UUID(as_uuid=True)",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "uuid.uuid4",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:696"
+        },
+        {
+          "name": "agent_id",
+          "declared_type": "PG_UUID(as_uuid=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": true,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [
+            {
+              "reference": "agents.id",
+              "options": {
+                "ondelete": "CASCADE"
+              }
+            }
+          ],
+          "evidence": "backend/models.py:697"
+        },
+        {
+          "name": "file_path",
+          "declared_type": "Text",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:698"
+        },
+        {
+          "name": "file_hash",
+          "declared_type": "String(64)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:699"
+        },
+        {
+          "name": "file_size",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:700"
+        },
+        {
+          "name": "risk_score",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:701"
+        },
+        {
+          "name": "risk_level",
+          "declared_type": "String(10)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:702"
+        },
+        {
+          "name": "threat_type",
+          "declared_type": "String(50)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:703"
+        },
+        {
+          "name": "yara_matches",
+          "declared_type": "JSON",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:704"
+        },
+        {
+          "name": "ast_findings",
+          "declared_type": "JSON",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:705"
+        },
+        {
+          "name": "entropy_score",
+          "declared_type": "Float",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:706"
+        },
+        {
+          "name": "ml_confidence",
+          "declared_type": "Float",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:707"
+        },
+        {
+          "name": "metadata_json",
+          "declared_type": "JSON",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:708"
+        },
+        {
+          "name": "status",
+          "declared_type": "String(20)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "'pending'",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:709"
+        },
+        {
+          "name": "scanned_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "lambda: datetime.now(timezone.utc)",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:710"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ix_scan_results_agent_id",
+          "name_basis": "inferred SQLAlchemy default convention, not live schema",
+          "columns": [
+            "agent_id"
+          ],
+          "unique": false,
+          "evidence": "backend/models.py:697"
+        }
+      ],
+      "evidence": "backend/models.py:694"
+    },
+    {
+      "name": "yara_rules",
+      "model": "YaraRuleDB",
+      "columns": [
+        {
+          "name": "id",
+          "declared_type": "PG_UUID(as_uuid=True)",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "uuid.uuid4",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:714"
+        },
+        {
+          "name": "name",
+          "declared_type": "String(255)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": true,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:715"
+        },
+        {
+          "name": "content",
+          "declared_type": "Text",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:716"
+        },
+        {
+          "name": "category",
+          "declared_type": "String(50)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:717"
+        },
+        {
+          "name": "is_active",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "True",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:718"
+        },
+        {
+          "name": "version",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "1",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:719"
+        },
+        {
+          "name": "created_by",
+          "declared_type": "String(100)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:720"
+        },
+        {
+          "name": "created_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "lambda: datetime.now(timezone.utc)",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:721"
+        },
+        {
+          "name": "updated_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "lambda: datetime.now(timezone.utc)",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:722"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "evidence": "backend/models.py:712"
+    },
+    {
+      "name": "file_baselines",
+      "model": "FileBaselineDB",
+      "columns": [
+        {
+          "name": "id",
+          "declared_type": "PG_UUID(as_uuid=True)",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "uuid.uuid4",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:726"
+        },
+        {
+          "name": "agent_id",
+          "declared_type": "PG_UUID(as_uuid=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": true,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [
+            {
+              "reference": "agents.id",
+              "options": {
+                "ondelete": "CASCADE"
+              }
+            }
+          ],
+          "evidence": "backend/models.py:727"
+        },
+        {
+          "name": "file_path",
+          "declared_type": "Text",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:728"
+        },
+        {
+          "name": "file_hash",
+          "declared_type": "String(64)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:729"
+        },
+        {
+          "name": "file_size",
+          "declared_type": "Integer",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:730"
+        },
+        {
+          "name": "last_seen_clean",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "lambda: datetime.now(timezone.utc)",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:731"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ix_file_baselines_agent_path",
+          "columns": [
+            "agent_id",
+            "file_path"
+          ],
+          "unique": true,
+          "evidence": "backend/models.py:734"
+        },
+        {
+          "name": "ix_file_baselines_agent_id",
+          "name_basis": "inferred SQLAlchemy default convention, not live schema",
+          "columns": [
+            "agent_id"
+          ],
+          "unique": false,
+          "evidence": "backend/models.py:727"
+        }
+      ],
+      "evidence": "backend/models.py:724"
+    },
+    {
+      "name": "alerts_webshield",
+      "model": "AlertWebShieldDB",
+      "columns": [
+        {
+          "name": "id",
+          "declared_type": "PG_UUID(as_uuid=True)",
+          "primary_key": true,
+          "nullable": false,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "uuid.uuid4",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:739"
+        },
+        {
+          "name": "scan_result_id",
+          "declared_type": "PG_UUID(as_uuid=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": true,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [
+            {
+              "reference": "scan_results.id",
+              "options": {
+                "ondelete": "CASCADE"
+              }
+            }
+          ],
+          "evidence": "backend/models.py:740"
+        },
+        {
+          "name": "level",
+          "declared_type": "String(10)",
+          "primary_key": false,
+          "nullable": false,
+          "nullable_basis": "explicit",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:741"
+        },
+        {
+          "name": "message",
+          "declared_type": "Text",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:742"
+        },
+        {
+          "name": "notified_via",
+          "declared_type": "JSON",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:743"
+        },
+        {
+          "name": "notified_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "lambda: datetime.now(timezone.utc)",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:744"
+        },
+        {
+          "name": "acknowledged",
+          "declared_type": "Boolean",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": "False",
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:745"
+        },
+        {
+          "name": "acknowledged_by",
+          "declared_type": "String(100)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:746"
+        },
+        {
+          "name": "acknowledged_at",
+          "declared_type": "DateTime(timezone=True)",
+          "primary_key": false,
+          "nullable": true,
+          "nullable_basis": "SQLAlchemy conventional default, not live schema",
+          "unique": false,
+          "indexed": false,
+          "python_default": null,
+          "server_default": null,
+          "autoincrement": null,
+          "foreign_keys": [],
+          "evidence": "backend/models.py:747"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ix_alerts_webshield_scan_result_id",
+          "name_basis": "inferred SQLAlchemy default convention, not live schema",
+          "columns": [
+            "scan_result_id"
+          ],
+          "unique": false,
+          "evidence": "backend/models.py:740"
+        }
+      ],
+      "evidence": "backend/models.py:737"
+    },
+    {
+      "name": "backup_log",
+      "model": null,
+      "origin": "startup DDL only",
+      "columns": [
+        {
+          "name": "id",
+          "declared_type": "SERIAL",
+          "nullable": false,
+          "constraint": "PRIMARY KEY",
+          "server_default": null,
+          "evidence": "backend/main.py:195"
+        },
+        {
+          "name": "filename",
+          "declared_type": "TEXT",
+          "nullable": false,
+          "constraint": "UNIQUE",
+          "server_default": null,
+          "evidence": "backend/main.py:195"
+        },
+        {
+          "name": "size_bytes",
+          "declared_type": "INTEGER",
+          "nullable": true,
+          "constraint": null,
+          "server_default": null,
+          "evidence": "backend/main.py:195"
+        },
+        {
+          "name": "status",
+          "declared_type": "VARCHAR(20)",
+          "nullable": true,
+          "constraint": null,
+          "server_default": null,
+          "evidence": "backend/main.py:195"
+        },
+        {
+          "name": "error",
+          "declared_type": "TEXT",
+          "nullable": true,
+          "constraint": null,
+          "server_default": null,
+          "evidence": "backend/main.py:195"
+        },
+        {
+          "name": "created_at",
+          "declared_type": "TIMESTAMPTZ",
+          "nullable": false,
+          "constraint": null,
+          "server_default": "NOW()",
+          "evidence": "backend/main.py:195"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "unique_constraints": [
+        [
+          "filename"
+        ]
+      ],
+      "evidence": "backend/main.py:195"
+    }
+  ],
+  "model_column_migrations": [
+    {
+      "table": "alert_state",
+      "column": "ssl_digest_last_date",
+      "sql_type_and_default": "DATE",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:193"
+    },
+    {
+      "table": "alert_state",
+      "column": "consecutive_failures",
+      "sql_type_and_default": "INTEGER DEFAULT 0",
+      "declared_backfill_value": "0",
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:194"
+    },
+    {
+      "table": "alert_state",
+      "column": "consecutive_anomalies",
+      "sql_type_and_default": "INTEGER DEFAULT 0",
+      "declared_backfill_value": "0",
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:195"
+    },
+    {
+      "table": "alert_state",
+      "column": "recovered_at",
+      "sql_type_and_default": "TIMESTAMP WITH TIME ZONE",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:196"
+    },
+    {
+      "table": "alert_state",
+      "column": "status_change_count",
+      "sql_type_and_default": "INTEGER DEFAULT 0",
+      "declared_backfill_value": "0",
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:197"
+    },
+    {
+      "table": "alert_state",
+      "column": "flap_window_start",
+      "sql_type_and_default": "TIMESTAMP WITH TIME ZONE",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:198"
+    },
+    {
+      "table": "alert_state",
+      "column": "flap_last_alert_at",
+      "sql_type_and_default": "TIMESTAMP WITH TIME ZONE",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:199"
+    },
+    {
+      "table": "alert_state",
+      "column": "is_flapping",
+      "sql_type_and_default": "BOOLEAN DEFAULT FALSE",
+      "declared_backfill_value": "FALSE",
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:200"
+    },
+    {
+      "table": "alert_state",
+      "column": "muted_until",
+      "sql_type_and_default": "TIMESTAMP WITH TIME ZONE",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:201"
+    },
+    {
+      "table": "alert_state",
+      "column": "muted_until_resolved",
+      "sql_type_and_default": "BOOLEAN DEFAULT FALSE",
+      "declared_backfill_value": "FALSE",
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:202"
+    },
+    {
+      "table": "alert_state",
+      "column": "offline_since",
+      "sql_type_and_default": "TIMESTAMP WITH TIME ZONE",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:203"
+    },
+    {
+      "table": "alert_state",
+      "column": "last_escalation_at",
+      "sql_type_and_default": "TIMESTAMP WITH TIME ZONE",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:204"
+    },
+    {
+      "table": "alert_state",
+      "column": "last_escalation_step",
+      "sql_type_and_default": "INTEGER",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:205"
+    },
+    {
+      "table": "alert_state",
+      "column": "latency_spike_last_at",
+      "sql_type_and_default": "TIMESTAMP WITH TIME ZONE",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:206"
+    },
+    {
+      "table": "alert_outbox",
+      "column": "event_type",
+      "sql_type_and_default": "VARCHAR(50)",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:208"
+    },
+    {
+      "table": "alert_outbox",
+      "column": "attempts",
+      "sql_type_and_default": "INTEGER DEFAULT 0",
+      "declared_backfill_value": "0",
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:209"
+    },
+    {
+      "table": "alert_outbox",
+      "column": "sent_at",
+      "sql_type_and_default": "TIMESTAMP WITH TIME ZONE",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:210"
+    },
+    {
+      "table": "monitored_domains",
+      "column": "unit_owner",
+      "sql_type_and_default": "VARCHAR(255)",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:212"
+    },
+    {
+      "table": "monitored_domains",
+      "column": "pic_name",
+      "sql_type_and_default": "VARCHAR(255)",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:213"
+    },
+    {
+      "table": "monitored_domains",
+      "column": "pic_contact",
+      "sql_type_and_default": "VARCHAR(255)",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:214"
+    },
+    {
+      "table": "monitored_domains",
+      "column": "description",
+      "sql_type_and_default": "TEXT",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:215"
+    },
+    {
+      "table": "monitored_domains",
+      "column": "environment",
+      "sql_type_and_default": "VARCHAR(50)",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:216"
+    },
+    {
+      "table": "monitored_domains",
+      "column": "is_public",
+      "sql_type_and_default": "BOOLEAN DEFAULT TRUE",
+      "declared_backfill_value": "TRUE",
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:217"
+    },
+    {
+      "table": "monitored_domains",
+      "column": "is_active",
+      "sql_type_and_default": "BOOLEAN DEFAULT TRUE",
+      "declared_backfill_value": "TRUE",
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:218"
+    },
+    {
+      "table": "monitored_domains",
+      "column": "in_use",
+      "sql_type_and_default": "BOOLEAN DEFAULT TRUE",
+      "declared_backfill_value": "TRUE",
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:219"
+    },
+    {
+      "table": "monitored_domains",
+      "column": "scan_interval_override",
+      "sql_type_and_default": "INTEGER",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:220"
+    },
+    {
+      "table": "monitored_domains",
+      "column": "public_label",
+      "sql_type_and_default": "VARCHAR(100)",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:221"
+    },
+    {
+      "table": "monitored_domains",
+      "column": "service_type",
+      "sql_type_and_default": "VARCHAR(100)",
+      "declared_backfill_value": null,
+      "backfill_note": "Fourth tuple value is bound but not used by ALTER loop; no explicit UPDATE backfill",
+      "evidence": "backend/models.py:222"
+    }
+  ],
+  "model_type_fixes": [
+    {
+      "declaration": [
+        "alert_state",
+        "ssl_digest_last_date",
+        "DATE",
+        "ssl_digest_last_date::date"
+      ],
+      "evidence": "backend/models.py:237"
+    }
+  ],
+  "startup_ddl": [
+    {
+      "sql": "CREATE TABLE IF NOT EXISTS backup_log (id SERIAL PRIMARY KEY, filename TEXT UNIQUE NOT NULL, size_bytes INTEGER, status VARCHAR(20), error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())",
+      "evidence": "backend/main.py:195"
+    },
+    {
+      "sql": "ALTER TABLE backup_log ADD COLUMN IF NOT EXISTS filename TEXT UNIQUE",
+      "evidence": "backend/main.py:198"
+    },
+    {
+      "sql": "ALTER TABLE alert_state ADD COLUMN IF NOT EXISTS consecutive_failures INTEGER DEFAULT 0",
+      "evidence": "backend/main.py:211"
+    },
+    {
+      "sql": "ALTER TABLE alert_state ADD COLUMN IF NOT EXISTS consecutive_anomalies INTEGER DEFAULT 0",
+      "evidence": "backend/main.py:213"
+    },
+    {
+      "sql": "ALTER TABLE alert_state ADD COLUMN IF NOT EXISTS recovered_at TIMESTAMP",
+      "evidence": "backend/main.py:214"
+    },
+    {
+      "sql": "ALTER TABLE alert_state ADD COLUMN IF NOT EXISTS status_change_count INTEGER DEFAULT 0",
+      "evidence": "backend/main.py:216"
+    },
+    {
+      "sql": "ALTER TABLE alert_state ADD COLUMN IF NOT EXISTS flap_window_start TIMESTAMP",
+      "evidence": "backend/main.py:217"
+    },
+    {
+      "sql": "ALTER TABLE alert_state ADD COLUMN IF NOT EXISTS flap_last_alert_at TIMESTAMP",
+      "evidence": "backend/main.py:218"
+    },
+    {
+      "sql": "ALTER TABLE alert_state ADD COLUMN IF NOT EXISTS is_flapping BOOLEAN DEFAULT FALSE",
+      "evidence": "backend/main.py:219"
+    },
+    {
+      "sql": "ALTER TABLE alert_state ADD COLUMN IF NOT EXISTS muted_until_resolved BOOLEAN DEFAULT FALSE",
+      "evidence": "backend/main.py:221"
+    },
+    {
+      "sql": "ALTER TABLE alert_outbox ADD COLUMN IF NOT EXISTS event_type VARCHAR(20)",
+      "evidence": "backend/main.py:223"
+    },
+    {
+      "sql": "SELECT data_type FROM information_schema.columns WHERE table_name='incidents' AND column_name='started_at'",
+      "evidence": "backend/main.py:244"
+    },
+    {
+      "sql": "ALTER TABLE incidents ALTER COLUMN started_at TYPE TIMESTAMPTZ USING started_at AT TIME ZONE 'Asia/Jakarta'",
+      "evidence": "backend/main.py:253"
+    },
+    {
+      "sql": "ALTER TABLE incidents ALTER COLUMN resolved_at TYPE TIMESTAMPTZ USING resolved_at AT TIME ZONE 'Asia/Jakarta'",
+      "evidence": "backend/main.py:255"
+    },
+    {
+      "sql": "UPDATE incidents SET duration_secs = GREATEST(0, CAST(EXTRACT(EPOCH FROM (resolved_at - started_at)) AS INTEGER)) WHERE resolved = true AND resolved_at IS NOT NULL",
+      "evidence": "backend/main.py:257"
+    }
+  ],
+  "app_config_storage": {
+    "table": "app_config",
+    "representation": "one row per AppConfig key; value is json.dumps(value) stored in TEXT",
+    "load_behavior": "json.loads per row; malformed JSON ignored; merge with AppConfig defaults; validate via AppConfig",
+    "evidence": [
+      "backend/models.py:258",
+      "backend/models.py:267"
+    ],
+    "fields": [
+      {
+        "key": "scheduler_interval",
+        "declared_type": "int",
+        "default": "300",
+        "sensitive": false,
+        "evidence": "backend/models.py:410"
+      },
+      {
+        "key": "scheduler_interval_label",
+        "declared_type": "str",
+        "default": "'5m'",
+        "sensitive": false,
+        "evidence": "backend/models.py:411"
+      },
+      {
+        "key": "scheduler_max_concurrent",
+        "declared_type": "int",
+        "default": "50",
+        "sensitive": false,
+        "evidence": "backend/models.py:415"
+      },
+      {
+        "key": "scheduler_min_concurrent",
+        "declared_type": "int",
+        "default": "5",
+        "sensitive": false,
+        "evidence": "backend/models.py:416"
+      },
+      {
+        "key": "scheduler_concurrency_divisor",
+        "declared_type": "int",
+        "default": "3",
+        "sensitive": false,
+        "evidence": "backend/models.py:417"
+      },
+      {
+        "key": "bulk_max_concurrent",
+        "declared_type": "int",
+        "default": "20",
+        "sensitive": false,
+        "evidence": "backend/models.py:418"
+      },
+      {
+        "key": "security_scan_max_concurrent",
+        "declared_type": "int",
+        "default": "4",
+        "sensitive": false,
+        "evidence": "backend/models.py:425"
+      },
+      {
+        "key": "security_path_scan_concurrent",
+        "declared_type": "int",
+        "default": "8",
+        "sensitive": false,
+        "evidence": "backend/models.py:426"
+      },
+      {
+        "key": "security_port_scan_concurrent",
+        "declared_type": "int",
+        "default": "16",
+        "sensitive": false,
+        "evidence": "backend/models.py:427"
+      },
+      {
+        "key": "security_scan_tls_timeout",
+        "declared_type": "float",
+        "default": "8.0",
+        "sensitive": false,
+        "evidence": "backend/models.py:429"
+      },
+      {
+        "key": "security_scan_http_timeout",
+        "declared_type": "float",
+        "default": "10.0",
+        "sensitive": false,
+        "evidence": "backend/models.py:430"
+      },
+      {
+        "key": "security_scan_port_timeout",
+        "declared_type": "float",
+        "default": "2.0",
+        "sensitive": false,
+        "evidence": "backend/models.py:431"
+      },
+      {
+        "key": "history_retention_days",
+        "declared_type": "int",
+        "default": "30",
+        "sensitive": false,
+        "evidence": "backend/models.py:436"
+      },
+      {
+        "key": "auto_backup_enabled",
+        "declared_type": "bool",
+        "default": "True",
+        "sensitive": false,
+        "evidence": "backend/models.py:447"
+      },
+      {
+        "key": "auto_backup_interval_hours",
+        "declared_type": "int",
+        "default": "24",
+        "sensitive": false,
+        "evidence": "backend/models.py:448"
+      },
+      {
+        "key": "auto_backup_on_startup",
+        "declared_type": "bool",
+        "default": "False",
+        "sensitive": false,
+        "evidence": "backend/models.py:449"
+      },
+      {
+        "key": "backup_keep_days",
+        "declared_type": "int",
+        "default": "7",
+        "sensitive": false,
+        "evidence": "backend/models.py:450"
+      },
+      {
+        "key": "auto_backup_schedule_mode",
+        "declared_type": "str",
+        "default": "'interval'",
+        "sensitive": false,
+        "evidence": "backend/models.py:451"
+      },
+      {
+        "key": "auto_backup_time",
+        "declared_type": "str",
+        "default": "'02:00'",
+        "sensitive": false,
+        "evidence": "backend/models.py:452"
+      },
+      {
+        "key": "auto_backup_timezone",
+        "declared_type": "str",
+        "default": "'Asia/Jakarta'",
+        "sensitive": false,
+        "evidence": "backend/models.py:453"
+      },
+      {
+        "key": "timeout",
+        "declared_type": "float",
+        "default": "10.0",
+        "sensitive": false,
+        "evidence": "backend/models.py:456"
+      },
+      {
+        "key": "ssl_warn_days",
+        "declared_type": "int",
+        "default": "30",
+        "sensitive": false,
+        "evidence": "backend/models.py:459"
+      },
+      {
+        "key": "ssl_critical_days",
+        "declared_type": "int",
+        "default": "7",
+        "sensitive": false,
+        "evidence": "backend/models.py:460"
+      },
+      {
+        "key": "grade_tls13_score",
+        "declared_type": "int",
+        "default": "50",
+        "sensitive": false,
+        "evidence": "backend/models.py:463"
+      },
+      {
+        "key": "grade_tls12_score",
+        "declared_type": "int",
+        "default": "35",
+        "sensitive": false,
+        "evidence": "backend/models.py:464"
+      },
+      {
+        "key": "grade_aes256_score",
+        "declared_type": "int",
+        "default": "30",
+        "sensitive": false,
+        "evidence": "backend/models.py:465"
+      },
+      {
+        "key": "grade_aes128_score",
+        "declared_type": "int",
+        "default": "20",
+        "sensitive": false,
+        "evidence": "backend/models.py:466"
+      },
+      {
+        "key": "grade_days60_score",
+        "declared_type": "int",
+        "default": "20",
+        "sensitive": false,
+        "evidence": "backend/models.py:467"
+      },
+      {
+        "key": "grade_days14_score",
+        "declared_type": "int",
+        "default": "10",
+        "sensitive": false,
+        "evidence": "backend/models.py:468"
+      },
+      {
+        "key": "grade_a_threshold",
+        "declared_type": "int",
+        "default": "90",
+        "sensitive": false,
+        "evidence": "backend/models.py:469"
+      },
+      {
+        "key": "grade_b_threshold",
+        "declared_type": "int",
+        "default": "75",
+        "sensitive": false,
+        "evidence": "backend/models.py:470"
+      },
+      {
+        "key": "grade_c_threshold",
+        "declared_type": "int",
+        "default": "60",
+        "sensitive": false,
+        "evidence": "backend/models.py:471"
+      },
+      {
+        "key": "telegram_bot_token",
+        "declared_type": "str",
+        "default": "<redacted-sensitive-default>",
+        "sensitive": true,
+        "evidence": "backend/models.py:474"
+      },
+      {
+        "key": "telegram_chat_id",
+        "declared_type": "str",
+        "default": "<redacted-sensitive-default>",
+        "sensitive": true,
+        "evidence": "backend/models.py:475"
+      },
+      {
+        "key": "telegram_alerts_enabled",
+        "declared_type": "bool",
+        "default": "False",
+        "sensitive": false,
+        "evidence": "backend/models.py:476"
+      },
+      {
+        "key": "telegram_digest_threshold",
+        "declared_type": "int",
+        "default": "3",
+        "sensitive": false,
+        "evidence": "backend/models.py:478"
+      },
+      {
+        "key": "alert_failure_threshold",
+        "declared_type": "int",
+        "default": "1",
+        "sensitive": false,
+        "evidence": "backend/models.py:482"
+      },
+      {
+        "key": "alerts_maintenance_until",
+        "declared_type": "str",
+        "default": "''",
+        "sensitive": false,
+        "evidence": "backend/models.py:485"
+      },
+      {
+        "key": "latency_spike_multiplier",
+        "declared_type": "float",
+        "default": "3.0",
+        "sensitive": false,
+        "evidence": "backend/models.py:488"
+      },
+      {
+        "key": "latency_baseline_window",
+        "declared_type": "int",
+        "default": "10",
+        "sensitive": false,
+        "evidence": "backend/models.py:489"
+      },
+      {
+        "key": "latency_anomaly_method",
+        "declared_type": "str",
+        "default": "'mad'",
+        "sensitive": false,
+        "evidence": "backend/models.py:495"
+      },
+      {
+        "key": "latency_mad_k",
+        "declared_type": "float",
+        "default": "3.5",
+        "sensitive": false,
+        "evidence": "backend/models.py:496"
+      },
+      {
+        "key": "latency_min_floor_ms",
+        "declared_type": "float",
+        "default": "150.0",
+        "sensitive": false,
+        "evidence": "backend/models.py:497"
+      },
+      {
+        "key": "latency_anomaly_consecutive",
+        "declared_type": "int",
+        "default": "2",
+        "sensitive": false,
+        "evidence": "backend/models.py:500"
+      },
+      {
+        "key": "latency_anomaly_severity",
+        "declared_type": "str",
+        "default": "'info'",
+        "sensitive": false,
+        "evidence": "backend/models.py:501"
+      },
+      {
+        "key": "latency_recovery_grace_mins",
+        "declared_type": "int",
+        "default": "5",
+        "sensitive": false,
+        "evidence": "backend/models.py:502"
+      },
+      {
+        "key": "flap_threshold",
+        "declared_type": "int",
+        "default": "4",
+        "sensitive": false,
+        "evidence": "backend/models.py:505"
+      },
+      {
+        "key": "flap_window_mins",
+        "declared_type": "int",
+        "default": "15",
+        "sensitive": false,
+        "evidence": "backend/models.py:506"
+      },
+      {
+        "key": "flap_cooldown_mins",
+        "declared_type": "int",
+        "default": "30",
+        "sensitive": false,
+        "evidence": "backend/models.py:507"
+      },
+      {
+        "key": "flap_alert_enabled",
+        "declared_type": "bool",
+        "default": "False",
+        "sensitive": false,
+        "evidence": "backend/models.py:511"
+      },
+      {
+        "key": "security_scan_severity",
+        "declared_type": "str",
+        "default": "'normal'",
+        "sensitive": false,
+        "evidence": "backend/models.py:514"
+      },
+      {
+        "key": "security_scan_ports",
+        "declared_type": "list[PortConfig]",
+        "default": "[PortConfig(port=21, name='FTP', severity='high'), PortConfig(port=22, name='SSH', severity='high'), PortConfig(port=23, name='Telnet', severity='high'), PortConfig(port=25, name='SMTP', severity='high'), PortConfig(port=80, name='HTTP', severity='low'), PortConfig(port=443, name='HTTPS', severity='low'), PortConfig(port=445, name='SMB', severity='high'), PortConfig(port=3306, name='MySQL', severity='high'), PortConfig(port=3389, name='RDP', severity='high'), PortConfig(port=5432, name='PostgreSQL', severity='high'), PortConfig(port=6379, name='Redis', severity='high'), PortConfig(port=8080, name='HTTP-Proxy', severity='high'), PortConfig(port=8443, name='HTTPS-Alt', severity='low'), PortConfig(port=9200, name='Elasticsearch', severity='high'), PortConfig(port=27017, name='MongoDB', severity='high')]",
+        "sensitive": false,
+        "evidence": "backend/models.py:515"
+      }
+    ]
+  },
+  "timescale": {
+    "source": "backend/migrations/001_timescaledb.sql",
+    "extension": "timescaledb",
+    "hypertable": {
+      "table": "check_history",
+      "time_column": "checked_at",
+      "chunk_interval": "1 day",
+      "migrate_data": true,
+      "pk_after_migration": [
+        "id",
+        "checked_at"
+      ]
+    },
+    "continuous_aggregates": [
+      {
+        "name": "check_history_hourly",
+        "bucket": "1 hour",
+        "columns": [
+          "domain",
+          "bucket",
+          "total",
+          "online",
+          "avg_ms",
+          "max_ms",
+          "min_ms"
+        ],
+        "source_table": "check_history",
+        "materialized_only": false,
+        "refresh_start_offset": "3 days",
+        "refresh_end_offset": "1 hour",
+        "refresh_schedule": "1 hour",
+        "retention": "2 years"
+      },
+      {
+        "name": "check_history_daily",
+        "bucket": "1 day",
+        "columns": [
+          "domain",
+          "bucket",
+          "total",
+          "online",
+          "avg_ms",
+          "max_ms",
+          "min_ms"
+        ],
+        "source_table": "check_history",
+        "materialized_only": false,
+        "refresh_start_offset": "7 days",
+        "refresh_end_offset": "1 hour",
+        "refresh_schedule": "6 hours",
+        "retention": null
+      }
+    ],
+    "compression": {
+      "table": "check_history",
+      "segmentby": "domain",
+      "orderby": "checked_at DESC",
+      "older_than": "7 days"
+    },
+    "raw_retention": "90 days",
+    "initial_backfill": [
+      "CALL refresh_continuous_aggregate('check_history_hourly', NULL, NULL)",
+      "CALL refresh_continuous_aggregate('check_history_daily', NULL, NULL)"
+    ],
+    "enabled_in_live_database": null
+  },
+  "limitations": [
+    "Physical schema, generated index/constraint/sequence names, DDL success, row counts, data content, deployed extension version, hypertable status and policy execution are unverified.",
+    "Python defaults are client defaults, not server defaults; do not translate them as equivalent SQL defaults without design decision.",
+    "Index names marked inferred follow SQLAlchemy convention; catalog confirmation required.",
+    "No environment-file values, credentials, row samples or application secrets were read."
+  ],
+  "counts": {
+    "tables": 15,
+    "orm_tables": 14,
+    "columns": 161,
+    "orm_columns": 155,
+    "explicit_and_column_indexes": 13,
+    "foreign_keys": 4,
+    "app_config_keys": 52,
+    "model_add_column_migrations": 28,
+    "continuous_aggregates": 2
+  }
+}

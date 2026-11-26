@@ -1,0 +1,36 @@
+{
+  "phase": 2,
+  "gate": "G2",
+  "status": "PASS-local-arm64",
+  "checks": {
+    "fmt": 0,
+    "clippy_strict": 0,
+    "rust_tests": {
+      "passed": 4,
+      "failed": 0,
+      "db_test_separate": 1
+    },
+    "migration_postgresql16": 0,
+    "native_runtime": 0,
+    "image_build": 0,
+    "compose_runtime": 0
+  },
+  "review": {
+    "finding": "Tokio Runtime drop could wait indefinitely for blocking work",
+    "resolution": "29-second service drain plus explicit 1-second runtime shutdown timeout",
+    "status": "fixed; final checks rerun"
+  },
+  "versions": {
+    "rust": "1.100.0",
+    "axum": "0.8.9",
+    "sqlx": "0.8.6",
+    "postgresql": "16.6",
+    "timescaledb": "2.17.2"
+  },
+  "limits": [
+    "No hosted GitHub CI run or AMD64 runtime yet",
+    "No business modules/production DB operations",
+    "No 50-domain performance benchmark",
+    "No stalled blocking-DNS fault injection; explicit runtime timeout reviewed"
+  ]
+}

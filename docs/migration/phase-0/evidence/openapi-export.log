@@ -1,0 +1,2 @@
+{"ts":"2026-11-26T18:03:13","level":"INFO","service":"netwatch-backend","req_id":"None","logger":"netwatch.main","msg":"Prometheus metrics enabled at /metrics"}
+{"scope": "schema generation only; not live API validation", "paths": 60, "operations": 70, "components": 36, "missing_vs_static": [], "additional_vs_static": [["GET", "/metrics"]], "schema_sha256": "775c8b4d644319f5f24c5d4b5be1b44839c8a388852b63a5bbf7be649ffbfd29"}

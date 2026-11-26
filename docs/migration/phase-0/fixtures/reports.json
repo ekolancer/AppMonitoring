@@ -1,0 +1,48 @@
+{
+  "fixture_version": 1,
+  "classification": "synthetic",
+  "anchor_utc": "2026-11-26T00:00:00Z",
+  "network": "mock-only; never fetch fixture URLs",
+  "evidence_scope": "source-derived expectations; executed cases reported separately",
+  "source": [
+    "backend/routers/report.py",
+    "backend/sla.py:294",
+    "backend/webshield.py:492"
+  ],
+  "cases": [
+    {
+      "id": "REPORT-MONITORING",
+      "domain": "monitor.example.test",
+      "checks": [
+        {
+          "status_code": 200,
+          "online": true,
+          "latency_ms": 50.0
+        }
+      ],
+      "expected_target": "PDF media type, safe filename, same numbers as JSON; visual QA phase7"
+    },
+    {
+      "id": "REPORT-SLA",
+      "domain": "monitor.example.test",
+      "total_checks": 4,
+      "online_checks": 3,
+      "uptime_pct": 75.0,
+      "expected_target": "PDF contains correct domain/period/75%; normalize generated timestamp only"
+    },
+    {
+      "id": "REPORT-PAGINATION",
+      "synthetic_rows": 120,
+      "expected_target": "table and footer readable across pages; rendering not verified in phase0"
+    },
+    {
+      "id": "REPORT-WEBSHIELD",
+      "risk_scores": [
+        0,
+        60,
+        80
+      ],
+      "expected_target": "report severity/counts agree with API; rendering deferred phase7/8"
+    }
+  ]
+}

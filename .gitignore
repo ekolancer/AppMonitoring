@@ -1,0 +1,9 @@
+/target/
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+*.log
+!docs/migration/**/evidence/*.log
+/deploy/secrets/

@@ -1,0 +1,112 @@
+{
+  "fixture_version": 1,
+  "classification": "synthetic",
+  "anchor_utc": "2026-11-26T00:00:00Z",
+  "network": "mock-only; never fetch fixture URLs",
+  "evidence_scope": "source-derived expectations; executed cases reported separately",
+  "source": [
+    "backend/checker.py:64-148"
+  ],
+  "cases": [
+    {
+      "id": "HTTP-200",
+      "status_code": 200,
+      "url": "https://monitor.example.test/",
+      "body": "synthetic response",
+      "expected_current": {
+        "online": true
+      },
+      "target_note": "Preserve legacy online classification through adapter; distinguish reachability and configured health in target design."
+    },
+    {
+      "id": "HTTP-204",
+      "status_code": 204,
+      "url": "https://monitor.example.test/",
+      "body": "synthetic response",
+      "expected_current": {
+        "online": true
+      },
+      "target_note": "Preserve legacy online classification through adapter; distinguish reachability and configured health in target design."
+    },
+    {
+      "id": "HTTP-301",
+      "status_code": 301,
+      "url": "https://monitor.example.test/",
+      "body": "synthetic response",
+      "expected_current": {
+        "online": true
+      },
+      "target_note": "Preserve legacy online classification through adapter; distinguish reachability and configured health in target design."
+    },
+    {
+      "id": "HTTP-404",
+      "status_code": 404,
+      "url": "https://monitor.example.test/",
+      "body": "synthetic response",
+      "expected_current": {
+        "online": true
+      },
+      "target_note": "Preserve legacy online classification through adapter; distinguish reachability and configured health in target design."
+    },
+    {
+      "id": "HTTP-429",
+      "status_code": 429,
+      "url": "https://monitor.example.test/",
+      "body": "synthetic response",
+      "expected_current": {
+        "online": true
+      },
+      "target_note": "Preserve legacy online classification through adapter; distinguish reachability and configured health in target design."
+    },
+    {
+      "id": "HTTP-500",
+      "status_code": 500,
+      "url": "https://monitor.example.test/",
+      "body": "synthetic response",
+      "expected_current": {
+        "online": false
+      },
+      "target_note": "Preserve legacy online classification through adapter; distinguish reachability and configured health in target design."
+    },
+    {
+      "id": "HTTP-503",
+      "status_code": 503,
+      "url": "https://monitor.example.test/",
+      "body": "synthetic response",
+      "expected_current": {
+        "online": false
+      },
+      "target_note": "Preserve legacy online classification through adapter; distinguish reachability and configured health in target design."
+    },
+    {
+      "id": "HTTP-TIMEOUT",
+      "error": "httpx.TimeoutException",
+      "expected_current": {
+        "online": false,
+        "error": "Request timed out"
+      }
+    },
+    {
+      "id": "HTTP-INVALID-TLS-FALLBACK",
+      "https_error": "SSLCertVerificationError",
+      "diagnostic_status": 200,
+      "expected_current": {
+        "online": true,
+        "note_contains": "SSL"
+      },
+      "target_note": "Unverified result must not be labelled verified."
+    },
+    {
+      "id": "HTTP-REDIRECT-PRIVATE",
+      "redirect": "http://127.0.0.1/",
+      "expected_target": "reject before connection",
+      "expected_current": "not executed; general HTTP client follows redirects"
+    },
+    {
+      "id": "HTTP-LARGE-BODY",
+      "decoded_body_bytes": 6291456,
+      "expected_target": "bounded read and explicit size outcome",
+      "expected_current": "source _fetch reads full body; no destructive allocation probe"
+    }
+  ]
+}

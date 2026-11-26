@@ -1,0 +1,71 @@
+{
+  "fixture_version": 1,
+  "classification": "synthetic",
+  "anchor_utc": "2026-11-26T00:00:00Z",
+  "network": "mock-only; never fetch fixture URLs",
+  "evidence_scope": "source-derived expectations; executed cases reported separately",
+  "source": [
+    "backend/tests/test_alerts.py",
+    "backend/alerts.py:428-644"
+  ],
+  "cases": [
+    {
+      "id": "ALERT-ONCE",
+      "failure_threshold": 1,
+      "events": [
+        false,
+        false,
+        false
+      ],
+      "expected_current": {
+        "offline_notifications": 1
+      }
+    },
+    {
+      "id": "ALERT-RECOVERY",
+      "failure_threshold": 1,
+      "events": [
+        false,
+        true
+      ],
+      "expected_current": {
+        "notifications": 2
+      }
+    },
+    {
+      "id": "ALERT-DEBOUNCE",
+      "failure_threshold": 2,
+      "events": [
+        false,
+        true
+      ],
+      "expected_current": {
+        "offline_notifications": 0
+      }
+    },
+    {
+      "id": "ALERT-MAINTENANCE",
+      "maintenance_until": "2026-11-26T01:00:00Z",
+      "observed_at": "2026-11-26T00:00:00Z",
+      "expected_current": "suppress notifications"
+    },
+    {
+      "id": "ALERT-RETRY-429",
+      "mock_responses": [
+        {
+          "status": 429,
+          "retry_after": 1
+        },
+        {
+          "status": 200
+        }
+      ],
+      "expected_current": "retry-after honored; use fake sleep"
+    },
+    {
+      "id": "ALERT-NO-REAL-TELEGRAM",
+      "credentials": "synthetic-only",
+      "expected_current": "process_alerts writes outbox; delivery patched in baseline tests"
+    }
+  ]
+}

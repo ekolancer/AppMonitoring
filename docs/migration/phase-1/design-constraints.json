@@ -1,0 +1,103 @@
+{
+  "status": "proposed-design-not-runtime-configuration",
+  "phase": 1,
+  "requirements": [
+    "FR-ARCH",
+    "FR-AUTH",
+    "FR-CONFIG",
+    "FR-API",
+    "FR-NET",
+    "FR-JOB",
+    "FR-DATA",
+    "FR-ALERT",
+    "FR-SLA",
+    "FR-AGENT",
+    "FR-OPS",
+    "FR-MIG",
+    "FR-UI"
+  ],
+  "user_inputs": {
+    "domain_count": 50,
+    "interval_seconds": 60,
+    "vcpu": 2,
+    "memory_label": "4 GB; actual MemTotal unknown",
+    "storage_gb_decimal": 100,
+    "max_migration_downtime_hours": 24,
+    "internal_targets": true,
+    "private_policy": "admin_allowlist",
+    "backup_restore_acceptable": true,
+    "backup_freshness_or_delta_limit": "TBD"
+  },
+  "concurrency": {
+    "monitoring_logical_total": 8,
+    "manual_active_within_monitoring": 2,
+    "target_probe_tcp_total_single_executor": 16,
+    "scheduled_probe_reserved": 12,
+    "low_priority_manual_security_shared": 4,
+    "security_jobs": 1,
+    "db_pool_connections_total": 10
+  },
+  "deadlines": {
+    "logical_network_seconds": 20,
+    "commit_seconds": 5,
+    "lease_seconds": 45,
+    "heartbeat_seconds": 10,
+    "legacy_response_wait_total_seconds": 20,
+    "shutdown_drain_seconds": 30,
+    "container_grace_min_seconds": 40,
+    "max_claims_per_job": 2,
+    "max_attempts_per_probe_per_claim": 2,
+    "redirect_hops": 3
+  },
+  "admission": {
+    "global_nonterminal_rows_including_parents_children": 100,
+    "manual_top_level_submissions": 20,
+    "max_domains_per_request": 50,
+    "bulk_50_global_rows": 51,
+    "bulk_50_manual_top_level_slots": 1,
+    "atomic_fanout": true,
+    "parent_status": "derived-from-children-single-query",
+    "authoritative_job_table": "jobs"
+  },
+  "network": {
+    "monitor_decoded_body_max_bytes": 1048576,
+    "blackbox_decoded_body_max_bytes": 5242880,
+    "header_candidate_max_bytes": 32768,
+    "api_json_max_bytes": 1048576,
+    "initial_ip_addresses_per_attempt": 1,
+    "automatic_redirect": false,
+    "automatic_retry": false,
+    "system_proxy": false,
+    "idle_target_connection_pool": false,
+    "https_verification_default": true,
+    "private_allowlist_values": "TBD"
+  },
+  "sla": {
+    "month_timezone": "Asia/Jakarta",
+    "stored_timezone": "UTC",
+    "period_bounds": "[start,end)",
+    "sample_no_data_value": null,
+    "freshness_intervals": 2,
+    "default_freshness_seconds": 120,
+    "percentage_decimal_places": 4,
+    "monthly_example_start_utc": "2026-10-31T17:00:00Z",
+    "monthly_example_end_utc": "2026-11-30T17:00:00Z"
+  },
+  "memory_budget_mib_assuming_4096": {
+    "host": 768,
+    "database": 1536,
+    "backend": 768,
+    "frontend": 128,
+    "headroom": 896
+  },
+  "disk_budget_gb_decimal": {
+    "os_images": 10,
+    "database": 30,
+    "wal": 8,
+    "local_backups": 20,
+    "logs": 4,
+    "temporary": 8,
+    "free_reserve": 20
+  },
+  "measurement_status": "No benchmark executed in Phase1; all resource thresholds are candidate acceptance values"
+}

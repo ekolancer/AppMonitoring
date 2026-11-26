@@ -1,0 +1,25 @@
+name: foundation
+on: [push, pull_request]
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: timescale/timescaledb:2.17.2-pg16@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: isolated-ci-password
+          POSTGRES_DB: phase2_ci
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U test -d phase2_ci" --health-interval 3s --health-timeout 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100.0 --profile minimal --component clippy,rustfmt
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo test --locked --test foundation migration_and_schema_readiness -- --ignored
+        env:
+          TEST_DATABASE_URL: postgres://test:isolated-ci-password@localhost:5432/phase2_ci
+      - run: docker build -t app-mon-rust-backend:phase2 .
+      - run: python3 docs/migration/phase-2/evidence/compose-check.py
