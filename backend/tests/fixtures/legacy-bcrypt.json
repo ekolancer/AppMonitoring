@@ -1,0 +1,6 @@
+{
+  "origin": "Python bcrypt 4.x synthetic fixture; not real credentials",
+  "username": "legacy-fixture",
+  "password": "legacy-fixture-password",
+  "password_hash": "$2b$12$Ift/xh.Ud2G76n39e3JJ3.nQKoXhgFZf9rw/XnAnPUaV9YHFDoESO"
+}

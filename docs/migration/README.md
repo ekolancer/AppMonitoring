@@ -8,7 +8,8 @@
 
 | Dokumen | Isi |
 |---|---|
-| [Hasil Fase 2](phase-2/README.md) | Fondasi Rust, migration runner, health/metrics, shutdown, Compose/CI dan bukti G2; Fase3 menunggu konfirmasi |
+| [Hasil Fase 3](phase-3/README.md) | Schema/importer, auth/RBAC, config encrypted, domain lifecycle dan bukti G3; Fase4 menunggu konfirmasi |
+| [Hasil Fase 2](phase-2/README.md) | Fondasi Rust, migration runner, health/metrics, shutdown, Compose/CI dan bukti G2; fondasi Fase3 telah dibangun |
 | [Hasil Fase 1](phase-1/README.md) | TDS, kontrak API, desain data/network/migrasi, kapasitas dan60testplanned; desain diterapkan bertahap |
 | [Hasil Fase 0](phase-0/README.md) | Inventory, test baseline, agent dan unknown ledger pada checkpoint G0 |
 | [Rencana implementasi](implementation-plan.md) | Fase 0–11, bukti source, target modul, kriteria selesai, pengujian, estimasi dan rollback |

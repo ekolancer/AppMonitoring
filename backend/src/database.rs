@@ -6,6 +6,14 @@ pub fn pool(settings: &Settings) -> PgPool {
         .max_connections(10)
         .min_connections(0)
         .acquire_timeout(settings.db_timeout)
+        .after_connect(|connection, _| {
+            Box::pin(async move {
+                sqlx::query("SELECT set_config('statement_timeout','5s',false), set_config('lock_timeout','2s',false), set_config('TimeZone','UTC',false)")
+                .execute(connection)
+                .await?;
+                Ok(())
+            })
+        })
         .connect_lazy_with(settings.database.clone())
 }
 pub async fn schema_ready(pool: &PgPool) -> bool {

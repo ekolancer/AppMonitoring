@@ -1,7 +1,7 @@
 # Rencana Implementasi NetWatch Rust
 
 > **Document Type:** Implementation Plan / dasar Technical Design Specification (TDS)
-> **Status:** Fase 0–2 selesai untuk review; Fase 3 menunggu konfirmasi pengguna
+> **Status:** Fase 0–3 selesai untuk review; Fase 4 menunggu konfirmasi pengguna
 > **Owner:** Pengembang NetWatch; penanggung jawab operasional TBD
 > **Last Updated:** 2026-11-26
 > **Related Documents:** [Indeks](README.md), [Assessment awal](../../Optimization_Report.md), [Arsitektur lama](../../../NetWatch/ARCHITECTURE.md)
@@ -16,7 +16,8 @@ Sesuai instruksi pengguna, setelah setiap fase selesai, hasil dan keterbatasanny
 | 0 — Baseline | Selesai pada 2026-11-26; inventory dan test terisolasi | [Laporan G0](phase-0/README.md) |
 | 1 — TDS | Desain selesai untuk review pada2026-11-26 | [Laporan G1 dan TDS](phase-1/README.md) |
 | 2 — Fondasi | Selesai pada 2026-11-26; G2 diuji lokal ARM64 | [Laporan G2 dan bukti](phase-2/README.md) |
-| 3–11 | Belum dimulai | Mengikuti dependensi dan gerbang di bawah |
+| 3 — Baseline/auth/config/domain | Selesai pada2026-11-26; G3 diuji lokal ARM64 dengan fixture | [Laporan G3 dan bukti](phase-3/README.md) |
+| 4–11 | Belum dimulai | Mengikuti dependensi dan gerbang di bawah |
 
 Kebutuhan dari pengguna: **50 domain, interval 60 detik, server 2 vCPU/4 GB RAM/100 GB storage, downtime maksimal 24 jam**. Pengguna menerima reset/restore database karena memiliki backup. Timestamp backup, delta sesudah backup dan batas kehilangan data kuantitatif dilengkapi sebelum cutover; tidak menjanjikan RPO nol. Target internal/private dikonfirmasi dan memakai allowlist admin dengan CIDR/port aktual menyusul. Source agent Python tersedia di `git@github.com:ekolancer/NetWatch-Agent.git`, commit baseline `f5fb569`. Lihat [profil operasional](phase-0/operational-profile.md) dan [baseline agent](phase-0/agent-baseline.md).
 
@@ -198,7 +199,7 @@ Estimasi di bawah adalah hari kerja aktif satu engineer yang memahami Rust dan a
 - Tulis migration baseline dari hasil fase 0; pertahankan ID dan makna data lama, bukan sekadar nama tabel.
 - Buat importer dengan dry-run, mapping timestamp, sequence, UUID, JSON, config, role dan hash password; gunakan snapshot disposable.
 - Implement login, `/auth/me`, user administration dan RBAC (role-based access control: pembatasan hak berdasarkan peran).
-- Verifikasi bcrypt untuk akun lama dan rehash Argon2id setelah login; batasi kerja hashing agar runtime tidak tersaturasi.
+- Verifikasi bcrypt untuk akun lama; rehash Argon2id setelah compatibility gate/rollback window ditutup sesuai ADR-006; batasi kerja hashing agar runtime tidak tersaturasi.
 - Definisikan TTL token, rotasi signing key, akun dinonaktifkan/dihapus, perubahan role, last-admin protection dan rate limit login.
 - Implement config public/admin DTO; secret hanya write-only atau masked marker, bukan nilai aslinya. Commit config sebelum mengganti snapshot runtime.
 - Implement domain CRUD, canonicalization, metadata, pause/is_active/in_use, interval override dan remove/purge sesuai kontrak.
@@ -227,7 +228,7 @@ Estimasi di bawah adalah hari kerja aktif satu engineer yang memahami Rust dan a
 - Jalankan bounded queue/concurrency, total deadline, jitter, retry terbatas, cancellation dan expired-lease recovery.
 - Terapkan idempotency untuk satu logical check; duplicate execution boleh terjadi setelah crash tetapi tidak menggandakan history/state. Unique key harus kompatibel dengan constraint hypertable TimescaleDB; jika perlu gunakan tabel ledger biasa.
 - Dalam satu transaksi: insert hasil, update latest/domain state, buka/tutup incident, update alert state, enqueue outbox, tandai job selesai, perbarui due time. Jangan menahan transaksi selama HTTP check atau Telegram send.
-- Sender outbox berjalan independen dari monitor cycle; claim/lease, retry-after, backoff, throttling, dead-letter dan admin retry yang diaudit.
+- Sender outbox berjalan independen dari monitor cycle; claim/lease, retry-after, backoff, throttling, dead-letter dan admin retry yang diaudit. Wajib memfilter `import_hold=false`; outbox legacy yang di-hold saat import Fase3 hanya dilepas sesudah rekonsiliasi operator.
 - Pertahankan debounce, recovery, flap detection, mute, latency anomaly dan SSL digest sesuai fixture.
 - Dedup lokal mengurangi duplikasi, tetapi Telegram tidak dijanjikan exactly-once: crash sesudah send sebelum commit dapat menghasilkan pesan ganda. Tandai event ID untuk investigasi.
 
@@ -435,4 +436,4 @@ Jalur utama: baseline → TDS → fondasi → auth/data/domain → network/check
 | Fitur produksi yang wajib pada rilis pertama | Semua existing punya keputusan parity eksplisit | Sebelum G1 dan cek ulang G10 |
 | Pemilik review dan operasi | TBD | Sebelum pilot bersama dan cutover |
 
-Fase 0 sudah menghasilkan inventory endpoint/consumer, baseline skema dan agent, serta test baseline pada lingkungan disposable. Fase1 sudah menghasilkan desain dan kontrak operasional yang dapat ditinjau. Pekerjaan berikutnya adalah Fase2 setelah konfirmasi pengguna. Folder `App-Mon-Rust` sudah tersedia; implementasi Rust di folder tersebut dimulai setelah desain fase 1 cukup jelas. Rencana ini tidak menjalankan migrasi, mengubah dependency, atau mengaktifkan service baru.
+Fase0–1 menghasilkan baseline dan desain. Fase2–3 membangun fondasi, schema/importer, auth, konfigurasi dan domain di `App-Mon-Rust`, dengan pemeriksaan lokal terisolasi. Pekerjaan berikutnya adalah Fase4 setelah konfirmasi pengguna. Tidak ada DB produksi yang dimigrasikan atau service monitoring/Telegram yang diaktifkan; backup aktual dan cutover tetap melalui gerbang Fase10–11.

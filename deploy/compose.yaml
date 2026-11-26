@@ -15,7 +15,7 @@ services:
       timeout: 2s
       retries: 20
   migrate:
-    image: app-mon-rust-backend:phase2
+    image: app-mon-rust-backend:phase3
     build: {context: ..}
     command: ["migrate"]
     environment:
@@ -23,11 +23,17 @@ services:
     depends_on:
       db: {condition: service_healthy}
     profiles: ["tools"]
-  backend:
-    image: app-mon-rust-backend:phase2
+  backend: &backend
+    image: app-mon-rust-backend:phase3
     build: {context: ..}
-    environment:
+    environment: &backend-environment
       DATABASE_URL: postgres://appmon:${APPMON_DB_PASSWORD:?required}@db:5432/appmon
+      JWT_SIGNING_KEYS_JSON: ${JWT_SIGNING_KEYS_JSON:?set signing key ring}
+      JWT_ACTIVE_KID: ${JWT_ACTIVE_KID:?set active signing key id}
+      CONFIG_MASTER_KEY_B64: ${CONFIG_MASTER_KEY_B64:?set independent master key}
+      CONFIG_MASTER_KEY_ID: ${CONFIG_MASTER_KEY_ID:?set master key id}
+      PASSWORD_HASH_POLICY: ${PASSWORD_HASH_POLICY:-bcrypt}
+      ROLLBACK_WINDOW_CLOSED: ${ROLLBACK_WINDOW_CLOSED:-false}
       BIND_ADDR: 0.0.0.0:8000
       METRICS_BIND_ADDR: 0.0.0.0:9000
     ports: ["127.0.0.1:8223:8000"]
@@ -39,5 +45,14 @@ services:
     stop_grace_period: 40s
     depends_on:
       db: {condition: service_healthy}
+  bootstrap:
+    <<: *backend
+    command: ["bootstrap-admin"]
+    profiles: ["tools"]
+    ports: []
+    environment:
+      <<: *backend-environment
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
 volumes:
   appmon_pgdata:

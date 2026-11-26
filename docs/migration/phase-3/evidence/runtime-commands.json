@@ -1,0 +1,26 @@
+[
+  {
+    "operation": "import-legacy",
+    "exit": 0
+  },
+  {
+    "operation": "migrate",
+    "exit": 0
+  },
+  {
+    "operation": "export-legacy",
+    "exit": 0
+  },
+  {
+    "operation": "import-legacy",
+    "exit": 0
+  },
+  {
+    "operation": "import-legacy",
+    "exit": 0
+  },
+  {
+    "operation": "import-legacy",
+    "exit": 1
+  }
+]

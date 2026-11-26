@@ -1,0 +1,459 @@
+use app_mon_backend::{
+    app::{self, AppState},
+    auth::{self, AuthOptions, AuthService},
+    configuration::ConfigurationService,
+    database,
+};
+use axum::{
+    body::{Body, to_bytes},
+    extract::ConnectInfo,
+    http::{Request, StatusCode},
+};
+use serde_json::{Value, json};
+use sqlx::{PgPool, postgres::PgPoolOptions};
+use std::{
+    collections::BTreeMap,
+    net::{Ipv4Addr, SocketAddr},
+    sync::{
+        Arc,
+        atomic::{AtomicU16, Ordering},
+    },
+};
+use tower::ServiceExt;
+static SOURCE: AtomicU16 = AtomicU16::new(1);
+fn auth_service() -> AuthService {
+    AuthService::new(AuthOptions {
+        signing_keys: BTreeMap::from([("test".into(), vec![41; 32])]),
+        active_kid: "test".into(),
+        issuer: "auth-tests".into(),
+        audience: "dashboard".into(),
+        argon2_enabled: false,
+        ttl_seconds: 3600,
+    })
+    .unwrap()
+}
+async fn request(
+    router: &axum::Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
+    let mut builder = Request::builder()
+        .method(method)
+        .uri(path)
+        .header("content-type", "application/json");
+    if let Some(token) = token {
+        builder = builder.header("authorization", format!("Bearer {token}"));
+    }
+    let mut request = builder
+        .body(
+            body.map(|v| Body::from(v.to_string()))
+                .unwrap_or_else(Body::empty),
+        )
+        .unwrap();
+    let source = SOURCE.fetch_add(1, Ordering::Relaxed);
+    request
+        .extensions_mut()
+        .insert(ConnectInfo(SocketAddr::from((
+            Ipv4Addr::new(198, 51, (source >> 8) as u8, source as u8),
+            40000,
+        ))));
+    let response = router.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let data =
+        serde_json::from_slice(&to_bytes(response.into_body(), 1048576).await.unwrap()).unwrap();
+    (status, data)
+}
+async fn login(router: &axum::Router, username: &str, password: &str) -> String {
+    let (status, value) = request(
+        router,
+        "POST",
+        "/auth/login",
+        None,
+        Some(json!({"username":username,"password":password})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{value}");
+    value["access_token"].as_str().unwrap().to_owned()
+}
+async fn isolated_pool() -> (PgPool, PgPool, String) {
+    let url = std::env::var("TEST_DATABASE_URL")
+        .expect("TEST_DATABASE_URL must point to disposable phase3_ database");
+    assert!(
+        url::Url::parse(&url)
+            .unwrap()
+            .path()
+            .starts_with("/phase3_")
+    );
+    let admin = PgPoolOptions::new()
+        .max_connections(1)
+        .connect(&url)
+        .await
+        .unwrap();
+    let schema = format!("auth_phase3_{}", uuid::Uuid::new_v4().simple());
+    sqlx::query(&format!("CREATE SCHEMA {schema}"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let search_path = schema.clone();
+    let pool = PgPoolOptions::new()
+        .max_connections(5)
+        .after_connect(move |conn, _| {
+            let query = format!("SET search_path TO {search_path}");
+            Box::pin(async move {
+                sqlx::query(&query).execute(conn).await?;
+                Ok(())
+            })
+        })
+        .connect(&url)
+        .await
+        .unwrap();
+    database::MIGRATOR.run(&pool).await.unwrap();
+    (pool, admin, schema)
+}
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL TEST_DATABASE_URL phase3_ database"]
+async fn auth_role_matrix_revocation_recreation_and_last_admin_transactions() {
+    let (pool, admin, schema) = isolated_pool().await;
+    let auth = Arc::new(auth_service());
+    auth::bootstrap(&pool, &auth, "owner", "owner-fixture-password".into())
+        .await
+        .unwrap();
+    assert!(
+        auth::bootstrap(
+            &pool,
+            &auth,
+            "unexpected",
+            "another-fixture-password".into()
+        )
+        .await
+        .is_err()
+    );
+    let state = AppState::new(
+        pool.clone(),
+        auth,
+        Arc::new(ConfigurationService::new([2; 32], "test".into()).unwrap()),
+    );
+    let router = app::router(state.clone());
+    let fixture: Value = serde_json::from_str(include_str!("fixtures/legacy-bcrypt.json")).unwrap();
+    sqlx::query("INSERT INTO users(username,password_hash,role,is_active,created_at) VALUES($1,$2,'user',true,now())")
+  .bind(fixture["username"].as_str().unwrap()).bind(fixture["password_hash"].as_str().unwrap()).execute(&pool).await.unwrap();
+    let legacy = login(&router, "legacy-fixture", "legacy-fixture-password").await;
+    let owner = login(&router, "owner", "owner-fixture-password").await;
+    for (method, path, body) in [
+        ("GET", "/auth/me", None),
+        ("GET", "/auth/users", None),
+        (
+            "POST",
+            "/auth/users",
+            Some(json!({"username":"reader","password":"reader-fixture-password"})),
+        ),
+        (
+            "PUT",
+            "/auth/users/legacy-fixture",
+            Some(json!({"is_active":false})),
+        ),
+        ("DELETE", "/auth/users/legacy-fixture", None),
+    ] {
+        assert_eq!(
+            request(&router, method, path, None, body.clone()).await.0,
+            StatusCode::UNAUTHORIZED
+        );
+        let expected = if path == "/auth/me" {
+            StatusCode::OK
+        } else {
+            StatusCode::FORBIDDEN
+        };
+        assert_eq!(
+            request(&router, method, path, Some(&legacy), body).await.0,
+            expected
+        );
+    }
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some("invalid"), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, users) = request(&router, "GET", "/auth/users", Some(&owner), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!users.to_string().contains("password_hash"));
+    assert!(
+        !users
+            .to_string()
+            .contains(fixture["password_hash"].as_str().unwrap())
+    );
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/auth/users",
+            Some(&owner),
+            Some(
+                json!({"username":"reader","password":"reader-fixture-password","role":"operator"})
+            )
+        )
+        .await
+        .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/auth/users",
+            Some(&owner),
+            Some(json!({"username":"reader","password":"short"}))
+        )
+        .await
+        .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/auth/users",
+            Some(&owner),
+            Some(json!({"username":"reader","password":"reader-fixture-password"}))
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let reader = login(&router, "reader", "reader-fixture-password").await;
+    for patch in [
+        json!({"role":null}),
+        json!({"is_active":null}),
+        json!({"password":null}),
+        json!({"unexpected":true}),
+    ] {
+        assert_eq!(
+            request(
+                &router,
+                "PUT",
+                "/auth/users/reader",
+                Some(&owner),
+                Some(patch)
+            )
+            .await
+            .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    assert_eq!(
+        request(
+            &router,
+            "PUT",
+            "/auth/users/reader",
+            Some(&owner),
+            Some(json!({"password":"replacement-fixture-password"}))
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(&reader), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/auth/login",
+            None,
+            Some(json!({"username":"reader","password":"reader-fixture-password"}))
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let changed = login(&router, "reader", "replacement-fixture-password").await;
+    assert_eq!(
+        request(
+            &router,
+            "PUT",
+            "/auth/users/reader",
+            Some(&owner),
+            Some(json!({"is_active":false}))
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(&changed), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/auth/login",
+            None,
+            Some(json!({"username":"reader","password":"replacement-fixture-password"}))
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(
+            &router,
+            "PUT",
+            "/auth/users/reader",
+            Some(&owner),
+            Some(json!({"is_active":true}))
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let before_delete = login(&router, "reader", "replacement-fixture-password").await;
+    assert_eq!(
+        request(&router, "DELETE", "/auth/users/reader", Some(&owner), None)
+            .await
+            .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(&before_delete), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/auth/users",
+            Some(&owner),
+            Some(json!({"username":"reader","password":"replacement-fixture-password"}))
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    // Initial revision=1 token must stay revoked after recreating the same username.
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(&reader), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    for patch in [json!({"role":"user"}), json!({"is_active":false})] {
+        assert_eq!(
+            request(
+                &router,
+                "PUT",
+                "/auth/users/owner",
+                Some(&owner),
+                Some(patch)
+            )
+            .await
+            .0,
+            StatusCode::CONFLICT
+        );
+    }
+    assert_eq!(
+        request(&router, "DELETE", "/auth/users/owner", Some(&owner), None)
+            .await
+            .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/auth/users",
+            Some(&owner),
+            Some(
+                json!({"username":"coowner","password":"coowner-fixture-password","role":"admin"})
+            )
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let coowner = login(&router, "coowner", "coowner-fixture-password").await;
+    let first = request(&router, "DELETE", "/auth/users/owner", Some(&owner), None);
+    let second = request(
+        &router,
+        "DELETE",
+        "/auth/users/coowner",
+        Some(&coowner),
+        None,
+    );
+    let (a, b) = tokio::join!(first, second);
+    let statuses = [a.0, b.0];
+    assert_eq!(statuses.iter().filter(|s| **s == StatusCode::OK).count(), 1);
+    assert_eq!(
+        statuses
+            .iter()
+            .filter(|s| **s == StatusCode::CONFLICT)
+            .count(),
+        1
+    );
+    let remaining: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM users WHERE role='admin' AND is_active=true")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(remaining, 1);
+    let active_token = if a.0 == StatusCode::OK {
+        &coowner
+    } else {
+        &owner
+    };
+    let active_name = if a.0 == StatusCode::OK {
+        "coowner"
+    } else {
+        "owner"
+    };
+    // Admin role change also invalidates prior sessions.
+    assert_eq!(request(&router,"POST","/auth/users",Some(active_token),Some(json!({"username":"temporary-admin","password":"temporary-admin-password","role":"admin"}))).await.0,StatusCode::OK);
+    let temporary = login(&router, "temporary-admin", "temporary-admin-password").await;
+    assert_eq!(
+        request(
+            &router,
+            "PUT",
+            "/auth/users/temporary-admin",
+            Some(active_token),
+            Some(json!({"role":"user"}))
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(&temporary), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE username=$1")
+        .bind(active_name)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(hash.starts_with("$2b$"));
+    // DB failure must fail closed even with a valid signed token.
+    pool.close().await;
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(active_token), None)
+            .await
+            .0,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

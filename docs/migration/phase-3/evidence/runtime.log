@@ -1,0 +1,10 @@
+{"timestamp":"2026-11-26T15:09:08.380510Z","level":"WARN","fields":{"message":"configuration pending database availability","code":"CONFIG_NOT_READY"}}
+{"timestamp":"2026-11-26T15:09:08.401771Z","level":"INFO","fields":{"message":"request completed","request_id":"ca02cd46-fcc6-449b-9628-b3ad02add6a2","method":"GET","status":200,"elapsed_ms":0}}
+{"timestamp":"2026-11-26T15:09:10.404371Z","level":"INFO","fields":{"message":"request completed","request_id":"33d8f911-95b1-4878-8c68-64c7cf4ebfd6","method":"GET","status":503,"elapsed_ms":2001}}
+{"timestamp":"2026-11-26T15:09:14.488424Z","level":"INFO","fields":{"message":"request completed","request_id":"60747eb6-17bc-41ce-bf4d-0d80ee028b0c","method":"GET","status":200,"elapsed_ms":73}}
+{"timestamp":"2026-11-26T15:09:14.501642Z","level":"INFO","fields":{"message":"request completed","request_id":"18949b01-05cf-4576-9f60-8fe41399fe0c","method":"POST","status":200,"elapsed_ms":12}}
+{"timestamp":"2026-11-26T15:09:14.503537Z","level":"INFO","fields":{"message":"request completed","request_id":"1edc06df-c2ed-4eef-85a0-9bb65d672ab0","method":"GET","status":200,"elapsed_ms":1}}
+{"timestamp":"2026-11-26T15:09:14.506243Z","level":"INFO","fields":{"message":"request completed","request_id":"4a2929a8-4bc8-440f-940c-c4ed24a4a0de","method":"GET","status":200,"elapsed_ms":2}}
+{"timestamp":"2026-11-26T15:09:14.520800Z","level":"INFO","fields":{"message":"request completed","request_id":"ef4caa1b-1f4e-433a-a80d-b326d82c6a8b","method":"PATCH","status":200,"elapsed_ms":14}}
+{"timestamp":"2026-11-26T15:09:14.521499Z","level":"INFO","fields":{"message":"draining"}}
+{"timestamp":"2026-11-26T15:09:14.521649Z","level":"INFO","fields":{"message":"shutdown complete"}}

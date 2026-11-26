@@ -1,0 +1,131 @@
+{
+  "scheduler_interval": 60,
+  "scheduler_interval_label": "1m",
+  "scheduler_max_concurrent": 8,
+  "scheduler_min_concurrent": 2,
+  "scheduler_concurrency_divisor": 3,
+  "bulk_max_concurrent": 2,
+  "security_scan_max_concurrent": 1,
+  "security_path_scan_concurrent": 4,
+  "security_port_scan_concurrent": 4,
+  "security_scan_tls_timeout": 8.0,
+  "security_scan_http_timeout": 10.0,
+  "security_scan_port_timeout": 2.0,
+  "history_retention_days": 0,
+  "auto_backup_enabled": true,
+  "auto_backup_interval_hours": 24,
+  "auto_backup_on_startup": false,
+  "backup_keep_days": 7,
+  "auto_backup_schedule_mode": "interval",
+  "auto_backup_time": "02:00",
+  "auto_backup_timezone": "Asia/Jakarta",
+  "timeout": 10.0,
+  "ssl_warn_days": 30,
+  "ssl_critical_days": 7,
+  "grade_tls13_score": 50,
+  "grade_tls12_score": 35,
+  "grade_aes256_score": 30,
+  "grade_aes128_score": 20,
+  "grade_days60_score": 20,
+  "grade_days14_score": 10,
+  "grade_a_threshold": 90,
+  "grade_b_threshold": 75,
+  "grade_c_threshold": 60,
+  "telegram_alerts_enabled": false,
+  "telegram_digest_threshold": 3,
+  "alert_failure_threshold": 1,
+  "alerts_maintenance_until": "",
+  "latency_spike_multiplier": 3.0,
+  "latency_baseline_window": 10,
+  "latency_anomaly_method": "mad",
+  "latency_mad_k": 3.5,
+  "latency_min_floor_ms": 150.0,
+  "latency_anomaly_consecutive": 2,
+  "latency_anomaly_severity": "info",
+  "latency_recovery_grace_mins": 5,
+  "flap_threshold": 4,
+  "flap_window_mins": 15,
+  "flap_cooldown_mins": 30,
+  "flap_alert_enabled": false,
+  "security_scan_severity": "normal",
+  "security_scan_ports": [
+    {
+      "port": 21,
+      "name": "FTP",
+      "severity": "high"
+    },
+    {
+      "port": 22,
+      "name": "SSH",
+      "severity": "high"
+    },
+    {
+      "port": 23,
+      "name": "Telnet",
+      "severity": "high"
+    },
+    {
+      "port": 25,
+      "name": "SMTP",
+      "severity": "high"
+    },
+    {
+      "port": 80,
+      "name": "HTTP",
+      "severity": "low"
+    },
+    {
+      "port": 443,
+      "name": "HTTPS",
+      "severity": "low"
+    },
+    {
+      "port": 445,
+      "name": "SMB",
+      "severity": "high"
+    },
+    {
+      "port": 3306,
+      "name": "MySQL",
+      "severity": "high"
+    },
+    {
+      "port": 3389,
+      "name": "RDP",
+      "severity": "high"
+    },
+    {
+      "port": 5432,
+      "name": "PostgreSQL",
+      "severity": "high"
+    },
+    {
+      "port": 6379,
+      "name": "Redis",
+      "severity": "high"
+    },
+    {
+      "port": 8080,
+      "name": "HTTP-Proxy",
+      "severity": "high"
+    },
+    {
+      "port": 8443,
+      "name": "HTTPS-Alt",
+      "severity": "low"
+    },
+    {
+      "port": 9200,
+      "name": "Elasticsearch",
+      "severity": "high"
+    },
+    {
+      "port": 27017,
+      "name": "MongoDB",
+      "severity": "high"
+    }
+  ],
+  "network_policy": {
+    "private_target_allowlist": []
+  }
+}

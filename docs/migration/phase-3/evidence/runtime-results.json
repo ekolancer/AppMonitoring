@@ -1,0 +1,15 @@
+{
+  "dry_run_without_database": true,
+  "startup_liveness_with_locked_config": true,
+  "readonly_legacy_export": true,
+  "snapshot_permissions": "0600",
+  "source_tables": 15,
+  "import_committed": true,
+  "repeat_import_refused": true,
+  "legacy_password_login": 200,
+  "encrypted_config_api": 200,
+  "metrics_applied_revision": true,
+  "sigterm_exit": 0,
+  "sigterm_seconds": 0.001281333000001439,
+  "logs_no_secrets": true
+}

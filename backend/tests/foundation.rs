@@ -8,6 +8,25 @@ use axum::{
     http::{Request, StatusCode},
 };
 use tower::ServiceExt;
+fn state() -> AppState {
+    use std::{collections::BTreeMap, sync::Arc};
+    let auth = app_mon_backend::auth::AuthService::new(app_mon_backend::auth::AuthOptions {
+        signing_keys: BTreeMap::from([("test".into(), vec![1; 32])]),
+        active_kid: "test".into(),
+        issuer: "test".into(),
+        audience: "test".into(),
+        argon2_enabled: false,
+        ttl_seconds: 3600,
+    })
+    .unwrap();
+    let configuration =
+        app_mon_backend::configuration::ConfigurationService::new([2; 32], "test".into()).unwrap();
+    AppState::new(
+        database::pool(&settings()),
+        Arc::new(auth),
+        Arc::new(configuration),
+    )
+}
 fn settings() -> Settings {
     Settings::parse(|k| {
         (k == "DATABASE_URL").then(|| "postgres://test:foundation-password@127.0.0.1:1/test".into())
@@ -26,7 +45,7 @@ fn invalid_config_is_rejected_without_echoing_secret() {
 }
 #[tokio::test]
 async fn liveness_and_readiness_are_independent_without_database() {
-    let state = AppState::new(database::pool(&settings()));
+    let state = state();
     let router = app::router(state.clone());
     let live = router
         .clone()
@@ -69,7 +88,7 @@ async fn liveness_and_readiness_are_independent_without_database() {
 }
 #[tokio::test]
 async fn metrics_are_separate_and_requests_do_not_reflect_untrusted_ids() {
-    let state = AppState::new(database::pool(&settings()));
+    let state = state();
     let response = app::router(state.clone())
         .oneshot(
             Request::builder()
@@ -101,8 +120,12 @@ async fn migration_and_schema_readiness() {
         url::Url::parse(&url)
             .unwrap()
             .path()
-            .starts_with("/phase2_"),
-        "test database name must start with phase2_"
+            .starts_with("/phase2_")
+            || url::Url::parse(&url)
+                .unwrap()
+                .path()
+                .starts_with("/phase3_"),
+        "test database name must start with phase2_ or phase3_"
     );
     let settings = Settings::parse(|k| (k == "DATABASE_URL").then(|| url.clone())).unwrap();
     let pool = database::pool(&settings);
@@ -120,7 +143,7 @@ async fn migration_and_schema_readiness() {
 
 #[tokio::test]
 async fn unsupported_method_uses_safe_error_envelope() {
-    let router = app::router(AppState::new(database::pool(&settings())));
+    let router = app::router(state());
     let response = router
         .oneshot(
             Request::builder()

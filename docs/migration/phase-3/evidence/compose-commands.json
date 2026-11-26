@@ -1,0 +1,89 @@
+[
+  {
+    "args": [
+      "config",
+      "--quiet"
+    ],
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "args": [
+      "up",
+      "-d",
+      "--wait",
+      "db"
+    ],
+    "exit": 0,
+    "output": " Network appmon-phase3-smoke_default Creating \n Network appmon-phase3-smoke_default Creating \n Volume appmon-phase3-smoke_appmon_pgdata Creating \n Volume appmon-phase3-smoke_appmon_pgdata Creating \n Volume appmon-phase3-smoke_appmon_pgdata Created \n Volume appmon-phase3-smoke_appmon_pgdata Created \n Network appmon-phase3-smoke_default Created \n Network appmon-phase3-smoke_default Created \n Container appmon-phase3-smoke-db-1 Creating \n Container appmon-phase3-smoke-db-1 Created \n Container appmon-phase3-smoke-db-1 Starting \n Container appmon-phase3-smoke-db-1 Started \n Container appmon-phase3-smoke-db-1 Waiting \n Container appmon-phase3-smoke-db-1 Healthy \n"
+  },
+  {
+    "args": [
+      "up",
+      "-d",
+      "backend"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase3-smoke-db-1 Running \n Container appmon-phase3-smoke-backend-1 Creating \n Container appmon-phase3-smoke-backend-1 Created \n Container appmon-phase3-smoke-db-1 Waiting \n Container appmon-phase3-smoke-db-1 Healthy \n Container appmon-phase3-smoke-backend-1 Starting \n Container appmon-phase3-smoke-backend-1 Started \n"
+  },
+  {
+    "args": [
+      "run",
+      "--rm",
+      "migrate"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase3-smoke-db-1 Running \n Container appmon-phase3-smoke-db-1 Waiting \n Container appmon-phase3-smoke-db-1 Healthy \n Container appmon-phase3-smoke-migrate-run-92aee5d56ec9 Creating \n Container appmon-phase3-smoke-migrate-run-92aee5d56ec9 Created \n"
+  },
+  {
+    "args": [
+      "run",
+      "--rm",
+      "bootstrap"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase3-smoke-db-1 Running \n Container appmon-phase3-smoke-db-1 Waiting \n Container appmon-phase3-smoke-db-1 Healthy \n Container appmon-phase3-smoke-bootstrap-run-a94ab1487dd7 Creating \n Container appmon-phase3-smoke-bootstrap-run-a94ab1487dd7 Created \n"
+  },
+  {
+    "args": [
+      "stop",
+      "db"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase3-smoke-db-1 Stopping \n Container appmon-phase3-smoke-db-1 Stopped \n"
+  },
+  {
+    "args": [
+      "start",
+      "--wait",
+      "db"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase3-smoke-db-1 Starting \n Container appmon-phase3-smoke-db-1 Started \n Container appmon-phase3-smoke-db-1 Waiting \n Container appmon-phase3-smoke-db-1 Healthy \n"
+  },
+  {
+    "args": [
+      "stop",
+      "backend"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase3-smoke-backend-1 Stopping \n Container appmon-phase3-smoke-backend-1 Stopped \n"
+  },
+  {
+    "args": [
+      "logs",
+      "--no-color",
+      "backend"
+    ],
+    "exit": 0,
+    "output": "backend-1  | {\"timestamp\":\"2026-11-26T15:10:00.774970Z\",\"level\":\"WARN\",\"fields\":{\"message\":\"configuration pending database availability\",\"code\":\"CONFIG_NOT_READY\"}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:00.778995Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"1d521a5f-c5d3-49de-9353-041a6255e70f\",\"method\":\"GET\",\"status\":200,\"elapsed_ms\":0}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:00.780181Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"924d4473-1a95-4749-9867-da4099b4c737\",\"method\":\"GET\",\"status\":503,\"elapsed_ms\":0}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:01.905401Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"ff5cae70-7446-4e16-8497-7dd235cef6f6\",\"method\":\"GET\",\"status\":200,\"elapsed_ms\":10}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:01.906673Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"c599c7e7-b468-4b9a-b7ac-55b09affc46c\",\"method\":\"GET\",\"status\":401,\"elapsed_ms\":0}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:03.440455Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"78b5f11f-06e7-4df7-a89d-457abf35b442\",\"method\":\"POST\",\"status\":200,\"elapsed_ms\":339}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:03.443182Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"b67cb962-5d2a-4d9c-bc95-618923dd9fb4\",\"method\":\"GET\",\"status\":200,\"elapsed_ms\":0}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:03.448441Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"b83eeb81-43aa-4b85-9532-bfba8d19ad4b\",\"method\":\"PATCH\",\"status\":200,\"elapsed_ms\":4}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:03.454197Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"98b14960-087c-4b74-afc8-18dfddebd85d\",\"method\":\"POST\",\"status\":200,\"elapsed_ms\":4}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:03.458556Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"f2b0747f-e74e-4d18-8c6e-d92085d18cce\",\"method\":\"PUT\",\"status\":200,\"elapsed_ms\":3}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:03.799497Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"cd5bcf2d-bcb2-4b7f-8776-2a3e48e3cb68\",\"method\":\"GET\",\"status\":503,\"elapsed_ms\":8}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:03.800385Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"e1b32ed3-cb7e-4e93-b4b7-b1e130d48294\",\"method\":\"GET\",\"status\":200,\"elapsed_ms\":0}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:03.802329Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"2bd9cf9a-30bd-4898-ac1b-7252b1ae36f3\",\"method\":\"GET\",\"status\":503,\"elapsed_ms\":1}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:07.511933Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"request completed\",\"request_id\":\"33ee1db3-6274-4167-91ef-ac5952ebc843\",\"method\":\"GET\",\"status\":200,\"elapsed_ms\":21}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:07.651619Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"draining\"}}\nbackend-1  | {\"timestamp\":\"2026-11-26T15:10:07.652878Z\",\"level\":\"INFO\",\"fields\":{\"message\":\"shutdown complete\"}}\n"
+  },
+  {
+    "args": [
+      "down",
+      "--volumes"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase3-smoke-backend-1 Stopping \n Container appmon-phase3-smoke-backend-1 Stopped \n Container appmon-phase3-smoke-backend-1 Removing \n Container appmon-phase3-smoke-backend-1 Removed \n Container appmon-phase3-smoke-db-1 Stopping \n Container appmon-phase3-smoke-db-1 Stopped \n Container appmon-phase3-smoke-db-1 Removing \n Container appmon-phase3-smoke-db-1 Removed \n Volume appmon-phase3-smoke_appmon_pgdata Removing \n Network appmon-phase3-smoke_default Removing \n Volume appmon-phase3-smoke_appmon_pgdata Removed \n Network appmon-phase3-smoke_default Removed \n"
+  }
+]

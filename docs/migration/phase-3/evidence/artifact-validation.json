@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "source_tables": 15,
+  "source_columns_present": 161,
+  "legacy_source_files_unchanged": 112,
+  "frontend_snapshot_unchanged": 81,
+  "openapi_operations": 17,
+  "tests": {
+    "tests.log": {
+      "passed": 26,
+      "failed": 0,
+      "ignored": 4
+    },
+    "database-tests.log": {
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "runtime_and_compose": true
+}

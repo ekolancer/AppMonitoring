@@ -1,0 +1,26 @@
+{
+  "phase": 3,
+  "gate": "G3",
+  "status": "PASS-local-arm64",
+  "tests_without_database": 26,
+  "postgresql_integration_tests": 4,
+  "image_build": true,
+  "compose_smoke": true,
+  "legacy_export_import_login": true,
+  "locked_config_startup_liveness": true,
+  "strict_clippy": true,
+  "fmt": true,
+  "review_fixes": [
+    "Bcrypt import cost agrees with runtime verifier",
+    "Imported lifecycle contains effective global interval",
+    "Configuration startup initialization has bounded timeout",
+    "Importer rejects usernames that runtime authentication cannot accept"
+  ],
+  "limitations": [
+    "Production schema/backup not supplied or inspected",
+    "No hosted GitHub CI/AMD64 run",
+    "Purge and immediate-check remain gated on Phase5 jobs",
+    "No monitoring/Telegram/agent external requests",
+    "Snapshot importer capped50MiB; actual backup rehearsal Phase10"
+  ]
+}

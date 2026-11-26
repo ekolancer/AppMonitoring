@@ -1,4 +1,4 @@
-use crate::database;
+use crate::{auth::AuthService, configuration::ConfigurationService, database, error::ApiError};
 use axum::{
     Json, Router,
     extract::{Request, State},
@@ -22,15 +22,23 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    pub auth: Arc<AuthService>,
+    pub configuration: Arc<ConfigurationService>,
     pub cancel: CancellationToken,
     pub requests: Arc<AtomicU64>,
     pub errors: Arc<AtomicU64>,
     pub started: Instant,
 }
 impl AppState {
-    pub fn new(pool: PgPool) -> Self {
+    pub fn new(
+        pool: PgPool,
+        auth: Arc<AuthService>,
+        configuration: Arc<ConfigurationService>,
+    ) -> Self {
         Self {
             pool,
+            auth,
+            configuration,
             cancel: CancellationToken::new(),
             requests: Arc::default(),
             errors: Arc::default(),
@@ -61,6 +69,8 @@ async fn boundary(State(state): State<AppState>, mut request: Request, next: Nex
     state.requests.fetch_add(1, Ordering::Relaxed);
     let started = Instant::now();
     let method = request.method().clone();
+    let sensitive_response =
+        request.uri().path().starts_with("/auth/") || request.uri().path() == "/config";
     let span = tracing::info_span!("http_request", request_id = %id, %method);
     let mut response = if state.cancel.is_cancelled() {
         error(
@@ -73,6 +83,55 @@ async fn boundary(State(state): State<AppState>, mut request: Request, next: Nex
         use tracing::Instrument;
         next.run(request).instrument(span).await
     };
+    if response.status().is_client_error() || response.status().is_server_error() {
+        let status = response.status();
+        let safe = response
+            .extensions_mut()
+            .remove::<ApiError>()
+            .unwrap_or_else(|| {
+                let (code, detail) = match status {
+                    StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY => {
+                        ("VALIDATION_FAILED", "Request validation failed")
+                    }
+                    StatusCode::PAYLOAD_TOO_LARGE => {
+                        ("PAYLOAD_TOO_LARGE", "Request body exceeds the limit")
+                    }
+                    StatusCode::UNAUTHORIZED => {
+                        ("INVALID_TOKEN", "Authentication is required or invalid")
+                    }
+                    StatusCode::FORBIDDEN => ("FORBIDDEN", "Permission denied"),
+                    StatusCode::NOT_FOUND => ("NOT_FOUND", "Resource not found"),
+                    StatusCode::METHOD_NOT_ALLOWED => ("METHOD_NOT_ALLOWED", "Method not allowed"),
+                    StatusCode::SERVICE_UNAVAILABLE => ("NOT_READY", "Service is not ready"),
+                    _ => ("INTERNAL_ERROR", "Request failed"),
+                };
+                ApiError::new(status, code, detail)
+            });
+        let headers = response.headers().clone();
+        response = error(status, safe.code, safe.detail, id.clone());
+        for name in ["allow", "retry-after"] {
+            if let Some(value) = headers.get(name) {
+                response
+                    .headers_mut()
+                    .insert(axum::http::HeaderName::from_static(name), value.clone());
+            }
+        }
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            response
+                .headers_mut()
+                .insert("retry-after", HeaderValue::from_static("60"));
+        }
+        if status == StatusCode::UNAUTHORIZED {
+            response
+                .headers_mut()
+                .insert("www-authenticate", HeaderValue::from_static("Bearer"));
+        }
+    }
+    if sensitive_response {
+        response
+            .headers_mut()
+            .insert("cache-control", HeaderValue::from_static("no-store"));
+    }
     response.headers_mut().insert(
         "x-request-id",
         HeaderValue::from_str(&id).expect("UUID is a header"),
@@ -95,9 +154,12 @@ async fn ready(
     axum::Extension(id): axum::Extension<String>,
 ) -> Response {
     let ready = !state.cancel.is_cancelled()
-        && tokio::time::timeout(Duration::from_secs(2), database::schema_ready(&state.pool))
-            .await
-            .unwrap_or(false);
+        && tokio::time::timeout(Duration::from_secs(2), async {
+            database::schema_ready(&state.pool).await
+                && state.configuration.initialize(&state.pool).await.is_ok()
+        })
+        .await
+        .unwrap_or(false);
     if ready {
         Json(Health { status: "ready" }).into_response()
     } else {
@@ -122,6 +184,10 @@ async fn missing(axum::Extension(id): axum::Extension<String>) -> Response {
 }
 pub fn router(state: AppState) -> Router {
     Router::new()
+        .merge(crate::auth::router())
+        .merge(crate::configuration::router())
+        .merge(crate::domains::router())
+        .layer(axum::extract::DefaultBodyLimit::max(1024 * 1024))
         .route("/health/live", get(live))
         .route("/health/ready", get(ready))
         .fallback(missing)
@@ -130,13 +196,15 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
+    let applied_revision = state.configuration.snapshot().await.revision;
     let body = format!(
-        "# TYPE app_mon_requests_total counter\napp_mon_requests_total {}\n# TYPE app_mon_server_errors_total counter\napp_mon_server_errors_total {}\n# TYPE app_mon_uptime_seconds gauge\napp_mon_uptime_seconds {}\n# TYPE app_mon_db_connections gauge\napp_mon_db_connections {}\n# TYPE app_mon_draining gauge\napp_mon_draining {}\n",
+        "# TYPE app_mon_requests_total counter\napp_mon_requests_total {}\n# TYPE app_mon_server_errors_total counter\napp_mon_server_errors_total {}\n# TYPE app_mon_uptime_seconds gauge\napp_mon_uptime_seconds {}\n# TYPE app_mon_db_connections gauge\napp_mon_db_connections {}\n# TYPE app_mon_draining gauge\napp_mon_draining {}\n# TYPE app_mon_config_applied_revision gauge\napp_mon_config_applied_revision {}\n",
         state.requests.load(Ordering::Relaxed),
         state.errors.load(Ordering::Relaxed),
         state.started.elapsed().as_secs(),
         state.pool.size(),
-        u8::from(state.cancel.is_cancelled())
+        u8::from(state.cancel.is_cancelled()),
+        applied_revision
     );
     ([("content-type", "text/plain; version=0.0.4")], body)
 }

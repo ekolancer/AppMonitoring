@@ -1,0 +1,469 @@
+use app_mon_backend::{
+    app::{self, AppState},
+    auth::{self, AuthOptions, AuthService},
+    configuration::ConfigurationService,
+    database,
+};
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{Request, StatusCode},
+};
+use serde_json::{Value, json};
+use sqlx::{PgPool, postgres::PgPoolOptions};
+use std::{collections::BTreeMap, sync::Arc};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+async fn request(
+    router: &Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Option<Value>,
+    revision: Option<i64>,
+) -> (StatusCode, Value) {
+    let mut builder = Request::builder().method(method).uri(path);
+    if let Some(token) = token {
+        builder = builder.header("authorization", format!("Bearer {token}"));
+    }
+    if let Some(revision) = revision {
+        builder = builder.header("if-match", format!("\"{revision}\""));
+    }
+    let body = if let Some(value) = body {
+        builder = builder.header("content-type", "application/json");
+        Body::from(value.to_string())
+    } else {
+        Body::empty()
+    };
+    let response = router
+        .clone()
+        .oneshot(builder.body(body).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let data = to_bytes(response.into_body(), 1048576).await.unwrap();
+    (
+        status,
+        serde_json::from_slice(&data).unwrap_or_else(|_| json!({"raw":"non-json"})),
+    )
+}
+async fn isolated() -> (PgPool, PgPool, String, AppState, String, String) {
+    let url = std::env::var("TEST_DATABASE_URL").expect("isolated TEST_DATABASE_URL");
+    assert!(
+        url::Url::parse(&url)
+            .unwrap()
+            .path()
+            .starts_with("/phase3_")
+    );
+    let admin = PgPoolOptions::new()
+        .max_connections(2)
+        .connect(&url)
+        .await
+        .unwrap();
+    let schema = format!("config_domains_{}", Uuid::new_v4().simple());
+    sqlx::query(&format!("CREATE SCHEMA {schema}"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let search = schema.clone();
+    let pool = PgPoolOptions::new()
+        .max_connections(5)
+        .after_connect(move |conn, _| {
+            let search = search.clone();
+            Box::pin(async move {
+                sqlx::query("SELECT set_config('search_path',$1,false)")
+                    .bind(format!("{search},public"))
+                    .execute(conn)
+                    .await?;
+                Ok(())
+            })
+        })
+        .connect(&url)
+        .await
+        .unwrap();
+    database::MIGRATOR.run(&pool).await.unwrap();
+    let auth = Arc::new(
+        AuthService::new(AuthOptions {
+            signing_keys: BTreeMap::from([("test".into(), vec![17; 32])]),
+            active_kid: "test".into(),
+            issuer: "phase3-test".into(),
+            audience: "phase3-ui".into(),
+            argon2_enabled: false,
+            ttl_seconds: 3600,
+        })
+        .unwrap(),
+    );
+    auth::bootstrap(&pool, &auth, "owner", "fixture-password-admin".into())
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO users(username,password_hash,role,is_active,created_at) SELECT 'reader',password_hash,'user',true,now() FROM users WHERE username='owner'").execute(&pool).await.unwrap();
+    let owner: Uuid = sqlx::query_scalar("SELECT user_id FROM users WHERE username='owner'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let reader: Uuid = sqlx::query_scalar("SELECT user_id FROM users WHERE username='reader'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let admin_token = auth.issue_token("owner", owner, "admin", 1).unwrap();
+    let user_token = auth.issue_token("reader", reader, "user", 1).unwrap();
+    let configuration = Arc::new(ConfigurationService::new([23; 32], "test-key".into()).unwrap());
+    configuration.initialize(&pool).await.unwrap();
+    let state = AppState::new(pool.clone(), auth, configuration);
+    (admin, pool, schema, state, admin_token, user_token)
+}
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
+    let (admin, pool, schema, state, admin_token, user_token) = isolated().await;
+    let router = app::router(state.clone());
+    for (method, path, body) in [
+        ("PATCH", "/config", Some(json!({"settings":{"timeout":8}}))),
+        ("PUT", "/config", Some(json!({"config":{"timeout":8}}))),
+        (
+            "POST",
+            "/monitor/domains",
+            Some(json!({"domains":["example.com"]})),
+        ),
+        (
+            "PUT",
+            "/monitor/domains/example.com",
+            Some(json!({"in_use":false})),
+        ),
+        ("DELETE", "/monitor/domains/example.com", None),
+    ] {
+        assert_eq!(
+            request(&router, method, path, None, body.clone(), Some(1))
+                .await
+                .0,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            request(&router, method, path, Some(&user_token), body, Some(1))
+                .await
+                .0,
+            StatusCode::FORBIDDEN
+        );
+    }
+    assert_eq!(
+        request(&router, "GET", "/config", None, None, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            "/monitor/domains",
+            Some(&user_token),
+            None,
+            None
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let (status,config)=request(&router,"PATCH","/config",Some(&admin_token),Some(json!({"settings":{"timeout":8},"secrets":{"telegram_bot_token":{"op":"set","value":"fixture-telegram-secret"},"telegram_chat_id":{"op":"set","value":"fixture-chat-id"}}})),Some(1)).await;
+    assert_eq!(status, StatusCode::OK, "{config}");
+    assert_eq!(config["revision"], 2);
+    assert_eq!(
+        config["secret_status"]["telegram_bot_token_configured"],
+        true
+    );
+    assert!(!config.to_string().contains("fixture-telegram-secret"));
+    let stored: String =
+        sqlx::query_scalar("SELECT value FROM app_config WHERE key='telegram_bot_token'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(!stored.contains("fixture-telegram-secret"));
+    assert_eq!(
+        state
+            .configuration
+            .decrypt_secret("telegram_bot_token", &stored)
+            .unwrap(),
+        "fixture-telegram-secret"
+    );
+    let (_, public) = request(&router, "GET", "/config", Some(&user_token), None, None).await;
+    assert!(public.get("secret_status").is_none());
+    assert!(public["settings"].get("network_policy").is_none());
+    assert_eq!(
+        request(
+            &router,
+            "PATCH",
+            "/config",
+            Some(&admin_token),
+            Some(json!({"settings":{"timeout":7}})),
+            Some(1)
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        request(
+            &router,
+            "PATCH",
+            "/config",
+            Some(&admin_token),
+            Some(json!({"settings":{"timeout":7}})),
+            None
+        )
+        .await
+        .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    for value in [
+        json!(null),
+        json!({"op":"set","value":"***"}),
+        json!({"op":"set","value":""}),
+    ] {
+        assert_eq!(
+            request(
+                &router,
+                "PATCH",
+                "/config",
+                Some(&admin_token),
+                Some(json!({"secrets":{"telegram_bot_token":value}})),
+                Some(2)
+            )
+            .await
+            .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    let (status, legacy) = request(
+        &router,
+        "PUT",
+        "/config",
+        Some(&admin_token),
+        Some(json!({"config":{"telegram_bot_token":"","telegram_chat_id":null,"timeout":9}})),
+        Some(2),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{legacy}");
+    assert_eq!(legacy["revision"], 3);
+    assert_eq!(
+        legacy["secret_status"]["telegram_bot_token_configured"],
+        true
+    );
+    let (status, added) = request(
+        &router,
+        "POST",
+        "/monitor/domains",
+        Some(&admin_token),
+        Some(json!({"domains":["https://ExAmPle.COM./","example.com"]})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{added}");
+    assert_eq!(added["added"], json!(["example.com"]));
+    let (_, before) = request(
+        &router,
+        "GET",
+        "/monitor/domains/example.com",
+        Some(&user_token),
+        None,
+        None,
+    )
+    .await;
+    for path in [
+        "/config",
+        "/config/intervals",
+        "/monitor/domains",
+        "/monitor/domains/example.com",
+    ] {
+        assert_eq!(
+            request(&router, "GET", path, None, None, None).await.0,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            request(&router, "GET", path, Some(&user_token), None, None)
+                .await
+                .0,
+            StatusCode::OK
+        );
+        assert_eq!(
+            request(&router, "GET", path, Some(&admin_token), None, None)
+                .await
+                .0,
+            StatusCode::OK
+        );
+    }
+    let identity = before["domain_id"].clone();
+    let generation = before["generation"].as_i64().unwrap();
+    let (status, paused) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"in_use":false,"pic_name":"Fixture Owner","scan_interval_override":120})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{paused}");
+    assert_eq!(paused["in_use"], false);
+    assert_eq!(paused["generation"], generation + 1);
+    let (status, cleared) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"pic_name":null,"scan_interval_override":null})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{cleared}");
+    assert!(cleared["pic_name"].is_null());
+    assert!(cleared["scan_interval_override"].is_null());
+    assert_eq!(cleared["in_use"], false);
+    assert_eq!(cleared["generation"], generation + 1);
+    assert_eq!(
+        request(
+            &router,
+            "DELETE",
+            "/monitor/domains/example.com?purge_data=true",
+            Some(&admin_token),
+            None,
+            None
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            "/monitor/domains/example.com",
+            Some(&user_token),
+            None,
+            None
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let (status, removed) = request(
+        &router,
+        "DELETE",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{removed}");
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            "/monitor/domains/example.com",
+            Some(&user_token),
+            None,
+            None
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/monitor/domains",
+            Some(&admin_token),
+            Some(json!({"domains":["example.com"]})),
+            None
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let (_, readded) = request(
+        &router,
+        "GET",
+        "/monitor/domains/example.com",
+        Some(&user_token),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(readded["domain_id"], identity);
+    assert_eq!(readded["in_use"], true);
+    assert!(readded["generation"].as_i64().unwrap() > generation + 1);
+    let revision = state.configuration.snapshot().await.revision;
+    let (status,policy)=request(&router,"PATCH","/config",Some(&admin_token),Some(json!({"settings":{"network_policy":{"private_target_allowlist":[{"host":"example.com","cidrs":["10.0.0.0/8"],"ports":[443],"schemes":["https"]}]}}})),Some(revision)).await;
+    assert_eq!(status, StatusCode::OK, "{policy}");
+    let (_, policy_domain) = request(
+        &router,
+        "GET",
+        "/monitor/domains/example.com",
+        Some(&user_token),
+        None,
+        None,
+    )
+    .await;
+    assert!(
+        policy_domain["generation"].as_i64().unwrap() > readded["generation"].as_i64().unwrap()
+    );
+    let (_, public) = request(&router, "GET", "/config", Some(&user_token), None, None).await;
+    assert!(!public.to_string().contains("10.0.0.0/8"));
+    let snapshot = state.configuration.snapshot().await;
+    sqlx::query("ALTER TABLE app_config ADD CONSTRAINT test_forced_failure CHECK (key <> 'timeout') NOT VALID").execute(&pool).await.unwrap();
+    let (status, _) = request(
+        &router,
+        "PATCH",
+        "/config",
+        Some(&admin_token),
+        Some(json!({"settings":{"timeout":6}})),
+        Some(snapshot.revision),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    let current = state.configuration.snapshot().await;
+    assert_eq!(current.revision, snapshot.revision);
+    assert_eq!(current.settings["timeout"], snapshot.settings["timeout"]);
+    let persisted: i64 =
+        sqlx::query_scalar("SELECT revision FROM config_state WHERE singleton=true")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(persisted, snapshot.revision);
+    sqlx::query("ALTER TABLE app_config DROP CONSTRAINT test_forced_failure")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (status, cleared) = request(
+        &router,
+        "PATCH",
+        "/config",
+        Some(&admin_token),
+        Some(json!({"secrets":{"telegram_bot_token":{"op":"clear"}}})),
+        Some(snapshot.revision),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{cleared}");
+    assert_eq!(
+        cleared["secret_status"]["telegram_bot_token_configured"],
+        false
+    );
+    let events: i64 = sqlx::query_scalar("SELECT count(*) FROM monitor_lifecycle_events")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(events >= 5);
+    let non_monotonic:i64=sqlx::query_scalar("SELECT count(*) FROM (SELECT effective_at,lag(effective_at) OVER(PARTITION BY domain_id ORDER BY id) previous FROM monitor_lifecycle_events) events WHERE previous IS NOT NULL AND effective_at<=previous").fetch_one(&pool).await.unwrap();
+    assert_eq!(non_monotonic, 0);
+    let wrong_revisions:i64=sqlx::query_scalar("SELECT count(*) FROM monitor_lifecycle_events WHERE schedule_revision<1 OR config_revision<1 OR action=''").fetch_one(&pool).await.unwrap();
+    assert_eq!(wrong_revisions, 0);
+    let policy_revision:i64=sqlx::query_scalar("SELECT config_revision FROM monitor_lifecycle_events WHERE action='config.policy' ORDER BY id DESC LIMIT 1").fetch_one(&pool).await.unwrap();
+    assert_eq!(policy_revision, revision + 1);
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

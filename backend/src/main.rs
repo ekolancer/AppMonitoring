@@ -1,9 +1,11 @@
 use app_mon_backend::{
     app::{self, AppState},
-    config::Settings,
-    database,
+    auth::{self, AuthService},
+    config::{SecuritySettings, Settings},
+    configuration::ConfigurationService,
+    database, importer,
 };
-use std::{process::ExitCode, time::Duration};
+use std::{path::Path, process::ExitCode, sync::Arc, time::Duration};
 use tokio::net::TcpListener;
 async fn signal() {
     #[cfg(unix)]
@@ -44,9 +46,80 @@ fn main() -> ExitCode {
     }
 }
 async fn run() -> Result<(), &'static str> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "import-legacy") {
+        if !(args.len() == 2
+            || (args.len() == 3 && ["--dry-run", "--apply"].contains(&args[2].as_str())))
+        {
+            return Err("usage: app-mon-backend import-legacy <snapshot.json> [--dry-run|--apply]");
+        }
+        let path = Path::new(&args[1]);
+        if std::fs::metadata(path)
+            .map_err(|_| "SNAPSHOT_READ_FAILED")?
+            .len()
+            > 50 * 1024 * 1024
+        {
+            return Err("SNAPSHOT_TOO_LARGE");
+        }
+        let bytes = std::fs::read(path).map_err(|_| "SNAPSHOT_READ_FAILED")?;
+        let prepared = importer::parse_snapshot(&bytes).map_err(|_| "SNAPSHOT_INVALID")?;
+        if args.get(2).map(String::as_str) != Some("--apply") {
+            println!(
+                "{}",
+                serde_json::to_string(&prepared.report()).map_err(|_| "IMPORT_REPORT_FAILED")?
+            );
+            return Ok(());
+        }
+        let settings = Settings::load()?;
+        let security = SecuritySettings::load()?;
+        let configuration = ConfigurationService::new(security.master_key, security.master_key_id)?;
+        let pool = database::pool(&settings);
+        let report = importer::apply(&pool, prepared, &configuration)
+            .await
+            .map_err(|_| "IMPORT_FAILED")?;
+        println!(
+            "{}",
+            serde_json::to_string(&report).map_err(|_| "IMPORT_REPORT_FAILED")?
+        );
+        pool.close().await;
+        return Ok(());
+    }
+    if args.first().is_some_and(|arg| arg == "export-legacy") {
+        // Credentials belong to a separately restored legacy snapshot, never the application destination.
+        if args.len() != 3 {
+            return Err("usage: app-mon-backend export-legacy <output.json> <mapping.json>");
+        }
+        let output = Path::new(&args[1]);
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let file = options
+            .open(output)
+            .map_err(|_| "EXPORT_PATH_EXISTS_OR_INVALID")?;
+        let legacy_url =
+            std::env::var("LEGACY_DATABASE_URL").map_err(|_| "LEGACY_DATABASE_URL is required")?;
+        let settings = Settings::parse(|key| (key == "DATABASE_URL").then(|| legacy_url.clone()))?;
+        let pool = database::pool(&settings);
+        let mapping = std::fs::read(&args[2]).map_err(|_| "MAPPING_READ_FAILED")?;
+        let timezones: std::collections::BTreeMap<String, String> =
+            serde_json::from_slice(&mapping).map_err(|_| "MAPPING_INVALID")?;
+        let snapshot = importer::export_snapshot(&pool, timezones)
+            .await
+            .map_err(|_| "EXPORT_FAILED")?;
+        use std::io::Write;
+        let mut file = file;
+        file.write_all(&snapshot)
+            .map_err(|_| "EXPORT_WRITE_FAILED")?;
+        file.sync_all().map_err(|_| "EXPORT_WRITE_FAILED")?;
+        pool.close().await;
+        return Ok(());
+    }
     let settings = Settings::load()?;
     let pool = database::pool(&settings);
-    let args: Vec<_> = std::env::args().skip(1).collect();
     if args == ["migrate"] {
         database::MIGRATOR
             .run(&pool)
@@ -55,10 +128,37 @@ async fn run() -> Result<(), &'static str> {
         pool.close().await;
         return Ok(());
     }
-    if !args.is_empty() {
-        return Err("usage: app-mon-backend [migrate]");
+    let security = SecuritySettings::load()?;
+    let auth = Arc::new(AuthService::new(security.auth)?);
+    let configuration = Arc::new(ConfigurationService::new(
+        security.master_key,
+        security.master_key_id,
+    )?);
+    if args == ["bootstrap-admin"] {
+        let username = std::env::var("BOOTSTRAP_ADMIN_USERNAME")
+            .map_err(|_| "BOOTSTRAP_ADMIN_USERNAME is required")?;
+        let password = std::env::var("BOOTSTRAP_ADMIN_PASSWORD")
+            .map_err(|_| "BOOTSTRAP_ADMIN_PASSWORD is required")?;
+        auth::bootstrap(&pool, &auth, &username, password)
+            .await
+            .map_err(|_| "BOOTSTRAP_FAILED")?;
+        pool.close().await;
+        return Ok(());
     }
-    let state = AppState::new(pool.clone());
+    if !args.is_empty() {
+        return Err("usage: app-mon-backend [migrate|bootstrap-admin|import-legacy|export-legacy]");
+    }
+    // An unavailable DB does not take down liveness; readiness retries initialization.
+    if !matches!(
+        tokio::time::timeout(Duration::from_secs(2), configuration.initialize(&pool)).await,
+        Ok(Ok(()))
+    ) {
+        tracing::warn!(
+            code = "CONFIG_NOT_READY",
+            "configuration pending database availability"
+        );
+    }
+    let state = AppState::new(pool.clone(), auth, configuration);
     let listener = TcpListener::bind(settings.bind)
         .await
         .map_err(|_| "HTTP_BIND_FAILED")?;
@@ -67,8 +167,11 @@ async fn run() -> Result<(), &'static str> {
         .map_err(|_| "METRICS_BIND_FAILED")?;
     let api_cancel = state.cancel.clone();
     let metrics_cancel = state.cancel.clone();
-    let api = axum::serve(listener, app::router(state.clone()))
-        .with_graceful_shutdown(api_cancel.cancelled_owned());
+    let api = axum::serve(
+        listener,
+        app::router(state.clone()).into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(api_cancel.cancelled_owned());
     let metrics = axum::serve(metrics, app::metrics_router(state.clone()))
         .with_graceful_shutdown(metrics_cancel.cancelled_owned());
     let servers = async {
