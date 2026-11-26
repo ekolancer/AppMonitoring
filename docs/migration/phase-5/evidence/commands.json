@@ -1,0 +1,124 @@
+[
+  {
+    "check": "fmt",
+    "command": [
+      "/private/tmp/netwatch-cargo/bin/cargo",
+      "fmt",
+      "--all",
+      "--",
+      "--check"
+    ],
+    "exit": 0,
+    "duration_seconds": 0.21
+  },
+  {
+    "check": "clippy",
+    "command": [
+      "/private/tmp/netwatch-cargo/bin/cargo",
+      "clippy",
+      "--locked",
+      "--offline",
+      "--workspace",
+      "--all-targets",
+      "--",
+      "-D",
+      "warnings"
+    ],
+    "exit": 0,
+    "duration_seconds": 10.51
+  },
+  {
+    "check": "tests",
+    "command": [
+      "/private/tmp/netwatch-cargo/bin/cargo",
+      "test",
+      "--locked",
+      "--offline",
+      "--workspace"
+    ],
+    "exit": 0,
+    "duration_seconds": 28.32
+  },
+  {
+    "check": "postgres-start",
+    "command": [
+      "docker",
+      "run",
+      "-d",
+      "--name",
+      "appmon-phase5-verify-1795709905",
+      "-e",
+      "POSTGRES_USER=test",
+      "-e",
+      "POSTGRES_PASSWORD=isolated-phase5-password",
+      "-e",
+      "POSTGRES_DB=phase3_phase5_final_1795709905",
+      "-p",
+      "127.0.0.1::5432",
+      "timescale/timescaledb:2.17.2-pg16@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12"
+    ],
+    "exit": 0,
+    "duration_seconds": 0.46
+  },
+  {
+    "check": "create-import-database",
+    "command": [
+      "docker",
+      "exec",
+      "appmon-phase5-verify-1795709905",
+      "createdb",
+      "-U",
+      "test",
+      "phase3_phase5_import_1795709905"
+    ],
+    "exit": 0,
+    "duration_seconds": 0.11
+  },
+  {
+    "check": "database-tests",
+    "command": [
+      "/private/tmp/netwatch-cargo/bin/cargo",
+      "test",
+      "--locked",
+      "--offline",
+      "--workspace",
+      "--",
+      "--ignored",
+      "--test-threads=1"
+    ],
+    "exit": 0,
+    "duration_seconds": 35.87
+  },
+  {
+    "check": "native-build",
+    "command": [
+      "/private/tmp/netwatch-cargo/bin/cargo",
+      "build",
+      "--locked",
+      "--offline"
+    ],
+    "exit": 0,
+    "duration_seconds": 0.45
+  },
+  {
+    "check": "image-build",
+    "command": [
+      "docker",
+      "build",
+      "-t",
+      "app-mon-rust-backend:phase5",
+      "."
+    ],
+    "exit": 0,
+    "duration_seconds": 76.54
+  },
+  {
+    "check": "compose-smoke",
+    "command": [
+      "python3",
+      "docs/migration/phase-5/evidence/compose-check.py"
+    ],
+    "exit": 0,
+    "duration_seconds": 15.89
+  }
+]

@@ -592,7 +592,7 @@ pub async fn apply(
         .map(|t| format!("\"{}\"", t.name))
         .collect::<Vec<_>>()
         .join(",");
-    sqlx::query(&format!("LOCK TABLE {locks},config_state,audit_events,monitor_lifecycle_events,jobs,check_commit_ledger,monitor_latest_results IN ACCESS EXCLUSIVE MODE")).execute(&mut *tx).await.map_err(|_|issue("IMPORT_LOCK_FAILED","",""))?;
+    sqlx::query(&format!("LOCK TABLE {locks},config_state,audit_events,monitor_lifecycle_events,jobs,check_commit_ledger,monitor_latest_results,monitor_domain_state,monitor_schedules,monitor_job_attempts,monitor_incidents IN ACCESS EXCLUSIVE MODE")).execute(&mut *tx).await.map_err(|_|issue("IMPORT_LOCK_FAILED","",""))?;
     for spec in &specs {
         let count: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM \"{}\"", spec.name))
             .fetch_one(&mut *tx)
@@ -602,7 +602,15 @@ pub async fn apply(
             return Err(issue("DESTINATION_NOT_EMPTY", &spec.name, ""));
         }
     }
-    for table in ["jobs", "check_commit_ledger", "monitor_latest_results"] {
+    for table in [
+        "jobs",
+        "check_commit_ledger",
+        "monitor_latest_results",
+        "monitor_domain_state",
+        "monitor_schedules",
+        "monitor_job_attempts",
+        "monitor_incidents",
+    ] {
         let count: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM {table}"))
             .fetch_one(&mut *tx)
             .await
@@ -610,6 +618,15 @@ pub async fn apply(
         if count != 0 {
             return Err(issue("DESTINATION_NOT_EMPTY", table, ""));
         }
+    }
+    let generated_alerts: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM alert_outbox WHERE event_id IS NOT NULL OR event_key IS NOT NULL",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| issue("DESTINATION_SCHEMA_MISMATCH", "alert_outbox", ""))?;
+    if generated_alerts != 0 {
+        return Err(issue("DESTINATION_NOT_EMPTY", "alert_outbox", ""));
     }
     let audit_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM audit_events")
         .fetch_one(&mut *tx)

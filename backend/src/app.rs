@@ -191,6 +191,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::configuration::router())
         .merge(crate::domains::router())
         .merge(crate::history::router())
+        .merge(crate::alerts::router())
         .merge(crate::monitoring::router())
         .layer(axum::extract::DefaultBodyLimit::max(1024 * 1024))
         .route("/health/live", get(live))

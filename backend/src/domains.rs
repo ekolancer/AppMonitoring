@@ -7,7 +7,7 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, Row};
 use std::{collections::BTreeSet, net::IpAddr};
 
 pub fn canonicalize(raw: &str) -> Result<String, ApiError> {
@@ -200,6 +200,18 @@ async fn add(
             ));
         }
         lifecycle(&mut tx, &domain, &principal.username, "domain.add").await?;
+        let scheduling=sqlx::query("SELECT domain_id,generation,schedule_revision,COALESCE(scan_interval_override,(SELECT (value::jsonb)::integer FROM app_config WHERE key='scheduler_interval'),60)::integer AS interval_seconds FROM monitored_domains WHERE domain=$1")
+            .bind(&domain).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        let domain_id: uuid::Uuid = scheduling.get("domain_id");
+        let generation: i64 = scheduling.get("generation");
+        let schedule_revision: i64 = scheduling.get("schedule_revision");
+        let interval: i32 = scheduling.get("interval_seconds");
+        sqlx::query("UPDATE jobs SET status='cancelled',error_code='DOMAIN_GENERATION_CHANGED',finished_at=clock_timestamp() WHERE domain_id=$1 AND status IN ('pending','running') AND generation<>$2").bind(domain_id).bind(generation).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        sqlx::query("INSERT INTO monitor_domain_state(domain_id,generation) VALUES($1,$2) ON CONFLICT(domain_id) DO UPDATE SET generation=EXCLUDED.generation,last_allocated_seq=0,last_allocated_observed_at=NULL,active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,lease_fence_counter=monitor_domain_state.lease_fence_counter+1,updated_at=clock_timestamp()").bind(domain_id).bind(generation).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        sqlx::query("INSERT INTO monitor_schedules(domain_id,generation,schedule_revision,enabled,anchor_at,interval_seconds,next_due_at) VALUES($1,$2,$3,true,clock_timestamp(),$4,clock_timestamp()+make_interval(secs=>$4)) ON CONFLICT(domain_id) DO UPDATE SET generation=EXCLUDED.generation,schedule_revision=EXCLUDED.schedule_revision,enabled=true,anchor_at=clock_timestamp(),interval_seconds=EXCLUDED.interval_seconds,next_due_at=clock_timestamp()+make_interval(secs=>$4),updated_at=clock_timestamp()").bind(domain_id).bind(generation).bind(schedule_revision).bind(interval).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        let job_id = uuid::Uuid::new_v4();
+        sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,schedule_revision,scheduled_for,timeout_seconds,tls_port,status,submitted_at) VALUES($1,'standalone','monitoring','scheduled',$2,'scheduler',$3,$4,$5,$6,$7,clock_timestamp(),20,443,'pending',clock_timestamp())")
+            .bind(job_id).bind(uuid::Uuid::nil()).bind(format!("domain-add:{domain_id}:{generation}" )).bind(&domain).bind(domain_id).bind(generation).bind(schedule_revision).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
         audit::record(
             &mut tx,
             &principal.username,

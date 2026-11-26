@@ -23,5 +23,5 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://test:isolated-ci-password@localhost:5432/phase3_ci
           TEST_IMPORT_DATABASE_URL: postgres://test:isolated-ci-password@localhost:5432/phase3_importer
-      - run: docker build -t app-mon-rust-backend:phase4 .
-      - run: python3 docs/migration/phase-4/evidence/compose-check.py
+      - run: docker build -t app-mon-rust-backend:phase5 .
+      - run: python3 docs/migration/phase-5/evidence/compose-check.py

@@ -1,7 +1,7 @@
 # Rencana Implementasi NetWatch Rust
 
 > **Document Type:** Implementation Plan / dasar Technical Design Specification (TDS)
-> **Status:** Fase 0–4 selesai untuk review; Fase 5 menunggu konfirmasi pengguna
+> **Status:** Fase 0–4 selesai; Fase 5 sedang dikerjakan, gate akhir belum ditutup
 > **Owner:** Pengembang NetWatch; penanggung jawab operasional TBD
 > **Last Updated:** 2026-11-26
 > **Related Documents:** [Indeks](README.md), [Assessment awal](../../Optimization_Report.md), [Arsitektur lama](../../../NetWatch/ARCHITECTURE.md)
@@ -18,7 +18,8 @@ Sesuai instruksi pengguna, setelah setiap fase selesai, hasil dan keterbatasanny
 | 2 — Fondasi | Selesai pada 2026-11-26; G2 diuji lokal ARM64 | [Laporan G2 dan bukti](phase-2/README.md) |
 | 3 — Baseline/auth/config/domain | Selesai pada2026-11-26; G3 diuji lokal ARM64 dengan fixture | [Laporan G3 dan bukti](phase-3/README.md) |
 | 4 — HTTP/TLS dan histori | Selesai pada 2026-11-26; G4 diuji lokal ARM64 dengan fixture jaringan dan PostgreSQL | [Laporan G4 dan bukti](phase-4/README.md) |
-| 5–11 | Belum dimulai | Mengikuti dependensi dan gerbang di bawah |
+| 5 — Scheduler/incident/alert | Implementasi inti dan verifikasi lokal selesai; G5 terbuka untuk sender, latency MAD, SSL digest, dan uji sender | [Laporan G5](phase-5/README.md) |
+| 6–11 | Belum dimulai | G5 harus ditutup sebelum fase berikutnya |
 
 Kebutuhan dari pengguna: **50 domain, interval 60 detik, server 2 vCPU/4 GB RAM/100 GB storage, downtime maksimal 24 jam**. Pengguna menerima reset/restore database karena memiliki backup. Timestamp backup, delta sesudah backup dan batas kehilangan data kuantitatif dilengkapi sebelum cutover; tidak menjanjikan RPO nol. Target internal/private dikonfirmasi dan memakai allowlist admin dengan CIDR/port aktual menyusul. Source agent Python tersedia di `git@github.com:ekolancer/NetWatch-Agent.git`, commit baseline `f5fb569`. Lihat [profil operasional](phase-0/operational-profile.md) dan [baseline agent](phase-0/agent-baseline.md).
 
@@ -221,7 +222,9 @@ Estimasi di bawah adalah hari kerja aktif satu engineer yang memahami Rust dan a
 
 **Gerbang G4:** alur login → tambah domain → check → history → reload API bekerja; schema field parity diuji; DNS campuran, redirect internal, rebinding simulasi, huge body, slow body, cert invalid dan koneksi timeout punya hasil yang terkontrol tanpa akses jaringan uji yang dilarang.
 
-Checkpoint G4: satu jalur manual single/bulk/trigger memakai checker dan commit service bersama; pending job tersimpan dan hasil/history/latest/ledger/completion atomik. Fase4 menyediakan registry/admission manual minimum untuk memenuhi kontrak 202, bukan menyelesaikan seluruh Fase5. Ownership sementara memakai session advisory lock dan running job terputus menjadi WORKER_INTERRUPTED sesudah deadline; renewable lease/fencing/retry serta scheduler/incident/outbox tetap wajib pada G5. Hasil uji, perbedaan latency/DN/headers, dan batas lingkungan ada pada [laporan G4](phase-4/README.md).
+Checkpoint G4: satu jalur manual single/bulk/trigger memakai checker dan commit service bersama; pending job tersimpan dan hasil/history/latest/ledger/completion atomik. Renewable lease/fencing, scheduler durable, incident dan outbox dilanjutkan di G5. Hasil uji, perbedaan latency/DN/headers, dan batas lingkungan ada pada [laporan G4](phase-4/README.md).
+
+Checkpoint G5: scheduler fixed-rate dengan coalescing, bounded workers, lease/recovery/fencing, transaksi atomik hasil/incident/outbox dan API inspeksi/retry admin tersedia. Pengiriman Telegram tidak aktif; auto-review menolak wiring sender karena potensi egress credential/payload. Latency MAD serta SSL digest 07.00 WIB dan pengujian jalur sender juga belum selesai. Lihat [laporan G5](phase-5/README.md).
 
 ### Fase 5 — Scheduler tahan restart, incident dan alert (7–12 hari)
 

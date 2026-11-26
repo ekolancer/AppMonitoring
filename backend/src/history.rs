@@ -10,6 +10,13 @@ use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
+#[derive(Clone, Copy)]
+pub struct JobFence {
+    pub job_id: Uuid,
+    pub owner: Uuid,
+    pub token: i64,
+}
+
 /// All producers use the same transaction; no successful result escapes before commit.
 pub async fn commit(
     pool: &PgPool,
@@ -37,7 +44,7 @@ pub async fn commit_job(
     generation: i64,
     config_revision: i64,
     result: Value,
-    job_id: Uuid,
+    fence: JobFence,
 ) -> Result<Value, ApiError> {
     commit_inner(
         pool,
@@ -46,7 +53,7 @@ pub async fn commit_job(
         generation,
         config_revision,
         result,
-        Some(job_id),
+        Some(fence),
     )
     .await
 }
@@ -57,12 +64,12 @@ async fn commit_inner(
     generation: i64,
     config_revision: i64,
     mut result: Value,
-    job_id: Option<Uuid>,
+    job_claim: Option<JobFence>,
 ) -> Result<Value, ApiError> {
     if !result.is_object() || result.to_string().len() > 131072 {
         return Err(ApiError::validation());
     }
-    let checked_at = result
+    let mut checked_at = result
         .get("checked_at")
         .and_then(Value::as_str)
         .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
@@ -88,21 +95,40 @@ async fn commit_inner(
             "Domain or configuration changed during the check",
         ));
     }
-    if let Some(job_id) = job_id {
-        let job=sqlx::query("SELECT status,result,domain_id,generation,config_revision,network_not_after + interval '5 seconds' >= clock_timestamp() AS within_deadline FROM jobs WHERE job_id=$1 FOR UPDATE").bind(job_id).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?.ok_or_else(ApiError::not_found)?;
+    if let Some(JobFence {
+        job_id,
+        owner: lease_owner,
+        token: lease_token,
+    }) = job_claim
+    {
+        let state=sqlx::query("SELECT active_job_id,active_lease_owner,active_lease_token,last_applied_seq FROM monitor_domain_state WHERE domain_id=$1 FOR UPDATE").bind(domain_id).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?.ok_or_else(ApiError::storage)?;
+        let job=sqlx::query("SELECT status,result,domain_id,generation,config_revision,observation_seq,observed_at,lease_owner,lease_token,lease_until>=clock_timestamp() AS lease_valid,network_not_after+interval '5 seconds'>=clock_timestamp() AS within_deadline FROM jobs WHERE job_id=$1 FOR UPDATE").bind(job_id).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?.ok_or_else(ApiError::not_found)?;
         if job.get::<String, _>("status") == "completed" {
-            let result: Option<Value> = job.get("result");
-            return result.ok_or_else(ApiError::storage);
+            return job
+                .get::<Option<Value>, _>("result")
+                .ok_or_else(ApiError::storage);
         }
         if job.get::<String, _>("status") != "running"
             || job.get::<Option<Uuid>, _>("domain_id") != Some(domain_id)
             || job.get::<Option<i64>, _>("generation") != Some(generation)
             || job.get::<Option<i64>, _>("config_revision") != Some(config_revision)
             || job.get::<Option<bool>, _>("within_deadline") != Some(true)
+            || job.get::<Option<bool>, _>("lease_valid") != Some(true)
+            || job.get::<Option<Uuid>, _>("lease_owner") != Some(lease_owner)
+            || job.get::<Option<i64>, _>("lease_token") != Some(lease_token)
+            || state.get::<Option<Uuid>, _>("active_job_id") != Some(job_id)
+            || state.get::<Option<Uuid>, _>("active_lease_owner") != Some(lease_owner)
+            || state.get::<Option<i64>, _>("active_lease_token") != Some(lease_token)
+            || job.get::<Option<i64>, _>("observation_seq").unwrap_or(0)
+                <= state.get::<i64, _>("last_applied_seq")
         {
             return Err(ApiError::conflict("STALE_JOB", "Job ownership changed"));
         }
+        checked_at = job.get::<DateTime<Utc>, _>("observed_at");
         result["job_id"] = json!(job_id);
+        result["observation_seq"] = json!(job.get::<i64, _>("observation_seq"));
+        result["checked_at"] =
+            json!(checked_at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true));
     }
     let h = &result["http"];
     let s = &result["ssl"];
@@ -121,28 +147,242 @@ async fn commit_inner(
         .execute(&mut *tx)
         .await
         .map_err(|_| ApiError::storage())?;
-    sqlx::query("INSERT INTO monitor_latest_results(domain_id,generation,history_id,checked_at,result_json) VALUES($1,$2,$3,$4,$5) ON CONFLICT(domain_id) DO UPDATE SET generation=EXCLUDED.generation,history_id=EXCLUDED.history_id,checked_at=EXCLUDED.checked_at,result_json=EXCLUDED.result_json WHERE monitor_latest_results.generation<EXCLUDED.generation OR (monitor_latest_results.generation=EXCLUDED.generation AND (monitor_latest_results.checked_at,monitor_latest_results.history_id)<(EXCLUDED.checked_at,EXCLUDED.history_id))").bind(domain_id).bind(generation).bind(id).bind(checked_at).bind(&result).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    if let Some(job_id) = job_id {
+    if job_claim.is_some() {
+        sqlx::query("INSERT INTO monitor_latest_results(domain_id,generation,history_id,checked_at,result_json,observation_seq) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(domain_id) DO UPDATE SET generation=EXCLUDED.generation,history_id=EXCLUDED.history_id,checked_at=EXCLUDED.checked_at,result_json=EXCLUDED.result_json,observation_seq=EXCLUDED.observation_seq WHERE (monitor_latest_results.generation,monitor_latest_results.observation_seq)<(EXCLUDED.generation,EXCLUDED.observation_seq)").bind(domain_id).bind(generation).bind(id).bind(checked_at).bind(&result).bind(result["observation_seq"].as_i64().unwrap_or(0)).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    } else {
+        sqlx::query("INSERT INTO monitor_latest_results(domain_id,generation,history_id,checked_at,result_json,observation_seq) VALUES($1,$2,$3,$4,$5,0) ON CONFLICT(domain_id) DO UPDATE SET generation=EXCLUDED.generation,history_id=EXCLUDED.history_id,checked_at=EXCLUDED.checked_at,result_json=EXCLUDED.result_json,observation_seq=0 WHERE monitor_latest_results.generation<EXCLUDED.generation OR (monitor_latest_results.generation=EXCLUDED.generation AND (monitor_latest_results.checked_at,monitor_latest_results.history_id)<(EXCLUDED.checked_at,EXCLUDED.history_id))").bind(domain_id).bind(generation).bind(id).bind(checked_at).bind(&result).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    }
+    if let Some(JobFence {
+        job_id,
+        owner: lease_owner,
+        token: lease_token,
+    }) = job_claim
+    {
+        let seq = result["observation_seq"]
+            .as_i64()
+            .ok_or_else(ApiError::storage)?;
         sqlx::query(
-            "INSERT INTO check_commit_ledger(job_id,history_id,checked_at) VALUES($1,$2,$3)",
+            "UPDATE check_history SET observation_seq=$1,job_id=$4 WHERE id=$2 AND checked_at=$3",
         )
-        .bind(job_id)
+        .bind(seq)
         .bind(id)
         .bind(checked_at)
+        .bind(job_id)
         .execute(&mut *tx)
         .await
         .map_err(|_| ApiError::storage())?;
-        sqlx::query("UPDATE check_history SET job_id=$1 WHERE id=$2 AND checked_at=$3")
-            .bind(job_id)
-            .bind(id)
-            .bind(checked_at)
-            .execute(&mut *tx)
-            .await
-            .map_err(|_| ApiError::storage())?;
-        sqlx::query("UPDATE jobs SET status='completed',result=$2,finished_at=clock_timestamp(),error_code=NULL WHERE job_id=$1").bind(job_id).bind(&result).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        sqlx::query("INSERT INTO check_commit_ledger(job_id,history_id,checked_at,domain_id,generation,lease_token,observation_seq) VALUES($1,$2,$3,$4,$5,$6,$7)").bind(job_id).bind(id).bind(checked_at).bind(domain_id).bind(generation).bind(lease_token).bind(seq).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        let completed=sqlx::query("UPDATE jobs SET status='completed',result=$2,finished_at=clock_timestamp(),error_code=NULL WHERE job_id=$1 AND status='running' AND lease_owner=$3 AND lease_token=$4 AND lease_until>clock_timestamp() AND network_not_after+interval '5 seconds'>=clock_timestamp()").bind(job_id).bind(&result).bind(lease_owner).bind(lease_token).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        if completed.rows_affected() != 1 {
+            return Err(ApiError::conflict(
+                "STALE_JOB",
+                "Job lease expired before result commit",
+            ));
+        }
+        sqlx::query("UPDATE monitor_latest_results SET observation_seq=$2 WHERE domain_id=$1 AND generation=$3 AND history_id=$4").bind(domain_id).bind(seq).bind(generation).bind(id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        apply_incident_transition(&mut tx, domain, domain_id, generation, seq, job_id, &result)
+            .await?;
+        let released=sqlx::query("UPDATE monitor_domain_state SET last_applied_seq=$2,latest_result=$3,active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,updated_at=clock_timestamp() WHERE domain_id=$1 AND active_job_id=$4 AND active_lease_owner=$5 AND active_lease_token=$6 AND active_lease_until>clock_timestamp() AND last_applied_seq<$2").bind(domain_id).bind(seq).bind(&result).bind(job_id).bind(lease_owner).bind(lease_token).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        if released.rows_affected() != 1 {
+            return Err(ApiError::conflict(
+                "STALE_JOB",
+                "Fencing check rejected the result",
+            ));
+        }
+        sqlx::query("UPDATE monitor_schedules SET last_completed_job_id=$2 WHERE domain_id=$1 AND generation=$3 AND schedule_revision=(SELECT schedule_revision FROM jobs WHERE job_id=$2)").bind(domain_id).bind(job_id).bind(generation).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        sqlx::query("UPDATE monitor_job_attempts SET ended_at=clock_timestamp(),outcome='committed' WHERE job_id=$1 AND lease_token=$2").bind(job_id).bind(lease_token).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     }
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(result)
+}
+
+async fn apply_incident_transition(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    domain: &str,
+    domain_id: Uuid,
+    generation: i64,
+    seq: i64,
+    job_id: Uuid,
+    result: &Value,
+) -> Result<(), ApiError> {
+    let checked_at = result["checked_at"]
+        .as_str()
+        .and_then(|v| DateTime::parse_from_rfc3339(v).ok())
+        .map(|v| v.with_timezone(&Utc))
+        .ok_or_else(ApiError::storage)?;
+    let online = result["http"]["online"].as_bool().unwrap_or(false);
+    let state=sqlx::query("SELECT alerted_offline,consecutive_failures,last_status,status_change_count,flap_window_start,flap_last_alert_at,is_flapping,muted_until,muted_until_resolved FROM alert_state WHERE domain=$1 FOR UPDATE").bind(domain).fetch_optional(&mut **tx).await.map_err(|_|ApiError::storage())?;
+    let was_down = state
+        .as_ref()
+        .is_some_and(|r| r.get::<Option<bool>, _>("alerted_offline").unwrap_or(false));
+    let failures = state
+        .as_ref()
+        .and_then(|r| r.get::<Option<i32>, _>("consecutive_failures"))
+        .unwrap_or(0);
+    let prior_status = state
+        .as_ref()
+        .and_then(|r| r.get::<Option<String>, _>("last_status"));
+    let mut flips = state
+        .as_ref()
+        .and_then(|r| r.get::<Option<i32>, _>("status_change_count"))
+        .unwrap_or(0);
+    let mut flap_start = state
+        .as_ref()
+        .and_then(|r| r.get::<Option<DateTime<Utc>>, _>("flap_window_start"));
+    let mut flapping = state
+        .as_ref()
+        .is_some_and(|r| r.get::<Option<bool>, _>("is_flapping").unwrap_or(false));
+    let previous_flap_alert = state
+        .as_ref()
+        .and_then(|r| r.get::<Option<DateTime<Utc>>, _>("flap_last_alert_at"));
+    let muted_until = state
+        .as_ref()
+        .and_then(|r| r.get::<Option<DateTime<Utc>>, _>("muted_until"));
+    let mute_until_resolved = state.as_ref().is_some_and(|r| {
+        r.get::<Option<bool>, _>("muted_until_resolved")
+            .unwrap_or(false)
+    });
+    let count = if online {
+        0
+    } else {
+        failures.saturating_add(1)
+    };
+    let threshold: Option<i32> = sqlx::query_scalar(
+        "SELECT (value::jsonb)::integer FROM app_config WHERE key='alert_failure_threshold'",
+    )
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(|_| ApiError::storage())?;
+    let config=sqlx::query_scalar::<_,Value>("SELECT COALESCE(jsonb_object_agg(key,value::jsonb),'{}'::jsonb) FROM app_config WHERE key=ANY(ARRAY['flap_threshold','flap_window_mins','flap_cooldown_mins','flap_alert_enabled','alerts_maintenance_until']::text[])").fetch_one(&mut **tx).await.map_err(|_|ApiError::storage())?;
+    let threshold = threshold.unwrap_or(1).max(1);
+    let flap_need = config["flap_threshold"].as_i64().unwrap_or(4).max(2) as i32;
+    let flap_window = config["flap_window_mins"].as_i64().unwrap_or(15).max(1);
+    let flap_cooldown = config["flap_cooldown_mins"].as_i64().unwrap_or(30).max(1);
+    let flap_enabled = config["flap_alert_enabled"].as_bool().unwrap_or(false);
+    let status = if online { "online" } else { "offline" };
+    if prior_status.as_deref().is_some_and(|p| p != status) {
+        if flap_start
+            .is_some_and(|t| checked_at.signed_duration_since(t).num_minutes() <= flap_window)
+        {
+            flips = flips.saturating_add(1);
+        } else {
+            flips = 1;
+            flap_start = Some(checked_at);
+        }
+    } else if flap_start
+        .is_some_and(|t| checked_at.signed_duration_since(t).num_minutes() > flap_window)
+    {
+        flips = 0;
+        flap_start = None;
+        flapping = false;
+    }
+    if flips >= flap_need {
+        flapping = true;
+    }
+    let is_down = !online && (was_down || count >= threshold);
+    let muted =
+        muted_until.is_some_and(|until| checked_at < until) || (mute_until_resolved && is_down);
+    let maintenance = config["alerts_maintenance_until"]
+        .as_str()
+        .and_then(|raw| DateTime::parse_from_rfc3339(raw).ok())
+        .is_some_and(|until| checked_at < until.with_timezone(&Utc));
+    let suppress_individual = flapping && flap_enabled;
+    let mut transition: Option<(&str, &str)> = None;
+    if is_down && !was_down {
+        sqlx::query("INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,trigger_reason) VALUES($1,$2,$3,$4,$5,$6,'HTTP unavailable')").bind(Uuid::new_v4()).bind(domain_id).bind(domain).bind(generation).bind(seq).bind(checked_at).execute(&mut **tx).await.map_err(|_|ApiError::storage())?;
+        transition = Some(("offline", "critical"));
+    } else if online && was_down {
+        sqlx::query("UPDATE monitor_incidents SET resolved=true,resolved_at=$2,closing_generation=$3,closing_seq=$4 WHERE domain_id=$1 AND NOT resolved").bind(domain_id).bind(checked_at).bind(generation).bind(seq).execute(&mut **tx).await.map_err(|_|ApiError::storage())?;
+        transition = Some(("recovery", "info"));
+    }
+    let alert_offline = if online { false } else { is_down };
+    sqlx::query("INSERT INTO alert_state(domain,domain_id,generation,last_applied_seq,last_status,consecutive_failures,alerted_offline,offline_since) VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $6>0 THEN $8 ELSE NULL END) ON CONFLICT(domain) DO UPDATE SET domain_id=EXCLUDED.domain_id,generation=EXCLUDED.generation,last_applied_seq=EXCLUDED.last_applied_seq,last_status=EXCLUDED.last_status,consecutive_failures=EXCLUDED.consecutive_failures,alerted_offline=EXCLUDED.alerted_offline,offline_since=CASE WHEN EXCLUDED.consecutive_failures>0 THEN COALESCE(alert_state.offline_since,$8) ELSE NULL END,alert_revision=alert_state.alert_revision+1 WHERE alert_state.last_applied_seq<EXCLUDED.last_applied_seq OR alert_state.generation<>EXCLUDED.generation").bind(domain).bind(domain_id).bind(generation).bind(seq).bind(status).bind(count).bind(alert_offline).bind(checked_at).execute(&mut **tx).await.map_err(|_|ApiError::storage())?;
+    sqlx::query("UPDATE alert_state SET status_change_count=$2,flap_window_start=$3,is_flapping=$4 WHERE domain=$1").bind(domain).bind(flips).bind(flap_start).bind(flapping).execute(&mut **tx).await.map_err(|_|ApiError::storage())?;
+    if !muted && !maintenance {
+        if let Some((kind, severity)) = transition.filter(|_| !suppress_individual) {
+            enqueue_transition(
+                tx,
+                AlertTransition {
+                    domain,
+                    domain_id,
+                    generation,
+                    seq,
+                    job_id,
+                    kind,
+                    severity,
+                    checked_at,
+                },
+            )
+            .await?;
+        }
+        if flapping
+            && flap_enabled
+            && previous_flap_alert.is_none_or(|last| {
+                checked_at.signed_duration_since(last).num_minutes() >= flap_cooldown
+            })
+        {
+            enqueue_transition(
+                tx,
+                AlertTransition {
+                    domain,
+                    domain_id,
+                    generation,
+                    seq,
+                    job_id,
+                    kind: "flapping",
+                    severity: "high",
+                    checked_at,
+                },
+            )
+            .await?;
+            sqlx::query("UPDATE alert_state SET flap_last_alert_at=$2 WHERE domain=$1")
+                .bind(domain)
+                .bind(checked_at)
+                .execute(&mut **tx)
+                .await
+                .map_err(|_| ApiError::storage())?;
+        }
+    }
+    if let Some(days) = result["ssl"]["days_remaining"].as_i64() {
+        sqlx::query("UPDATE alert_state SET last_days_remain=$2,last_ssl_grade=$3 WHERE domain=$1")
+            .bind(domain)
+            .bind(days as i32)
+            .bind(result["ssl"]["grade"].as_str())
+            .execute(&mut **tx)
+            .await
+            .map_err(|_| ApiError::storage())?;
+    }
+    Ok(())
+}
+
+struct AlertTransition<'a> {
+    domain: &'a str,
+    domain_id: Uuid,
+    generation: i64,
+    seq: i64,
+    job_id: Uuid,
+    kind: &'a str,
+    severity: &'a str,
+    checked_at: DateTime<Utc>,
+}
+async fn enqueue_transition(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    event: AlertTransition<'_>,
+) -> Result<(), ApiError> {
+    let AlertTransition {
+        domain,
+        domain_id,
+        generation,
+        seq,
+        job_id,
+        kind,
+        severity,
+        checked_at,
+    } = event;
+    let event_key = format!("{domain_id}:{generation}:{kind}:{seq}");
+    let payload = format!("{domain} {kind}");
+    sqlx::query("INSERT INTO alert_outbox(event_id,event_key,domain_id,generation,source_job_id,source_seq,domain,payload,severity,event_type,status,next_attempt_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11) ON CONFLICT(event_key) WHERE event_key IS NOT NULL DO NOTHING").bind(Uuid::new_v4()).bind(event_key).bind(domain_id).bind(generation).bind(job_id).bind(seq).bind(domain).bind(payload).bind(severity).bind(kind).bind(checked_at).execute(&mut **tx).await.map_err(|_|ApiError::storage())?;
+    Ok(())
 }
 
 fn legacy(row: Value) -> Value {

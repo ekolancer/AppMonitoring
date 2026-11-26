@@ -8,7 +8,8 @@
 
 | Dokumen | Isi |
 |---|---|
-| [Hasil Fase 4](phase-4/README.md) | HTTP/TLS dengan IP tervalidasi, histori lengkap dan fondasi job manual; bukti G4; Fase5 menunggu konfirmasi |
+| [Hasil Fase 5](phase-5/README.md) | Scheduler durable, lease/fencing, incident state dan alert outbox; G5 masih terbuka |
+| [Hasil Fase 4](phase-4/README.md) | HTTP/TLS dengan IP tervalidasi, histori lengkap dan fondasi job manual; bukti G4 |
 | [Hasil Fase 3](phase-3/README.md) | Schema/importer, auth/RBAC, config encrypted, domain lifecycle dan bukti G3; implementasi monitoring dilanjutkan pada Fase4 |
 | [Hasil Fase 2](phase-2/README.md) | Fondasi Rust, migration runner, health/metrics, shutdown, Compose/CI dan bukti G2; fondasi Fase3 telah dibangun |
 | [Hasil Fase 1](phase-1/README.md) | TDS, kontrak API, desain data/network/migrasi, kapasitas dan60testplanned; desain diterapkan bertahap |

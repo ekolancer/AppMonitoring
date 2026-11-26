@@ -1,0 +1,20 @@
+{
+  "status": "PASS_WITH_PHASE_GATE_OPEN",
+  "platform": "macOS ARM64 host; PostgreSQL 16 / TimescaleDB 2.17.2 disposable container",
+  "normal_passed": 35,
+  "database_passed": 8,
+  "fmt": "PASS",
+  "clippy": "PASS",
+  "native_build": "PASS",
+  "image_build": "PASS",
+  "compose_smoke": "PASS",
+  "fresh_databases": [
+    "phase3_phase5_final_1795709905",
+    "phase3_phase5_import_1795709905"
+  ],
+  "telegram_sender": "not active; auto-review rejected outbound delivery wiring",
+  "latency_mad_and_ssl_digest": "not implemented",
+  "hosted_ci": "not run",
+  "amd64": "not run",
+  "production": "not accessed"
+}

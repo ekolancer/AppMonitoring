@@ -17,6 +17,7 @@ use uuid::Uuid;
 pub struct MonitoringService {
     wake: Notify,
     slots: Arc<Semaphore>,
+    manual_slots: Arc<Semaphore>,
     checker: crate::network::NetworkChecker,
 }
 impl MonitoringService {
@@ -33,7 +34,8 @@ impl MonitoringService {
     pub fn new() -> Self {
         Self {
             wake: Notify::new(),
-            slots: Arc::new(Semaphore::new(2)),
+            slots: Arc::new(Semaphore::new(8)),
+            manual_slots: Arc::new(Semaphore::new(2)),
             checker: crate::network::NetworkChecker::new(),
         }
     }
@@ -483,42 +485,239 @@ pub async fn run(state: AppState) {
                 tracing::error!(code = "MONITOR_WORKER_FAILED", "monitor worker terminated");
             }
         }
-        if let Ok(permit) = state.monitoring.slots.clone().try_acquire_owned() {
+        if reconcile_schedules(&state).await.is_err()
+            || enqueue_due(&state).await.is_err()
+            || reclaim_expired(&state).await.is_err()
+        {
+            tokio::select! { _=state.cancel.cancelled()=>break, _=tokio::time::sleep(Duration::from_secs(1))=>{} }
+            continue;
+        }
+        while let Ok(permit) = state.monitoring.slots.clone().try_acquire_owned() {
             match claim(&state).await {
                 Ok(Some(job)) => {
+                    let manual_permit = if job["source_kind"] == "manual" {
+                        match state.monitoring.manual_slots.clone().try_acquire_owned() {
+                            Ok(permit) => Some(permit),
+                            Err(_) => {
+                                release_claim(&state, &job).await;
+                                break;
+                            }
+                        }
+                    } else {
+                        None
+                    };
                     let state = state.clone();
                     workers.spawn(async move {
                         let _permit = permit;
+                        let _manual_permit = manual_permit;
                         execute(&state, job).await;
                     });
                 }
-                Ok(None) => {}
-                Err(_) => {}
+                Ok(None) => break,
+                Err(_) => break,
             }
         }
-        tokio::select! {_ = state.cancel.cancelled()=>break,_=state.monitoring.wake.notified()=>{},_=tokio::time::sleep(Duration::from_millis(100))=>{}}
+        tokio::select! { _=state.cancel.cancelled()=>break, _=state.monitoring.wake.notified()=>{}, _=tokio::time::sleep(Duration::from_secs(1))=>{} }
     }
     while workers.join_next().await.is_some() {}
 }
-async fn claim(state: &AppState) -> Result<Option<Value>, ApiError> {
-    // Running jobs interrupted by a crash remain terminally failed once the old network budget expires.
-    // Phase 5 replaces this conservative policy with fenced renewable leases and restart recovery.
-    sqlx::query("UPDATE jobs SET status='failed',error_code='WORKER_INTERRUPTED',finished_at=clock_timestamp() WHERE status='running' AND network_not_after + interval '5 seconds' < clock_timestamp()").execute(&state.pool).await.map_err(|_|ApiError::storage())?;
+async fn reconcile_schedules(state: &AppState) -> Result<(), ApiError> {
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
-    let row=sqlx::query_scalar::<_,Value>("WITH candidate AS (SELECT job_id FROM jobs WHERE status='pending' AND job_role<>'parent' ORDER BY submitted_at,job_id FOR UPDATE SKIP LOCKED LIMIT 1) UPDATE jobs j SET status='running',started_at=clock_timestamp(),network_not_after=clock_timestamp()+make_interval(secs=>timeout_seconds) FROM candidate c WHERE j.job_id=c.job_id RETURNING to_jsonb(j)").fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    sqlx::query("INSERT INTO monitor_domain_state(domain_id,generation) SELECT domain_id,generation FROM monitored_domains ON CONFLICT(domain_id) DO UPDATE SET generation=excluded.generation,last_allocated_seq=CASE WHEN monitor_domain_state.generation<>excluded.generation THEN 0 ELSE monitor_domain_state.last_allocated_seq END,last_allocated_observed_at=CASE WHEN monitor_domain_state.generation<>excluded.generation THEN NULL ELSE monitor_domain_state.last_allocated_observed_at END,active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,lease_fence_counter=monitor_domain_state.lease_fence_counter+CASE WHEN monitor_domain_state.generation<>excluded.generation THEN 1 ELSE 0 END,updated_at=clock_timestamp() WHERE monitor_domain_state.generation<>excluded.generation").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    sqlx::query("UPDATE jobs j SET status='cancelled',error_code='DOMAIN_GENERATION_CHANGED',finished_at=clock_timestamp() FROM monitored_domains d WHERE j.domain_id=d.domain_id AND j.status IN ('pending','running') AND j.generation<>d.generation").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    sqlx::query("UPDATE jobs j SET status='cancelled',error_code='SCHEDULE_REVISION_CHANGED',finished_at=clock_timestamp() FROM monitored_domains d WHERE j.domain_id=d.domain_id AND j.status='pending' AND j.source_kind='scheduled' AND j.generation=d.generation AND j.schedule_revision IS DISTINCT FROM d.schedule_revision").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    sqlx::query("INSERT INTO monitor_schedules(domain_id,generation,schedule_revision,enabled,anchor_at,interval_seconds,next_due_at) SELECT d.domain_id,d.generation,d.schedule_revision,d.is_active AND d.in_use AND d.retired_at IS NULL,clock_timestamp(),COALESCE(d.scan_interval_override,(SELECT (value::jsonb)::integer FROM app_config WHERE key='scheduler_interval'),60),clock_timestamp() FROM monitored_domains d ON CONFLICT(domain_id) DO UPDATE SET generation=excluded.generation,schedule_revision=excluded.schedule_revision,enabled=excluded.enabled,anchor_at=CASE WHEN monitor_schedules.generation<>excluded.generation OR monitor_schedules.schedule_revision<>excluded.schedule_revision THEN clock_timestamp() ELSE monitor_schedules.anchor_at END,interval_seconds=excluded.interval_seconds,next_due_at=CASE WHEN monitor_schedules.generation<>excluded.generation OR monitor_schedules.schedule_revision<>excluded.schedule_revision THEN clock_timestamp() ELSE monitor_schedules.next_due_at END,updated_at=clock_timestamp() WHERE (monitor_schedules.generation,monitor_schedules.schedule_revision,monitor_schedules.enabled,monitor_schedules.interval_seconds) IS DISTINCT FROM (excluded.generation,excluded.schedule_revision,excluded.enabled,excluded.interval_seconds)").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
-    Ok(row)
+    Ok(())
 }
-async fn finish(pool: &PgPool, id: Uuid, code: &'static str) {
-    let _=sqlx::query("UPDATE jobs SET status='failed',error_code=$2,finished_at=clock_timestamp() WHERE job_id=$1 AND status='running'").bind(id).bind(code).execute(pool).await;
+async fn enqueue_due(state: &AppState) -> Result<(), ApiError> {
+    let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
+    let rows=sqlx::query("SELECT s.domain_id,s.generation,s.schedule_revision,s.interval_seconds,s.next_due_at,d.domain,d.scan_interval_override FROM monitor_schedules s JOIN monitored_domains d USING(domain_id) JOIN monitor_domain_state st USING(domain_id) WHERE s.enabled AND s.next_due_at<=clock_timestamp() AND s.generation=d.generation AND s.generation=st.generation AND d.is_active AND d.in_use AND d.retired_at IS NULL AND st.active_job_id IS NULL AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.domain_id=d.domain_id AND j.generation=d.generation AND j.status IN ('pending','running')) ORDER BY s.next_due_at,s.domain_id FOR UPDATE OF s,st SKIP LOCKED LIMIT 8").fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    for row in rows {
+        let host: String = row.get("domain");
+        let did: Uuid = row.get("domain_id");
+        let generation: i64 = row.get("generation");
+        let rev: i64 = row.get("schedule_revision");
+        let due: chrono::DateTime<chrono::Utc> = row.get("next_due_at");
+        let job = Uuid::new_v4();
+        let owner = Uuid::nil();
+        let hash = format!("scheduled:{did}:{generation}:{rev}:{}", due.timestamp());
+        sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,schedule_revision,scheduled_for,timeout_seconds,tls_port,status,submitted_at) VALUES($1,'standalone','monitoring','scheduled',$2,'scheduler',$3,$4,$5,$6,$7,$8,20,443,'pending',clock_timestamp())").bind(job).bind(owner).bind(hash).bind(host).bind(did).bind(generation).bind(rev).bind(due).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        sqlx::query("UPDATE monitor_schedules SET coalesced_slots_count=coalesced_slots_count+GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (clock_timestamp()-next_due_at))/interval_seconds)::bigint),next_due_at=next_due_at+(GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (clock_timestamp()-next_due_at))/interval_seconds)::bigint)+1)*make_interval(secs=>interval_seconds),updated_at=clock_timestamp() WHERE domain_id=$1 AND generation=$2 AND schedule_revision=$3").bind(did).bind(generation).bind(rev).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    }
+    tx.commit().await.map_err(|_| ApiError::storage())?;
+    Ok(())
 }
+async fn reclaim_expired(state: &AppState) -> Result<(), ApiError> {
+    let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
+    let rows=sqlx::query("SELECT j.job_id,j.domain_id,j.generation,j.recovery_count,j.lease_token,d.generation AS current_generation FROM jobs j JOIN monitored_domains d USING(domain_id) JOIN monitor_domain_state s USING(domain_id) WHERE j.status='running' AND j.lease_until<clock_timestamp() AND j.network_not_after+interval '5 seconds'<clock_timestamp() ORDER BY j.lease_until FOR UPDATE OF d,s,j SKIP LOCKED LIMIT 50").fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    for row in rows {
+        let id: Uuid = row.get("job_id");
+        let did: Uuid = row.get("domain_id");
+        let job_generation: i64 = row.get("generation");
+        let current: i64 = row.get("current_generation");
+        let retries: i32 = row.get("recovery_count");
+        let token: Option<i64> = row.get("lease_token");
+        let (status, code) = if job_generation != current {
+            ("cancelled", Some("DOMAIN_GENERATION_CHANGED"))
+        } else if retries < 1 {
+            ("pending", None)
+        } else {
+            ("failed", Some("RETRY_EXHAUSTED"))
+        };
+        sqlx::query("UPDATE jobs SET status=$2,error_code=$3,finished_at=CASE WHEN $2 IN ('failed','cancelled') THEN clock_timestamp() ELSE NULL END,recovery_count=recovery_count+CASE WHEN $2='pending' THEN 1 ELSE 0 END,lease_owner=NULL,lease_token=NULL,lease_until=NULL,started_at=CASE WHEN $2='pending' THEN NULL ELSE started_at END WHERE job_id=$1").bind(id).bind(status).bind(code).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        sqlx::query("UPDATE monitor_domain_state SET active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,lease_fence_counter=lease_fence_counter+1,updated_at=clock_timestamp() WHERE domain_id=$1 AND active_job_id=$2 AND active_lease_token IS NOT DISTINCT FROM $3").bind(did).bind(id).bind(token).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        sqlx::query("UPDATE monitor_job_attempts SET ended_at=clock_timestamp(),outcome=$3,failure_code=$4 WHERE job_id=$1 AND lease_token=$2").bind(id).bind(token).bind(status).bind(code).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    }
+    tx.commit().await.map_err(|_| ApiError::storage())?;
+    Ok(())
+}
+
+async fn claim(state: &AppState) -> Result<Option<Value>, ApiError> {
+    let owner = Uuid::new_v4();
+    let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
+    let row=sqlx::query("SELECT j.job_id,j.domain,j.domain_id,j.generation,j.schedule_revision,j.timeout_seconds,j.tls_port,j.override_pause,j.source_kind,d.generation AS current_generation,d.is_active,d.in_use,d.retired_at IS NOT NULL AS retired,st.lease_fence_counter,st.last_allocated_seq,st.last_allocated_observed_at FROM jobs j JOIN monitored_domains d ON d.domain_id=j.domain_id JOIN monitor_domain_state st ON st.domain_id=d.domain_id WHERE j.status='pending' AND j.not_before<=clock_timestamp() AND st.active_job_id IS NULL AND j.generation=d.generation AND d.is_active AND d.retired_at IS NULL AND ((j.source_kind='scheduled' AND d.in_use) OR (j.source_kind='manual' AND (d.in_use OR j.override_pause))) ORDER BY CASE WHEN j.source_kind='scheduled' THEN 0 ELSE 1 END,j.submitted_at,j.job_id FOR UPDATE OF d,st,j SKIP LOCKED LIMIT 1").fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let Some(row) = row else {
+        tx.commit().await.map_err(|_| ApiError::storage())?;
+        return Ok(None);
+    };
+    let id: Uuid = row.get("job_id");
+    let did: Uuid = row.get("domain_id");
+    let token: i64 = row.get::<i64, _>("lease_fence_counter") + 1;
+    let seq: i64 = row.get::<i64, _>("last_allocated_seq") + 1;
+    let observed:chrono::DateTime<chrono::Utc>=sqlx::query_scalar("SELECT GREATEST(clock_timestamp(),COALESCE($1::timestamptz+interval '1 microsecond','-infinity'::timestamptz))").bind(row.get::<Option<chrono::DateTime<chrono::Utc>>,_>("last_allocated_observed_at")).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let job=sqlx::query_scalar::<_,Value>("UPDATE jobs SET status='running',started_at=clock_timestamp(),network_not_after=clock_timestamp()+make_interval(secs=>timeout_seconds),lease_owner=$2,lease_token=$3,lease_until=clock_timestamp()+interval '45 seconds',claim_count=claim_count+1,observation_seq=$4,observed_at=$5,schedule_revision=COALESCE(schedule_revision,(SELECT schedule_revision FROM monitored_domains WHERE domain_id=jobs.domain_id)) WHERE job_id=$1 RETURNING to_jsonb(jobs)").bind(id).bind(owner).bind(token).bind(seq).bind(observed).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    sqlx::query("UPDATE monitor_domain_state SET active_job_id=$2,active_lease_owner=$3,active_lease_token=$4,active_lease_until=clock_timestamp()+interval '45 seconds',lease_fence_counter=$4,last_allocated_seq=$5,last_allocated_observed_at=$6,updated_at=clock_timestamp() WHERE domain_id=$1").bind(did).bind(id).bind(owner).bind(token).bind(seq).bind(observed).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    sqlx::query("INSERT INTO monitor_job_attempts(job_id,lease_token,observation_seq,network_not_after) SELECT job_id,lease_token,observation_seq,network_not_after FROM jobs WHERE job_id=$1").bind(id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    tx.commit().await.map_err(|_| ApiError::storage())?;
+    let mut job = job;
+    job["_lease_owner"] = json!(owner);
+    job["_lease_token"] = json!(token);
+    job["_observation_seq"] = json!(seq);
+    Ok(Some(job))
+}
+async fn release_claim(state: &AppState, job: &Value) {
+    let Some(id) = job["job_id"].as_str().and_then(|s| Uuid::parse_str(s).ok()) else {
+        return;
+    };
+    let Some(owner) = job["_lease_owner"]
+        .as_str()
+        .and_then(|s| Uuid::parse_str(s).ok())
+    else {
+        return;
+    };
+    let Some(token) = job["_lease_token"].as_i64() else {
+        return;
+    };
+    let Ok(did) = sqlx::query_scalar::<_, Uuid>("SELECT domain_id FROM jobs WHERE job_id=$1")
+        .bind(id)
+        .fetch_one(&state.pool)
+        .await
+    else {
+        return;
+    };
+    let Ok(mut tx) = state.pool.begin().await else {
+        return;
+    };
+    if sqlx::query("SELECT domain_id FROM monitored_domains WHERE domain_id=$1 FOR UPDATE")
+        .bind(did)
+        .fetch_optional(&mut *tx)
+        .await
+        .is_err()
+    {
+        return;
+    }
+    let current=sqlx::query("SELECT active_job_id,active_lease_owner,active_lease_token FROM monitor_domain_state WHERE domain_id=$1 FOR UPDATE").bind(did).fetch_optional(&mut *tx).await;
+    let Ok(Some(row)) = current else { return };
+    if row.get::<Option<Uuid>, _>("active_job_id") != Some(id)
+        || row.get::<Option<Uuid>, _>("active_lease_owner") != Some(owner)
+        || row.get::<Option<i64>, _>("active_lease_token") != Some(token)
+    {
+        return;
+    }
+    if sqlx::query("UPDATE jobs SET status='pending',started_at=NULL,network_not_after=NULL,lease_owner=NULL,lease_token=NULL,lease_until=NULL WHERE job_id=$1 AND status='running' AND lease_owner=$2 AND lease_token=$3").bind(id).bind(owner).bind(token).execute(&mut *tx).await.is_ok(){let _=sqlx::query("UPDATE monitor_domain_state SET active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,lease_fence_counter=lease_fence_counter+1,updated_at=clock_timestamp() WHERE domain_id=$1").bind(did).execute(&mut *tx).await;}
+    let _ = tx.commit().await;
+}
+async fn finish(pool: &PgPool, job: &Value, id: Uuid, code: &'static str) {
+    let Some(owner) = job["_lease_owner"]
+        .as_str()
+        .and_then(|s| Uuid::parse_str(s).ok())
+    else {
+        return;
+    };
+    let Some(token) = job["_lease_token"].as_i64() else {
+        return;
+    };
+    let Ok(did) = sqlx::query_scalar::<_, Uuid>("SELECT domain_id FROM jobs WHERE job_id=$1")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+    else {
+        return;
+    };
+    let Ok(mut tx) = pool.begin().await else {
+        return;
+    };
+    if sqlx::query("SELECT domain_id FROM monitored_domains WHERE domain_id=$1 FOR UPDATE")
+        .bind(did)
+        .fetch_optional(&mut *tx)
+        .await
+        .is_err()
+    {
+        return;
+    }
+    let current=sqlx::query("SELECT active_job_id,active_lease_owner,active_lease_token FROM monitor_domain_state WHERE domain_id=$1 FOR UPDATE").bind(did).fetch_optional(&mut *tx).await;
+    let Ok(Some(row)) = current else { return };
+    if row.get::<Option<Uuid>, _>("active_job_id") != Some(id)
+        || row.get::<Option<Uuid>, _>("active_lease_owner") != Some(owner)
+        || row.get::<Option<i64>, _>("active_lease_token") != Some(token)
+    {
+        return;
+    }
+    let failed=sqlx::query("UPDATE jobs SET status='failed',error_code=$3,finished_at=clock_timestamp() WHERE job_id=$1 AND status='running' AND lease_owner=$2 AND lease_token=$4 AND lease_until>clock_timestamp()").bind(id).bind(owner).bind(code).bind(token).execute(&mut *tx).await;
+    if failed.is_ok_and(|r| r.rows_affected() == 1) {
+        let _=sqlx::query("UPDATE monitor_domain_state SET active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,updated_at=clock_timestamp() WHERE domain_id=$1").bind(did).execute(&mut *tx).await;
+        let _=sqlx::query("UPDATE monitor_job_attempts SET ended_at=clock_timestamp(),outcome='failed',failure_code=$3 WHERE job_id=$1 AND lease_token=$2").bind(id).bind(token).bind(code).execute(&mut *tx).await;
+    }
+    let _ = tx.commit().await;
+}
+async fn renew_lease(
+    pool: &PgPool,
+    id: Uuid,
+    did: Uuid,
+    generation: i64,
+    owner: Uuid,
+    token: i64,
+) -> Result<bool, ApiError> {
+    let mut tx = pool.begin().await.map_err(|_| ApiError::storage())?;
+    let current_generation=sqlx::query_scalar::<_,i64>("SELECT generation FROM monitored_domains WHERE domain_id=$1 AND is_active AND retired_at IS NULL FOR UPDATE").bind(did).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    if current_generation != Some(generation) {
+        return Ok(false);
+    }
+    let state=sqlx::query("SELECT active_job_id,active_lease_owner,active_lease_token FROM monitor_domain_state WHERE domain_id=$1 FOR UPDATE").bind(did).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let Some(state) = state else { return Ok(false) };
+    if state.get::<Option<Uuid>, _>("active_job_id") != Some(id)
+        || state.get::<Option<Uuid>, _>("active_lease_owner") != Some(owner)
+        || state.get::<Option<i64>, _>("active_lease_token") != Some(token)
+    {
+        return Ok(false);
+    }
+    let job=sqlx::query("UPDATE jobs SET lease_until=clock_timestamp()+interval '45 seconds' WHERE job_id=$1 AND status='running' AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp() RETURNING lease_until").bind(id).bind(owner).bind(token).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let Some(job) = job else { return Ok(false) };
+    sqlx::query("UPDATE monitor_domain_state SET active_lease_until=$2,updated_at=clock_timestamp() WHERE domain_id=$1").bind(did).bind(job.get::<chrono::DateTime<chrono::Utc>,_>("lease_until")).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    tx.commit().await.map_err(|_| ApiError::storage())?;
+    Ok(true)
+}
+
 async fn execute(state: &AppState, job: Value) {
     let Some(id) = job["job_id"].as_str().and_then(|s| Uuid::parse_str(s).ok()) else {
         return;
     };
     let result = execute_inner(state, &job, id).await;
-    if let Err(e) = result {
-        finish(&state.pool, id, e.code).await;
+    if let Err(e) = result
+        && !state.cancel.is_cancelled()
+    {
+        finish(&state.pool, &job, id, e.code).await;
     }
 }
 async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), ApiError> {
@@ -542,7 +741,7 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), Ap
         .await
         .map_err(|_| ApiError::storage())?;
     if !locked {
-        sqlx::query("UPDATE jobs SET status='pending',started_at=NULL,network_not_after=NULL WHERE job_id=$1 AND status='running'").bind(id).execute(&state.pool).await.map_err(|_|ApiError::storage())?;
+        release_claim(state, job).await;
         return Ok(());
     }
     let result = run_owned(state, job, id, host, domain_id, generation, &mut connection).await;
@@ -568,6 +767,11 @@ async fn run_owned(
     generation: i64,
     ownership: &mut sqlx::PgConnection,
 ) -> Result<(), ApiError> {
+    let lease_owner = job["_lease_owner"]
+        .as_str()
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(ApiError::storage)?;
+    let lease_token = job["_lease_token"].as_i64().ok_or_else(ApiError::storage)?;
     let snapshot = state.configuration.snapshot().await;
     let revision = snapshot.revision;
     let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,retired_at IS NOT NULL AS retired FROM monitored_domains WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
@@ -581,12 +785,14 @@ async fn run_owned(
             "Domain changed after admission",
         ));
     }
-    sqlx::query("UPDATE jobs SET config_revision=$2 WHERE job_id=$1 AND status='running'")
-        .bind(id)
-        .bind(revision)
-        .execute(&state.pool)
-        .await
-        .map_err(|_| ApiError::storage())?;
+    let revision_write=sqlx::query("UPDATE jobs SET config_revision=$2 WHERE job_id=$1 AND status='running' AND lease_owner=$3 AND lease_token=$4 AND lease_until>clock_timestamp()")
+        .bind(id).bind(revision).bind(lease_owner).bind(lease_token).execute(&state.pool).await.map_err(|_|ApiError::storage())?;
+    if revision_write.rows_affected() != 1 {
+        return Err(ApiError::conflict(
+            "STALE_JOB",
+            "Job ownership changed before execution",
+        ));
+    }
     let mut policy = snapshot
         .settings
         .get("network_policy")
@@ -606,9 +812,14 @@ async fn run_owned(
     let watchdog_cancel = cancel.clone();
     let watch_state = state.clone();
     let watchdog = tokio::spawn(async move {
+        let mut heartbeat = tokio::time::interval(Duration::from_secs(10));
+        heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
-            tokio::select! {_=watchdog_cancel.cancelled()=>break,_=tokio::time::sleep(Duration::from_millis(100))=>{}}
-            let valid=sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM monitored_domains d CROSS JOIN config_state c WHERE d.domain_id=$1 AND d.generation=$2 AND d.is_active AND d.retired_at IS NULL AND c.revision=$3)").bind(domain_id).bind(generation).bind(revision).fetch_one(&watch_state.pool).await.unwrap_or(false);
+            tokio::select! {_=watchdog_cancel.cancelled()=>break,_=tokio::time::sleep(Duration::from_secs(1))=>{},_=heartbeat.tick()=>{
+                let renewed=renew_lease(&watch_state.pool,id,domain_id,generation,lease_owner,lease_token).await;
+                if !matches!(renewed,Ok(true)){watchdog_cancel.cancel();break;}
+            }}
+            let valid=sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM monitored_domains d CROSS JOIN config_state c JOIN jobs j ON j.domain_id=d.domain_id JOIN monitor_domain_state s ON s.domain_id=d.domain_id WHERE d.domain_id=$1 AND d.generation=$2 AND d.is_active AND d.retired_at IS NULL AND c.revision=$3 AND j.job_id=$4 AND j.status='running' AND j.lease_owner=$5 AND j.lease_token=$6 AND s.active_job_id=$4 AND s.active_lease_owner=$5 AND s.active_lease_token=$6 AND j.lease_until>clock_timestamp())").bind(domain_id).bind(generation).bind(revision).bind(id).bind(lease_owner).bind(lease_token).fetch_one(&watch_state.pool).await.unwrap_or(false);
             if !valid {
                 watchdog_cancel.cancel();
                 break;
@@ -618,12 +829,13 @@ async fn run_owned(
     let mut network = state
         .monitoring
         .checker
-        .check(
+        .check_priority(
             host,
             &policy,
             Duration::from_secs_f64(remaining),
             job["tls_port"].as_u64().unwrap_or(443) as u16,
             cancel.clone(),
+            job["source_kind"] == "manual",
         )
         .await;
     let cancelled = cancel.is_cancelled();
@@ -655,7 +867,11 @@ async fn run_owned(
         generation,
         revision,
         network,
-        id,
+        crate::history::JobFence {
+            job_id: id,
+            owner: lease_owner,
+            token: lease_token,
+        },
     )
     .await?;
     Ok(())
@@ -820,7 +1036,8 @@ mod pipeline {
         };
         state.monitoring = Arc::new(MonitoringService {
             wake: Notify::new(),
-            slots: Arc::new(Semaphore::new(2)),
+            slots: Arc::new(Semaphore::new(8)),
+            manual_slots: Arc::new(Semaphore::new(2)),
             checker,
         });
         let router = crate::app::router(state.clone());
@@ -855,6 +1072,20 @@ mod pipeline {
         assert_eq!(status, StatusCode::OK, "{result}");
         assert_eq!(result["http"]["online"], !dns_failed);
         assert_eq!(result["ssl"]["verified"], !dns_failed);
+        let (alert_status, alert_states) = call(
+            &router,
+            "GET",
+            "/alerts/state?domain=fixture.example",
+            Some(token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(alert_status, StatusCode::OK, "{alert_states}");
+        assert_eq!(alert_states.as_array().unwrap().len(), 1);
+        let (outbox_status, outbox_view) =
+            call(&router, "GET", "/alerts/outbox", Some(token), Value::Null).await;
+        assert_eq!(outbox_status, StatusCode::OK, "{outbox_view}");
+        assert_eq!(outbox_view["delivery_enabled"], false);
         assert_eq!(
             result["http"]["status_code"],
             if dns_failed { Value::Null } else { json!(200) }
@@ -872,7 +1103,10 @@ mod pipeline {
         )
         .await;
         assert_eq!(status, StatusCode::OK, "{history}");
-        assert_eq!(history["total"], 1);
+        assert_eq!(
+            history["total"], 2,
+            "initial scheduled check and manual check are both durable"
+        );
         assert_eq!(
             history["results"][0]["http"]["status_code"],
             if dns_failed { Value::Null } else { json!(200) }
@@ -891,11 +1125,59 @@ mod pipeline {
         assert_eq!(status, StatusCode::OK, "{latest}");
         assert_eq!(latest["checked_at"], result["checked_at"]);
         assert_eq!(latest["ssl"]["verified"], !dns_failed);
+        let applied:i64=sqlx::query_scalar("SELECT last_applied_seq FROM monitor_domain_state s JOIN monitored_domains d USING(domain_id) WHERE d.domain='fixture.example'").fetch_one(&pool).await.unwrap();
+        assert_eq!(applied, 2);
+        let ledger:i64=sqlx::query_scalar("SELECT count(*) FROM check_commit_ledger l JOIN check_history h ON h.id=l.history_id AND h.checked_at=l.checked_at WHERE h.domain='fixture.example'").fetch_one(&pool).await.unwrap();
+        assert_eq!(ledger, 2);
+        if dns_failed {
+            let incidents:i64=sqlx::query_scalar("SELECT count(*) FROM monitor_incidents WHERE domain='fixture.example' AND NOT resolved").fetch_one(&pool).await.unwrap();
+            let outbox:i64=sqlx::query_scalar("SELECT count(*) FROM alert_outbox WHERE domain='fixture.example' AND event_id IS NOT NULL").fetch_one(&pool).await.unwrap();
+            assert_eq!((incidents, outbox), (1, 1));
+        }
         if dns_failed {
             assert_eq!(requests.load(std::sync::atomic::Ordering::Relaxed), 0);
         } else {
             assert!(requests.load(std::sync::atomic::Ordering::Relaxed) >= 1);
         }
+        let domain_id: Uuid = sqlx::query_scalar(
+            "SELECT domain_id FROM monitored_domains WHERE domain='fixture.example'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let generation: i64 =
+            sqlx::query_scalar("SELECT generation FROM monitored_domains WHERE domain_id=$1")
+                .bind(domain_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let owner_id: Uuid = sqlx::query_scalar("SELECT user_id FROM users WHERE username='owner'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let stale_job = Uuid::new_v4();
+        sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,timeout_seconds,tls_port,status) VALUES($1,'standalone','monitoring','manual',$2,'owner','fence-fixture','fixture.example',$3,$4,20,443,'pending')").bind(stale_job).bind(owner_id).bind(domain_id).bind(generation).execute(&pool).await.unwrap();
+        let first = claim(&state).await.unwrap().unwrap();
+        let old_owner = Uuid::parse_str(first["_lease_owner"].as_str().unwrap()).unwrap();
+        let old_token = first["_lease_token"].as_i64().unwrap();
+        sqlx::query("UPDATE jobs SET lease_until=clock_timestamp()-interval '1 second',network_not_after=clock_timestamp()-interval '6 seconds' WHERE job_id=$1").bind(stale_job).execute(&pool).await.unwrap();
+        reclaim_expired(&state).await.unwrap();
+        let replacement = claim(&state).await.unwrap().unwrap();
+        assert_eq!(replacement["job_id"], json!(stale_job));
+        let new_token = replacement["_lease_token"].as_i64().unwrap();
+        assert!(new_token > old_token);
+        let revision: i64 = sqlx::query_scalar("SELECT revision FROM config_state WHERE singleton")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let stale=crate::history::commit_job(&pool,"fixture.example",domain_id,generation,revision,json!({"checked_at":chrono::Utc::now().to_rfc3339(),"http":{"online":true},"ssl":{},"evidence":{}}),crate::history::JobFence{job_id:stale_job,owner:old_owner,token:old_token}).await.unwrap_err();
+        assert_eq!(stale.code, "STALE_JOB");
+        let stale_rows: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM check_history WHERE domain='fixture.example'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(stale_rows, 2);
         fixture.abort();
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))

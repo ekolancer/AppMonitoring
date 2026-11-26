@@ -1,0 +1,20 @@
+{
+  "compose_config": true,
+  "empty_schema_ready": 503,
+  "migrated_ready": 200,
+  "anonymous_me": 401,
+  "bootstrap_login": 200,
+  "secret_redaction": true,
+  "domain_create_pause": true,
+  "database_unavailable_ready": 503,
+  "database_unavailable_live": 200,
+  "database_unavailable_auth": 503,
+  "recovered_ready": 200,
+  "sigterm_drain": true,
+  "logs_no_credentials": true,
+  "unchecked_latest_null": true,
+  "blocked_target_before_admission": true,
+  "history_bounds": true,
+  "explicit_domain_network_options": true,
+  "alert_delivery_disabled": true
+}
