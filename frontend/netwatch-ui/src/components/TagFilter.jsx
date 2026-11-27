@@ -1,46 +1,8 @@
-import { useMemo } from "react";
 import { Tag } from "lucide-react";
-import { T } from "../lib/i18n";
 
-/**
- * Derives tags from domain names using common patterns:
- * - Subdomain prefix: staging.*, dev.*, api.*, etc.
- * - TLD group: .id, .com, .io, etc.
- * - Manual tags if entry.tags array exists
- */
-function deriveTag(domain) {
-  const sub = domain.split(".")[0].toLowerCase();
-  const tagMap = {
-    staging: "Staging", dev: "Dev", api: "API", admin: "Admin",
-    dashboard: "Dashboard", app: "App", mail: "Mail", cdn: "CDN",
-    static: "Static", media: "Media", test: "Test", beta: "Beta",
-  };
-  return tagMap[sub] || "Production";
-}
+import { domainTags, useTagFilter } from "./useTagFilter";
 
-export function useTagFilter(entries, activeTag) {
-  const allTags = useMemo(() => {
-    const tagSet = new Set(["All"]);
-    for (const e of entries) {
-      const tags = e.tags?.length ? e.tags : [deriveTag(e.domain)];
-      tags.forEach((t) => tagSet.add(t));
-    }
-    return [...tagSet];
-  }, [entries]);
-
-  const filtered = useMemo(() => {
-    if (!activeTag || activeTag === "All") return entries;
-    return entries.filter((e) => {
-      const tags = e.tags?.length ? e.tags : [deriveTag(e.domain)];
-      return tags.includes(activeTag);
-    });
-  }, [entries, activeTag]);
-
-  return { allTags, filtered };
-}
-
-export function TagFilterBar({ entries, activeTag, onTagChange, lang }) {
-  const t = T[lang] || T.EN || {};
+export function TagFilterBar({ entries, activeTag, onTagChange }) {
   const { allTags } = useTagFilter(entries, activeTag);
 
   if (allTags.length <= 2) return null; 
@@ -48,7 +10,7 @@ export function TagFilterBar({ entries, activeTag, onTagChange, lang }) {
   const tagCount = (tag) => {
     if (tag === "All") return entries.length;
     return entries.filter((e) => {
-      const tags = e.tags?.length ? e.tags : [deriveTag(e.domain)];
+      const tags = domainTags(e);
       return tags.includes(tag);
     }).length;
   };

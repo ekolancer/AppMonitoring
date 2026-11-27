@@ -592,7 +592,7 @@ pub async fn apply(
         .map(|t| format!("\"{}\"", t.name))
         .collect::<Vec<_>>()
         .join(",");
-    sqlx::query(&format!("LOCK TABLE {locks},config_state,audit_events,monitor_lifecycle_events,jobs,check_commit_ledger,monitor_latest_results,monitor_domain_state,monitor_schedules,monitor_job_attempts,monitor_incidents IN ACCESS EXCLUSIVE MODE")).execute(&mut *tx).await.map_err(|_|issue("IMPORT_LOCK_FAILED","",""))?;
+    sqlx::query(&format!("LOCK TABLE {locks},config_state,audit_events,monitor_lifecycle_events,jobs,check_commit_ledger,monitor_latest_results,monitor_domain_state,monitor_schedules,monitor_job_attempts,monitor_incidents,alert_jobs,alert_delivery_clock IN ACCESS EXCLUSIVE MODE")).execute(&mut *tx).await.map_err(|_|issue("IMPORT_LOCK_FAILED","",""))?;
     for spec in &specs {
         let count: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM \"{}\"", spec.name))
             .fetch_one(&mut *tx)
@@ -610,6 +610,7 @@ pub async fn apply(
         "monitor_schedules",
         "monitor_job_attempts",
         "monitor_incidents",
+        "alert_jobs",
     ] {
         let count: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM {table}"))
             .fetch_one(&mut *tx)

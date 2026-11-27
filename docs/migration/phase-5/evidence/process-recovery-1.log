@@ -1,0 +1,3 @@
+{"timestamp":"2026-11-27T02:48:20.560615Z","level":"INFO","fields":{"message":"request completed","request_id":"73f30878-42ca-4374-99d0-ce4f74a7b632","method":"GET","status":200,"elapsed_ms":3}}
+{"timestamp":"2026-11-27T02:48:21.210545Z","level":"INFO","fields":{"message":"request completed","request_id":"bdc5088c-b377-4caf-b70e-b91f49cebcd7","method":"POST","status":200,"elapsed_ms":649}}
+{"timestamp":"2026-11-27T02:48:21.225900Z","level":"INFO","fields":{"message":"request completed","request_id":"3059ee90-b8e4-4fca-b805-0cc119cede45","method":"POST","status":200,"elapsed_ms":14}}

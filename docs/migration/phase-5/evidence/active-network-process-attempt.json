@@ -1,0 +1,21 @@
+{
+  "status": "BLOCKED",
+  "goal": "SIGTERM during active local TLS handshake in real backend subprocess",
+  "local_interfaces": [
+    "192.168.11.107",
+    "10.222.22.13",
+    "192.168.139.3",
+    "192.168.215.0"
+  ],
+  "required_local_port": 443,
+  "operation": "bind exclusively owned fixture socket",
+  "error": "EACCES",
+  "errno": 13,
+  "reason": "Unprivileged process cannot bind required HTTPS port443. Production checker begins HTTP probe at443 before optional custom TLS port. Verification refused to contact any existing service.",
+  "actions_not_taken": [
+    "No privilege escalation to root or production code change",
+    "No existing HTTPS service contacted",
+    "No network namespace or routing changes"
+  ],
+  "alternative_evidence": "Local in-process fixture tests validate cancellation releasing permits, but do not replace real active-socket process shutdown proof."
+}

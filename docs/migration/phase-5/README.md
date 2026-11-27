@@ -1,35 +1,32 @@
-# Fase 5 — Scheduler, incident, alert
+# Fase5 — Scheduler, incident dan alert
 
-> **Status checkpoint:** fondasi database dan worker selesai; pengiriman Telegram aktif menunggu persetujuan khusus setelah auto-review menolak jalur egress. Fase 5 belum ditutup.
-> **Tanggal:** 2026-11-26
-> **Dependensi:** Fase 4
+Status: **G5 selesai pada verifikasi lokal ARM64, 2026-11-27**. Fase6 menunggu konfirmasi pengguna. Pengguna menyetujui implementasi dan aktivasi sender bersyarat; fitur defaultfalse dan tidak ada Telegram nyata yang dikirim selama verifikasi.
 
-Fase ini menambahkan jadwal monitoring yang bertahan setelah restart, kepemilikan job dengan lease dan fencing, serta transisi incident dan alert yang tersimpan bersama hasil check. Migrasi baru adalah [0005_scheduler_incidents_outbox.sql](../../../backend/migrations/0005_scheduler_incidents_outbox.sql); migrasi 0001–0004 tidak diubah.
+## Implementasi
 
-## Yang sudah dibangun
+- Registry `jobs` menyimpan satu status authoritative untuk monitoring dan alert. `alert_jobs` adalah SQL view, bukan tabel status kedua. Kontrak202 mengembalikan canonical kind, submitted_at, request_id dan status_url; replay key mengembalikan job yang sama.
+- Semua producer memakai admission transaksi bersama: global100 outstanding rows, manual20 top-level submissions. Monitoring memakai batas DB active8/manual2, FIFO, fixed-rate latest-slot catch-up, phase offset deterministik, pending coalescing dan terminal due advance.
+- Lease45detik/heartbeat10detik, fence monoton dan sequence per generation mencegah hasil stale. Maksimal dua claim monitoring; exhaustion terminal. History/latest/ledger/completion/incident/state/outbox committed bersama. Tidak ada sessionDB detached di luar pool10.
+- Retry probe maksimal dua attempts dengan jitter dan policy revalidation, tetap di bawah absolute deadline. Transisi debounce/recovery/flapping/mute/maintenance, MAD/multiplier sustained/cooldown/recovery grace, serta SSL daily digest07WIB tersimpan lokal secara atomik. Digest catch-up hanya hari berjalan dan menghitung ulang masa berlaku dari expiry.
+- Sender independen memakai satu lease global aktif30detik, timeout10detik, minimal3detik antar pesan, maksimal8attempts, provider retry-after, backoff/jitter, dead-letter dan admin retry yang diaudit. Import hold tetap ditolak. Telegram fixed TLS endpoint tanpa proxy/redirect; respons dibatasi16KiB dan pesan terlalu panjang gagal eksplisit.
+- API test/digest manual menjadi job durable. Status completed baru setelah seluruh event sent, kecuali digest tanpa target yang selesai tanpa pesan. Webhook memeriksa secret header, exact chat/user/role allowlist, batas64KiB, dedup update_id dan audit. Role/destination diperiksa ulang saat command dan saat reply. Pause/resume menulis generation+lifecycle; check mengikuti worker/policy normal.
+- Admin reset membersihkan kontrol notifikasi sambil mempertahankan incident terbuka dan historical outbox. Inline credential override ditolak; GET config user dan endpoint inspeksi tidak memaparkan secret/payload/allowlist bot.
 
-- `monitor_schedules` memakai waktu PostgreSQL dan interval tetap. Slot yang terlewat digabung menjadi satu check terbaru, bukan satu job per interval. Menambah atau mengaktifkan ulang domain menerima check awal durable dalam transaksi yang sama.
-- Worker membatasi delapan job monitoring aktif, dua di antaranya dapat berupa job manual. Check terjadwal memakai pool network normal; check manual memakai pool prioritas rendah. DNS, connect, TLS, HTTP dan body tetap tunduk pada deadline F4.
-- Claim mengalokasikan `observation_seq`, waktu observasi logis, owner, fence monoton, lease 45 detik dan deadline jaringan. Heartbeat tiap 10 detik memeriksa generation serta owner dan memakai lock order domain → state → job. Hasil stale tidak bisa memperbarui latest/history.
-- Lease yang habis direklaim setelah deadline network lama plus lima detik. Maksimum satu recovery claim; exhaustion menjadi `RETRY_EXHAUSTED`. Shutdown yang membatalkan request meninggalkan job berjalan agar direkonsiliasi saat service hidup lagi.
-- History, latest, ledger, status job, state alert, incident dan event outbox ditulis dalam satu transaksi. Debounce offline, recovery, deteksi flapping, mute per-domain, maintenance window dan tracking tanggal/grade TLS memakai waktu observasi yang sama.
-- `/alerts/state` dan `/alerts/outbox` memerlukan login; `/alerts/outbox/{id}/retry` hanya admin dan menulis audit. API tidak mengembalikan payload pesan atau rahasia. Event impor dengan `import_hold=true` ditampilkan sebagai hitungan terpisah.
+Migrasi F5:0005 scheduler/incident/outbox,0006 indeks window/dedup slot,0007 registry alert view/delivery clock. Migrasi sebelumF5 tidak diubah. Panduan aktivasi dan semantics ada pada [operasi alert](alert-operations.md).
 
-## Gerbang yang masih terbuka
+## Bukti G5
 
-Outbox alert saat ini menyimpan event dan menyediakan inspeksi serta retry admin. `delivery_enabled` selalu `false`. Auto-review menolak perubahan yang akan menghubungkan worker Telegram aktif ke credential tersimpan, dengan alasan sender dapat mengirim payload ke luar ketika service berjalan. Saya menghormati penolakan itu dan tidak mengaktifkan sender. Untuk menyelesaikan bagian ini, pengguna perlu menyetujui secara eksplisit pengiriman Telegram menggunakan token/chat ID tersimpan ketika `telegram_alerts_enabled=true`; sesudah itu jalur 429/5xx, retry-after, dead-letter, shutdown dan smoke test sender harus dibuktikan.
+**41 tes workspace dan 15 tes PostgreSQL lulus**, beserta fmt, clippy, native build, image build dan Compose smoke. Delapan pemeriksaan proses crash/restart dan enam pemeriksaan socket proses lulus.
 
-Kriteria Fase 5 lain yang belum selesai: latency anomaly berbasis MAD dan SSL daily digest pukul 07.00 WIB belum ditambahkan. Karena pengiriman eksternal tertahan dan kedua jalur tersebut terkait alert policy, Fase 5 belum dinyatakan selesai dan Fase 6 belum dimulai.
+- [Hasil verifier](evidence/verification-results.json), [commands](evidence/commands.json), [tes](evidence/tests.log), [tes PostgreSQL](evidence/database-tests.log), [Compose](evidence/compose-results.json).
+- [Crash/restart](evidence/process-recovery-results.json): accepted pending sesudah SIGKILL, rollback sebelum commit, lease/fence recovery ke satu hasil, committed result reload, dan SIGTERM saat SQL commit.
+- [Socket aktif](evidence/active-socket-results.json): backend mengirim TLS ClientHello ke fixture Docker milik tes; SIGTERM menutup socket, hasil belum committed tetap durable, restart merekonsiliasi generation tanpa duplicate/redial. Hash binary dipin selama tes.
+- Race lifecycle dibuktikan dengan pg_blocking_pids: hasil menunggu transaksi lifecycle, generation berubah, writer ditolak tanpa side effect, dan unpause memperoleh sequence1.
+- Sender sink lokal membuktikan no-monitor backlog,429/5xx/4xx, retry-after, exhaustion, claim race, stale ack, shutdown dan ambiguous provider acceptance. EventID tetap pada replay. Transport live diblokir sebelum DNS/socket pada unit test.
+- [Kontrak OpenAPI](openapi.json), [schema](evidence/schema-columns.csv), [inventaris kriteria](open-items.md), [manifest hash](evidence/artifact-manifest.json).
 
-## Verifikasi lokal
+## Batas verifikasi
 
-[verification-results.json](evidence/verification-results.json) mencatat hasil terbaru. Verifikasi memakai container PostgreSQL/Timescale baru dan database berawalan `phase3_`; tidak mengakses database produksi, target monitoring pengguna, Telegram, atau backup produksi. Smoke Compose memakai `127.0.0.1`; kebijakan F4 menolaknya sebelum socket dibuat. CI hosted dan AMD64 belum dijalankan.
+Telegram tidak menawarkan exactly-once: crash setelah provider menerima pesan sebelum ack lokal dapat menghasilkan pesan ganda. EventID disertakan untuk investigasi. Pengiriman provider nyata, data/target produksi, hostedCI dan AMD64 belum diuji. Beban50domain/60detik, RSS enam jam dan resource server2vCPU/4GB tetap gate kapasitas fase berikutnya, bukan hasil benchmark F5.
 
-Batas yang belum diukur: beban 50 domain setiap 60 detik, kestabilan RSS enam jam, server target 2 vCPU/4 GB, dan kelakuan TCP blackhole pada OS produksi. Tes lease/reclaim serta stale-fence memakai PostgreSQL disposable, tetapi belum menjadi chaos test lintas proses/mesin.
-
-## Artefak
-
-- [OpenAPI Fase 5](openapi.json)
-- [hasil tes normal dan PostgreSQL](evidence/verification-results.json)
-- [log Compose](evidence/compose-results.json)
-- [schema kolom migrasi](evidence/schema-columns.csv)
+Lease/deadline pada beberapa tes dipercepat melalui timestamp hanya di DB disposable. Uji socket menahan handshake TLS, bukan seluruh variasi network/OS produksi. Hambatan bind443 native pada artefak active-network-process-attempt.json telah diatasi dengan fixture Docker eksklusif; hasil final berada pada active-socket-results.json.

@@ -1,0 +1,18 @@
+
+> netwatch-ui@2.4.0 build
+> vite build
+
+vite v8.0.0-beta.15 building client environment for production...
+[2Ktransforming...✓ 2380 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.77 kB │ gzip:   0.44 kB
+dist/assets/index-Brui45Ui.css   88.35 kB │ gzip:  15.45 kB
+dist/assets/index-C-RGKGw0.js   820.21 kB │ gzip: 240.33 kB
+
+✓ built in 1.31s
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.

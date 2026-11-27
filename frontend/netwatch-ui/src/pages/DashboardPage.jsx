@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, ReferenceLine
+  Tooltip, ResponsiveContainer
 } from "recharts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,8 @@ import { api } from "../lib/api";
 import { StatCard } from "../components/ui/StatCard";
 import { MonitorRow } from "../components/MonitorRow";
 import { LivePulseRing } from "../components/LivePulse";
-import { TagFilterBar, useTagFilter } from "../components/TagFilter";
+import { TagFilterBar } from "../components/TagFilter";
+import { useTagFilter } from "../components/useTagFilter";
 
 export function DashboardPage({
   entries, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
@@ -22,12 +23,13 @@ export function DashboardPage({
   const t = T[lang] || T.EN || {};
   const warnDays = config?.ssl_warn_days || 30;
   const [activeTag, setActiveTag] = useState(null);
+  const [trendError, setTrendError] = useState(null);
   const [trend, setTrend] = useState(null); // null = loading, [] = no data, [...] = real points
 
   const statusFiltered = useMemo(() => {
     let list = entries;
-    if (filter === "online") list = list.filter((e) => e.http?.online);
-    if (filter === "offline") list = list.filter((e) => e.http && !e.http.online);
+    if (filter === "online") list = list.filter((e) => e.http?.online === true && !e.stale);
+    if (filter === "offline") list = list.filter((e) => e.http?.online === false && !e.stale);
     if (filter === "ssl-warn") list = list.filter((e) => e.ssl?.days_remaining != null && e.ssl.days_remaining <= warnDays);
     return list;
   }, [entries, filter, warnDays]);
@@ -37,20 +39,22 @@ export function DashboardPage({
   const stats = useMemo(() => {
     const next = { total: entries.length, online: 0, offline: 0, sslWarn: 0, sslOk: 0 };
     for (const e of entries) {
-      if (e.http?.online) next.online += 1;
-      else if (e.http) next.offline += 1;
-      if (e.ssl?.days_remaining != null && e.ssl.days_remaining <= warnDays) next.sslWarn += 1;
-      if (e.ssl?.valid && (e.ssl.days_remaining ?? 999) > warnDays) next.sslOk += 1;
+      if (!e.stale && e.http?.online === true) next.online += 1;
+      else if (!e.stale && e.http?.online === false) next.offline += 1;
+      if (!e.stale && e.ssl?.days_remaining != null && e.ssl.days_remaining <= warnDays) next.sslWarn += 1;
+      if (!e.stale && e.ssl?.valid === true && e.ssl.days_remaining != null && e.ssl.days_remaining > warnDays) next.sslOk += 1;
     }
     return next;
   }, [entries, warnDays]);
 
-  const uptime = stats.total > 0 ? (stats.online / stats.total) * 100 : 0;
+  const observed = stats.online + stats.offline;
+  const unknown = stats.total - observed;
+  const uptime = observed > 0 ? (stats.online / observed) * 100 : null;
   const [animatedUptime, setAnimatedUptime] = useState(0);
 
   useEffect(() => {
     let start = 0;
-    const end = uptime;
+    const end = uptime ?? 0;
     const duration = 800; // 800ms
     const startTime = performance.now();
 
@@ -70,26 +74,27 @@ export function DashboardPage({
     return () => cancelAnimationFrame(frameId);
   }, [uptime]);
 
-  const uptimeDisplay = animatedUptime.toFixed(2);
+  const uptimeDisplay = uptime === null ? "—" : `${animatedUptime.toFixed(2)}%`;
   const avgLat = useMemo(() => {
     let sum = 0;
     let count = 0;
     for (const e of entries) {
-      if (e.http?.latency_ms) {
+      if (!e.stale && Number.isFinite(e.http?.latency_ms)) {
         sum += e.http.latency_ms;
         count += 1;
       }
     }
-    return count ? Math.round(sum / count) : 0;
+    return count ? Math.round(sum / count) : null;
   }, [entries]);
 
   // OPT-010: real fleet latency trend from /history (no synthetic data).
   // Downsamples the most recent cross-domain checks into up to 12 time buckets.
   useEffect(() => {
     let dead = false;
+    const controller = new AbortController();
     (async () => {
       try {
-        const res = await api.getHistory(null, 500);
+        const res = await api.getHistory(null, 500, { signal: controller.signal });
         if (dead) return;
         const stamped = (res?.results || [])
           .filter((r) => r.http?.latency_ms != null)
@@ -113,11 +118,11 @@ export function DashboardPage({
           .sort((a, b) => a.ts - b.ts)
           .map((b) => ({ ts: b.ts, latency_ms: Math.round(b.sum / b.count) }));
         setTrend(points);
-      } catch {
-        if (!dead) setTrend([]);
+      } catch (error) {
+        if (!dead) { setTrendError(error.message); setTrend([]); }
       }
     })();
-    return () => { dead = true; };
+    return () => { dead = true; controller.abort(); };
   }, []);
 
   const chartData = trend || [];
@@ -167,12 +172,12 @@ export function DashboardPage({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <StatCard
                   label={t.autoScanCard || "Auto Scanner"}
-                  value={schedStatus ? t.statusActive : t.statusInactive}
+                  value={schedStatus == null ? "Belum diketahui" : schedStatus.enabled ? "Jadwal aktif" : "Jadwal dijeda"}
                   icon={RefreshCw}
                   iconBg="bg-purple-500/15"
                   iconColor="text-purple-400"
-                  badge={schedStatus ? { text: t.runningStatus, type: "primary", pulse: true } : { text: t.idleStatus, type: "muted" }}
-                  subtext={schedStatus ? `Interval: ${schedStatus.interval_label}` : t.noSchedule}
+                  badge={{ text: "Konfigurasi jadwal", type: "muted" }}
+                  subtext={schedStatus ? `Interval: ${schedStatus.interval_label} · bukan indikator heartbeat worker` : "Status jadwal belum tersedia"}
                 />
                 <StatCard
                   label={t.sslCritical || "SSL Warning"}
@@ -180,7 +185,7 @@ export function DashboardPage({
                   icon={ShieldAlert}
                   iconBg="bg-nw-warning/15"
                   iconColor="text-nw-warning"
-                  badge={stats.sslWarn > 0 ? { text: t.needsAction, type: "warning" } : { text: t.secured, type: "success" }}
+                  badge={stats.sslWarn > 0 ? { text: t.needsAction, type: "warning" } : stats.sslOk === stats.total ? { text: t.secured, type: "success" } : { text: "Data belum lengkap", type: "muted" }}
                   subtext={t.requireRenewal}
                 />
               </div>
@@ -199,7 +204,7 @@ export function DashboardPage({
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="w-2.5 h-1.5 bg-nw-success/60 rounded-sm" />
-                      <span>{t.slaLimitLegend}</span>
+                      <span>{"Histori sampel"}</span>
                     </div>
                   </div>
                 </div>
@@ -210,8 +215,8 @@ export function DashboardPage({
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-nw-success opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-3 w-3 bg-nw-success"></span>
                   </div>
-                  <span className="text-3xl font-bold text-[#DEE4EE] tracking-tight">{avgLat}</span>
-                  <span className="text-xs text-[#8A99AF] ml-1.5 font-medium">ms <span className="text-[#8A99AF]/60 ml-1.5 font-bold uppercase tracking-wider text-[9px]">• {t.liveLatency}</span></span>
+                  <span className="text-3xl font-bold text-[#DEE4EE] tracking-tight">{avgLat ?? "—"}</span>
+                  <span className="text-xs text-[#8A99AF] ml-1.5 font-medium">ms <span className="text-nw-text-secondary ml-1.5 font-bold uppercase tracking-wider text-[9px]">• hasil tersimpan</span></span>
                 </div>
 
                 {/* Spline Chart using Recharts — real fleet trend only */}
@@ -237,7 +242,7 @@ export function DashboardPage({
                         tickFormatter={(v) => {
                           try {
                             const d = new Date(v);
-                            return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+                            return d.toLocaleTimeString([], { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
                           } catch { return "" }
                         }}
                         minTickGap={40}
@@ -264,8 +269,8 @@ export function DashboardPage({
                             if (val == null) return null;
 
                             const ts = payload[0].payload.ts;
-                            const timeStr = new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-                            const dateStr = new Date(ts).toLocaleString([], { month: 'short', day: '2-digit' });
+                            const timeStr = new Date(ts).toLocaleTimeString([], { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
+                            const dateStr = new Date(ts).toLocaleString([], { timeZone: 'Asia/Jakarta', month: 'short', day: '2-digit' });
 
                             return (
                               <div className="nw-card p-3 shadow-xl bg-[#24303F] border border-[#2E3A47] flex flex-col gap-2 min-w-[140px]">
@@ -288,7 +293,7 @@ export function DashboardPage({
                         }}
                       />
 
-                      <ReferenceLine y={150} stroke="#10b981" strokeDasharray="4 2" strokeWidth={1} opacity={0.6} />
+
 
                       <Area
                         type="monotone"
@@ -305,7 +310,7 @@ export function DashboardPage({
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
                       <span className="text-[10px] font-bold text-[#8A99AF] uppercase tracking-widest">
-                        {trend === null ? (t.loadingLabel || "Loading…") : (t.noTrendData || "No trend data yet")}
+                        {trendError ? `Histori gagal dimuat: ${trendError}` : trend === null ? (t.loadingLabel || "Loading…") : (t.noTrendData || "No trend data yet")}
                       </span>
                     </div>
                   )}
@@ -332,8 +337,8 @@ export function DashboardPage({
             {/* Right Column: Availability Gauge Card */}
             <div className="lg:col-span-1 bg-[#24303F] border border-[#2E3A47] p-6 rounded-sm text-[#DEE4EE] flex flex-col justify-between h-full min-h-[430px] animate-in fade-in slide-in-from-right-4 duration-500">
               <div>
-                <h3 className="text-sm font-bold uppercase tracking-widest text-[#DEE4EE]">{t.availability}</h3>
-                <p className="text-[10px] font-bold text-[#8A99AF] uppercase tracking-[0.2em] mt-1">Infrastructure SLA Target</p>
+                <h3 className="text-sm font-bold uppercase tracking-widest text-[#DEE4EE]">{"Status online terkini"}</h3>
+                <p className="text-[10px] font-bold text-[#8A99AF] uppercase tracking-[0.2em] mt-1">Persentase hasil terbaru yang masih berlaku; bukan SLA</p>
               </div>
 
               <div className="flex flex-col items-center justify-center relative my-8 flex-1">
@@ -349,7 +354,7 @@ export function DashboardPage({
                     <path
                       d="M 15 105 A 85 85 0 0 1 185 105"
                       fill="none"
-                      stroke={animatedUptime >= 95 ? "#10b981" : animatedUptime >= 80 ? "#f59e0b" : "#ef4444"}
+                      stroke={uptime === null ? "#8A99AF" : animatedUptime >= 95 ? "#10b981" : animatedUptime >= 80 ? "#f59e0b" : "#ef4444"}
                       strokeWidth="8"
                       strokeLinecap="round"
                       strokeDasharray={`${(animatedUptime / 100) * (Math.PI * 85)} ${Math.PI * 85}`}
@@ -357,24 +362,21 @@ export function DashboardPage({
                     />
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-end pb-4">
-                    <span className="text-4xl font-bold text-[#DEE4EE] tracking-tight">{uptimeDisplay}%</span>
+                    <span className="text-4xl font-bold text-[#DEE4EE] tracking-tight">{uptimeDisplay}</span>
                     <span className={cn(
                       "text-[10px] font-extrabold px-3 py-1 rounded-full mt-2 tracking-wider border leading-none",
-                      animatedUptime === 100 ? "bg-nw-success/15 text-nw-success border-nw-success/20"
+                      animatedUptime === 100 ? "bg-nw-success/15 text-nw-success-ink border-nw-success/20"
                         : animatedUptime >= 90 ? "bg-nw-warning/15 text-nw-warning border-nw-warning/20"
-                          : "bg-nw-danger/15 text-nw-danger border-nw-danger/20"
+                          : "bg-nw-danger/15 text-nw-danger-ink border-nw-danger/20"
                     )}>
-                      {animatedUptime === 100 ? t.statusExcellent : animatedUptime >= 90 ? t.statusStable : t.statusDegraded}
+                      {uptime === null ? "Belum ada observasi" : "Hasil tersimpan"}
                     </span>
                   </div>
                 </div>
               </div>
 
               <p className="text-xs text-[#8A99AF] text-center max-w-[260px] mx-auto leading-relaxed mt-2 mb-6">
-                {uptime === 100
-                  ? t.uptimeOkDesc
-                  : t.uptimeWarnDesc ? t.uptimeWarnDesc(stats.offline) : `${stats.offline} node(s) are currently unreachable.`
-                }
+                {`${unknown} domain belum memiliki hasil terkini. SLA berbasis waktu tersedia pada Fase 7.`}
               </p>
 
               <div className="border-t border-[#2E3A47] pt-4 grid grid-cols-3 text-center">
@@ -384,11 +386,11 @@ export function DashboardPage({
                 </div>
                 <div className="border-r border-[#2E3A47]">
                   <span className="block text-[9px] font-bold text-[#8A99AF] uppercase tracking-wider">{t.activeLabel}</span>
-                  <span className="block text-sm font-bold text-nw-success mt-0.5">{stats.online}</span>
+                  <span className="block text-sm font-bold text-nw-success-ink mt-0.5">{stats.online}</span>
                 </div>
                 <div>
                   <span className="block text-[9px] font-bold text-[#8A99AF] uppercase tracking-wider">{t.downLabel}</span>
-                  <span className={cn("block text-sm font-bold mt-0.5", stats.offline > 0 ? "text-nw-danger" : "text-[#8A99AF]")}>{stats.offline}</span>
+                  <span className={cn("block text-sm font-bold mt-0.5", stats.offline > 0 ? "text-nw-danger-ink" : "text-[#8A99AF]")}>{stats.offline}</span>
                 </div>
               </div>
             </div>
@@ -411,7 +413,7 @@ export function DashboardPage({
           {filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center p-20 nw-card relative overflow-hidden">
               <div className="w-16 h-16 rounded-xl bg-nw-primary/10 border border-nw-primary/20 flex items-center justify-center mb-6 transition-all duration-700 group-hover:scale-110">
-                <Satellite size={30} className="text-nw-primary" />
+                <Satellite size={30} className="text-nw-primary-ink" />
               </div>
               <div className="text-center space-y-2">
                 <h3 className="text-lg font-semibold text-nw-text">

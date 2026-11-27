@@ -1,0 +1,5 @@
+{"timestamp":"2026-11-27T02:48:20.571472Z","level":"INFO","fields":{"message":"request completed","request_id":"986cab25-5e7b-4144-9237-2fbf0a43009c","method":"GET","status":200,"elapsed_ms":3}}
+{"timestamp":"2026-11-27T02:48:21.220895Z","level":"INFO","fields":{"message":"request completed","request_id":"04ca7e77-af77-441a-98e6-29e6067357a7","method":"POST","status":200,"elapsed_ms":648}}
+{"timestamp":"2026-11-27T02:48:21.231420Z","level":"INFO","fields":{"message":"request completed","request_id":"dea6e298-0d4a-4b69-958a-5a8da57b66df","method":"POST","status":200,"elapsed_ms":9}}
+{"timestamp":"2026-11-27T02:48:21.690481Z","level":"INFO","fields":{"message":"draining"}}
+{"timestamp":"2026-11-27T02:48:21.690740Z","level":"INFO","fields":{"message":"shutdown complete"}}

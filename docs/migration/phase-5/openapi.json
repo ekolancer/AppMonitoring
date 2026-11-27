@@ -3,7 +3,7 @@
   "info": {
     "title": "App-Mon-Rust implemented API through phase 5",
     "version": "0.5.0",
-    "description": "Implemented subset through Phase 5. Phase 5 remains open: Telegram delivery, latency MAD and SSL daily digest are pending."
+    "description": "Implemented API through Phase5: durable monitoring/alert jobs, conditional Telegram outbox delivery, authenticated allowlisted webhook. Live production verification excluded."
   },
   "servers": [
     {
@@ -3830,6 +3830,315 @@
           }
         }
       }
+    },
+    "/alerts/state/{domain}": {
+      "delete": {
+        "summary": "Reset alert notification controls while preserving open incident and historical outbox",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Committed audited reset"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Admin required"
+          },
+          "404": {
+            "description": "Domain not found"
+          },
+          "422": {
+            "description": "Invalid domain"
+          },
+          "503": {
+            "description": "Storage unavailable"
+          }
+        }
+      }
+    },
+    "/alerts/test": {
+      "post": {
+        "summary": "Submit durable test alert job",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-role": "admin",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Durable job accepted; poll status_url; existing key returns same job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertJobAccepted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Idempotency payload conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid body or unsupported inline credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alerts/ssl-digest/trigger": {
+      "post": {
+        "summary": "Submit durable ssl_digest alert job",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-role": "admin",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Durable job accepted; poll status_url; existing key returns same job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertJobAccepted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Idempotency payload conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid body or unsupported inline credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alerts/telegram-webhook": {
+      "post": {
+        "summary": "Accept authorized Telegram command exactly once locally per update_id",
+        "security": [
+          {
+            "TelegramWebhookSecret": []
+          }
+        ],
+        "description": "Requires feature enabled, configured webhook secret, exact mapped chat/user role allowlist. Commands /help /status user or admin; /check /pause /resume admin. Body cap64KiB. Effects/reply delivery asynchronous.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "update_id"
+                ],
+                "properties": {
+                  "update_id": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "message": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Committed acceptance or ignored unsupported update"
+          },
+          "401": {
+            "description": "Secret header invalid or absent"
+          },
+          "403": {
+            "description": "Chat/user/command role forbidden"
+          },
+          "409": {
+            "description": "Conflicting replay"
+          },
+          "413": {
+            "description": "Body too large"
+          },
+          "422": {
+            "description": "Malformed update/command"
+          },
+          "429": {
+            "description": "Queue full"
+          },
+          "503": {
+            "description": "Unconfigured/disabled webhook or storage unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3843,6 +4152,11 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT"
+      },
+      "TelegramWebhookSecret": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Telegram-Bot-Api-Secret-Token"
       }
     },
     "schemas": {
@@ -5318,7 +5632,8 @@
             }
           },
           "delivery_enabled": {
-            "const": false
+            "type": "boolean",
+            "description": "Feature enabled and both stored credentials configured"
           },
           "limit": {
             "const": 100
@@ -5335,7 +5650,49 @@
             "const": "pending"
           },
           "delivery_enabled": {
-            "const": false
+            "type": "boolean",
+            "description": "Feature enabled and both stored credentials configured"
+          }
+        }
+      },
+      "AlertJobAccepted": {
+        "type": "object",
+        "required": [
+          "job_id",
+          "kind",
+          "status",
+          "status_url",
+          "submitted_at",
+          "request_id"
+        ],
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "enum": [
+              "alert_test",
+              "alert_digest"
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "completed",
+              "failed"
+            ]
+          },
+          "status_url": {
+            "type": "string"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "request_id": {
+            "type": "string"
           }
         }
       }

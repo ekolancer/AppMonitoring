@@ -1,4 +1,4 @@
-name: foundation
+name: rust-migration
 on: [push, pull_request]
 jobs:
   rust:
@@ -23,5 +23,24 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://test:isolated-ci-password@localhost:5432/phase3_ci
           TEST_IMPORT_DATABASE_URL: postgres://test:isolated-ci-password@localhost:5432/phase3_importer
-      - run: docker build -t app-mon-rust-backend:phase5 .
-      - run: python3 docs/migration/phase-5/evidence/compose-check.py
+      - run: docker build -t app-mon-rust-backend:phase6 .
+      - run: docker build -t app-mon-rust-frontend:phase6 frontend/netwatch-ui
+      - run: python3 docs/migration/phase-6/evidence/compose-check.py
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/netwatch-ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.20.2'
+          cache: npm
+          cache-dependency-path: frontend/netwatch-ui/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high
+      - run: npm run lint:pilot
+      - run: node --test src/lib/api.test.js
+      - run: npm run build
+      - run: docker build -t app-mon-rust-frontend:phase6 .

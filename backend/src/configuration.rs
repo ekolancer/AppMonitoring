@@ -148,12 +148,13 @@ impl ConfigurationService {
             .await
             .map_err(|_| ApiError::storage())?;
         let rows = sqlx::query_as::<_, (String, String)>(
-            "SELECT key, value FROM app_config ORDER BY key LIMIT 55",
+            "SELECT key, value FROM app_config ORDER BY key LIMIT $1",
         )
+        .bind((default_settings().len() + SECRET_KEYS.len() + 1) as i64)
         .fetch_all(conn)
         .await
         .map_err(|_| ApiError::storage())?;
-        if rows.len() > 54 {
+        if rows.len() > default_settings().len() + SECRET_KEYS.len() {
             return Err(ApiError::storage());
         }
         let mut settings = default_settings();
@@ -313,6 +314,29 @@ pub fn validate_settings(settings: &Map<String, Value>) -> Result<(), ApiError> 
             return Err(ApiError::validation());
         }
     }
+    let command_allowlist = settings["telegram_command_allowlist"]
+        .as_array()
+        .ok_or_else(ApiError::validation)?;
+    if command_allowlist.len() > 100 {
+        return Err(ApiError::validation());
+    }
+    let mut identities = std::collections::BTreeSet::new();
+    for entry in command_allowlist {
+        let object = entry.as_object().ok_or_else(ApiError::validation)?;
+        if object.len() != 3
+            || !["user", "admin"].contains(&entry["role"].as_str().unwrap_or_default())
+        {
+            return Err(ApiError::validation());
+        }
+        let chat = entry["chat_id"].as_str().ok_or_else(ApiError::validation)?;
+        let user = entry["user_id"].as_str().ok_or_else(ApiError::validation)?;
+        if chat.parse::<i64>().is_err()
+            || user.parse::<u64>().ok().is_none_or(|n| n == 0)
+            || !identities.insert((chat, user))
+        {
+            return Err(ApiError::validation());
+        }
+    }
     let time = settings["auto_backup_time"].as_str().unwrap_or_default();
     let chunks: Vec<_> = time.split(':').collect();
     if chunks.len() != 2
@@ -452,6 +476,7 @@ fn view(snapshot: RuntimeSnapshot, admin: bool) -> Value {
     let mut settings = snapshot.settings;
     if !admin {
         settings.remove("network_policy");
+        settings.remove("telegram_command_allowlist");
     }
     let mut result = json!({"revision":snapshot.revision,"settings":settings});
     if admin {

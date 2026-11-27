@@ -11,14 +11,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { T } from "../../lib/i18n";
-import { clean } from "../../lib/helpers";
+const clean = (value) => value.trim();
 import { cn } from "@/lib/utils";
 
-function validateDomain(d) {
-  if (!d) return null;
-  if (d.includes(" ")) return "invalid";
-  if (!/^[a-z0-9]([a-z0-9-]*\.)+[a-z]{2,}$/i.test(d)) return "invalid";
-  return "valid";
+function validateDomain(value) {
+  if (!value || /[\s@?#\\%]/.test(value)) return "invalid";
+  try {
+    const url = new URL(value.includes("://") ? value : `https://${value.split(":").length>2 ? `[${value}]` : value}`);
+    if (!["https:","http:"].includes(url.protocol) || url.port || !["", "/"].includes(url.pathname)) return "invalid";
+    return url.hostname ? "valid" : "invalid";
+  } catch { return "invalid"; }
 }
 
 export function AddModal({ onClose, onAdd, lang }) {
@@ -26,6 +28,7 @@ export function AddModal({ onClose, onAdd, lang }) {
   const [mode, setMode] = useState("single");
   const [val, setVal] = useState("");
   const [error, setError] = useState("");
+  const [saving,setSaving]=useState(false);
 
   const parsed = useMemo(() => {
     if (mode === "single") {
@@ -46,7 +49,8 @@ export function AddModal({ onClose, onAdd, lang }) {
     return { results, invalid, valid: results.filter((r) => r.status === "valid") };
   }, [parsed]);
 
-  const submit = () => {
+  const submit = async () => {
+    if(saving)return;
     if (!parsed.length) return;
     setError("");
 
@@ -61,15 +65,18 @@ export function AddModal({ onClose, onAdd, lang }) {
 
     const validDomains = validationState?.valid.map((r) => r.domain) || [];
     if (validDomains.length) {
-      onAdd(validDomains);
-      onClose();
+      if(validDomains.length>50){setError("Maksimal 50 domain per permintaan.");return;}
+      setSaving(true);
+      try { await onAdd(validDomains); onClose(); }
+      catch(issue){setError(issue.message);}
+      finally{setSaving(false);}
     }
   };
 
   const previewCount = validationState?.valid.length || 0;
 
   return (
-    <Dialog open onOpenChange={onClose}>
+    <Dialog open onOpenChange={(open)=>{if(!open && !saving)onClose();}}>
       <DialogContent className="max-w-md p-6 bg-[#24303F] border border-[#2E3A47] rounded-sm shadow-2xl text-[#DEE4EE]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3 text-lg font-semibold text-[#DEE4EE] uppercase tracking-tight">
@@ -105,6 +112,9 @@ export function AddModal({ onClose, onAdd, lang }) {
           {mode === "single" ? (
             <div className="space-y-1.5">
               <Input
+                aria-label={t.singleDomain || "Domain"}
+                disabled={saving}
+                aria-describedby={error ? "add-domain-error" : undefined}
                 autoFocus
                 className={cn(
                   "w-full h-11 bg-[#1C2434] rounded-sm px-4 text-sm text-[#DEE4EE] focus:ring-0 transition-all font-mono outline-none",
@@ -116,13 +126,13 @@ export function AddModal({ onClose, onAdd, lang }) {
                 placeholder={t.domainPlaceholder}
               />
               {val.trim() && validationState?.results[0]?.status === "valid" && (
-                <div className="flex items-center gap-1.5 text-[10px] text-nw-success">
+                <div className="flex items-center gap-1.5 text-[10px] text-nw-success-ink">
                   <CheckCircle2 size={10} />
                   <span>{clean(val)}</span>
                 </div>
               )}
               {val.trim() && validationState?.results[0]?.status === "invalid" && (
-                <div className="flex items-center gap-1.5 text-[10px] text-nw-danger">
+                <div className="flex items-center gap-1.5 text-[10px] text-nw-danger-ink">
                   <AlertCircle size={10} />
                   <span>{t.dmInvalidFormat || "Invalid domain format (expected: example.com)"}</span>
                 </div>
@@ -130,7 +140,7 @@ export function AddModal({ onClose, onAdd, lang }) {
             </div>
           ) : (
             <div className="space-y-1.5">
-              <Textarea
+              <Textarea aria-label={t.bulkDomain || "Bulk domains"} disabled={saving} aria-describedby={error ? "add-domain-error" : undefined}
                 autoFocus
                 className={cn(
                   "w-full bg-[#1C2434] rounded-sm p-4 text-sm text-[#DEE4EE] focus:ring-0 transition-all font-mono min-h-[120px] resize-none outline-none",
@@ -143,11 +153,11 @@ export function AddModal({ onClose, onAdd, lang }) {
               />
               {previewCount > 0 && (
                 <div className="flex items-center gap-1.5 text-[10px] text-nw-text-secondary">
-                  <CheckCircle2 size={10} className="text-nw-success" />
+                  <CheckCircle2 size={10} className="text-nw-success-ink" />
                   <span>
                     {previewCount} {t.dmValidDomains || "valid domain(s)"} 
                     {validationState?.invalid.length > 0 && (
-                      <span className="text-nw-danger ml-1">
+                      <span className="text-nw-danger-ink ml-1">
                         · {validationState.invalid.length} {t.dmInvalid || "invalid"}
                       </span>
                     )}
@@ -159,7 +169,7 @@ export function AddModal({ onClose, onAdd, lang }) {
 
           {/* Error message */}
           {error && (
-            <div className="flex items-center gap-2 px-3 py-2 rounded-sm text-[11px] text-[#ef4444]"
+            <div id="add-domain-error" role="alert" className="flex items-center gap-2 px-3 py-2 rounded-sm text-[11px] text-[#fca5a5]"
               style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)" }}>
               <AlertCircle size={12} className="flex-shrink-0" />
               {error}
@@ -170,6 +180,7 @@ export function AddModal({ onClose, onAdd, lang }) {
         <DialogFooter className="border-t border-[#2E3A47] pt-6 mt-2 flex items-center justify-end gap-2">
           <button
             onClick={onClose}
+            disabled={saving}
             className="px-5 py-2 h-9 rounded-sm text-[11px] font-bold text-[#DEE4EE] bg-transparent border border-[#2E3A47] uppercase tracking-widest hover:bg-white/5 transition-colors"
           >
             {t.cancel}
@@ -182,7 +193,7 @@ export function AddModal({ onClose, onAdd, lang }) {
                 : "bg-[#3C50E0]/50 cursor-not-allowed"
             )}
             onClick={submit}
-            disabled={previewCount === 0}
+            disabled={previewCount === 0 || saving}
           >
             <Plus size={14} />
             {t.add}

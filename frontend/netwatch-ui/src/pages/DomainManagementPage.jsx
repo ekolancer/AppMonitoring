@@ -54,8 +54,9 @@ const DT = {
   textPrimary:   "#DEE4EE",
   textSecondary: "#98a2b3",
   textMuted:     "#8A99AF",
-  textTertiary:  "#64748b",
+  textTertiary:  "#a3adbc",
   accent:        "#3C50E0",
+  accentInk:     "#A5B4FC",
   success:       "#10b981",
   warning:       "#f59e0b",
   danger:        "#ef4444",
@@ -68,7 +69,8 @@ function Muted({ children }) {
   return <span style={{ color: DT.textTertiary }}>{children}</span>;
 }
 
-function FieldRow({ icon: Icon, label, children }) {
+function FieldRow(props) {
+  const { icon: Icon, label, children } = props;
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-1.5">
@@ -84,14 +86,16 @@ function FieldRow({ icon: Icon, label, children }) {
 
 // ── Toggle ────────────────────────────────────────────────────────────────────
 
-function Toggle({ value, onChange, colorOn = DT.success }) {
+function Toggle({ value, onChange, disabled = false, label = "Ubah status", colorOn = DT.success }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={value}
+      aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!value)}
-      className="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+      className="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-nw-primary disabled:opacity-40"
       style={{ background: value ? colorOn : "rgba(255,255,255,0.15)" }}
     >
       <span
@@ -108,22 +112,6 @@ function Toggle({ value, onChange, colorOn = DT.success }) {
 }
 
 // ── HTTP status color helper ──────────────────────────────────────────────────
-
-function httpStatusColor(code) {
-  if (!code) return DT.textTertiary;
-  if (code >= 200 && code < 300) return DT.success;
-  if (code >= 300 && code < 400) return DT.warning;
-  if (code >= 400) return DT.danger;
-  return DT.textTertiary;
-}
-
-function httpStatusBg(code) {
-  if (!code) return "rgba(255,255,255,0.04)";
-  if (code >= 200 && code < 300) return `${DT.success}12`;
-  if (code >= 300 && code < 400) return `${DT.warning}12`;
-  if (code >= 400) return `${DT.danger}12`;
-  return "rgba(255,255,255,0.04)";
-}
 
 function sslDaysColor(days) {
   if (days == null) return DT.textTertiary;
@@ -243,9 +231,25 @@ function FilterDropdown({ label, options, selected, onChange, colorMap }) {
 
 // ── DeleteConfirmModal ────────────────────────────────────────────────────────
 
-function DeleteConfirmModal({ domain, onConfirm, onCancel, lang }) {
+function DeleteConfirmModal({ domain, onConfirm, onCancel, lang, busy, error }) {
   const t = T[lang] || T.EN;
-  const [purge, setPurge] = useState(false);
+  const dialog = useRef(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    dialog.current?.querySelector("button")?.focus();
+    const keydown = event => {
+      if (event.key === "Escape" && !busy) onCancel();
+      if (event.key === "Tab") {
+        const controls = [...(dialog.current?.querySelectorAll("button:not(:disabled),input:not(:disabled)") || [])];
+        if (!controls.length) return;
+        const first = controls[0], last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    };
+    document.addEventListener("keydown", keydown);
+    return () => { document.removeEventListener("keydown", keydown); previous?.focus?.(); };
+  }, [busy, onCancel]);
   const domainName = typeof domain === "string" ? domain : domain?.domain || "";
 
   return (
@@ -253,9 +257,10 @@ function DeleteConfirmModal({ domain, onConfirm, onCancel, lang }) {
       <div
         className="fixed inset-0 z-[90] animate-in fade-in duration-150"
         style={{ background: "rgba(0,0,0,0.6)" }}
-        onClick={onCancel}
+        onClick={() => { if (!busy) onCancel(); }}
       />
       <div
+        ref={dialog} role="dialog" aria-modal="true" aria-label="Hapus domain"
         className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[100] w-full max-w-sm animate-in fade-in zoom-in-95 duration-150 rounded-sm shadow-2xl"
         style={{ background: DT.surface, border: `1px solid ${DT.border}` }}
       >
@@ -281,7 +286,8 @@ function DeleteConfirmModal({ domain, onConfirm, onCancel, lang }) {
             </div>
           </div>
           <button
-            onClick={onCancel}
+            disabled={busy}
+            onClick={() => { if (!busy) onCancel(); }}
             className="p-1 rounded transition-colors"
             style={{ color: DT.textMuted }}
             onMouseEnter={e => { e.currentTarget.style.color = DT.textPrimary; e.currentTarget.style.background = "rgba(255,255,255,0.05)"; }}
@@ -294,39 +300,17 @@ function DeleteConfirmModal({ domain, onConfirm, onCancel, lang }) {
         {/* Body */}
         <div className="px-5 py-4 space-y-4">
           <p className="text-sm" style={{ color: DT.textSecondary }}>
-            {t.dmDeleteDesc || "This domain will be removed from monitoring. This action cannot be undone."}
+            Domain dikeluarkan dari daftar monitoring. Histori tetap tersimpan; tambah domain kembali untuk mengaktifkannya.
           </p>
-          <label
-            className="flex items-start gap-3 p-3 rounded-sm border cursor-pointer transition-colors select-none"
-            style={{
-              borderColor: purge ? "rgba(239,68,68,0.4)" : DT.border,
-              background:  purge ? "rgba(239,68,68,0.06)" : "rgba(255,255,255,0.02)",
-            }}
-          >
-            <div className="mt-0.5 flex-shrink-0">
-              <input type="checkbox" className="sr-only" checked={purge} onChange={e => setPurge(e.target.checked)} />
-              <div
-                className="w-4 h-4 rounded-sm border-2 flex items-center justify-center transition-all"
-                style={{ background: purge ? DT.danger : "transparent", borderColor: purge ? DT.danger : DT.border }}
-              >
-                {purge && <Check size={10} className="text-white" strokeWidth={3} />}
-              </div>
-            </div>
-            <div>
-              <p className="text-xs font-semibold" style={{ color: DT.textPrimary }}>
-                {t.dmPurgeLabel || "Also delete all scan history data"}
-              </p>
-              <p className="text-[11px] mt-0.5" style={{ color: DT.textMuted }}>
-                {t.dmPurgeDesc || "Permanently removes all check history, latency data, and SSL records for this domain."}
-              </p>
-            </div>
-          </label>
+          <p className="text-xs" style={{ color: DT.textMuted }}>Histori dipertahankan. Purge data belum tersedia pada pilot ini.</p>
+          {error && <p role="alert" className="text-sm" style={{ color: DT.danger }}>{error}</p>}
         </div>
 
         {/* Footer */}
         <div className="px-5 py-4 flex items-center justify-end gap-2" style={{ borderTop: `1px solid ${DT.border}` }}>
           <button
-            onClick={onCancel}
+            disabled={busy}
+            onClick={() => { if (!busy) onCancel(); }}
             className="px-4 py-2 text-xs font-medium rounded-sm border transition-colors"
             style={{ borderColor: DT.border, color: DT.textMuted }}
             onMouseEnter={e => { e.currentTarget.style.color = DT.textPrimary; e.currentTarget.style.borderColor = `${DT.accent}66`; }}
@@ -335,14 +319,15 @@ function DeleteConfirmModal({ domain, onConfirm, onCancel, lang }) {
             {t.cancel || "Cancel"}
           </button>
           <button
-            onClick={() => onConfirm(purge)}
+            disabled={busy}
+            onClick={() => onConfirm(false)}
             className="px-4 py-2 text-xs font-semibold rounded-sm text-white flex items-center gap-1.5 transition-all active:scale-[0.98]"
             style={{ background: DT.danger }}
             onMouseEnter={e => { e.currentTarget.style.opacity = "0.9"; }}
             onMouseLeave={e => { e.currentTarget.style.opacity = "1"; }}
           >
             <Trash2 size={12} />
-            {purge ? t.dmPurgeYes || "Delete + Purge Data" : t.deleteBtn || "Delete Domain"}
+            {busy ? "Menghapus…" : t.deleteBtn || "Delete Domain"}
           </button>
         </div>
       </div>
@@ -369,7 +354,7 @@ function ServiceTypeCombobox({ value, onChange, options, inputStyle, focusGlow, 
         onChange={e => { onChange(e.target.value); setOpen(true); }}
         onFocus={e => { setOpen(true); focusGlow(e); }}
         onBlur={blurGlow}
-        placeholder="e.g. Website, API, Database…"
+        placeholder="e.g. Website, API, Database…" aria-label="Service type"
         className="w-full px-3 py-2 text-sm rounded-sm border focus:outline-none transition-colors"
         style={inputStyle}
       />
@@ -402,7 +387,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
     description:            domain.description || "",
     environment:            domain.environment || "",  // kept for API compat, hidden from UI
     is_public:              domain.is_public ?? true,
-    public_label:           domain.public_label || (domain.is_public ? "Public" : "Internal"),
+    public_label:           domain.public_label || "",
     is_active:              domain.is_active ?? true,
     in_use:                 domain.in_use ?? true,
     tags:                   domain.tags || "",
@@ -419,7 +404,15 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
     setSaving(true);
     setError(null);
     try {
-      const updated = await api.updateDomainMeta(domain.domain, form);
+      const body = Object.fromEntries(Object.entries({ ...form, environment: form.environment || null }).filter(([key,value]) => !(value === domain[key] || (value === "" && domain[key] == null))));
+      const maximum = { tags: 500, unit_owner: 255, pic_name: 255, pic_contact: 255, description: 10000, environment: 50, public_label: 100, service_type: 100 };
+      for (const [field, limit] of Object.entries(maximum)) {
+        const value = body[field];
+        if (value != null && (new TextEncoder().encode(value).length > limit || value.includes("\0"))) throw new Error(`${field}: maksimal ${limit} byte dan tidak boleh mengandung karakter NUL.`);
+      }
+      if (body.environment !== undefined && body.environment !== null && !["production", "staging", "development"].includes(body.environment)) throw new Error("Environment harus production, staging, development atau kosong.");
+      if (body.scan_interval_override !== undefined && body.scan_interval_override !== null && (!Number.isInteger(body.scan_interval_override) || body.scan_interval_override < 60 || body.scan_interval_override > 86400)) throw new Error("Interval harus bilangan bulat 60–86400 detik.");
+      const updated = await api.updateDomainMeta(domain.domain, body);
       onSaved(updated);
       setEditing(false);
       setSuccess(true);
@@ -440,7 +433,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
       description:            domain.description || "",
       environment:            domain.environment || "",
       is_public:              domain.is_public ?? true,
-      public_label:           domain.public_label || (domain.is_public ? "Public" : "Internal"),
+      public_label:           domain.public_label || "",
       is_active:              domain.is_active ?? true,
       in_use:                 domain.in_use ?? true,
       tags:                   domain.tags || "",
@@ -452,14 +445,12 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
 
   const currentActive  = editing ? form.is_active  : domain.is_active;
   const currentInUse   = editing ? form.in_use      : (domain.in_use ?? true);
-  const currentPubLabel = editing
-    ? form.public_label
-    : (domain.public_label || (domain.is_public ? "Public" : "Internal"));
+
 
   const intervalLabel =
     INTERVAL_OPTIONS.find(o =>
       o.value === (editing ? form.scan_interval_override : domain.scan_interval_override)
-    )?.label || "Globalin Aja Gak sih";
+    )?.label || "Interval global";
 
   // Resolved IP from entry
   const resolvedIP = entry?.http?.resolved_ip || domain.last_ip || null;
@@ -528,7 +519,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
               <span
                 className="text-[10px] font-semibold px-2.5 py-1 rounded-sm uppercase tracking-wide"
                 style={{
-                  color:      DT.accent,
+                  color: DT.accentInk,
                   background: `${DT.accent}18`,
                   border:     `1px solid ${DT.accent}44`,
                 }}
@@ -582,7 +573,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
               </p>
               {editing ? (
                 <div className="flex items-center gap-2">
-                  <Toggle value={form.is_active} onChange={v => set("is_active", v)} colorOn={DT.success} />
+                  <Toggle label="Domain active" value={form.is_active} onChange={v => set("is_active", v)} colorOn={DT.success} />
                   <span className="text-xs font-semibold" style={{ color: form.is_active ? DT.success : DT.textMuted }}>
                     {form.is_active ? "Active" : "Paused"}
                   </span>
@@ -610,6 +601,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
               </p>
               {editing ? (
                 <select
+                  aria-label="Interval check"
                   value={form.scan_interval_override ?? ""}
                   onChange={e => set("scan_interval_override", e.target.value === "" ? null : Number(e.target.value))}
                   className="w-full text-xs rounded-sm border px-2 py-1 focus:outline-none"
@@ -636,7 +628,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
                 border:     `1px solid ${currentInUse ? `${DT.accent}33` : DT.border}`,
               }}
             >
-              <Globe size={18} style={{ color: currentInUse ? DT.accent : DT.textTertiary }} />
+              <Globe size={18} style={{ color: currentInUse ? DT.accentInk : DT.textTertiary }} />
             </div>
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: DT.textMuted }}>
@@ -644,13 +636,13 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
               </p>
               {editing ? (
                 <div className="flex items-center gap-2">
-                  <Toggle value={form.in_use} onChange={v => set("in_use", v)} colorOn={DT.accent} />
-                  <span className="text-xs font-semibold" style={{ color: form.in_use ? DT.accent : DT.textMuted }}>
+                  <Toggle label="Domain in use" value={form.in_use} onChange={v => set("in_use", v)} colorOn={DT.accent} />
+                  <span className="text-xs font-semibold" style={{ color: form.in_use ? DT.accentInk : DT.textMuted }}>
                     {form.in_use ? (t.dmStatInUse || "In Use") : (t.dmStatUnused || "Unused")}
                   </span>
                 </div>
               ) : (
-                <p className="text-sm font-semibold" style={{ color: currentInUse ? DT.accent : DT.textTertiary }}>
+                <p className="text-sm font-semibold" style={{ color: currentInUse ? DT.accentInk : DT.textTertiary }}>
                   {currentInUse ? (t.dmStatInUse || "In Use") : (t.dmStatUnused || "Unused")}
                 </p>
               )}
@@ -691,7 +683,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
               <input
                 value={form.unit_owner}
                 onChange={e => set("unit_owner", e.target.value)}
-                placeholder="e.g. IT Division"
+                placeholder="e.g. IT Division" aria-label="Unit owner"
                 className="w-full px-3 py-2 text-sm rounded-sm border focus:outline-none transition-colors"
                 style={inputStyle}
                 onFocus={focusGlow}
@@ -710,7 +702,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
               <input
                 value={form.pic_name}
                 onChange={e => set("pic_name", e.target.value)}
-                placeholder="Person in charge"
+                placeholder="Person in charge" aria-label="PIC name"
                 className="w-full px-3 py-2 text-sm rounded-sm border focus:outline-none transition-colors"
                 style={inputStyle}
                 onFocus={focusGlow}
@@ -729,7 +721,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
               <input
                 value={form.pic_contact}
                 onChange={e => set("pic_contact", e.target.value)}
-                placeholder="Email / phone"
+                placeholder="Email / phone" aria-label="PIC contact"
                 className="w-full px-3 py-2 text-sm rounded-sm border focus:outline-none transition-colors"
                 style={inputStyle}
                 onFocus={focusGlow}
@@ -755,7 +747,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
               <input
                 value={form.tags}
                 onChange={e => set("tags", e.target.value)}
-                placeholder="Comma-separated: portal, api, gov"
+                placeholder="Comma-separated: portal, api, gov" aria-label="Tags"
                 className="w-full px-3 py-2 text-sm rounded-sm border focus:outline-none transition-colors"
                 style={inputStyle}
                 onFocus={focusGlow}
@@ -805,7 +797,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
                   value={form.description}
                   onChange={e => set("description", e.target.value)}
                   rows={3}
-                  placeholder="Brief description of this domain…"
+                  placeholder="Brief description of this domain…" aria-label="Description"
                   className="w-full px-3 py-2 text-sm rounded-sm border focus:outline-none transition-colors resize-none"
                   style={inputStyle}
                   onFocus={focusGlow}
@@ -1048,7 +1040,6 @@ function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, 
   const t = T[lang] || T.EN;
   const isActive  = domain.is_active !== false;
   const inUse     = domain.in_use !== false;
-  const pubLabel  = domain.public_label || (domain.is_public ? "Public" : "Internal");
   const tags      = domain.tags ? domain.tags.split(",").map(s => s.trim()).filter(Boolean) : [];
 
   const resolvedIP   = entry?.http?.resolved_ip || domain.last_ip || null;
@@ -1066,7 +1057,7 @@ function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, 
       <button
         className="p-1 rounded-sm transition-colors"
         style={{ color: DT.textMuted }}
-        onMouseEnter={e => { e.currentTarget.style.color = DT.accent;  e.currentTarget.style.background = `${DT.accent}15`; }}
+        onMouseEnter={e => { e.currentTarget.style.color = DT.accentInk;  e.currentTarget.style.background = `${DT.accent}15`; }}
         onMouseLeave={e => { e.currentTarget.style.color = DT.textMuted; e.currentTarget.style.background = "transparent"; }}
         onClick={() => onEdit(domain)}
         title={t.dmEditTitle || "Edit"}
@@ -1096,9 +1087,9 @@ function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, 
         {/* Checkbox on mobile */}
         <div className="pt-1 flex-shrink-0">
           <label className="flex items-center justify-center cursor-pointer">
-            <input type="checkbox" className="sr-only" checked={isSelected} onChange={() => onToggleSelect(domain.domain)} />
+            <input type="checkbox" className="sr-only peer" aria-label={`Pilih domain ${domain.domain}`} checked={isSelected} onChange={() => onToggleSelect(domain.domain)} />
             <div
-              className="w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center transition-all"
+              className="w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center transition-all peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-nw-primary-ink"
               style={{
                 borderColor: isSelected ? DT.accent : DT.border,
                 background:  isSelected ? DT.accent : "transparent",
@@ -1169,9 +1160,9 @@ function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, 
         {/* Checkbox */}
         <div className="flex items-center justify-center">
           <label className="flex items-center justify-center cursor-pointer">
-            <input type="checkbox" className="sr-only" checked={isSelected} onChange={() => onToggleSelect(domain.domain)} />
+            <input type="checkbox" className="sr-only peer" aria-label={`Pilih domain ${domain.domain}`} checked={isSelected} onChange={() => onToggleSelect(domain.domain)} />
             <div
-              className="w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center transition-all"
+              className="w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center transition-all peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-nw-primary-ink"
               style={{
                 borderColor: isSelected ? DT.accent : DT.border,
                 background:  isSelected ? DT.accent : "transparent",
@@ -1245,7 +1236,7 @@ function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, 
         <div className="flex items-center justify-center min-w-0">
           <span
             className="font-semibold px-2 py-1 rounded-sm truncate max-w-full text-center"
-            style={{ fontSize: "11px", color: DT.accent, background: `${DT.accent}12`, border: `1px solid ${DT.accent}30` }}
+            style={{ fontSize: "11px", color: DT.accentInk, background: `${DT.accent}12`, border: `1px solid ${DT.accent}30` }}
             title={domain.service_type || ""}
           >
             {domain.service_type || "—"}
@@ -1263,6 +1254,8 @@ function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, 
         <div className="flex items-center justify-center">
           <Toggle
             value={inUse}
+            disabled={!isAdmin}
+            label={`Jeda/pakai monitoring ${domain.domain}`}
             onChange={v => onToggleField(domain, "in_use", v)}
             colorOn={DT.warning}
           />
@@ -1272,13 +1265,15 @@ function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, 
         <div className="flex items-center justify-center">
           <Toggle
             value={isActive}
+            disabled={!isAdmin}
+            label={`Aktif/nonaktif domain ${domain.domain}`}
             onChange={v => onToggleField(domain, "is_active", v)}
             colorOn={DT.success}
           />
         </div>
 
         {/* Actions — reveal on hover */}
-        <div className="flex items-center justify-end gap-0 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center justify-end gap-0 opacity-100 transition-opacity">
           {actionBtns}
         </div>
       </div>
@@ -1288,10 +1283,7 @@ function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, 
 
 // ── SortableTableHeader ───────────────────────────────────────────────────────
 
-function SortableTableHeader({ sort, onSort, lang, allSelected, someSelected, onSelectAll }) {
-  const t = T[lang] || T.EN;
-
-  function SortBtn({ col, label, align = "center" }) {
+function SortBtn({ col, label, sort, onSort, align = "center" }) {
     const active = sort.column === col;
     const Icon = active && sort.direction === "asc" ? ChevronUp : ChevronDown;
     return (
@@ -1302,7 +1294,7 @@ function SortableTableHeader({ sort, onSort, lang, allSelected, someSelected, on
           align === "left"   && "justify-start",
           align === "right"  && "justify-end",
         )}
-        style={{ color: active ? DT.accent : DT.textMuted }}
+        style={{ color: active ? DT.accentInk : DT.textMuted }}
         onClick={() => {
           if (!active) return onSort({ column: col, direction: "asc" });
           if (sort.direction === "asc") return onSort({ column: col, direction: "desc" });
@@ -1318,7 +1310,7 @@ function SortableTableHeader({ sort, onSort, lang, allSelected, someSelected, on
     );
   }
 
-  function StaticTh({ label, align = "center" }) {
+function StaticTh({ label, align = "center" }) {
     return (
       <span
         className={cn(
@@ -1333,6 +1325,10 @@ function SortableTableHeader({ sort, onSort, lang, allSelected, someSelected, on
       </span>
     );
   }
+
+function SortableTableHeader({ sort, onSort, lang, allSelected, someSelected, onSelectAll }) {
+  const t = T[lang] || T.EN;
+
 
   return (
     <>
@@ -1357,9 +1353,9 @@ function SortableTableHeader({ sort, onSort, lang, allSelected, someSelected, on
         {/* Bulk select-all */}
         <div className="flex items-center justify-center">
           <label className="flex items-center justify-center cursor-pointer">
-            <input type="checkbox" className="sr-only" checked={allSelected} onChange={onSelectAll} />
+            <input type="checkbox" className="sr-only peer" aria-label="Pilih semua domain pada halaman ini" aria-checked={someSelected && !allSelected ? "mixed" : allSelected} ref={node => { if (node) node.indeterminate = someSelected && !allSelected; }} checked={allSelected} onChange={onSelectAll} />
             <div
-              className="w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center transition-all"
+              className="w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center transition-all peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-nw-primary-ink"
               style={{
                 borderColor: allSelected ? DT.accent : (someSelected ? DT.accent : DT.border),
                 background:  allSelected ? DT.accent : (someSelected ? `${DT.accent}30` : "transparent"),
@@ -1371,14 +1367,14 @@ function SortableTableHeader({ sort, onSort, lang, allSelected, someSelected, on
           </label>
         </div>
         <StaticTh label="#" />
-        <SortBtn col="domain"       label={t.domain || "Domain"} align="left" />
+        <SortBtn sort={sort} onSort={onSort} col="domain"       label={t.domain || "Domain"} align="left" />
         <StaticTh label="IP" />
-        <SortBtn col="ssl_issuer"   label="SSL Issuer" />
-        <SortBtn col="ssl_days"     label="Expiry" />
-        <SortBtn col="service_type" label="Service Type" />
-        <SortBtn col="unit_owner"   label={t.dmUnitOwner || "Unit Owner"} />
+        <SortBtn sort={sort} onSort={onSort} col="ssl_issuer"   label="SSL Issuer" />
+        <SortBtn sort={sort} onSort={onSort} col="ssl_days"     label="Expiry" />
+        <SortBtn sort={sort} onSort={onSort} col="service_type" label="Service Type" />
+        <SortBtn sort={sort} onSort={onSort} col="unit_owner"   label={t.dmUnitOwner || "Unit Owner"} />
         <StaticTh label={t.dmInUse || "Usage"} />
-        <SortBtn col="monitor"      label="Monitor" />
+        <SortBtn sort={sort} onSort={onSort} col="monitor"      label="Monitor" />
         <StaticTh label={t.dmActions || "Actions"} align="right" />
       </div>
     </>
@@ -1387,7 +1383,7 @@ function SortableTableHeader({ sort, onSort, lang, allSelected, someSelected, on
 
 // ── DomainManagementPage ──────────────────────────────────────────────────────
 
-export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemove, onRecheck }) {
+export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemove }) {
   const t = T[lang] || T.EN;
   const { role } = useRole();
   const isAdmin = role === "admin";
@@ -1412,6 +1408,9 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
   const [deleteTarget,   setDeleteTarget]   = useState(null);
   const [showAdd,        setShowAdd]        = useState(false);
   const [page,           setPage]           = useState(1);
+  const [mutationError, setMutationError] = useState(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const pendingMutations = useRef(new Set());
   const [selectedDomains, setSelectedDomains] = useState(new Set()); // bulk select
 
   // ── Filter state ───────────────────────────────────────────────────────────
@@ -1538,14 +1537,14 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
   const stats = useMemo(() => ({
     total:  domains.length,
     active: domains.filter(d => d.is_active !== false).length,
-    paused: domains.filter(d => d.is_active === false).length,
+    paused: domains.filter(d => d.in_use === false).length,
   }), [domains]);
 
   // ── Handlers ───────────────────────────────────────────────────────────────
   const refresh = useCallback(() => setRefreshKey(k => k + 1), []);
 
   function handleEdit(domain)   { setSelectedDomain(domain); }
-  function handleDelete(domain) { setDeleteTarget(domain); }
+  function handleDelete(domain) { setMutationError(null); setDeleteTarget(domain); }
 
   function handleToggleSelect(domainName) {
     setSelectedDomains(prev => {
@@ -1568,31 +1567,26 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
   }
 
   async function handleToggleField(domain, field, value) {
-    // Optimistic update
-    setDomains(prev => prev.map(d => d.domain === domain.domain ? { ...d, [field]: value } : d));
+    if (!isAdmin || pendingMutations.current.has(domain.domain)) return;
+    pendingMutations.current.add(domain.domain); setMutationError(null);
     try {
       const updated = await api.updateDomainMeta(domain.domain, { [field]: value });
       setDomains(prev => prev.map(d => d.domain === updated.domain ? { ...d, ...updated } : d));
-      if (selectedDomain?.domain === updated.domain) {
-        setSelectedDomain(prev => prev ? { ...prev, ...updated } : prev);
-      }
-    } catch (err) {
-      // Revert on error
-      setDomains(prev => prev.map(d => d.domain === domain.domain ? { ...d, [field]: !value } : d));
-    }
+      setSelectedDomain(prev => prev?.domain === updated.domain ? { ...prev, ...updated } : prev);
+    } catch (error) { setMutationError(error.message); }
+    finally { pendingMutations.current.delete(domain.domain); }
   }
-
-  async function confirmDelete(purge) {
-    if (!deleteTarget) return;
+  async function confirmDelete() {
+    if (!deleteTarget || deleteBusy) return;
+    setDeleteBusy(true); setMutationError(null);
     try {
-      await api.removeDomain(deleteTarget.domain, purge);
-      if (onRemove) onRemove(deleteTarget.domain, purge);
+      if (onRemove) await onRemove(deleteTarget.domain, false);
+      else await api.removeDomain(deleteTarget.domain, false);
       setDeleteTarget(null);
       if (selectedDomain?.domain === deleteTarget.domain) setSelectedDomain(null);
       refresh();
-    } catch (err) {
-      console.error("Delete failed:", err);
-    }
+    } catch (error) { setMutationError(error.message); }
+    finally { setDeleteBusy(false); }
   }
 
   function handleSaved(updated) {
@@ -1600,8 +1594,9 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
     setSelectedDomain(prev => prev?.domain === updated.domain ? { ...prev, ...updated } : prev);
   }
 
-  function handleAddSuccess(added) {
-    if (onAdd && Array.isArray(added)) onAdd(added);
+  async function handleAddSuccess(added) {
+    if (onAdd && Array.isArray(added)) await onAdd(added);
+    else await api.addDomains(added);
     setShowAdd(false);
     refresh();
   }
@@ -1610,6 +1605,7 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
   return (
     <div className="flex flex-col h-full min-h-0" style={{ color: DT.textPrimary }}>
 
+      {mutationError && !deleteTarget && <p role="alert" className="px-6 py-3 text-sm text-nw-danger-ink">{mutationError}</p>}
       {/* ── Detail view ── */}
       {selectedDomain ? (
         <ScrollArea className="flex-1 min-h-0">
@@ -1752,8 +1748,8 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
                 style={{ background: `${DT.accent}15`, border: `1px solid ${DT.accent}30` }}
               >
                 {domains.length === 0
-                  ? <Satellite size={28} style={{ color: DT.accent }} />
-                  : <Globe size={28} style={{ color: DT.accent }} />
+                  ? <Satellite size={28} style={{ color: DT.accentInk }} />
+                  : <Globe size={28} style={{ color: DT.accentInk }} />
                 }
               </div>
               <div>
@@ -1892,8 +1888,10 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
       {deleteTarget && (
         <DeleteConfirmModal
           domain={deleteTarget}
+          busy={deleteBusy}
+          error={mutationError}
           onConfirm={confirmDelete}
-          onCancel={() => setDeleteTarget(null)}
+          onCancel={() => { if (!deleteBusy) { setDeleteTarget(null); setMutationError(null); } }}
           lang={lang}
         />
       )}

@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
-import { Lock, User, Eye, EyeOff, AlertCircle, RefreshCw, Wifi, WifiOff, ShieldCheck } from "lucide-react";
+import { Lock, User, Eye, EyeOff, AlertCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { cn } from "@/lib/utils";
+import { api } from "../lib/api";
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, sessionMessage } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -13,35 +14,37 @@ export function LoginPage() {
   const [backendOk, setBackendOk] = useState(null);
 
   useEffect(() => {
-    const check = () => {
-      fetch("/api/health/live")
-        .then(res => setBackendOk(res.ok))
-        .catch(() => setBackendOk(false));
+    const controller = new AbortController();
+    let checking = false;
+    const check = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        await api.health({ signal: controller.signal });
+        if (!controller.signal.aborted) setBackendOk("ready");
+      } catch (error) {
+        if (!controller.signal.aborted) setBackendOk(error.status === 503 ? "unready" : "unreachable");
+      } finally { checking = false; }
     };
     check();
-    const timer = setInterval(check, 30000);
-    return () => clearInterval(timer);
+    const timer = window.setInterval(check, 30000);
+    return () => { controller.abort(); window.clearInterval(timer); };
   }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!username.trim() || !password) return;
+    if (loading || !username.trim() || !password) return;
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim(), password }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.detail || "Invalid username or password");
-      }
-      const data = await res.json();
+      const data = await api.login(username.trim(), password);
       login(data);
+      setPassword("");
     } catch (err) {
-      setError(err.message);
+      if (err.status === 401) setError("Username atau password tidak sesuai.");
+      else if (err.status === 429) setError("Terlalu banyak percobaan masuk. Tunggu sebentar sebelum mencoba lagi.");
+      else if (err.status === 503) setError("Server belum siap. Coba lagi setelah layanan tersedia.");
+      else setError(err.message || "Tidak dapat terhubung ke server.");
     } finally {
       setLoading(false);
     }
@@ -63,7 +66,7 @@ export function LoginPage() {
       <div className="absolute bottom-1/4 right-1/4 w-80 h-80 rounded-full blur-[120px]" style={{ background: "rgba(16,185,129,0.08)" }} />
 
       {/* Login Card */}
-      <div className="w-full max-w-[420px] relative z-10">
+      <div className="w-full max-w-[420px] relative z-10 [&_button:focus-visible]:outline-[#a5b4fc]">
         <div className="rounded-md border p-10 shadow-nw-lg" style={{ background: "#24303F", borderColor: "#2E3A47" }}>
 
           {/* Logo & Branding */}
@@ -80,42 +83,59 @@ export function LoginPage() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <p className="mb-5 text-xs text-nw-text-secondary leading-relaxed">
+            Sesi disimpan selama halaman ini terbuka. Muat ulang halaman mengharuskan Anda masuk kembali.
+          </p>
+          {sessionMessage && <p role="status" className="mb-4 rounded-sm border border-nw-border p-3 text-sm text-nw-text">{sessionMessage}</p>}
+          <form onSubmit={handleSubmit} className="space-y-5" aria-busy={loading}>
             {/* Username */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-nw-text-secondary uppercase tracking-wider">Username</label>
+              <label htmlFor="login-username" className="text-xs font-semibold text-nw-text-secondary uppercase tracking-wider">Username</label>
               <div className="relative">
-                <User size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-nw-text-muted" />
+                <User size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-nw-text-secondary" />
                 <input
+                  id="login-username"
                   type="text"
+                  required
+                  maxLength={100}
+                  disabled={loading}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "login-error" : undefined}
                   placeholder="Enter username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   autoComplete="username"
                   autoFocus
-                  className="w-full nw-input pl-10"
+                  className="w-full nw-input pl-10 border-[#718096] placeholder:text-nw-text-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a5b4fc]"
                 />
               </div>
             </div>
 
             {/* Password */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-nw-text-secondary uppercase tracking-wider">Password</label>
+              <label htmlFor="login-password" className="text-xs font-semibold text-nw-text-secondary uppercase tracking-wider">Password</label>
               <div className="relative">
-                <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-nw-text-muted" />
+                <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-nw-text-secondary" />
                 <input
+                  id="login-password"
+                  required
+                  disabled={loading}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "login-error" : undefined}
                   type={showPw ? "text" : "password"}
                   placeholder="Enter password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
-                  className="w-full nw-input pl-10 pr-12"
+                  className="w-full nw-input pl-10 pr-12 border-[#718096] placeholder:text-nw-text-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a5b4fc]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPw(p => !p)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-nw-text-muted hover:text-nw-text transition-colors"
-                  tabIndex={-1}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-nw-text-secondary hover:text-nw-text transition-colors"
+                  aria-label={showPw ? "Sembunyikan password" : "Tampilkan password"}
+                  aria-pressed={showPw}
+                  disabled={loading}
                 >
                   {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -125,8 +145,8 @@ export function LoginPage() {
             {/* Error */}
             {error && (
               <div className="flex items-center gap-2.5 p-3 rounded-sm border" style={{ background: "rgba(239,68,68,0.08)", borderColor: "rgba(239,68,68,0.2)" }}>
-                <AlertCircle size={15} className="text-nw-danger flex-shrink-0" />
-                <p className="text-xs font-medium text-nw-danger">{error}</p>
+                <AlertCircle size={15} className="text-nw-danger-ink flex-shrink-0" />
+                <p id="login-error" role="alert" className="text-xs font-medium text-[#fca5a5]">{error}</p>
               </div>
             )}
 
@@ -163,17 +183,17 @@ export function LoginPage() {
           <div className="mt-8 pt-6 border-t text-center space-y-3" style={{ borderColor: "#2E3A47" }}>
             <div className="flex items-center justify-center gap-2">
               {backendOk === null ? (
-                <RefreshCw size={11} className="text-nw-text-muted animate-spin" />
-              ) : backendOk ? (
+                <RefreshCw size={11} className="text-nw-text-secondary animate-spin" />
+              ) : backendOk === "ready" ? (
                 <div className="nw-dot-online" />
               ) : (
                 <div className="nw-dot-offline" />
               )}
-              <span className="text-xs text-nw-text-secondary">
-                Server: {backendOk === null ? "Connecting..." : backendOk ? "Online" : "Offline"}
+              <span role="status" className="text-xs text-nw-text-secondary">
+                Server: {backendOk === null ? "Menghubungkan..." : backendOk === "ready" ? "Siap" : backendOk === "unready" ? "Belum siap" : "Tidak terjangkau"}
               </span>
             </div>
-            <p className="text-[11px] text-nw-text-muted">
+            <p className="text-[11px] text-nw-text-secondary">
               Internal Use Only — Badan Nasional Penanggulangan Bencana
             </p>
           </div>

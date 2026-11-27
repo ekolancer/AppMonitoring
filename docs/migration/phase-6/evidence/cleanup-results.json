@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "compose_namespace": "appmon-phase6-smoke-1795765612",
+  "compose_down_with_volumes": true,
+  "verification_container_removed": true,
+  "temporary_credentials_removed": true,
+  "production_accessed": false
+}

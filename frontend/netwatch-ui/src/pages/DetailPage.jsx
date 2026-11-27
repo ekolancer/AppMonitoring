@@ -34,7 +34,7 @@ import { Pill } from "../components/ui/Pill";
 import { PBar } from "../components/ui/PBar";
 import { Sparkline } from "../components/ui/Sparkline";
 import { LatencyChart } from "../components/LatencyChart";
-import { HealthMatrix } from "../components/HealthMatrix";
+
 
 export function DetailPage({
   entry,
@@ -45,14 +45,27 @@ export function DetailPage({
   lang,
 }) {
   const t = T[lang] || T.EN || {};
-  const [histData, setHistData] = useState(null);
-  const [histStats, setHistStats] = useState(null);
+  const [history, setHistory] = useState(null);
+  const [statsSnapshot, setStatsSnapshot] = useState(null);
+  const [pagination, setPagination] = useState({ domain: null, offset: 0 });
+  const pageSize = 30;
   const [fullDetail, setFullDetail] = useState(null);
   const [hdrsOpen, setHdrsOpen] = useState(false);
   const [showTs, setShowTs] = useState(false);
 
   const { domain, ssl, checked_at } = entry;
-  const status = statusOf(entry);
+  const offset = pagination.domain === domain ? pagination.offset : 0;
+  const setOffset = update => setPagination(previous => ({ domain, offset: typeof update === "function" ? update(previous.domain === domain ? previous.offset : 0) : update }));
+  const currentHistory = history?.domain === domain && history?.offset === offset && history?.checkedAt === checked_at ? history : null;
+  const historyError = currentHistory?.error;
+  const currentStats = statsSnapshot?.domain === domain && statsSnapshot?.checkedAt === checked_at ? statsSnapshot : null;
+  const statsError = currentStats?.error;
+  const currentDetail = fullDetail?.domain === domain && fullDetail?.checkedAt === checked_at ? fullDetail : null;
+  const detailError = currentDetail?.error;
+  const detailLoading = currentDetail === null;
+  const histData = currentHistory?.data || null;
+  const histStats = currentStats?.data;
+  const status = entry._checking ? "checking" : entry.checked_at == null ? "never" : typeof entry.http?.online === "boolean" ? statusOf(entry) : "unknown";
   const paused = entry.monitoring_paused === true;
   const sslV = sslDaysV(ssl?.days_remaining);
   const statusLabel = {
@@ -60,7 +73,7 @@ export function DetailPage({
     offline: t.offline,
     checking: t.checking,
     never: t.neverChecked,
-    unknown: "—",
+    unknown: lang === "ID" ? "Belum diketahui" : "Unknown",
   }[status];
   const statusPill = {
     online: "green",
@@ -71,42 +84,33 @@ export function DetailPage({
   }[status];
 
   useEffect(() => {
-    api
-      .getHistory(domain, 50)
-      .then((d) => setHistData(d.results || []))
-      .catch(() => {});
-    api
-      .getStats(domain)
-      .then((d) => setHistStats(d))
-      .catch(() => {});
-  }, [domain, checked_at]);
-
-  // `entry` is the light summary object; fetch the full DomainCheckResult for
-  // heavy sections (headers, SAN list, cert/redirect detail). Refetch when the
-  // domain changes or a new check lands (checked_at). 404 = never checked.
-  // Cache is keyed by domain so we never show a previous domain's detail.
+    const controller = new AbortController();
+    api.getHistory(domain, pageSize, { offset, with_total: true, signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setHistory({ domain, offset, checkedAt: checked_at, data: data.results || [], total: data.total }); })
+      .catch(error => { if (!controller.signal.aborted) setHistory({ domain, offset, checkedAt: checked_at, data: null, error: error.message }); });
+    return () => controller.abort();
+  }, [domain, checked_at, offset]);
   useEffect(() => {
-    let cancelled = false;
-    api
-      .getResultDetail(domain)
-      .then((d) => !cancelled && setFullDetail({ domain, data: d }))
-      .catch(() => !cancelled && setFullDetail({ domain, data: null }));
-    return () => {
-      cancelled = true;
-    };
+    const controller = new AbortController();
+    api.getStats(domain, { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setStatsSnapshot({ domain, checkedAt: checked_at, data }); })
+      .catch(error => { if (!controller.signal.aborted) setStatsSnapshot({ domain, checkedAt: checked_at, data: null, error: error.message }); });
+    return () => controller.abort();
+  }, [domain, checked_at]);
+  useEffect(() => {
+    const controller = new AbortController();
+    api.getResultDetail(domain, { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setFullDetail({ domain, checkedAt: checked_at, data }); })
+      .catch(error => { if (!controller.signal.aborted) setFullDetail({ domain, checkedAt: checked_at, data: null, error: error.status === 404 ? "Belum ada hasil pemeriksaan untuk domain ini." : error.message }); });
+    return () => controller.abort();
   }, [domain, checked_at]);
 
   // Heavy sections read from the full object when it belongs to the current
   // domain, else fall back to the light summary (which hides fields it lacks).
-  const detail = (fullDetail?.domain === domain && fullDetail.data) || entry;
+  const detail = currentDetail?.data || entry;
   const dHttp = detail.http;
   const dSsl = detail.ssl;
-
-  const latSeries = (histData || [])
-    .filter((h) => h.http?.latency_ms != null)
-    .map((h) => h.http.latency_ms)
-    .slice(0, 30)
-    .reverse();
+  const failure = detail.evidence?.error_code || detail.error || dHttp?.error;
 
   const chartData = (histData || [])
     .filter((h) => h.http?.latency_ms != null)
@@ -119,10 +123,10 @@ export function DetailPage({
     ms == null
       ? "text-nw-text-secondary"
       : ms < 200
-        ? "text-nw-success"
+        ? "text-nw-success-ink"
         : ms < 600
           ? "text-nw-warning"
-          : "text-nw-danger";
+          : "text-nw-danger-ink";
 
   return (
     <ScrollArea className="h-full custom-scrollbar">
@@ -132,7 +136,8 @@ export function DetailPage({
           <div className="flex items-center gap-3">
             <button
               onClick={onBack}
-              className="w-9 h-9 flex items-center justify-center rounded-sm border border-nw-border text-nw-text-secondary hover:text-nw-primary hover:border-nw-primary transition-all"
+              aria-label={t.back || "Back to dashboard"}
+              className="w-9 h-9 flex items-center justify-center rounded-sm border border-nw-border text-nw-text-secondary hover:text-nw-primary-ink hover:border-nw-primary transition-all"
               style={{ background: "rgba(255,255,255,0.03)" }}
             >
               <ArrowLeft size={16} />
@@ -154,7 +159,7 @@ export function DetailPage({
               className={cn(
                 "flex items-center gap-2 px-3 py-2 rounded-sm text-xs font-medium transition-all border",
                 showTs
-                  ? "bg-nw-primary/15 border-nw-primary/30 text-nw-primary"
+                  ? "bg-nw-primary/15 border-nw-primary/30 text-nw-primary-ink"
                   : "border-nw-border text-nw-text-secondary hover:text-nw-text hover:border-nw-border-strong",
               )}
               style={{
@@ -166,12 +171,12 @@ export function DetailPage({
             </button>
 
             <button
-              onClick={() => api.exportPdf(domain)}
+              disabled title="Laporan PDF tersedia pada Fase 7"
               className="flex items-center gap-2 px-3 py-2 rounded-sm border border-nw-border text-xs font-medium text-nw-text-secondary hover:text-nw-text hover:border-nw-border-strong transition-all"
               style={{ background: "rgba(255,255,255,0.03)" }}
             >
               <FileDown size={13} />
-              {t.exportPdfBtn}
+              {t.exportPdfBtn} · Fase 7
             </button>
 
             {onRecheck && (
@@ -182,7 +187,7 @@ export function DetailPage({
                   "flex items-center gap-2 px-3 py-2 rounded-sm text-xs font-medium border transition-all",
                   status === "checking"
                     ? "opacity-40 cursor-not-allowed border-nw-border text-nw-text-muted"
-                    : "bg-nw-success/10 border-nw-success/20 text-nw-success hover:bg-nw-success/20",
+                    : "bg-nw-success/10 border-nw-success/20 text-nw-success-ink hover:bg-nw-success/20",
                 )}
               >
                 <RefreshCw
@@ -196,7 +201,7 @@ export function DetailPage({
             {onRemove && (
               <button
                 onClick={onRemove}
-                className="flex items-center gap-2 px-3 py-2 rounded-sm bg-nw-danger/10 border border-nw-danger/20 text-nw-danger text-xs font-medium hover:bg-nw-danger/20 transition-all"
+                className="flex items-center gap-2 px-3 py-2 rounded-sm bg-nw-danger/10 border border-nw-danger/20 text-nw-danger-ink text-xs font-medium hover:bg-nw-danger/20 transition-all"
               >
                 <Trash2 size={13} />
                 {t.deleteBtn}
@@ -205,6 +210,12 @@ export function DetailPage({
           </div>
         </div>
 
+        {entry.stale && <Alert><AlertDescription>Hasil tersimpan sudah lama; menunggu pemeriksaan terbaru.</AlertDescription></Alert>}
+        {typeof failure === "string" && failure && <p role="status" className="text-sm text-nw-danger-ink">Check error: {failure}{detail.evidence?.failure_stage ? ` · ${detail.evidence.failure_stage}` : ""}</p>}
+        {entry._checking && <p role="status" className="text-sm text-nw-primary-ink">Pemeriksaan diterima dan sedang menunggu hasil tersimpan.</p>}
+        {detailLoading && <p role="status" className="text-sm text-nw-text-secondary">Memuat detail…</p>}
+        {detailError && <Alert role="alert"><AlertDescription>{detailError}</AlertDescription></Alert>}
+        {statsError && <p role="alert" className="text-sm text-nw-danger-ink">Statistik tidak tersedia: {statsError}</p>}
         {/* ── Identity Hero ── */}
         <div className="nw-card p-6 sm:p-8 relative overflow-hidden">
           <div
@@ -220,10 +231,10 @@ export function DetailPage({
               className={cn(
                 "w-16 h-16 rounded-md flex items-center justify-center flex-shrink-0 transition-all duration-300",
                 status === "online"
-                  ? "bg-nw-success/15 border border-nw-success/25 text-nw-success"
+                  ? "bg-nw-success/15 border border-nw-success/25 text-nw-success-ink"
                   : status === "offline"
-                    ? "bg-nw-danger/15 border border-nw-danger/25 text-nw-danger"
-                    : "bg-nw-primary/15 border border-nw-primary/25 text-nw-primary",
+                    ? "bg-nw-danger/15 border border-nw-danger/25 text-nw-danger-ink"
+                    : "bg-nw-primary/15 border border-nw-primary/25 text-nw-primary-ink",
               )}
             >
               <Globe size={28} />
@@ -292,20 +303,20 @@ export function DetailPage({
               <div className="flex gap-8 lg:border-l lg:border-nw-border lg:pl-8">
                 {[
                   {
-                    val: `${histStats.uptime_pct ?? 0}%`,
-                    lbl: t.availability,
+                    val: histStats.uptime_pct == null ? "—" : `${histStats.uptime_pct}%`,
+                    lbl: "Sampel online",
                     col:
                       histStats.uptime_pct >= 90
-                        ? "text-nw-success"
+                        ? "text-nw-success-ink"
                         : histStats.uptime_pct >= 70
                           ? "text-nw-warning"
-                          : "text-nw-danger",
+                          : "text-nw-danger-ink",
                     icon: Activity,
                   },
                   {
-                    val: `${histStats.avg_latency ?? 0}ms`,
+                    val: histStats.avg_latency == null ? "—" : `${histStats.avg_latency}ms`,
                     lbl: t.avgLatency,
-                    col: "text-nw-primary",
+                    col: "text-nw-primary-ink",
                     icon: Zap,
                   },
                   {
@@ -314,7 +325,7 @@ export function DetailPage({
                     col: "text-nw-text",
                     icon: RefreshCw,
                   },
-                ].map(({ val, lbl, col, icon: Icon }) => (
+                ].map(({ val, lbl, col, ...item }) => { const Icon = item.icon; return (
                   <div key={lbl} className="text-center">
                     <div className={cn("text-2xl font-bold tabular-nums", col)}>
                       {val}
@@ -326,7 +337,7 @@ export function DetailPage({
                       </span>
                     </div>
                   </div>
-                ))}
+                ); })}
               </div>
             )}
           </div>
@@ -346,7 +357,7 @@ export function DetailPage({
 
         {/* ── Health Matrix ── */}
         <div id="health-matrix-section">
-          <HealthMatrix entry={entry} lang={lang} days={90} config={config} />
+          <p className="nw-card p-4 text-sm text-nw-text-secondary">SLA, kalender ketersediaan dan time-series tersedia pada Fase 7. Grafik latency memakai halaman histori yang ditampilkan.</p>
         </div>
 
         {/* ── Detail Grid — HTTP + SSL ── */}
@@ -356,7 +367,7 @@ export function DetailPage({
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-sm bg-nw-primary/15 border border-nw-primary/20 flex items-center justify-center">
-                  <Globe size={16} className="text-nw-primary" />
+                  <Globe size={16} className="text-nw-primary-ink" />
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-nw-text">
@@ -368,14 +379,14 @@ export function DetailPage({
                 </div>
               </div>
               {dHttp && (
-                <Pill v={dHttp.online ? "green" : "red"}>
-                  {dHttp.status_code || "OFFLINE"}
+                <Pill v={dHttp.online === true ? "green" : dHttp.online === false ? "red" : "neutral"}>
+                  {dHttp.status_code ?? (dHttp.online === false ? "OFFLINE" : "Unknown")}
                 </Pill>
               )}
             </div>
 
             {!dHttp ? (
-              <div className="flex-1 flex flex-col items-center justify-center py-10 opacity-30">
+              <div className="flex-1 flex flex-col items-center justify-center py-10 ">
                 <div className="w-10 h-10 rounded-full border-2 border-dashed border-nw-border-strong animate-spin" />
                 <p className="text-xs text-nw-text-muted mt-3 uppercase tracking-wider">
                   {t.noData}
@@ -453,7 +464,7 @@ export function DetailPage({
                               href={row.value}
                               target="_blank"
                               rel="noreferrer"
-                              className="flex items-center gap-1 text-xs text-nw-primary hover:underline truncate max-w-[180px]"
+                              className="flex items-center gap-1 text-xs text-nw-primary-ink hover:underline truncate max-w-[180px]"
                             >
                               {row.value} <ExternalLink size={10} />
                             </a>
@@ -462,7 +473,7 @@ export function DetailPage({
                               className={cn(
                                 "text-[12px] font-medium text-right truncate max-w-[180px]",
                                 row.hl
-                                  ? "text-nw-primary"
+                                  ? "text-nw-primary-ink"
                                   : "text-nw-text-tertiary",
                               )}
                             >
@@ -484,7 +495,7 @@ export function DetailPage({
                 )}
                 {dHttp.error && (
                   <div
-                    className="p-3 rounded-sm text-xs text-nw-danger border border-nw-danger/20"
+                    className="p-3 rounded-sm text-xs text-nw-danger-ink border border-nw-danger/20"
                     style={{ background: "rgba(239,68,68,0.06)" }}
                   >
                     {dHttp.error}
@@ -499,7 +510,7 @@ export function DetailPage({
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-sm bg-nw-success/15 border border-nw-success/20 flex items-center justify-center">
-                  <Shield size={16} className="text-nw-success" />
+                  <Shield size={16} className="text-nw-success-ink" />
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-nw-text">
@@ -516,7 +527,7 @@ export function DetailPage({
             </div>
 
             {!dSsl ? (
-              <div className="flex-1 flex flex-col items-center justify-center py-10 opacity-30">
+              <div className="flex-1 flex flex-col items-center justify-center py-10 ">
                 <div className="w-10 h-10 rounded-full border-2 border-dashed border-nw-border-strong animate-spin" />
                 <p className="text-xs text-nw-text-muted mt-3 uppercase tracking-wider">
                   {t.noData}
@@ -537,10 +548,10 @@ export function DetailPage({
                         className={cn(
                           "text-xs font-semibold tabular-nums",
                           sslV === "green"
-                            ? "text-nw-success"
+                            ? "text-nw-success-ink"
                             : sslV === "amber"
                               ? "text-nw-warning"
-                              : "text-nw-danger",
+                              : "text-nw-danger-ink",
                         )}
                       >
                         {t.daysLeft(dSsl.days_remaining)}
@@ -587,9 +598,9 @@ export function DetailPage({
                             className={cn(
                               "text-[12px] font-medium text-right truncate max-w-[180px]",
                               row.hl
-                                ? "text-nw-success"
+                                ? "text-nw-success-ink"
                                 : row.warn
-                                  ? "text-nw-danger"
+                                  ? "text-nw-danger-ink"
                                   : "text-nw-text-tertiary",
                             )}
                           >
@@ -624,7 +635,7 @@ export function DetailPage({
 
                 {dSsl.error && (
                   <div
-                    className="p-3 rounded-sm text-xs text-nw-danger border border-nw-danger/20"
+                    className="p-3 rounded-sm text-xs text-nw-danger-ink border border-nw-danger/20"
                     style={{ background: "rgba(239,68,68,0.06)" }}
                   >
                     {dSsl.error}
@@ -644,7 +655,7 @@ export function DetailPage({
             >
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-sm bg-nw-primary/10 border border-nw-primary/20 flex items-center justify-center">
-                  <Layers size={15} className="text-nw-primary" />
+                  <Layers size={15} className="text-nw-primary-ink" />
                 </div>
                 <div className="text-left">
                   <span className="text-sm font-semibold text-nw-text">
@@ -680,7 +691,7 @@ export function DetailPage({
                     key={k}
                     className="flex justify-between items-start gap-4 py-2.5 border-b border-nw-border last:border-0"
                   >
-                    <span className="text-[14px] font-medium text-nw-primary shrink-0">
+                    <span className="text-[14px] font-medium text-nw-primary-ink shrink-0">
                       {k}
                     </span>
                     <span className="text-[12px] text-nw-text-secondary text-right leading-relaxed break-all max-w-[60%]">
@@ -694,6 +705,9 @@ export function DetailPage({
         )}
 
         {/* ── History Log ── */}
+        {historyError && <Alert role="alert"><AlertDescription>Histori gagal dimuat: {historyError}</AlertDescription></Alert>}
+        {!historyError && histData === null && <p role="status" className="text-sm text-nw-text-secondary">Memuat histori…</p>}
+        {!historyError && histData?.length === 0 && <p className="nw-card p-4 text-sm text-nw-text-secondary">Belum ada histori pada halaman ini.</p>}
         {histData && histData.length > 0 && (
           <div className="nw-card overflow-hidden">
             <div
@@ -722,7 +736,7 @@ export function DetailPage({
                     .getElementById("health-matrix-section")
                     ?.scrollIntoView({ behavior: "smooth" })
                 }
-                className="text-xs text-nw-primary hover:underline flex items-center gap-1"
+                className="text-xs text-nw-primary-ink hover:underline flex items-center gap-1"
               >
                 {t.visualTimeline}{" "}
                 <ArrowLeft size={11} className="rotate-180" />
@@ -747,7 +761,7 @@ export function DetailPage({
                   </span>
                 </div>
                 <div className="divide-y divide-nw-border">
-                  {histData.slice(0, 30).map((h, i) => (
+                  {histData.map((h, i) => (
                     <div
                       key={i}
                       className="grid grid-cols-[1fr,100px] sm:grid-cols-[1fr,90px,110px,90px,90px,90px] gap-3 px-4 sm:px-5 py-3 items-center hover:bg-white/[0.02] transition-colors"
@@ -757,10 +771,10 @@ export function DetailPage({
                       </span>
                       <div className="hidden sm:flex justify-center">
                         <Pill
-                          v={h.http?.online ? "green" : "red"}
+                          v={h.http?.online === true ? "green" : h.http?.online === false ? "red" : "neutral"}
                           className="text-[10px] py-0"
                         >
-                          {h.http?.online ? "OK" : "ERR"}
+                          {h.http?.online === true ? "OK" : h.http?.online === false ? "ERR" : "Unknown"}
                         </Pill>
                       </div>
                       <span
@@ -769,14 +783,14 @@ export function DetailPage({
                           latColor(h.http?.latency_ms),
                         )}
                       >
-                        {h.http?.latency_ms ? `${h.http.latency_ms}ms` : "—"}
+                        {h.http?.latency_ms != null ? `${h.http.latency_ms}ms` : "—"}
                       </span>
                       <div className="hidden sm:flex justify-center">
                         <Pill
-                          v={h.ssl?.valid ? "green" : "red"}
+                          v={h.ssl?.valid === true ? "green" : h.ssl?.valid === false ? "red" : "neutral"}
                           className="text-[10px] py-0"
                         >
-                          {h.ssl?.valid ? "VLD" : "INV"}
+                          {h.ssl?.valid === true ? "VLD" : h.ssl?.valid === false ? "INV" : "Unknown"}
                         </Pill>
                       </div>
                       <div className="hidden sm:flex justify-center">
@@ -791,7 +805,7 @@ export function DetailPage({
                         className={cn(
                           "hidden sm:inline text-xs tabular-nums text-center",
                           h.ssl?.days_remaining < 30
-                            ? "text-nw-danger"
+                            ? "text-nw-danger-ink"
                             : "text-nw-text-secondary",
                         )}
                       >
@@ -805,6 +819,11 @@ export function DetailPage({
           </div>
         )}
 
+        <div className="flex items-center gap-3 text-sm">
+          <button className="nw-btn-secondary disabled:opacity-40" disabled={offset === 0 || histData === null} onClick={() => setOffset(value => Math.max(0, value - pageSize))}>Sebelumnya</button>
+          <span>Halaman {Math.floor(offset / pageSize) + 1}{Number.isFinite(currentHistory?.total) ? ` · ${currentHistory.total} hasil` : ""}</span>
+          <button className="nw-btn-secondary disabled:opacity-40" disabled={histData === null || histData.length < pageSize || offset + pageSize > 100000 || (Number.isFinite(currentHistory?.total) && offset + pageSize >= currentHistory.total)} onClick={() => setOffset(value => value + pageSize)}>Berikutnya</button>
+        </div>
         {/* Footer */}
         <div className="py-8 border-t border-nw-border flex flex-col items-center gap-3">
           <div className="flex gap-2">

@@ -11,7 +11,7 @@ const buttonVariants = cva(
         default:
           "bg-nw-primary text-white shadow-nw-primary hover:bg-nw-primary-dim border border-transparent",
         destructive:
-          "bg-nw-danger/15 text-nw-danger border border-nw-danger/20 hover:bg-nw-danger/25",
+          "bg-nw-danger/15 text-nw-danger-ink border border-nw-danger/20 hover:bg-nw-danger/25",
         outline:
           "border border-nw-border bg-transparent text-nw-text hover:bg-white/5 hover:border-nw-border-strong",
         secondary:
@@ -19,7 +19,7 @@ const buttonVariants = cva(
         ghost:
           "bg-transparent text-nw-text-secondary hover:bg-white/5 hover:text-nw-text border border-transparent",
         link:
-          "text-nw-primary underline-offset-4 hover:underline p-0 h-auto",
+          "text-nw-primary-ink underline-offset-4 hover:underline p-0 h-auto",
         premium:
           "bg-gradient-to-br from-nw-primary to-nw-primary-dim text-white shadow-nw-primary hover:opacity-90 border-none",
       },
@@ -48,4 +48,4 @@ const Button = React.forwardRef(({ className, variant, size, asChild = false, ..
 })
 Button.displayName = "Button"
 
-export { Button, buttonVariants }
+export { Button }

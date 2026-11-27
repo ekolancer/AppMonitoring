@@ -1,0 +1,315 @@
+use crate::{app::AppState, auth::Principal, error::ApiError};
+use axum::{
+    Json, Router,
+    extract::{Query, State},
+    routing::get,
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sqlx::{PgPool, Row};
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Filters {
+    domain: Option<String>,
+    resolved: Option<bool>,
+    status: Option<String>,
+    limit: Option<u32>,
+    offset: Option<u32>,
+}
+impl Filters {
+    fn normalize(self) -> Result<(Option<String>, Option<bool>, i64, i64), ApiError> {
+        let domain = self
+            .domain
+            .as_deref()
+            .map(crate::domains::canonicalize)
+            .transpose()?;
+        let status = match self.status.as_deref() {
+            None | Some("all") => None,
+            Some("open") => Some(false),
+            Some("resolved") => Some(true),
+            _ => return Err(ApiError::validation()),
+        };
+        if self.resolved.is_some() && status.is_some() && self.resolved != status {
+            return Err(ApiError::validation());
+        }
+        let limit = self.limit.unwrap_or(50);
+        let offset = self.offset.unwrap_or(0);
+        if !(1..=1000).contains(&limit) || offset > 100000 {
+            return Err(ApiError::validation());
+        }
+        Ok((
+            domain,
+            self.resolved.or(status),
+            i64::from(limit),
+            i64::from(offset),
+        ))
+    }
+}
+async fn list(
+    State(state): State<AppState>,
+    _principal: Principal,
+    Query(filters): Query<Filters>,
+) -> Result<Json<Value>, ApiError> {
+    Ok(Json(load(&state.pool, filters).await?))
+}
+async fn load(pool: &PgPool, filters: Filters) -> Result<Value, ApiError> {
+    let (domain, resolved, limit, offset) = filters.normalize()?;
+    let mut tx = pool.begin().await.map_err(|_| ApiError::storage())?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::storage())?;
+    let total:i64=sqlx::query_scalar("SELECT count(*) FROM monitor_incidents WHERE ($1::text IS NULL OR domain=$1) AND ($2::bool IS NULL OR resolved=$2)").bind(&domain).bind(resolved).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT incident_id,domain,opened_at,resolved_at,resolved,trigger_reason,CASE WHEN resolved AND resolved_at>=opened_at THEN EXTRACT(EPOCH FROM resolved_at-opened_at)::float8 ELSE NULL END AS duration_seconds FROM monitor_incidents WHERE ($1::text IS NULL OR domain=$1) AND ($2::bool IS NULL OR resolved=$2) ORDER BY opened_at DESC,incident_id DESC LIMIT $3 OFFSET $4").bind(domain).bind(resolved).bind(limit).bind(offset).fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let incidents:Vec<Value>=rows.into_iter().map(|r|json!({"incident_id":r.get::<uuid::Uuid,_>("incident_id"),"domain":r.get::<String,_>("domain"),"opened_at":r.get::<chrono::DateTime<chrono::Utc>,_>("opened_at"),"resolved_at":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("resolved_at"),"resolved":r.get::<bool,_>("resolved"),"trigger_reason":r.get::<String,_>("trigger_reason"),"duration_seconds":r.get::<Option<f64>,_>("duration_seconds")})).collect();
+    tx.commit().await.map_err(|_| ApiError::storage())?;
+    Ok(json!({"incidents":incidents,"total":total,"limit":limit,"offset":offset}))
+}
+pub fn router() -> Router<AppState> {
+    Router::new().route("/incidents", get(list))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn bounded_filters_reject_conflicts_and_preserve_unknown() {
+        assert!(
+            Filters {
+                limit: Some(1001),
+                ..Default::default()
+            }
+            .normalize()
+            .is_err()
+        );
+        assert!(
+            Filters {
+                offset: Some(100001),
+                ..Default::default()
+            }
+            .normalize()
+            .is_err()
+        );
+        assert!(
+            Filters {
+                status: Some("invalid".into()),
+                ..Default::default()
+            }
+            .normalize()
+            .is_err()
+        );
+        assert!(
+            Filters {
+                status: Some("open".into()),
+                resolved: Some(true),
+                ..Default::default()
+            }
+            .normalize()
+            .is_err()
+        );
+        assert_eq!(
+            Filters {
+                domain: Some("EXAMPLE.COM.".into()),
+                status: Some("open".into()),
+                ..Default::default()
+            }
+            .normalize()
+            .unwrap(),
+            (Some("example.com".into()), Some(false), 50, 0)
+        );
+    }
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn incident_pagination_filtering_and_open_duration_are_exact() {
+        use sqlx::postgres::PgPoolOptions;
+        use uuid::Uuid;
+        let url = std::env::var("TEST_DATABASE_URL").unwrap();
+        assert!(
+            url::Url::parse(&url)
+                .unwrap()
+                .path()
+                .starts_with("/phase3_")
+        );
+        let admin = PgPoolOptions::new()
+            .max_connections(2)
+            .connect(&url)
+            .await
+            .unwrap();
+        let schema = format!("incidents_{}", Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE SCHEMA {schema}"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        let search = schema.clone();
+        let pool = PgPoolOptions::new()
+            .max_connections(3)
+            .after_connect(move |c, _| {
+                let search = search.clone();
+                Box::pin(async move {
+                    sqlx::query("SELECT set_config('search_path',$1,false)")
+                        .bind(format!("{search},public"))
+                        .execute(c)
+                        .await?;
+                    Ok(())
+                })
+            })
+            .connect(&url)
+            .await
+            .unwrap();
+        crate::database::MIGRATOR.run(&pool).await.unwrap();
+        let did = Uuid::new_v4();
+        sqlx::query("INSERT INTO monitored_domains(domain,domain_id,added_at) VALUES('example.com',$1,clock_timestamp())").bind(did).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,trigger_reason,resolved,resolved_at) VALUES($1,$2,'example.com',1,1,'2026-11-26T01:00:00Z','HTTP unavailable',true,'2026-11-26T03:00:00Z'),($3,$2,'example.com',1,2,'2026-11-27T01:00:00Z','HTTP unavailable',false,NULL)").bind(Uuid::new_v4()).bind(did).bind(Uuid::new_v4()).execute(&pool).await.unwrap();
+        let page = load(
+            &pool,
+            Filters {
+                limit: Some(1),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(page["total"], 2);
+        assert_eq!(page["incidents"].as_array().unwrap().len(), 1);
+        assert_eq!(page["incidents"][0]["duration_seconds"], Value::Null);
+        assert_eq!(page["incidents"][0]["resolved_at"], Value::Null);
+        let page = load(
+            &pool,
+            Filters {
+                limit: Some(1),
+                offset: Some(1),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(page["incidents"][0]["duration_seconds"], 7200.0);
+        let resolved = load(
+            &pool,
+            Filters {
+                domain: Some("EXAMPLE.COM.".into()),
+                resolved: Some(true),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(resolved["total"], 1);
+        let empty = load(
+            &pool,
+            Filters {
+                domain: Some("missing.example".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(empty["total"], 0);
+        assert_eq!(empty["incidents"], json!([]));
+        use crate::{
+            app::{self, AppState},
+            auth::{AuthOptions, AuthService},
+            configuration::ConfigurationService,
+        };
+        use axum::{
+            body::{Body, to_bytes},
+            http::{Request, StatusCode},
+        };
+        use std::{collections::BTreeMap, sync::Arc};
+        use tower::ServiceExt;
+        async fn get(
+            router: &axum::Router,
+            path: &str,
+            token: Option<&str>,
+        ) -> (StatusCode, Value) {
+            let mut request = Request::builder().uri(path);
+            if let Some(token) = token {
+                request = request.header("authorization", format!("Bearer {token}"));
+            }
+            let response = router
+                .clone()
+                .oneshot(request.body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            let status = response.status();
+            let body = to_bytes(response.into_body(), 65536).await.unwrap();
+            (status, serde_json::from_slice(&body).unwrap())
+        }
+        let auth = Arc::new(
+            AuthService::new(AuthOptions {
+                signing_keys: BTreeMap::from([("test".into(), vec![17; 32])]),
+                active_kid: "test".into(),
+                issuer: "test".into(),
+                audience: "test".into(),
+                argon2_enabled: false,
+                ttl_seconds: 3600,
+            })
+            .unwrap(),
+        );
+        let mut tokens = Vec::new();
+        for (username, role) in [("reader", "user"), ("administrator", "admin")] {
+            let uid:Uuid=sqlx::query_scalar("INSERT INTO users(username,password_hash,role) VALUES($1,'unused-login-fixture',$2) RETURNING user_id").bind(username).bind(role).fetch_one(&pool).await.unwrap();
+            tokens.push(auth.issue_token(username, uid, role, 1).unwrap());
+        }
+        let configuration = Arc::new(ConfigurationService::new([23; 32], "test".into()).unwrap());
+        configuration.initialize(&pool).await.unwrap();
+        let router = app::router(AppState::new(pool.clone(), auth, configuration));
+        for path in ["/incidents", "/monitor/status"] {
+            assert_eq!(get(&router, path, None).await.0, StatusCode::UNAUTHORIZED);
+        }
+        for token in &tokens {
+            let (code, body) = get(
+                &router,
+                "/incidents?domain=example.com&status=open&limit=1",
+                Some(token),
+            )
+            .await;
+            assert_eq!(code, StatusCode::OK);
+            assert_eq!(body["total"], 1);
+            assert_eq!(body["incidents"][0]["duration_seconds"], Value::Null);
+            for path in [
+                "/incidents?limit=1001",
+                "/incidents?offset=100001",
+                "/incidents?status=invalid",
+                "/incidents?status=open&resolved=true",
+            ] {
+                assert_eq!(
+                    get(&router, path, Some(token)).await.0,
+                    StatusCode::UNPROCESSABLE_ENTITY
+                );
+            }
+        }
+        let other = Uuid::new_v4();
+        sqlx::query("INSERT INTO monitored_domains(domain,domain_id,added_at,in_use) VALUES('paused.example',$1,clock_timestamp(),false)").bind(other).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO monitor_schedules(domain_id,generation,schedule_revision,enabled,anchor_at,interval_seconds,next_due_at) VALUES($1,1,1,true,'2030-01-01T00:00:00Z',60,'2030-01-01T00:00:00Z'),($2,1,1,false,'2029-01-01T00:00:00Z',60,'2029-01-01T00:00:00Z')").bind(did).bind(other).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,timeout_seconds,tls_port,status) VALUES($1,'standalone','monitoring','manual',$3,'fixture','status1','example.com',$4,1,20,443,'pending'),($2,'standalone','monitoring','scheduled',$3,'fixture','status2','example.com',$4,1,20,443,'running')").bind(Uuid::new_v4()).bind(Uuid::new_v4()).bind(Uuid::nil()).bind(did).execute(&pool).await.unwrap();
+        for token in &tokens {
+            let (code, body) = get(&router, "/monitor/status", Some(token)).await;
+            assert_eq!(code, StatusCode::OK);
+            assert_eq!(body["enabled"], true);
+            assert_eq!(body["active_domains"], 1);
+            assert_eq!(body["pending_jobs"], 1);
+            assert_eq!(body["running_jobs"], 1);
+            assert_eq!(body["next_due_at"], "2030-01-01T00:00:00Z");
+            assert_eq!(body["interval"], 60);
+            assert_eq!(body["status_meaning"], "schedule_eligibility");
+        }
+        sqlx::query("UPDATE monitored_domains SET in_use=false WHERE domain_id=$1")
+            .bind(did)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let (_, body) = get(&router, "/monitor/status", Some(&tokens[0])).await;
+        assert_eq!(body["enabled"], false);
+        assert_eq!(body["active_domains"], 0);
+        assert_eq!(body["next_due_at"], Value::Null);
+        assert_eq!(body["pending_jobs"], 1);
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+}

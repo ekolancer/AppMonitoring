@@ -13,4 +13,4 @@
    Compiling sqlx-macros v0.8.6
     Checking sqlx v0.8.6
     Checking app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.43s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.75s

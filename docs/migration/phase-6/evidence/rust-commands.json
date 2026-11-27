@@ -1,0 +1,96 @@
+[
+  {
+    "check": "fmt",
+    "command": [
+      "/private/tmp/netwatch-cargo/bin/cargo",
+      "fmt",
+      "--all",
+      "--",
+      "--check"
+    ],
+    "exit": 0,
+    "duration_seconds": 0.26
+  },
+  {
+    "check": "clippy",
+    "command": [
+      "/private/tmp/netwatch-cargo/bin/cargo",
+      "clippy",
+      "--locked",
+      "--offline",
+      "--workspace",
+      "--all-targets",
+      "--",
+      "-D",
+      "warnings"
+    ],
+    "exit": 0,
+    "duration_seconds": 7.03
+  },
+  {
+    "check": "rust-tests",
+    "command": [
+      "/private/tmp/netwatch-cargo/bin/cargo",
+      "test",
+      "--locked",
+      "--offline",
+      "--workspace"
+    ],
+    "exit": 0,
+    "duration_seconds": 19.36
+  },
+  {
+    "check": "create-phase3_phase6_final_1795767135",
+    "command": [
+      "docker",
+      "exec",
+      "appmon-phase6-verification",
+      "createdb",
+      "-U",
+      "test",
+      "phase3_phase6_final_1795767135"
+    ],
+    "exit": 0,
+    "duration_seconds": 0.23
+  },
+  {
+    "check": "create-phase3_phase6_import_1795767135",
+    "command": [
+      "docker",
+      "exec",
+      "appmon-phase6-verification",
+      "createdb",
+      "-U",
+      "test",
+      "phase3_phase6_import_1795767135"
+    ],
+    "exit": 0,
+    "duration_seconds": 0.06
+  },
+  {
+    "check": "database-tests",
+    "command": [
+      "/private/tmp/netwatch-cargo/bin/cargo",
+      "test",
+      "--locked",
+      "--offline",
+      "--workspace",
+      "--",
+      "--ignored",
+      "--test-threads=1"
+    ],
+    "exit": 0,
+    "duration_seconds": 26.47
+  },
+  {
+    "check": "native-build",
+    "command": [
+      "/private/tmp/netwatch-cargo/bin/cargo",
+      "build",
+      "--locked",
+      "--offline"
+    ],
+    "exit": 0,
+    "duration_seconds": 0.29
+  }
+]

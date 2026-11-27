@@ -10,12 +10,12 @@ services:
     volumes: ["appmon_pgdata:/var/lib/postgresql/data"]
     mem_limit: 1536m
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U appmon -d appmon"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U appmon -d appmon"]
       interval: 3s
       timeout: 2s
       retries: 20
   migrate:
-    image: app-mon-rust-backend:phase5
+    image: app-mon-rust-backend:phase6
     build: {context: ..}
     command: ["migrate"]
     environment:
@@ -24,7 +24,7 @@ services:
       db: {condition: service_healthy}
     profiles: ["tools"]
   backend: &backend
-    image: app-mon-rust-backend:phase5
+    image: app-mon-rust-backend:phase6
     build: {context: ..}
     environment: &backend-environment
       DATABASE_URL: postgres://appmon:${APPMON_DB_PASSWORD:?required}@db:5432/appmon
@@ -45,6 +45,18 @@ services:
     stop_grace_period: 40s
     depends_on:
       db: {condition: service_healthy}
+  frontend:
+    image: app-mon-rust-frontend:phase6
+    build: {context: ../frontend/netwatch-ui}
+    user: "101:101"
+    ports: ["127.0.0.1:3223:8080"]
+    mem_limit: 256m
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=32m,mode=1777"]
+    depends_on:
+      backend: {condition: service_started}
   bootstrap:
     <<: *backend
     command: ["bootstrap-admin"]

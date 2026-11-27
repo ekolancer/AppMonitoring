@@ -1,53 +1,15 @@
-# ── Stage 1: Build Vite app ──────────────────────────────────────────────────
-FROM node:20-alpine AS builder
-
+FROM node:20-alpine@sha256:f598378b5240225e6beab68fa9f356db1fb8efe55173e6d4d8153113bb8f333c AS build
 WORKDIR /app
-
-COPY package*.json ./
-RUN npm ci
-
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
 COPY . .
-
-ARG VITE_API_BASE=/api
-ENV VITE_API_BASE=$VITE_API_BASE
-
 RUN npm run build
 
-# ── Stage 2: Serve dengan nginx-unprivileged ─────────────────────────────────
-FROM nginxinc/nginx-unprivileged:alpine
-
-# Salin konfigurasi virtual host
+FROM nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+COPY nginx-main.conf /etc/nginx/nginx.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-
-# Salin hasil build Vite
-COPY --from=builder /app/dist /usr/share/nginx/html
-
-# ── Fix read_only filesystem ──────────────────────────────────────────────────
-# Masalah: nginx.conf utama (bawaan image) hardcode error_log ke
-# /var/log/nginx/error.log — dibuka SEBELUM conf.d/ kita dimuat.
-# Dengan read_only:true di compose, tmpfs di-mount SETELAH container start,
-# sehingga nginx sudah crash duluan sebelum tmpfs siap.
-#
-# Solusi: hapus direktori /var/log/nginx dan ganti dengan symlink ke /tmp/log
-# yang juga kita siapkan. Nginx akan tulis ke /tmp/log/* yang writable via tmpfs.
-# Tambahan: buat juga semua cache subdir agar tidak crash saat runtime.
-USER root
-
-RUN set -eux; \
-    # Buat semua cache subdir yang dibutuhkan nginx
-    mkdir -p \
-        /var/cache/nginx/client_temp \
-        /var/cache/nginx/proxy_temp \
-        /var/cache/nginx/fastcgi_temp \
-        /var/cache/nginx/uwsgi_temp \
-        /var/cache/nginx/scgi_temp; \
-    \
-    # Set ownership ke user nginx (uid 101 di nginx-unprivileged)
-    chown -R 101:101 \
-        /var/cache/nginx \
-        /usr/share/nginx/html
-
-USER 101
-
+COPY --from=build /app/dist /usr/share/nginx/html
+USER 101:101
 EXPOSE 8080
-CMD ["nginx", "-g", "daemon off;"]
+ENTRYPOINT ["nginx"]
+CMD ["-c", "/etc/nginx/nginx.conf", "-g", "daemon off;"]

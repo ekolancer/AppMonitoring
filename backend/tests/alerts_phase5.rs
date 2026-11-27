@@ -1,0 +1,903 @@
+use app_mon_backend::{
+    app::{self, AppState},
+    auth::{self, AuthOptions, AuthService},
+    configuration::ConfigurationService,
+    database,
+};
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{Request, StatusCode},
+};
+use serde_json::{Value, json};
+use sqlx::{PgPool, Row, postgres::PgPoolOptions};
+use std::{collections::BTreeMap, sync::Arc};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+async fn request(
+    router: &Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+) -> (StatusCode, Value) {
+    let mut request = Request::builder().method(method).uri(path);
+    if let Some(token) = token {
+        request = request.header("authorization", format!("Bearer {token}"));
+    }
+    let response = router
+        .clone()
+        .oneshot(request.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let body = to_bytes(response.into_body(), 1_048_576).await.unwrap();
+    (status, serde_json::from_slice(&body).unwrap())
+}
+async fn isolated() -> (PgPool, PgPool, String, Router, String, String) {
+    let url = std::env::var("TEST_DATABASE_URL").expect("isolated TEST_DATABASE_URL");
+    assert!(
+        url::Url::parse(&url)
+            .unwrap()
+            .path()
+            .starts_with("/phase3_")
+    );
+    let admin = PgPoolOptions::new()
+        .max_connections(2)
+        .connect(&url)
+        .await
+        .unwrap();
+    let schema = format!("alerts_{}", Uuid::new_v4().simple());
+    sqlx::query(&format!("CREATE SCHEMA {schema}"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let search = schema.clone();
+    let pool = PgPoolOptions::new()
+        .max_connections(5)
+        .after_connect(move |conn, _| {
+            let search = search.clone();
+            Box::pin(async move {
+                sqlx::query("SELECT set_config('search_path',$1,false)")
+                    .bind(format!("{search},public"))
+                    .execute(conn)
+                    .await?;
+                Ok(())
+            })
+        })
+        .connect(&url)
+        .await
+        .unwrap();
+    database::MIGRATOR.run(&pool).await.unwrap();
+    let auth = Arc::new(
+        AuthService::new(AuthOptions {
+            signing_keys: BTreeMap::from([("test".into(), vec![17; 32])]),
+            active_kid: "test".into(),
+            issuer: "phase5-test".into(),
+            audience: "phase5-ui".into(),
+            argon2_enabled: false,
+            ttl_seconds: 3600,
+        })
+        .unwrap(),
+    );
+    auth::bootstrap(&pool, &auth, "owner", "fixture-password-admin".into())
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO users(username,password_hash,role,is_active,created_at) SELECT 'reader',password_hash,'user',true,now() FROM users WHERE username='owner'").execute(&pool).await.unwrap();
+    let owner: Uuid = sqlx::query_scalar("SELECT user_id FROM users WHERE username='owner'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let reader: Uuid = sqlx::query_scalar("SELECT user_id FROM users WHERE username='reader'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let admin_token = auth.issue_token("owner", owner, "admin", 1).unwrap();
+    let user_token = auth.issue_token("reader", reader, "user", 1).unwrap();
+    let configuration = Arc::new(ConfigurationService::new([23; 32], "test-key".into()).unwrap());
+    configuration.initialize(&pool).await.unwrap();
+    let router = app::router(AppState::new(pool.clone(), auth, configuration));
+    (admin, pool, schema, router, admin_token, user_token)
+}
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn alert_inspection_retry_permissions_hold_redaction_and_atomic_audit() {
+    let (admin, pool, schema, router, admin_token, user_token) = isolated().await;
+    sqlx::query("INSERT INTO alert_state(domain,last_status,consecutive_failures,alerted_offline) VALUES('down.example','offline',3,true)").execute(&pool).await.unwrap();
+    let failed: i32 = sqlx::query_scalar("INSERT INTO alert_outbox(domain,payload,severity,event_type,status,attempts,last_error_code,terminal_reason) VALUES('down.example','private-message-body','critical','offline','failed',8,'PROVIDER_400','permanent') RETURNING id").fetch_one(&pool).await.unwrap();
+    let held: i32 = sqlx::query_scalar("INSERT INTO alert_outbox(domain,payload,severity,status,import_hold) VALUES('held.example','held-private-message','info','failed',true) RETURNING id").fetch_one(&pool).await.unwrap();
+    for path in ["/alerts/state", "/alerts/outbox"] {
+        assert_eq!(
+            request(&router, "GET", path, None).await.0,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            request(&router, "GET", path, Some(&user_token)).await.0,
+            StatusCode::OK
+        );
+    }
+    let (_, states) = request(
+        &router,
+        "GET",
+        "/alerts/state?domain=DOWN.EXAMPLE",
+        Some(&admin_token),
+    )
+    .await;
+    assert_eq!(states[0]["domain"], "down.example");
+    assert_eq!(states[0]["consecutive_failures"], 3);
+    assert_eq!(states[0]["offline"], true);
+    let (_, outbox) = request(&router, "GET", "/alerts/outbox", Some(&admin_token)).await;
+    assert_eq!(outbox["delivery_enabled"], false);
+    assert_eq!(outbox["held_import"], 1);
+    assert_eq!(outbox["items"].as_array().unwrap().len(), 1);
+    assert!(!outbox.to_string().contains("private-message"));
+    assert!(!outbox.to_string().contains("held.example"));
+    let path = format!("/alerts/outbox/{failed}/retry");
+    assert_eq!(
+        request(&router, "POST", &path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(&router, "POST", &path, Some(&user_token)).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            &format!("/alerts/outbox/{held}/retry"),
+            Some(&admin_token)
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/alerts/outbox/2147483647/retry",
+            Some(&admin_token)
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    let audit_count = || {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM audit_events WHERE action='alert.retry'")
+            .fetch_one(&pool)
+    };
+    assert_eq!(audit_count().await.unwrap(), 0);
+    // A failed audit insert must roll back the preceding outbox reset.
+    sqlx::query(
+        "ALTER TABLE audit_events ADD CONSTRAINT reject_retry CHECK(action <> 'alert.retry')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        request(&router, "POST", &path, Some(&admin_token)).await.0,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, String>("SELECT status FROM alert_outbox WHERE id=$1")
+            .bind(failed)
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        "failed"
+    );
+    sqlx::query("ALTER TABLE audit_events DROP CONSTRAINT reject_retry")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (status, retried) = request(&router, "POST", &path, Some(&admin_token)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        retried,
+        json!({"id":failed,"status":"pending","delivery_enabled":false})
+    );
+    let row=sqlx::query("SELECT status,attempts,last_error_code,terminal_reason,next_attempt_at<=clock_timestamp() AS due FROM alert_outbox WHERE id=$1").bind(failed).fetch_one(&pool).await.unwrap();
+    assert_eq!(row.get::<String, _>("status"), "pending");
+    assert_eq!(row.get::<i32, _>("attempts"), 0);
+    assert!(row.get::<Option<String>, _>("last_error_code").is_none());
+    assert!(row.get::<Option<String>, _>("terminal_reason").is_none());
+    assert!(row.get::<bool, _>("due"));
+    assert_eq!(audit_count().await.unwrap(), 1);
+    let audit = sqlx::query("SELECT actor,object_id FROM audit_events WHERE action='alert.retry'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(audit.get::<String, _>("actor"), "owner");
+    assert_eq!(audit.get::<String, _>("object_id"), failed.to_string());
+    assert_eq!(
+        request(&router, "POST", &path, Some(&admin_token)).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(audit_count().await.unwrap(), 1);
+    assert!(
+        sqlx::query_scalar::<_, bool>(
+            "SELECT import_hold AND status='failed' FROM alert_outbox WHERE id=$1"
+        )
+        .bind(held)
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    );
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
+
+async fn staged_job(
+    pool: &PgPool,
+    did: Uuid,
+    seq: i64,
+    minute: i64,
+    online: bool,
+    latency: f64,
+) -> (app_mon_backend::history::JobFence, Value, i64) {
+    let job = Uuid::new_v4();
+    let owner = Uuid::new_v4();
+    let at = chrono::DateTime::parse_from_rfc3339("2026-11-27T00:00:00Z")
+        .unwrap()
+        .with_timezone(&chrono::Utc)
+        + chrono::Duration::minutes(minute);
+    let revision: i64 = sqlx::query_scalar("SELECT revision FROM config_state")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,config_revision,timeout_seconds,tls_port,status,lease_owner,lease_token,lease_until,network_not_after,observation_seq,observed_at) VALUES($1,'standalone','monitoring','manual',$2,'owner','fixture','timeline.example',$3,1,$4,20,443,'running',$2,$5,clock_timestamp()+interval '45 seconds',clock_timestamp()+interval '20 seconds',$5,$6)").bind(job).bind(owner).bind(did).bind(revision).bind(seq).bind(at).execute(pool).await.unwrap();
+    sqlx::query("INSERT INTO monitor_domain_state(domain_id,generation,last_allocated_seq,active_job_id,active_lease_owner,active_lease_token,active_lease_until) VALUES($1,1,$2,$3,$4,$2,clock_timestamp()+interval '45 seconds') ON CONFLICT(domain_id) DO UPDATE SET last_allocated_seq=$2,active_job_id=$3,active_lease_owner=$4,active_lease_token=$2,active_lease_until=clock_timestamp()+interval '45 seconds'").bind(did).bind(seq).bind(job).bind(owner).execute(pool).await.unwrap();
+    let result = json!({"domain":"timeline.example","checked_at":at.to_rfc3339(),"http":{"online":online,"status_code":if online{200}else{503},"latency_ms":latency},"ssl":{"valid":true,"days_remaining":50,"grade":"A"},"evidence":{"total_duration_ms":1.0}});
+    (
+        app_mon_backend::history::JobFence {
+            job_id: job,
+            owner,
+            token: seq,
+        },
+        result,
+        revision,
+    )
+}
+async fn observed(
+    pool: &PgPool,
+    did: Uuid,
+    seq: i64,
+    minute: i64,
+    online: bool,
+    latency: f64,
+) -> Value {
+    let (fence, result, revision) = staged_job(pool, did, seq, minute, online, latency).await;
+    app_mon_backend::history::commit_job(pool, "timeline.example", did, 1, revision, result, fence)
+        .await
+        .unwrap()
+}
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn alert_timeline_mad_sustained_cooldown_debounce_recovery_and_atomic_rollback() {
+    let (admin, pool, schema, router, admin_token, user_token) = isolated().await;
+    let did:Uuid=sqlx::query_scalar("INSERT INTO monitored_domains(domain,added_at) VALUES('timeline.example',clock_timestamp()) RETURNING domain_id").fetch_one(&pool).await.unwrap();
+    sqlx::query("INSERT INTO app_config(key,value) VALUES('alert_failure_threshold','2') ON CONFLICT(key) DO UPDATE SET value='2'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    for seq in 1..=5 {
+        observed(&pool, did, seq, seq, true, 100.0).await;
+    }
+    observed(&pool, did, 6, 6, true, 500.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM alert_outbox WHERE event_type='latency'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        0
+    );
+    observed(&pool, did, 7, 7, true, 500.0).await;
+    observed(&pool, did, 8, 8, true, 500.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM alert_outbox WHERE event_type='latency'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        1
+    );
+    observed(&pool, did, 9, 9, false, 0.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        0
+    );
+    observed(&pool, did, 10, 10, false, 0.0).await;
+    observed(&pool, did, 11, 11, false, 0.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents WHERE NOT resolved")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        1
+    );
+    observed(&pool, did, 12, 12, true, 5000.0).await;
+    observed(&pool, did, 13, 13, true, 5000.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents WHERE NOT resolved")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM alert_outbox WHERE event_type='recovery'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        1
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i32>(
+            "SELECT consecutive_anomalies FROM alert_state WHERE domain='timeline.example'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        0
+    );
+    observed(&pool, did, 14, 14, false, 0.0).await;
+    let (fence, result, revision) = staged_job(&pool, did, 15, 15, false, 0.0).await;
+    let before: i64 = sqlx::query_scalar("SELECT count(*) FROM check_history")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query("ALTER TABLE alert_outbox ADD CONSTRAINT deny_offline CHECK(event_type <> 'offline') NOT VALID").execute(&pool).await.unwrap();
+    assert!(
+        app_mon_backend::history::commit_job(
+            &pool,
+            "timeline.example",
+            did,
+            1,
+            revision,
+            result.clone(),
+            fence
+        )
+        .await
+        .is_err()
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM check_history")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        before
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, String>("SELECT status FROM jobs WHERE job_id=$1")
+            .bind(fence.job_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        "running"
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        1
+    );
+    sqlx::query("ALTER TABLE alert_outbox DROP CONSTRAINT deny_offline")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let committed = app_mon_backend::history::commit_job(
+        &pool,
+        "timeline.example",
+        did,
+        1,
+        revision,
+        result.clone(),
+        fence,
+    )
+    .await
+    .unwrap();
+    let replayed = app_mon_backend::history::commit_job(
+        &pool,
+        "timeline.example",
+        did,
+        1,
+        revision,
+        result,
+        fence,
+    )
+    .await
+    .unwrap();
+    assert_eq!(committed, replayed);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM check_history")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        before + 1
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        2
+    );
+    let before_mute: i64 = sqlx::query_scalar("SELECT count(*) FROM alert_outbox")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE alert_state SET muted_until='2026-11-27T01:00:00Z' WHERE domain='timeline.example'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 16, 16, true, 100.0).await;
+    observed(&pool, did, 17, 17, false, 0.0).await;
+    observed(&pool, did, 18, 18, false, 0.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM alert_outbox")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        before_mute
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents WHERE NOT resolved")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        1
+    );
+    sqlx::query("UPDATE alert_state SET muted_until=NULL WHERE domain='timeline.example'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO app_config(key,value) VALUES('flap_threshold','2'),('flap_alert_enabled','true') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value").execute(&pool).await.unwrap();
+    observed(&pool, did, 19, 19, true, 100.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM alert_outbox WHERE event_type='flapping'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        1
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM alert_outbox WHERE event_type='recovery'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        1
+    );
+    observed(&pool, did, 20, 20, false, 0.0).await;
+    observed(&pool, did, 21, 21, false, 0.0).await;
+    let events_before_reset: i64 = sqlx::query_scalar("SELECT count(*) FROM alert_outbox")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let incidents_before_reset: i64 = sqlx::query_scalar("SELECT count(*) FROM monitor_incidents")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let reset_path = "/alerts/state/timeline.example";
+    assert_eq!(
+        request(&router, "DELETE", reset_path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(&router, "DELETE", reset_path, Some(&user_token))
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    let (status, reset) = request(&router, "DELETE", reset_path, Some(&admin_token)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(reset, json!({"reset":"timeline.example"}));
+    let reset_state=sqlx::query("SELECT alerted_offline,is_flapping,consecutive_failures,consecutive_anomalies FROM alert_state WHERE domain='timeline.example'").fetch_one(&pool).await.unwrap();
+    assert!(reset_state.get::<bool, _>("alerted_offline"));
+    assert!(!reset_state.get::<bool, _>("is_flapping"));
+    assert_eq!(reset_state.get::<i32, _>("consecutive_failures"), 0);
+    assert_eq!(reset_state.get::<i32, _>("consecutive_anomalies"), 0);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM alert_outbox")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        events_before_reset
+    );
+    assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM audit_events WHERE action='alert.reset' AND actor='owner' AND object_id='timeline.example'").fetch_one(&pool).await.unwrap(),1);
+    observed(&pool, did, 22, 22, false, 0.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        incidents_before_reset
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents WHERE NOT resolved")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        1
+    );
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
+
+async fn command_request(
+    router: &Router,
+    path: &str,
+    token: Option<&str>,
+    secret: Option<&str>,
+    key: Option<&str>,
+    body: Value,
+) -> (StatusCode, Value) {
+    let mut builder = Request::builder()
+        .method("POST")
+        .uri(path)
+        .header("content-type", "application/json");
+    if let Some(token) = token {
+        builder = builder.header("authorization", format!("Bearer {token}"));
+    }
+    if let Some(secret) = secret {
+        builder = builder.header("x-telegram-bot-api-secret-token", secret);
+    }
+    if let Some(key) = key {
+        builder = builder.header("idempotency-key", key);
+    }
+    let response = router
+        .clone()
+        .oneshot(builder.body(Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), 1048576).await.unwrap();
+    (status, serde_json::from_slice(&bytes).unwrap())
+}
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn durable_alert_commands_webhook_auth_roles_replay_and_atomic_admission() {
+    let (admin, pool, schema, router, admin_token, user_token) = isolated().await;
+    for path in ["/alerts/test", "/alerts/ssl-digest/trigger"] {
+        assert_eq!(
+            command_request(&router, path, None, None, None, json!({}))
+                .await
+                .0,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            command_request(&router, path, Some(&user_token), None, None, json!({}))
+                .await
+                .0,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            command_request(
+                &router,
+                path,
+                Some(&admin_token),
+                None,
+                None,
+                json!({"token":"inline-secret"})
+            )
+            .await
+            .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        let (status, accepted) = command_request(
+            &router,
+            path,
+            Some(&admin_token),
+            None,
+            Some("same-command"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::ACCEPTED);
+        assert_eq!(accepted["status"], "pending");
+        let (_, repeated) = command_request(
+            &router,
+            path,
+            Some(&admin_token),
+            None,
+            Some("same-command"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(accepted["job_id"], repeated["job_id"]);
+        let id = Uuid::parse_str(accepted["job_id"].as_str().unwrap()).unwrap();
+        let payload: Value = sqlx::query_scalar("SELECT payload FROM alert_jobs WHERE id=$1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            payload,
+            json!({"credential_reference":"configured_telegram"})
+        );
+    }
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM alert_jobs")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        2
+    );
+    let webhook = "/alerts/telegram-webhook";
+    let update = |id: i64, user: i64, text: &str| json!({"update_id":id,"message":{"chat":{"id":-123},"from":{"id":user},"text":text}});
+    assert_eq!(
+        command_request(
+            &router,
+            webhook,
+            None,
+            None,
+            None,
+            update(1, 456, "/status")
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        command_request(
+            &router,
+            webhook,
+            None,
+            Some("webhook-secret"),
+            None,
+            update(1, 456, "/status")
+        )
+        .await
+        .0,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    let config = ConfigurationService::new([23; 32], "test-key".into()).unwrap();
+    let encrypted = config
+        .encrypt_secret("telegram_webhook_secret", "webhook-secret")
+        .unwrap();
+    for (key,value) in [("telegram_webhook_secret",encrypted),("telegram_alerts_enabled","true".into()),("telegram_command_allowlist",json!([{"chat_id":"-123","user_id":"456","role":"user"},{"chat_id":"-123","user_id":"789","role":"admin"}]).to_string())]{
+        sqlx::query("INSERT INTO app_config(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value").bind(key).bind(value).execute(&pool).await.unwrap();
+    }
+    assert_eq!(
+        command_request(
+            &router,
+            webhook,
+            None,
+            Some("incorrect"),
+            None,
+            update(1, 456, "/status")
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        command_request(
+            &router,
+            webhook,
+            None,
+            Some("webhook-secret"),
+            None,
+            update(1, 999, "/status")
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        command_request(
+            &router,
+            webhook,
+            None,
+            Some("webhook-secret"),
+            None,
+            update(1, 456, "/pause example.com")
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM alert_jobs")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        2
+    );
+    let (status, accepted) = command_request(
+        &router,
+        webhook,
+        None,
+        Some("webhook-secret"),
+        None,
+        update(1, 456, "/status"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(accepted["ok"], true);
+    let (_, repeated) = command_request(
+        &router,
+        webhook,
+        None,
+        Some("webhook-secret"),
+        None,
+        update(1, 456, "/status"),
+    )
+    .await;
+    assert_eq!(accepted["job_id"], repeated["job_id"]);
+    assert_eq!(
+        command_request(
+            &router,
+            webhook,
+            None,
+            Some("webhook-secret"),
+            None,
+            update(1, 456, "/help")
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+    let (status, _) = command_request(
+        &router,
+        webhook,
+        None,
+        Some("webhook-secret"),
+        None,
+        update(2, 789, "/pause EXAMPLE.COM"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let payload: Value = sqlx::query_scalar(
+        "SELECT payload FROM alert_jobs WHERE idempotency_key='telegram:update:2'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(payload["domain"], "example.com");
+    assert_eq!(payload["role"], "admin");
+    assert_eq!(
+        command_request(
+            &router,
+            webhook,
+            None,
+            Some("webhook-secret"),
+            None,
+            update(3, 789, "/unknown")
+        )
+        .await
+        .1,
+        json!({"ok":true,"ignored":true})
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM alert_jobs")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        4
+    );
+    assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM alert_jobs WHERE payload::text LIKE '%webhook-secret%' OR payload::text LIKE '%inline-secret%'").fetch_one(&pool).await.unwrap(),0);
+    sqlx::query("ALTER TABLE audit_events ADD CONSTRAINT reject_command CHECK(action<>'alert.command.accept') NOT VALID").execute(&pool).await.unwrap();
+    assert_eq!(
+        command_request(
+            &router,
+            webhook,
+            None,
+            Some("webhook-secret"),
+            None,
+            update(4, 456, "/help")
+        )
+        .await
+        .0,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM alert_jobs WHERE idempotency_key='telegram:update:4'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        0
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM audit_events WHERE action='alert.job.submit'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        2
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM audit_events WHERE action='alert.command.accept'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        2
+    );
+    sqlx::query("ALTER TABLE audit_events DROP CONSTRAINT reject_command")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        command_request(
+            &router,
+            webhook,
+            None,
+            Some("webhook-secret"),
+            None,
+            json!({"padding":"x".repeat(65536)})
+        )
+        .await
+        .0,
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    for _ in 0..96 {
+        sqlx::query("INSERT INTO alert_jobs(id,owner_id,kind,status,payload) VALUES($1,$2,'test','pending','{}')").bind(Uuid::new_v4()).bind(Uuid::nil()).execute(&pool).await.unwrap();
+    }
+    assert_eq!(
+        command_request(
+            &router,
+            "/alerts/test",
+            Some(&admin_token),
+            None,
+            Some("new-at-capacity"),
+            json!({})
+        )
+        .await
+        .0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(
+        command_request(
+            &router,
+            "/alerts/test",
+            Some(&admin_token),
+            None,
+            Some("same-command"),
+            json!({})
+        )
+        .await
+        .0,
+        StatusCode::ACCEPTED
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM alert_jobs")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        100
+    );
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

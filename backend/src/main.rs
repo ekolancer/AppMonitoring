@@ -166,6 +166,8 @@ async fn run() -> Result<(), &'static str> {
         .await
         .map_err(|_| "METRICS_BIND_FAILED")?;
     let worker = tokio::spawn(app_mon_backend::monitoring::run(state.clone()));
+    let delivery = tokio::spawn(app_mon_backend::alert_delivery::run(state.clone()));
+    let alert_jobs = tokio::spawn(app_mon_backend::alert_jobs::run(state.clone()));
     let api_cancel = state.cancel.clone();
     let metrics_cancel = state.cancel.clone();
     let api = axum::serve(
@@ -193,6 +195,8 @@ async fn run() -> Result<(), &'static str> {
             None => servers.await,
         };
         worker.await.map_err(|_| "WORKER_FAILED")?;
+        alert_jobs.await.map_err(|_| "ALERT_JOBS_FAILED")?;
+        delivery.await.map_err(|_| "ALERT_DELIVERY_FAILED")?;
         pool.close().await;
         result
     })

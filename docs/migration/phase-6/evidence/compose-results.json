@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "project": "appmon-phase6-smoke-1795765612",
+  "frontend_html": 200,
+  "proxy_ready": 200,
+  "anonymous_domain": 401,
+  "bootstrap_login": 200,
+  "configured_alert_delivery": false,
+  "rust_monitor_status": true,
+  "incident_route": true,
+  "html_no_store": true,
+  "readonly_frontend_uid": 101,
+  "production_accessed": false
+}

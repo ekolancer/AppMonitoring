@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "binary_sha256": "4418edfff438adb70b870d64f3b264f91c2d1987b4325a801f842c3bcdf862b6",
+  "database": "phase3_g5_process_1795747697",
+  "checks": {
+    "api_accepted_initial_job_survives_sigkill_before_execution": true,
+    "sigkill_during_result_transaction_rolls_back_history_and_ledger": true,
+    "no_partial_incident_or_outbox": true,
+    "expired_lease_recovered_to_one_fenced_commit": true,
+    "completed_result_survives_process_restart_without_duplicate": true,
+    "sigterm_during_result_commit_drains_atomically": true,
+    "drained_commit_survives_restart": true,
+    "process_logs_contain_shutdown_complete": true
+  },
+  "first_job": {
+    "before_crash": {
+      "status": "running",
+      "claims": 1,
+      "recoveries": 0,
+      "token": 1,
+      "history": 0,
+      "ledger": 0
+    },
+    "after_recovery": {
+      "status": "completed",
+      "claims": 2,
+      "recoveries": 1,
+      "token": 3,
+      "history": 1,
+      "ledger": 1
+    }
+  },
+  "sigterm_job": {
+    "status": "completed",
+    "claims": 1,
+    "recoveries": 0,
+    "token": 1,
+    "history": 1,
+    "ledger": 1
+  },
+  "limits": [
+    "Lease/deadline timestamps advanced in owned database to avoid 45-second wait.",
+    "This core script exercises SIGTERM during SQL commit; active socket process cancellation is verified separately in active-socket-results.json.",
+    "This script does not kill PostgreSQL during commit or crash after Telegram acceptance.",
+    "Only reserved .invalid DNS lookups; no target socket or Telegram credentials."
+  ]
+}

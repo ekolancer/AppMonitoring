@@ -1,9 +1,9 @@
 # Rencana Implementasi NetWatch Rust
 
 > **Document Type:** Implementation Plan / dasar Technical Design Specification (TDS)
-> **Status:** Fase 0–4 selesai; Fase 5 sedang dikerjakan, gate akhir belum ditutup
+> **Status:** Fase0–6 selesai berdasarkan verifikasi lokal; Fase7 menunggu konfirmasi pengguna
 > **Owner:** Pengembang NetWatch; penanggung jawab operasional TBD
-> **Last Updated:** 2026-11-26
+> **Last Updated:** 2026-11-27
 > **Related Documents:** [Indeks](README.md), [Assessment awal](../../Optimization_Report.md), [Arsitektur lama](../../../NetWatch/ARCHITECTURE.md)
 > **Baseline:** branch `master`, commit `8d7cb4a`; working tree bersih sebelum penambahan dokumentasi ini.
 
@@ -18,8 +18,9 @@ Sesuai instruksi pengguna, setelah setiap fase selesai, hasil dan keterbatasanny
 | 2 — Fondasi | Selesai pada 2026-11-26; G2 diuji lokal ARM64 | [Laporan G2 dan bukti](phase-2/README.md) |
 | 3 — Baseline/auth/config/domain | Selesai pada2026-11-26; G3 diuji lokal ARM64 dengan fixture | [Laporan G3 dan bukti](phase-3/README.md) |
 | 4 — HTTP/TLS dan histori | Selesai pada 2026-11-26; G4 diuji lokal ARM64 dengan fixture jaringan dan PostgreSQL | [Laporan G4 dan bukti](phase-4/README.md) |
-| 5 — Scheduler/incident/alert | Implementasi inti dan verifikasi lokal selesai; G5 terbuka untuk sender, latency MAD, SSL digest, dan uji sender | [Laporan G5](phase-5/README.md) |
-| 6–11 | Belum dimulai | G5 harus ditutup sebelum fase berikutnya |
+| 5 — Scheduler/incident/alert | Selesai pada2026-11-27; sender bersyarat disetujui, G5 diverifikasi lokalARM64 | [Laporan G5](phase-5/README.md) |
+| 6 — Frontend pilot | Selesai pada 2026-11-27; G6 diverifikasi lokal ARM64 | [Laporan G6](phase-6/README.md) |
+| 7–11 | Belum dimulai | Menunggu konfirmasi pengguna setelah G6 lokal selesai |
 
 Kebutuhan dari pengguna: **50 domain, interval 60 detik, server 2 vCPU/4 GB RAM/100 GB storage, downtime maksimal 24 jam**. Pengguna menerima reset/restore database karena memiliki backup. Timestamp backup, delta sesudah backup dan batas kehilangan data kuantitatif dilengkapi sebelum cutover; tidak menjanjikan RPO nol. Target internal/private dikonfirmasi dan memakai allowlist admin dengan CIDR/port aktual menyusul. Source agent Python tersedia di `git@github.com:ekolancer/NetWatch-Agent.git`, commit baseline `f5fb569`. Lihat [profil operasional](phase-0/operational-profile.md) dan [baseline agent](phase-0/agent-baseline.md).
 
@@ -224,7 +225,7 @@ Estimasi di bawah adalah hari kerja aktif satu engineer yang memahami Rust dan a
 
 Checkpoint G4: satu jalur manual single/bulk/trigger memakai checker dan commit service bersama; pending job tersimpan dan hasil/history/latest/ledger/completion atomik. Renewable lease/fencing, scheduler durable, incident dan outbox dilanjutkan di G5. Hasil uji, perbedaan latency/DN/headers, dan batas lingkungan ada pada [laporan G4](phase-4/README.md).
 
-Checkpoint G5: scheduler fixed-rate dengan coalescing, bounded workers, lease/recovery/fencing, transaksi atomik hasil/incident/outbox dan API inspeksi/retry admin tersedia. Pengiriman Telegram tidak aktif; auto-review menolak wiring sender karena potensi egress credential/payload. Latency MAD serta SSL digest 07.00 WIB dan pengujian jalur sender juga belum selesai. Lihat [laporan G5](phase-5/README.md).
+Checkpoint G5: scheduler/queue/fencing/recovery, transaksi hasil/incident/outbox, MAD/digest07WIB, sender bersyarat, durable alert jobs, webhook dan audit selesai serta diuji lokal. Semua status authoritative berada di jobs; alert_jobs hanya SQL view. Bukti crash/restart, socketSIGTERM dan sinkTelegram lokal ada pada [laporanG5](phase-5/README.md). Pengiriman Telegram nyata/hostedCI/AMD64/benchmarkproduksi tidak dijalankan.
 
 ### Fase 5 — Scheduler tahan restart, incident dan alert (7–12 hari)
 
@@ -251,6 +252,8 @@ Checkpoint G5: scheduler fixed-rate dengan coalescing, bounded workers, lease/re
 - Build frontend pada Node/toolchain kompatibel; evaluasi Vite beta existing melalui build dan dependency review, bukan upgrade otomatis.
 
 **Gerbang G6 — Pilot inti:** pengguna uji menyelesaikan alur domain sampai incident/alert pada DB terisolasi; consumer API cocok; tidak ada request UI ke backend lama secara tidak sengaja. Ini milestone pilot, belum pengganti semua fitur produksi.
+
+Checkpoint G6: UI pilot memakai API Rust same-origin; login/session/RBAC, domain/metadata, check 202 dan pemulihan job, history, incident/outbox serta config revision/secret telah diuji pada DB terisolasi. Tidak ada request backend lama atau Telegram nyata. Lint hanya graph pilot; batas toolchain, chunk build dan audit manual ada pada [laporan G6](phase-6/README.md).
 
 ### Fase 7 — SLA, time-series, report dan backup (7–12 hari)
 
@@ -442,4 +445,4 @@ Jalur utama: baseline → TDS → fondasi → auth/data/domain → network/check
 | Fitur produksi yang wajib pada rilis pertama | Semua existing punya keputusan parity eksplisit | Sebelum G1 dan cek ulang G10 |
 | Pemilik review dan operasi | TBD | Sebelum pilot bersama dan cutover |
 
-Fase0–1 menghasilkan baseline dan desain. Fase2–3 membangun fondasi, schema/importer, auth, konfigurasi dan domain di `App-Mon-Rust`, dengan pemeriksaan lokal terisolasi. Fase4 menambahkan primitive HTTP/TLS aman, histori lengkap dan fondasi job manual durable yang diperlukan oleh alur G4. Pekerjaan berikutnya adalah Fase5 setelah konfirmasi pengguna; renewable lease/fencing, scheduler berkala, incident dan alert belum diaktifkan. Tidak ada DB produksi yang dimigrasikan atau service monitoring/Telegram yang diaktifkan; backup aktual dan cutover tetap melalui gerbang Fase10–11.
+Fase0–6 selesai berdasarkan verifikasi lokal terisolasi. Scheduler durable, lease/fencing/recovery, incident, MAD/digest SSL, sender bersyarat dan webhook telah diimplementasikan. Bukti G5 mencakup 41 tes workspace, 15 tes PostgreSQL, 14 pemeriksaan proses, lint, build dan Compose. G6 menambahkan UI pilot, 42 tes workspace, 16 tes PostgreSQL, 8 tes kontrak API, 17 alur browser dan 12 audit axe tanpa violation (pemeriksaan manual incomplete tetap dicatat). Pekerjaan berikutnya Fase7 setelah konfirmasi pengguna. Telegram nyata, database/target produksi, hostedCI/AMD64 dan benchmark kapasitas produksi belum dijalankan; backup aktual serta cutover tetap mengikuti gerbang Fase10–11.

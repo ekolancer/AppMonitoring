@@ -1,0 +1,779 @@
+{
+  "status": "PASS",
+  "checks": {
+    "invalid_login_401_visible": true,
+    "admin_login_and_empty_dashboard": true,
+    "domain_create_committed_before_dialog_close": true,
+    "manual_check_202_pending_then_committed": true,
+    "committed_history_visible_after_navigation": true,
+    "domain_incident_and_outbox_roundtrip": true,
+    "domain_metadata_partial_update_pause_and_resume": true,
+    "revision_conflict_preserves_draft_and_reload_is_explicit": true,
+    "secret_write_only_and_no_live_telegram": true,
+    "refresh_requires_login_without_persisting_token": true,
+    "pending_job_trace_survives_refresh": true,
+    "responsive_keyboard_navigation": true,
+    "domain_delete_confirmation_commits_and_preserves_other_domains": true,
+    "user_permissions_are_read_only_and_server_enforced": true,
+    "503_preserves_session_marks_stale_and_recovers": true,
+    "revoked_session_returns_to_login": true,
+    "api_only_to_rust_same_origin": true
+  },
+  "audits": {
+    "login": {
+      "violations": [],
+      "incomplete": []
+    },
+    "dashboard-empty": {
+      "violations": [],
+      "incomplete": []
+    },
+    "domain-management": {
+      "violations": [],
+      "incomplete": []
+    },
+    "dashboard-data": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 1
+        }
+      ]
+    },
+    "domain-detail": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 5
+        }
+      ]
+    },
+    "incidents-alerts": {
+      "violations": [],
+      "incomplete": []
+    },
+    "metadata-read": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 7
+        }
+      ]
+    },
+    "metadata-edit": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": 6
+        }
+      ]
+    },
+    "configuration-monitoring": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "aria-hidden-focus",
+          "nodes": 5
+        },
+        {
+          "id": "color-contrast",
+          "nodes": 7
+        }
+      ]
+    },
+    "configuration-alerts": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "aria-hidden-focus",
+          "nodes": 5
+        },
+        {
+          "id": "color-contrast",
+          "nodes": 14
+        }
+      ]
+    },
+    "user-management": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "aria-hidden-focus",
+          "nodes": 5
+        },
+        {
+          "id": "color-contrast",
+          "nodes": 7
+        }
+      ]
+    },
+    "configuration-mobile": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "aria-hidden-focus",
+          "nodes": 4
+        }
+      ]
+    }
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/health/ready"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3223/api/auth/login"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3223/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/history"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/history"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3223/api/jobs/monitoring"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/jobs/f2a74379-6034-4153-a56e-b95aa1bccca9"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/jobs/f2a74379-6034-4153-a56e-b95aa1bccca9"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/history"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/history/stats"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/phase6-browser-1795784342876.invalid"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/incidents"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/alerts/state"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/alerts/outbox"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/incidents"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/alerts/state"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/alerts/outbox"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "PUT",
+      "url": "http://127.0.0.1:3223/api/monitor/domains/phase6-browser-1795784342876.invalid"
+    },
+    {
+      "method": "PUT",
+      "url": "http://127.0.0.1:3223/api/monitor/domains/phase6-browser-1795784342876.invalid"
+    },
+    {
+      "method": "PUT",
+      "url": "http://127.0.0.1:3223/api/monitor/domains/phase6-browser-1795784342876.invalid"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/auth/users"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/health/ready"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3223/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/history"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3223/api/jobs/monitoring"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/jobs/ff89f976-d852-442f-9b4b-69644c5e8f2a"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/health/ready"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3223/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/jobs/ff89f976-d852-442f-9b4b-69644c5e8f2a"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/history"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/jobs/ff89f976-d852-442f-9b4b-69644c5e8f2a"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/jobs/ff89f976-d852-442f-9b4b-69644c5e8f2a"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/incidents"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/alerts/state"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/alerts/outbox"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/history"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/incidents"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/alerts/state"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/alerts/outbox"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/history"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/incidents"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/alerts/state"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/alerts/outbox"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/history"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/incidents"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/alerts/state"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/alerts/outbox"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/history"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/history"
+    },
+    {
+      "method": "DELETE",
+      "url": "http://127.0.0.1:3223/api/monitor/domains/phase6-remove-1795784367964.invalid"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/health/ready"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3223/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/history"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/results/summary"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/domains"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/monitor/status"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/config/intervals"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3223/api/health/ready"
+    }
+  ],
+  "page_errors": [],
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "dialogs": [],
+  "browser": "159.0.8154.6",
+  "domain": "phase6-browser-1795784342876.invalid",
+  "fonts": "Google fonts fulfilled with empty CSS for offline verification; no external font request",
+  "live_telegram": false,
+  "production_accessed": false
+}

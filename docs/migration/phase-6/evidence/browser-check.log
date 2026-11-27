@@ -1,0 +1,28 @@
+AXE login []
+PASS invalid_login_401_visible
+PASS admin_login_and_empty_dashboard
+AXE dashboard-empty []
+PASS domain_create_committed_before_dialog_close
+AXE domain-management []
+AXE dashboard-data []
+PASS manual_check_202_pending_then_committed
+AXE domain-detail []
+PASS committed_history_visible_after_navigation
+AXE incidents-alerts []
+PASS domain_incident_and_outbox_roundtrip
+AXE metadata-read []
+AXE metadata-edit []
+PASS domain_metadata_partial_update_pause_and_resume
+AXE configuration-monitoring []
+PASS revision_conflict_preserves_draft_and_reload_is_explicit
+PASS secret_write_only_and_no_live_telegram
+AXE configuration-alerts []
+AXE user-management []
+PASS refresh_requires_login_without_persisting_token
+PASS pending_job_trace_survives_refresh
+AXE configuration-mobile []
+PASS responsive_keyboard_navigation
+PASS domain_delete_confirmation_commits_and_preserves_other_domains
+PASS user_permissions_are_read_only_and_server_enforced
+PASS 503_preserves_session_marks_stale_and_recovers
+PASS revoked_session_returns_to_login

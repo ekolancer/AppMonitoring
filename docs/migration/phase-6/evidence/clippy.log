@@ -1,0 +1,16 @@
+   Compiling ring v0.17.14
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling rustls v0.23.46
+    Checking rustls-webpki v0.103.17
+   Compiling zstd-safe v8.4.0
+    Checking zstd v0.14.5
+    Checking compression-codecs v0.4.49
+    Checking async-compression v0.4.54
+    Checking sqlx-core v0.8.6
+    Checking tokio-rustls v0.26.6
+    Checking sqlx-postgres v0.8.6
+   Compiling sqlx-macros-core v0.8.6
+   Compiling sqlx-macros v0.8.6
+    Checking sqlx v0.8.6
+    Checking app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.97s

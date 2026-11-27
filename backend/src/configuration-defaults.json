@@ -127,5 +127,6 @@
   ],
   "network_policy": {
     "private_target_allowlist": []
-  }
+  },
+  "telegram_command_allowlist": []
 }

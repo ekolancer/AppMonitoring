@@ -40,6 +40,8 @@ pub struct NetworkChecker {
     fixture_rebind: bool,
     #[cfg(test)]
     fixture_http: Option<SocketAddr>,
+    #[cfg(test)]
+    fixture_connect_failures: AtomicUsize,
 }
 impl Default for NetworkChecker {
     fn default() -> Self {
@@ -67,6 +69,8 @@ impl NetworkChecker {
             fixture_rebind: false,
             #[cfg(test)]
             fixture_http: None,
+            #[cfg(test)]
+            fixture_connect_failures: AtomicUsize::new(0),
         }
     }
     pub async fn check(
@@ -232,6 +236,14 @@ impl NetworkChecker {
     }
     async fn dial(&self, address: SocketAddr) -> Result<TcpStream, &'static str> {
         #[cfg(test)]
+        if self
+            .fixture_connect_failures
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .is_ok()
+        {
+            return Err("CONNECT_FAILED");
+        }
+        #[cfg(test)]
         if let Some((_, mapped)) = self.fixture {
             return connect(if address.port() == 80 {
                 self.fixture_http.unwrap_or(mapped)
@@ -243,6 +255,15 @@ impl NetworkChecker {
         connect(address).await
     }
     async fn probe_tls(&self, url: &Url, policy: &Value) -> Result<Value, &'static str> {
+        let first = self.probe_tls_once(url, policy).await;
+        if first.as_ref().err().is_some_and(|code| retryable(code)) {
+            retry_wait().await;
+            self.probe_tls_once(url, policy).await
+        } else {
+            first
+        }
+    }
+    async fn probe_tls_once(&self, url: &Url, policy: &Value) -> Result<Value, &'static str> {
         let plan = self.plan(url, policy).await?;
         let _permit = self.permits.acquire().await.map_err(|_| "CANCELLED")?;
         let tcp = self.dial(plan.address).await?;
@@ -287,6 +308,24 @@ impl NetworkChecker {
     }
     async fn fetch(
         &self,
+        url: Url,
+        policy: &Value,
+        result: &mut Value,
+    ) -> Result<(), &'static str> {
+        let first = self.fetch_once(url.clone(), policy, result).await;
+        if first.as_ref().err().is_some_and(|code| retryable(code)) {
+            retry_wait().await;
+            // A second attempt starts at the original URL and validates every DNS answer again.
+            *result = empty_result(result["domain"].as_str().unwrap_or_default());
+            result["evidence"]["http_attempts"] = json!(2);
+            self.fetch_once(url, policy, result).await
+        } else {
+            result["evidence"]["http_attempts"] = json!(1);
+            first
+        }
+    }
+    async fn fetch_once(
+        &self,
         mut url: Url,
         policy: &Value,
         result: &mut Value,
@@ -301,24 +340,8 @@ impl NetworkChecker {
             let plan = self.plan(&url, policy).await?;
             result["evidence"]["approved_ip"] = json!(plan.address.ip().to_string());
             result["http"]["resolved_ip"] = json!(plan.address.ip().to_string());
-            let mut last_error = "CONNECT_FAILED";
-            let mut connection = None;
-            for _ in 0..1 {
-                let permit = self.permits.acquire().await.map_err(|_| "CANCELLED")?;
-                match self.dial(plan.address).await {
-                    Ok(tcp) => {
-                        connection = Some((tcp, permit));
-                        break;
-                    }
-                    Err(code) => {
-                        last_error = code;
-                        if code != "CONNECT_FAILED" {
-                            break;
-                        }
-                    }
-                }
-            }
-            let (tcp, _permit) = connection.ok_or(last_error)?;
+            let _permit = self.permits.acquire().await.map_err(|_| "CANCELLED")?;
+            let tcp = self.dial(plan.address).await?;
             let (response, guard) = if url.scheme() == "https" {
                 let name = ServerName::try_from(plan.host.clone()).map_err(|_| "INVALID_TARGET")?;
                 let tls = match tokio::time::timeout(
@@ -618,6 +641,22 @@ where
         .map_err(|_| "HEADER_LIMIT_OR_PROTOCOL")?;
     Ok((response, guard))
 }
+fn retryable(code: &str) -> bool {
+    matches!(
+        code,
+        "CONNECT_FAILED"
+            | "CONNECT_TIMEOUT"
+            | "DNS_FAILED"
+            | "DNS_TIMEOUT"
+            | "TLS_TIMEOUT"
+            | "HEADER_TIMEOUT"
+    )
+}
+async fn retry_wait() {
+    let jitter = rand::random::<u64>() % 101;
+    tokio::time::sleep(Duration::from_millis(100 + jitter)).await;
+}
+
 async fn connect(address: SocketAddr) -> Result<TcpStream, &'static str> {
     tokio::time::timeout(STEP, TcpStream::connect(address))
         .await
@@ -1183,6 +1222,69 @@ mod tests {
             );
         }
         (checker, requests, task)
+    }
+    #[tokio::test]
+    async fn transient_retry_revalidates_and_respects_absolute_deadline() {
+        let (checker, requests, task) = NetworkChecker::test_fixture().await;
+        checker.fixture_connect_failures.store(1, Ordering::SeqCst);
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy(),
+                Duration::from_secs(2),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["http"]["online"], true, "{result}");
+        assert_eq!(result["evidence"]["http_attempts"], 2);
+        assert_eq!(requests.load(Ordering::SeqCst), 1);
+        assert_eq!(checker.fixture_lookups.load(Ordering::SeqCst), 2);
+        assert_eq!(checker.active_probes(), 0);
+        checker.fixture_connect_failures.store(3, Ordering::SeqCst);
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy(),
+                Duration::from_secs(2),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["evidence"]["error_code"], "CONNECT_FAILED");
+        assert_eq!(checker.fixture_connect_failures.load(Ordering::SeqCst), 1);
+        assert_eq!(checker.active_probes(), 0);
+        checker.fixture_connect_failures.store(3, Ordering::SeqCst);
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy(),
+                Duration::from_millis(30),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["evidence"]["error_code"], "DEADLINE_EXCEEDED");
+        assert_eq!(checker.fixture_connect_failures.load(Ordering::SeqCst), 2);
+        assert_eq!(checker.active_probes(), 0);
+        task.abort();
+        let (mut checker, requests, task) = NetworkChecker::test_fixture().await;
+        checker.fixture_rebind = true;
+        checker.fixture_connect_failures.store(1, Ordering::SeqCst);
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy(),
+                Duration::from_secs(2),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["evidence"]["error_code"], "TARGET_NOT_ALLOWED");
+        assert_eq!(requests.load(Ordering::SeqCst), 0);
+        assert_eq!(checker.fixture_lookups.load(Ordering::SeqCst), 2);
+        assert_eq!(checker.active_probes(), 0);
+        task.abort();
     }
     #[tokio::test]
     async fn tls_invalid_is_diagnostic_without_unverified_http() {

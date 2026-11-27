@@ -189,7 +189,7 @@ async fn commit_inner(
                 "Fencing check rejected the result",
             ));
         }
-        sqlx::query("UPDATE monitor_schedules SET last_completed_job_id=$2 WHERE domain_id=$1 AND generation=$3 AND schedule_revision=(SELECT schedule_revision FROM jobs WHERE job_id=$2)").bind(domain_id).bind(job_id).bind(generation).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        crate::monitoring::advance_schedule(&mut tx, job_id).await?;
         sqlx::query("UPDATE monitor_job_attempts SET ended_at=clock_timestamp(),outcome='committed' WHERE job_id=$1 AND lease_token=$2").bind(job_id).bind(lease_token).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     }
     tx.commit().await.map_err(|_| ApiError::storage())?;
@@ -343,6 +343,27 @@ async fn apply_incident_transition(
                 .map_err(|_| ApiError::storage())?;
         }
     }
+    if online && was_down {
+        sqlx::query(
+            "UPDATE alert_state SET recovered_at=$2,muted_until_resolved=false WHERE domain=$1",
+        )
+        .bind(domain)
+        .bind(checked_at)
+        .execute(&mut **tx)
+        .await
+        .map_err(|_| ApiError::storage())?;
+    }
+    apply_latency(
+        tx,
+        domain,
+        domain_id,
+        generation,
+        seq,
+        job_id,
+        result,
+        !muted && !maintenance,
+    )
+    .await?;
     if let Some(days) = result["ssl"]["days_remaining"].as_i64() {
         sqlx::query("UPDATE alert_state SET last_days_remain=$2,last_ssl_grade=$3 WHERE domain=$1")
             .bind(domain)
@@ -353,6 +374,121 @@ async fn apply_incident_transition(
             .map_err(|_| ApiError::storage())?;
     }
     Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn apply_latency(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    domain: &str,
+    domain_id: Uuid,
+    generation: i64,
+    seq: i64,
+    job_id: Uuid,
+    result: &Value,
+    enabled: bool,
+) -> Result<(), ApiError> {
+    let at = DateTime::parse_from_rfc3339(
+        result["checked_at"]
+            .as_str()
+            .ok_or_else(ApiError::storage)?,
+    )
+    .map_err(|_| ApiError::storage())?
+    .with_timezone(&Utc);
+    let cfg:Value=sqlx::query_scalar("SELECT COALESCE(jsonb_object_agg(key,value::jsonb),'{}') FROM app_config WHERE key LIKE 'latency_%'").fetch_one(&mut **tx).await.map_err(|_|ApiError::storage())?;
+    let row=sqlx::query("SELECT consecutive_anomalies,latency_spike_last_at,recovered_at FROM alert_state WHERE domain=$1").bind(domain).fetch_one(&mut **tx).await.map_err(|_|ApiError::storage())?;
+    let grace = cfg["latency_recovery_grace_mins"].as_i64().unwrap_or(5);
+    let in_grace = row
+        .get::<Option<DateTime<Utc>>, _>("recovered_at")
+        .is_some_and(|r| at.signed_duration_since(r).num_seconds() < grace * 60);
+    let window = cfg["latency_baseline_window"]
+        .as_i64()
+        .unwrap_or(10)
+        .clamp(3, 1000);
+    let baseline:Vec<f64>=sqlx::query_scalar("SELECT http_latency_ms FROM check_history WHERE domain_id=$1 AND generation=$2 AND observation_seq<$3 AND http_online=true AND http_latency_ms IS NOT NULL ORDER BY observation_seq DESC LIMIT $4").bind(domain_id).bind(generation).bind(seq).bind(window).fetch_all(&mut **tx).await.map_err(|_|ApiError::storage())?;
+    let anomaly = result["http"]["online"] == true
+        && !in_grace
+        && result["http"]["latency_ms"]
+            .as_f64()
+            .is_some_and(|value| latency_anomaly(value, &baseline, window as usize, &cfg));
+    let consecutive = if anomaly {
+        row.get::<Option<i32>, _>("consecutive_anomalies")
+            .unwrap_or(0)
+            .saturating_add(1)
+    } else {
+        0
+    };
+    let emit = enabled
+        && anomaly
+        && i64::from(consecutive) >= cfg["latency_anomaly_consecutive"].as_i64().unwrap_or(2)
+        && row
+            .get::<Option<DateTime<Utc>>, _>("latency_spike_last_at")
+            .is_none_or(|last| at.signed_duration_since(last).num_seconds() >= 900);
+    sqlx::query("UPDATE alert_state SET consecutive_anomalies=$2,latency_spike_last_at=CASE WHEN $3 THEN $4 ELSE latency_spike_last_at END WHERE domain=$1").bind(domain).bind(consecutive).bind(emit).bind(at).execute(&mut **tx).await.map_err(|_|ApiError::storage())?;
+    if emit {
+        enqueue_transition(
+            tx,
+            AlertTransition {
+                domain,
+                domain_id,
+                generation,
+                seq,
+                job_id,
+                kind: "latency",
+                severity: cfg["latency_anomaly_severity"].as_str().unwrap_or("info"),
+                checked_at: at,
+            },
+        )
+        .await?;
+    }
+    Ok(())
+}
+fn latency_anomaly(value: f64, samples: &[f64], window: usize, cfg: &Value) -> bool {
+    let mut values: Vec<_> = samples
+        .iter()
+        .copied()
+        .filter(|v| v.is_finite() && *v >= 0.0)
+        .collect();
+    if !value.is_finite() || values.len() < 3.max(window / 2) {
+        return false;
+    }
+    fn median(values: &mut [f64]) -> f64 {
+        values.sort_by(f64::total_cmp);
+        let n = values.len();
+        if n.is_multiple_of(2) {
+            (values[n / 2 - 1] + values[n / 2]) / 2.0
+        } else {
+            values[n / 2]
+        }
+    }
+    let med = median(&mut values);
+    let multiplier = cfg["latency_spike_multiplier"].as_f64().unwrap_or(3.0);
+    if cfg["latency_anomaly_method"].as_str() == Some("multiplier") {
+        return med > 0.0 && value > med * multiplier;
+    }
+    if value < cfg["latency_min_floor_ms"].as_f64().unwrap_or(150.0) || value <= med {
+        return false;
+    }
+    let mut deviations: Vec<_> = values.iter().map(|v| (v - med).abs()).collect();
+    let mad = median(&mut deviations);
+    if mad > 0.0 {
+        (value - med) / (1.4826 * mad) > cfg["latency_mad_k"].as_f64().unwrap_or(3.5)
+    } else {
+        med > 0.0 && value > med * multiplier
+    }
+}
+#[cfg(test)]
+mod latency_tests {
+    use super::*;
+    #[test]
+    fn robust_latency_policy() {
+        let cfg = json!({});
+        assert!(!latency_anomaly(500.0, &[100.0, 101.0], 10, &cfg));
+        assert!(!latency_anomaly(140.0, &[90.0, 100.0, 110.0], 3, &cfg));
+        assert!(latency_anomaly(500.0, &[90.0, 100.0, 110.0], 3, &cfg));
+        assert!(latency_anomaly(500.0, &[100.0; 5], 10, &cfg));
+        assert!(!latency_anomaly(300.0, &[100.0; 5], 10, &cfg));
+        assert!(!latency_anomaly(50.0, &[90.0, 100.0, 110.0], 3, &cfg));
+    }
 }
 
 struct AlertTransition<'a> {

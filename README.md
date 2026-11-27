@@ -2,8 +2,10 @@
 
 Migrasi NetWatch ke Rust/Axum/Tokio/SQLx, PostgreSQL/TimescaleDB dan frontend React.
 
-**Status 2026-11-26:** Fase 0–4 selesai untuk review. HTTP/TLS, histori lengkap dan fondasi job manual telah ditambahkan dan diuji terisolasi; Fase 5 menunggu konfirmasi. Belum menjadi pengganti aplikasi NetWatch lengkap.
+**Status 2026-11-27:** Fase0–6 selesai berdasarkan verifikasi lokal ARM64. Scheduler, incident dan alert termasuk sender bersyarat sudah diimplementasikan. Frontend pilot inti lulus G6; Fase7 menunggu konfirmasi pengguna; deployment produksi belum dilakukan.
 
+- [Hasil Fase6 dan bukti G6](docs/migration/phase-6/README.md)
+- [Hasil Fase5 dan bukti G5](docs/migration/phase-5/README.md)
 - [Hasil Fase 4 dan bukti G4](docs/migration/phase-4/README.md)
 - [Hasil Fase 3, cara menjalankan dan bukti G3](docs/migration/phase-3/README.md)
 - [Hasil Fase 2, cara menjalankan dan bukti G2](docs/migration/phase-2/README.md)
@@ -14,6 +16,6 @@ Migrasi NetWatch ke Rust/Axum/Tokio/SQLx, PostgreSQL/TimescaleDB dan frontend Re
 
 Workspace memiliki satu crate backend; startup normal tidak mengubah schema. Migration dijalankan eksplisit. Metrics hanya pada listener terpisah. Compose memakai DB/volume/kredensial baru, backend loopback port 8223 dan DB loopback port 55432. Lihat petunjuk setup key, migration dan bootstrap di laporan Fase 3 sebelum menjalankan.
 
-Snapshot frontend 81 file berasal dari NetWatch commit `8d7cb4a`, [manifest](docs/migration/phase-2/frontend-origin.json); source belum diubah untuk API Rust. Source aplikasi lama tetap berada di folder sejajar `NetWatch/`. Crate agent dibuat pada Fase 9.
+Snapshot frontend 81 file berasal dari NetWatch commit `8d7cb4a`, [manifest](docs/migration/phase-2/frontend-origin.json); alur pilot telah dihubungkan ke API Rust pada Fase6; modul legacy yang belum dimigrasi tetap tidak aktif. Source aplikasi lama tetap berada di folder sejajar `NetWatch/`. Crate agent dibuat pada Fase 9.
 
 Setiap fase berhenti untuk konfirmasi pengguna sebelum fase berikutnya. Tidak ada deployment, restore/reset database produksi, agent atau pengiriman Telegram pada Fase 2–4. Build/runtime lokal ARM64 lulus; workflow GitHub CI disediakan tetapi belum dijalankan hosted/AMD64.

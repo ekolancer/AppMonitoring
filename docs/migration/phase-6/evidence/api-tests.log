@@ -1,0 +1,20 @@
+
+> netwatch-ui@2.4.0 test
+> node --test src/lib/api.test.js
+
+✔ canonical config envelope, PATCH revision and write-only secret operations (40.230375ms)
+✔ typed 403 and config conflict retain request IDs without logging out (0.566458ms)
+✔ only current authenticated token 401 emits unauthorized; bad login and stale token do not (0.6535ms)
+✔ manual checks submit canonical durable jobs and never pretend 202 is a result (1.512208ms)
+✔ job polling progresses to committed completion, preserves pending and rejects terminal failure (25.35175ms)
+✔ request timeout and caller abort release pending fetch/poll without a false result (9.708041ms)
+✔ same-origin read contracts preserve null data and encode filters (0.53275ms)
+✔ unmigrated features reject locally and configured Telegram tests cannot carry credentials (0.346709ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 190.477667

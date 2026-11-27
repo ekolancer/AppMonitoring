@@ -20,9 +20,9 @@
 
     /* Text */
     --nw-text:        #DEE4EE;
-    --nw-text-secondary: #98a2b3;
+    --nw-text-secondary: #a3adbc;
     --nw-text-tertiary:  #d0d5dd;
-    --nw-text-muted:     #64748b;
+    --nw-text-muted:     #a3adbc;
 
     /* Accent — Primary */
     --nw-primary:     #3C50E0;
@@ -333,3 +333,8 @@
     z-index: 50;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+.dark :focus-visible { outline: 2px solid #a5b4fc; outline-offset: 2px; }

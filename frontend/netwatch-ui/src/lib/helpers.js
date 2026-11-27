@@ -6,6 +6,8 @@ export const clean = (d) =>
 export const statusOf = (e) =>
   e._checking
     ? "checking"
+    : e.stale
+      ? "unknown"
     : e.checked_at == null
       ? "never"
       : e.http?.online
@@ -56,7 +58,7 @@ export const fmtShort = (d) => {
       minute: "2-digit",
       hour12: false,
     }).format(dt);
-  } catch (e) {
+  } catch {
     return dt.toLocaleString();
   }
 };
@@ -74,7 +76,7 @@ export const fmtDt = (d) => {
       minute: "2-digit",
       hour12: false,
     }).format(dt);
-  } catch (e) {
+  } catch {
     return dt.toLocaleString();
   }
 };

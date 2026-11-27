@@ -1,0 +1,158 @@
+{
+  "node_modules/@babel/code-frame": {
+    "before": "7.29.0",
+    "after": "7.29.7"
+  },
+  "node_modules/@babel/compat-data": {
+    "before": "7.29.0",
+    "after": "7.29.7"
+  },
+  "node_modules/@babel/core": {
+    "before": "7.29.0",
+    "after": "7.29.13"
+  },
+  "node_modules/@babel/generator": {
+    "before": "7.29.1",
+    "after": "7.29.15"
+  },
+  "node_modules/@babel/helper-compilation-targets": {
+    "before": "7.28.6",
+    "after": "7.29.13"
+  },
+  "node_modules/@babel/helper-globals": {
+    "before": "7.28.0",
+    "after": "7.29.7"
+  },
+  "node_modules/@babel/helper-module-imports": {
+    "before": "7.28.6",
+    "after": "7.29.7"
+  },
+  "node_modules/@babel/helper-module-transforms": {
+    "before": "7.28.6",
+    "after": "7.29.14"
+  },
+  "node_modules/@babel/helper-string-parser": {
+    "before": "7.27.1",
+    "after": "7.29.15"
+  },
+  "node_modules/@babel/helper-validator-identifier": {
+    "before": "7.28.5",
+    "after": "7.29.7"
+  },
+  "node_modules/@babel/helper-validator-option": {
+    "before": "7.27.1",
+    "after": "7.29.7"
+  },
+  "node_modules/@babel/helpers": {
+    "before": "7.28.6",
+    "after": "7.29.15"
+  },
+  "node_modules/@babel/parser": {
+    "before": "7.29.0",
+    "after": "7.29.15"
+  },
+  "node_modules/@babel/template": {
+    "before": "7.28.6",
+    "after": "7.29.7"
+  },
+  "node_modules/@babel/traverse": {
+    "before": "7.29.0",
+    "after": "7.29.15"
+  },
+  "node_modules/@babel/types": {
+    "before": "7.29.0",
+    "after": "7.29.15"
+  },
+  "node_modules/@humanfs/core": {
+    "before": "0.19.1",
+    "after": "0.19.2"
+  },
+  "node_modules/@humanfs/node": {
+    "before": "0.16.7",
+    "after": "0.16.8"
+  },
+  "node_modules/@humanfs/types": {
+    "before": null,
+    "after": "0.15.0"
+  },
+  "node_modules/anymatch/node_modules/picomatch": {
+    "before": "2.3.1",
+    "after": "2.3.2"
+  },
+  "node_modules/baseline-browser-mapping": {
+    "before": "2.10.0",
+    "after": "2.11.40"
+  },
+  "node_modules/brace-expansion": {
+    "before": "1.1.12",
+    "after": "1.1.22"
+  },
+  "node_modules/browserslist": {
+    "before": "4.28.1",
+    "after": "4.29.6"
+  },
+  "node_modules/caniuse-lite": {
+    "before": "1.0.30001774",
+    "after": "1.0.30001828"
+  },
+  "node_modules/electron-to-chromium": {
+    "before": "1.5.302",
+    "after": "1.5.495"
+  },
+  "node_modules/flatted": {
+    "before": "3.3.3",
+    "after": "3.4.4"
+  },
+  "node_modules/js-yaml": {
+    "before": "4.1.1",
+    "after": "4.3.2"
+  },
+  "node_modules/micromatch/node_modules/picomatch": {
+    "before": "2.3.1",
+    "after": "2.3.2"
+  },
+  "node_modules/nanoid": {
+    "before": "3.3.11",
+    "after": "3.3.20"
+  },
+  "node_modules/node-releases": {
+    "before": "2.0.27",
+    "after": "2.0.66"
+  },
+  "node_modules/picomatch": {
+    "before": "4.0.3",
+    "after": "4.0.7"
+  },
+  "node_modules/postcss": {
+    "before": "8.5.6",
+    "after": "8.5.34"
+  },
+  "node_modules/postcss-selector-parser": {
+    "before": "6.1.2",
+    "after": "6.1.6"
+  },
+  "node_modules/readdirp/node_modules/picomatch": {
+    "before": "2.3.1",
+    "after": "2.3.2"
+  },
+  "node_modules/semver": {
+    "before": "6.3.1",
+    "after": "6.3.2"
+  },
+  "node_modules/source-map-js": {
+    "before": "1.2.1",
+    "after": "1.2.4"
+  },
+  "node_modules/update-browserslist-db": {
+    "before": "1.2.3",
+    "after": "1.4.0"
+  },
+  "node_modules/yaml": {
+    "before": "2.8.2",
+    "after": "2.9.1"
+  },
+  "node_modules/zod": {
+    "before": "4.3.6",
+    "after": "4.6.7"
+  }
+}

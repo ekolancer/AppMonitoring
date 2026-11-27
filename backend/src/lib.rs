@@ -13,3 +13,10 @@ pub mod importer;
 pub mod history;
 pub mod monitoring;
 pub mod network;
+
+pub mod alert_commands;
+pub mod alert_delivery;
+pub mod alert_jobs;
+
+pub mod incidents;
+pub mod monitor_status;

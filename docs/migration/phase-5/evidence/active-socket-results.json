@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "target": "192.168.11.107:443",
+  "fixture_image": "python:3.12-slim-bookworm",
+  "database": "phase3_g5_socket_1795747697",
+  "binary_sha256": "4418edfff438adb70b870d64f3b264f91c2d1987b4325a801f842c3bcdf862b6",
+  "checks": {
+    "fixture_exclusively_published_on_owned_rfc1918_ip_443": true,
+    "real_backend_has_active_tls_clienthello_to_owned_stall_fixture": true,
+    "sigterm_exits_cleanly_and_closes_active_tls_socket": true,
+    "cancelled_network_has_no_committed_history_or_ledger": true,
+    "restart_reconciles_paused_generation_without_duplicate_or_redial": true,
+    "both_processes_logged_shutdown_complete": true
+  },
+  "before_sigterm": {
+    "status": "running",
+    "claims": 1,
+    "token": 1,
+    "error": null,
+    "history": 0,
+    "ledger": 0
+  },
+  "after_sigterm": {
+    "status": "running",
+    "claims": 1,
+    "token": 1,
+    "error": null,
+    "history": 0,
+    "ledger": 0
+  },
+  "after_restart": {
+    "status": "cancelled",
+    "claims": 1,
+    "token": 1,
+    "error": "DOMAIN_GENERATION_CHANGED",
+    "history": 0,
+    "ledger": 0
+  },
+  "sigterm_elapsed_seconds": 0.001,
+  "limits": [
+    "Fixture stalls a real TLS ClientHello and never completes HTTP/TLS.",
+    "Lease timestamps advanced only in the owned disposable database; lifecycle pause applied while backend stopped.",
+    "This verifies cancellation and durable reconciliation; normal recovery-to-commit is covered by process-recovery.py.",
+    "No production targets, Telegram credentials, public IP targets, routing changes, or production data."
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "status": "PASS",
+  "verified_files": 191,
+  "scope": "Current Fase 6 source, deployment, report and evidence; excludes node_modules, dist, target and this manifest validation."
+}

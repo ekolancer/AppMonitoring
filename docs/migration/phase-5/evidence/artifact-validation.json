@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "manifest_files": 77,
+  "hashes_match": true,
+  "normal_tests": 41,
+  "database_tests": 15,
+  "process_checks": 14,
+  "binary_sha256": "4418edfff438adb70b870d64f3b264f91c2d1987b4325a801f842c3bcdf862b6",
+  "telegram_live_sent": false
+}
