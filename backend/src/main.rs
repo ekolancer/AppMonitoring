@@ -47,6 +47,53 @@ fn main() -> ExitCode {
 }
 async fn run() -> Result<(), &'static str> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if app_mon_backend::backup::cli(&args).await? {
+        return Ok(());
+    }
+    if args.first().is_some_and(|arg| arg == "storage-policy") {
+        let mut raw = None;
+        let mut summary = None;
+        let mut compression = None;
+        let mut confirm = false;
+        let mut disable = false;
+        for option in &args[1..] {
+            if option == "--confirm-purge" {
+                confirm = true;
+            } else if option == "--disable" {
+                disable = true;
+            } else if let Some(value) = option.strip_prefix("--raw-days=") {
+                raw = Some(value.parse::<i32>().map_err(|_| "INVALID_STORAGE_POLICY")?);
+            } else if let Some(value) = option.strip_prefix("--summary-days=") {
+                summary = Some(value.parse::<i32>().map_err(|_| "INVALID_STORAGE_POLICY")?);
+            } else if let Some(value) = option.strip_prefix("--compression-days=") {
+                compression = Some(value.parse::<i32>().map_err(|_| "INVALID_STORAGE_POLICY")?);
+            } else {
+                return Err("INVALID_STORAGE_POLICY_OPTION");
+            }
+        }
+        if (disable && (raw.is_some() || summary.is_some() || compression.is_some()))
+            || (!disable && raw.is_none() && summary.is_none() && compression.is_none())
+        {
+            return Err("INVALID_STORAGE_POLICY");
+        }
+        let settings = Settings::load()?;
+        let pool = database::pool(&settings);
+        let report = app_mon_backend::analytics::configure_storage_policies(
+            &pool,
+            raw,
+            summary,
+            compression,
+            confirm,
+        )
+        .await
+        .map_err(|_| "STORAGE_POLICY_FAILED")?;
+        println!(
+            "{}",
+            serde_json::to_string(&report).map_err(|_| "STORAGE_POLICY_REPORT_FAILED")?
+        );
+        pool.close().await;
+        return Ok(());
+    }
     if args.first().is_some_and(|arg| arg == "import-legacy") {
         if !(args.len() == 2
             || (args.len() == 3 && ["--dry-run", "--apply"].contains(&args[2].as_str())))
@@ -146,7 +193,9 @@ async fn run() -> Result<(), &'static str> {
         return Ok(());
     }
     if !args.is_empty() {
-        return Err("usage: app-mon-backend [migrate|bootstrap-admin|import-legacy|export-legacy]");
+        return Err(
+            "usage: app-mon-backend [migrate|bootstrap-admin|import-legacy|export-legacy|storage-policy|backup-create|backup-verify|backup-restore]",
+        );
     }
     // An unavailable DB does not take down liveness; readiness retries initialization.
     if !matches!(
@@ -165,6 +214,7 @@ async fn run() -> Result<(), &'static str> {
     let metrics = TcpListener::bind(settings.metrics_bind)
         .await
         .map_err(|_| "METRICS_BIND_FAILED")?;
+    let backup = tokio::spawn(app_mon_backend::backup::run(state.clone()));
     let worker = tokio::spawn(app_mon_backend::monitoring::run(state.clone()));
     let delivery = tokio::spawn(app_mon_backend::alert_delivery::run(state.clone()));
     let alert_jobs = tokio::spawn(app_mon_backend::alert_jobs::run(state.clone()));
@@ -195,6 +245,7 @@ async fn run() -> Result<(), &'static str> {
             None => servers.await,
         };
         worker.await.map_err(|_| "WORKER_FAILED")?;
+        backup.await.map_err(|_| "BACKUP_WORKER_FAILED")?;
         alert_jobs.await.map_err(|_| "ALERT_JOBS_FAILED")?;
         delivery.await.map_err(|_| "ALERT_DELIVERY_FAILED")?;
         pool.close().await;

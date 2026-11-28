@@ -1,0 +1,29 @@
+{
+  "scope": "New Fase7 foreground/background tokens; automated axe incomplete still requires broader manual review",
+  "checks": [
+    {
+      "foreground": "#DEE4EE",
+      "background": "#1C2434",
+      "contrast": 12.16,
+      "normal_text_4_5_pass": true
+    },
+    {
+      "foreground": "#a3adbc",
+      "background": "#24303F",
+      "contrast": 5.9,
+      "normal_text_4_5_pass": true
+    },
+    {
+      "foreground": "#a5b4fc",
+      "background": "#24303F",
+      "contrast": 6.71,
+      "normal_text_4_5_pass": true
+    },
+    {
+      "foreground": "#ffffff",
+      "background": "#3C50E0",
+      "contrast": 6.15,
+      "normal_text_4_5_pass": true
+    }
+  ]
+}

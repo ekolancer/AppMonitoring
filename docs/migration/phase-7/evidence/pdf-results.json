@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "renderer": "self-contained PDF1.4, standard Helvetica/Courier",
+  "unit_tests_passed": 3,
+  "postgres_endpoint_tests_passed": 1,
+  "spike_rows": 100,
+  "spike_pages": 5,
+  "all_rows_extracted": true,
+  "unicode_control_escape_verified": true,
+  "visual_pages_inspected": [
+    "spike1",
+    "spike2",
+    "spike3",
+    "spike4",
+    "spike5",
+    "unicode1",
+    "monitoring1",
+    "ssl1",
+    "sla1",
+    "sla-all1"
+  ],
+  "visual_defects_observed": 0,
+  "numeric_fixture": {
+    "latency_stored": 12.345,
+    "latency_printed": "12.35",
+    "sla_uptime_printed": "100.00",
+    "utc_time": "2026-01-01T00:00:00Z",
+    "wib_printed": "2026-01-01 07:00:00"
+  },
+  "query_concurrency": 2,
+  "renderer_concurrency": 1,
+  "max_rows": 1000,
+  "max_sla_domains": 100,
+  "output_max_bytes": 2097152,
+  "data_timeout_seconds": 30,
+  "renderer_timeout_seconds": 5,
+  "source_sha256": "5de52746a2c00d6d6800ba09c483729dfbefd8d1fef6d5326beaa85bb5f0f320",
+  "production_accessed": false,
+  "live_telegram": false,
+  "preflight_row_budget_before_formatting": true,
+  "resolved_legacy_1001_incident_rows_rejected_413": true,
+  "final_clippy": "PASS"
+}

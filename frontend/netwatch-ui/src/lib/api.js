@@ -23,7 +23,7 @@ export class NotMigratedError extends ApiError {
 }
 
 function abortError() { return new DOMException("Request dibatalkan", "AbortError"); }
-async function request(path, { method = "GET", body, signal, headers = {}, auth = true, timeoutMs = 15000, expectedStatus, token: explicitToken } = {}) {
+async function request(path, { method = "GET", body, signal, headers = {}, auth = true, timeoutMs = 15000, expectedStatus, responseType = "json", token: explicitToken } = {}) {
   if (signal?.aborted) throw abortError();
   const bearer = auth ? (explicitToken ?? token) : null;
   const controller = new AbortController();
@@ -38,9 +38,15 @@ async function request(path, { method = "GET", body, signal, headers = {}, auth 
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
     let data;
-    try { data = response.status === 204 ? null : await response.json(); }
+    try {
+      if (response.ok && responseType === "pdf") {
+        if (!(response.headers.get("content-type") || "").startsWith("application/pdf")) throw new ApiError("Format laporan tidak valid.", { code: "INVALID_RESPONSE" });
+        data = await response.blob();
+        if (data.size > 2 * 1024 * 1024) throw new ApiError("Laporan terlalu besar.", { code: "REPORT_TOO_LARGE" });
+      } else data = response.status === 204 ? null : await response.json();
+    }
     catch (error) {
-      if (controller.signal.aborted) throw error;
+      if (controller.signal.aborted || error instanceof ApiError) throw error;
       if (response.ok) throw new ApiError("Respons server tidak valid.", { status: response.status, code: "INVALID_RESPONSE", request_id: response.headers.get("x-request-id") });
       data = null;
     }
@@ -153,9 +159,20 @@ export const api = {
     return submit("/alerts/test", {}, options);
   },
   triggerSslDigest: (options) => submit("/alerts/ssl-digest/trigger", {}, options),
-  getSLA: unavailable("SLA"), getAllSLA: unavailable("SLA"), exportSlaPdf: unavailable("PDF SLA"), exportIncidentsPdf: unavailable("PDF incident"),
-  getLatencyTrend: unavailable("Time-series"), getUptimeWindows: unavailable("Time-series"), getAggregated: unavailable("Time-series"),
+  getSLA: (domain, year, month, options = {}) => request(`/sla/${enc(domain)}${query({ year, month })}`, options),
+  getAllSLA: (year, month, options = {}) => request(`/sla${query({ year, month })}`, options),
+  exportSlaPdf: (year, month, domain, options = {}) => request(`/report/sla/pdf${query({ year, month, domain })}`, { ...options, responseType: "pdf", timeoutMs: 30000 }),
+  exportIncidentsPdf: unavailable("PDF incident"),
+  getLatencyTrend: (domain, options = {}) => request(`/timeseries/${enc(domain)}/latency${query({ start: options.start, end: options.end, bucket_minutes: options.bucket_minutes, hours: options.hours })}`, options),
+  getUptimeWindows: (domain, options = {}) => request(`/timeseries/${enc(domain)}/uptime${query({ start: options.start, end: options.end })}`, options),
+  getAggregated: (domain, options = {}) => request(`/timeseries/${enc(domain)}/aggregated${query({ start: options.start, end: options.end, bucket_minutes: options.bucket_minutes, hours: options.hours, source: options.source })}`, options),
   securityScan: unavailable("Security scan"), securityLatest: unavailable("Security scan"), securityScanAll: unavailable("Security scan"), securityBatchStatus: unavailable("Security scan"), securityBulkScan: unavailable("Security scan"), securityClearBatch: unavailable("Security scan"),
-  listBackups: unavailable("Backup"), backupStatus: unavailable("Backup"), createBackup: unavailable("Backup"), restoreBackup: unavailable("Restore"), deleteBackup: unavailable("Backup"), uploadBackup: unavailable("Backup"),
-  exportPdf: unavailable("PDF monitoring"), exportSslCriticalPdf: unavailable("PDF SSL"),
+  listBackups: (options) => request("/backup", options),
+  backupStatus: (options) => request("/backup/status", options),
+  createBackup: (options = {}) => submit("/backup", {}, options),
+  restoreBackup: (filename, options = {}) => request(`/backup/restore/${enc(filename)}`, { ...options, method: "POST", body: {} }),
+  deleteBackup: (filename, options = {}) => request(`/backup/${enc(filename)}`, { ...options, method: "DELETE" }),
+  uploadBackup: (body, options = {}) => request("/backup/upload", { ...options, method: "POST", body, timeoutMs: 30000 }),
+  exportPdf: (domain, options = {}) => request(`/report/pdf${query({ domain, limit: options.limit ?? 100 })}`, { ...options, responseType: "pdf", timeoutMs: 30000 }),
+  exportSslCriticalPdf: (options = {}) => request("/report/ssl-critical/pdf", { ...options, responseType: "pdf", timeoutMs: 30000 }),
 };

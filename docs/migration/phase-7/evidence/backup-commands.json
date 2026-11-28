@@ -1,0 +1,50 @@
+[
+  {
+    "check": "postgres-start",
+    "exit": 0
+  },
+  {
+    "check": "migrate",
+    "exit": 0
+  },
+  {
+    "check": "seed",
+    "exit": 0
+  },
+  {
+    "check": "create",
+    "exit": 0
+  },
+  {
+    "check": "verify",
+    "exit": 0
+  },
+  {
+    "check": "restore",
+    "exit": 0
+  },
+  {
+    "check": "restore-audit",
+    "exit": 0
+  },
+  {
+    "check": "reused-target-refused",
+    "exit": 1
+  },
+  {
+    "check": "active-target-refused",
+    "exit": 1
+  },
+  {
+    "check": "maintenance-required",
+    "exit": 1
+  },
+  {
+    "check": "timescale-integrity",
+    "exit": 0
+  },
+  {
+    "check": "tamper-refused",
+    "exit": 1
+  }
+]

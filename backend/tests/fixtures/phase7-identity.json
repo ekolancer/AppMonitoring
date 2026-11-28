@@ -1,0 +1,7 @@
+[
+ {"name":"unresolved legacy overlaps runtime repair","incidents":[{"source":"legacy_import","start":-30,"end":null},{"source":"monitoring","start":60,"end":120}],"expected":{"incident_metrics_complete":false,"incident_record_count":2,"completeness":"partial"},"reason":"unresolved_legacy_incident"},
+ {"name":"closed mixed overlap","incidents":[{"source":"legacy_import","start":0,"end":120},{"source":"monitoring","start":60,"end":180}],"expected":{"incident_metrics_complete":false,"incident_record_count":2,"completeness":"partial"},"reason":"overlapping_mixed_incident_sources"},
+ {"name":"duplicate legacy interval","incidents":[{"source":"legacy_import","start":0,"end":60},{"source":"legacy_import","start":0,"end":60}],"expected":{"incident_metrics_complete":false,"incident_record_count":2,"completeness":"partial"},"reason":"overlapping_incident_records"},
+ {"name":"closed disjoint sources","incidents":[{"source":"legacy_import","start":0,"end":60},{"source":"monitoring","start":120,"end":180}],"expected":{"incident_metrics_complete":true,"incident_count":2,"started_incident_count":2,"open_incidents":0,"mttr_secs":60.0,"mtbf_secs":90.0,"completeness":"complete"}},
+ {"name":"ordinary runtime open","incidents":[{"source":"monitoring","start":60,"end":null}],"expected":{"incident_metrics_complete":true,"incident_count":1,"started_incident_count":1,"open_incidents":1,"mttr_secs":null,"mtbf_secs":180.0,"completeness":"complete"}}
+]

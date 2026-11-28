@@ -1,0 +1,16 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/e9518f32b3310516/out/app_mon_backend-e9518f32b3310516)
+
+running 9 tests
+test analytics::tests::timescale_historical_recent_partial_refresh_compression_and_retention_safety ... ignored, requires isolated phase3_ PostgreSQL database
+test analytics::tests::continuous_percentile_and_query_bounds ... ok
+test analytics::tests::month_half_open_jakarta_leap_year_and_future_validation ... ok
+test analytics::tests::anomaly_uses_prior_samples_configured_method_and_floor ... ok
+test analytics::tests::duplicate_timestamps_are_diagnosed_without_reweighting_or_summing_duration ... ok
+test analytics::tests::metadata_event_preserves_hold_but_pause_and_generation_clip_it ... ok
+test analytics::tests::independent_synthetic_oracle_clips_pause_unknown_and_overlap ... ok
+test analytics::tests::no_data_unknown_and_expired_lifecycle_never_invent_uptime ... ok
+test analytics::tests::import_boundary_identity_fixtures_do_not_guess_episode_counts ... ok
+
+test result: ok. 8 passed; 0 failed; 1 ignored; 0 measured; 42 filtered out; finished in 0.00s
+

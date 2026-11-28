@@ -1,3 +1,4 @@
+import { jakartaMonth } from "./period.js";
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { api, ApiError, NotMigratedError, setApiToken } from './api.js';
@@ -107,9 +108,32 @@ test('same-origin read contracts preserve null data and encode filters', async (
 test('unmigrated features reject locally and configured Telegram tests cannot carry credentials', async () => {
   let calls = 0;
   globalThis.fetch = async () => { calls++; return json({ job_id: 'alert-job', status: 'pending' }, 202); };
-  for (const method of ['getSLA', 'getLatencyTrend', 'securityScan', 'listBackups', 'exportPdf']) await assert.rejects(api[method]('example.com'), error => error instanceof NotMigratedError && error.code === 'NOT_MIGRATED');
+  for (const method of ['securityScan', 'exportIncidentsPdf']) await assert.rejects(api[method]('example.com'), error => error instanceof NotMigratedError && error.code === 'NOT_MIGRATED');
   await assert.rejects(api.testTelegram({ telegram_bot_token: 'never-send' }), error => error.code === 'VALIDATION_FAILED');
   assert.equal(calls, 0);
   assert.equal((await api.testTelegram({})).status, 'pending');
   assert.equal(calls, 1);
+});
+
+
+test('phase7 reads encode period and PDF failures retain canonical errors', async () => {
+  const calls = [];
+  globalThis.fetch = async (url) => { calls.push(url); return json({uptime_pct:null, coverage_pct:null}); };
+  assert.equal((await api.getSLA('example.com',2026,11)).uptime_pct,null);
+  await api.getAllSLA(2026,11);
+  await api.getAggregated('example.com',{start:'2026-11-01T00:00:00Z',source:'raw'});
+  assert.deepEqual(calls,['/api/sla/example.com?year=2026&month=11','/api/sla?year=2026&month=11','/api/timeseries/example.com/aggregated?start=2026-11-01T00%3A00%3A00Z&source=raw']);
+  globalThis.fetch = async () => new Response('%PDF-1.4\nfixture',{headers:{'Content-Type':'application/pdf'}});
+  assert.equal((await api.exportPdf('example.com')).type,'application/pdf');
+  globalThis.fetch = async () => new Response(new Uint8Array(2*1024*1024+1),{headers:{'Content-Type':'application/pdf'}});
+  await assert.rejects(api.exportPdf(),error=>error.code==='REPORT_TOO_LARGE');
+  globalThis.fetch = async () => json({code:'REPORT_TOO_LARGE',detail:'Too many rows'},413);
+  await assert.rejects(api.exportPdf(),error=>error.status===413&&error.code==='REPORT_TOO_LARGE');
+});
+
+
+test('report month follows Jakarta at UTC month and leap-year boundaries', () => {
+  assert.equal(jakartaMonth(new Date('2026-10-31T16:59:59Z')),'2026-10');
+  assert.equal(jakartaMonth(new Date('2026-10-31T17:00:00Z')),'2026-11');
+  assert.equal(jakartaMonth(new Date('2024-02-29T17:00:00Z')),'2024-03');
 });

@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "project": "appmon-phase7-smoke-1795827567",
+  "frontend_html": 200,
+  "proxy_ready": 200,
+  "anonymous_domain": 401,
+  "bootstrap_login": 200,
+  "configured_alert_delivery": false,
+  "rust_monitor_status": true,
+  "incident_route": true,
+  "phase7_sla": true,
+  "phase7_timeseries": true,
+  "phase7_pdf": true,
+  "image_backup_job": true,
+  "image_clean_restore": true,
+  "html_no_store": true,
+  "readonly_frontend_uid": 101,
+  "production_accessed": false
+}

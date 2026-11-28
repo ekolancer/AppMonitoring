@@ -38,3 +38,11 @@ export interface IncidentsEnvelope { incidents:Incident[]; total:number; limit:n
 export interface OutboxItem { id:number; domain:string; severity:string; event_type:string|null; status:'pending'|'sent'|'failed'; attempts:number; created_at:string; next_attempt_at:string; last_error_code:string|null; terminal_reason:string|null }
 export interface OutboxEnvelope { counts:Record<string,number>; held_import:number; items:OutboxItem[]; delivery_enabled:boolean; limit:number }
 export interface SchedulerStatus { enabled:boolean; active_domains:number; pending_jobs:number; running_jobs:number; next_due_at:string|null; interval:number; interval_label:string; status_meaning:'schedule_eligibility' }
+export interface SlaReport {
+  domain:string; period_start:string; period_end:string; timezone:'Asia/Jakarta';
+  uptime_pct:number|null; availability_time_pct:number|null; coverage_pct:number|null;
+  downtime_secs:number; mttr_secs:number|null; mtbf_secs:number|null;
+  completeness:'complete'|'partial'; incident_metrics_complete:boolean; sample_identity_complete:boolean;
+  duplicate_timestamp_count:number; conflicting_timestamp_count:number; quality_reasons:string[];
+}
+export interface BackupArtifact { file:string; size_bytes:number; sha256:string; created_at:string; schema_version:number; restore_mode:'offline-new-database-only' }

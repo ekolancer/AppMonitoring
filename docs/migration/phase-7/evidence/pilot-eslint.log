@@ -1,0 +1,6 @@
+
+> netwatch-ui@2.4.0 lint:pilot
+> node scripts/lint-pilot.mjs
+
+Pilot ESLint PASS: 38 active/config/test files; 0 errors, 0 warnings, 0 unresolved imports.
+Evidence: ../../docs/migration/phase-7/evidence/pilot-eslint.json

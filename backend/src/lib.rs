@@ -20,3 +20,7 @@ pub mod alert_jobs;
 
 pub mod incidents;
 pub mod monitor_status;
+
+pub mod analytics;
+pub mod backup;
+pub mod reports;

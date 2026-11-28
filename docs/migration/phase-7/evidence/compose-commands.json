@@ -1,0 +1,71 @@
+[
+  {
+    "args": [
+      "config",
+      "--quiet"
+    ],
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "args": [
+      "up",
+      "-d",
+      "--wait",
+      "db"
+    ],
+    "exit": 0,
+    "output": " Network appmon-phase7-smoke-1795827567_default Creating \n Network appmon-phase7-smoke-1795827567_default Creating \n Volume appmon-phase7-smoke-1795827567_appmon_pgdata Creating \n Volume appmon-phase7-smoke-1795827567_appmon_pgdata Creating \n Volume appmon-phase7-smoke-1795827567_appmon_pgdata Created \n Volume appmon-phase7-smoke-1795827567_appmon_pgdata Created \n Network appmon-phase7-smoke-1795827567_default Created \n Network appmon-phase7-smoke-1795827567_default Created \n Container appmon-phase7-smoke-1795827567-db-1 Creating \n Container appmon-phase7-smoke-1795827567-db-1 Created \n Container appmon-phase7-smoke-1795827567-db-1 Starting \n Container appmon-phase7-smoke-1795827567-db-1 Started \n Container appmon-phase7-smoke-1795827567-db-1 Waiting \n Container appmon-phase7-smoke-1795827567-db-1 Healthy \n"
+  },
+  {
+    "args": [
+      "run",
+      "--rm",
+      "migrate"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase7-smoke-1795827567-db-1 Running \n Container appmon-phase7-smoke-1795827567-db-1 Waiting \n Container appmon-phase7-smoke-1795827567-db-1 Healthy \n Container appmon-phase7-smoke-1795827567-migrate-run-be213697d232 Creating \n Container appmon-phase7-smoke-1795827567-migrate-run-be213697d232 Created \n"
+  },
+  {
+    "args": [
+      "run",
+      "--rm",
+      "bootstrap"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase7-smoke-1795827567-db-1 Running \n Volume appmon-phase7-smoke-1795827567_appmon_backups Creating \n Volume appmon-phase7-smoke-1795827567_appmon_backups Creating \n Volume appmon-phase7-smoke-1795827567_appmon_backups Created \n Volume appmon-phase7-smoke-1795827567_appmon_backups Created \n Container appmon-phase7-smoke-1795827567-db-1 Waiting \n Container appmon-phase7-smoke-1795827567-db-1 Healthy \n Container appmon-phase7-smoke-1795827567-bootstrap-run-7c3f0544464a Creating \n Container appmon-phase7-smoke-1795827567-bootstrap-run-7c3f0544464a Created \n"
+  },
+  {
+    "args": [
+      "up",
+      "-d",
+      "backend",
+      "frontend"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase7-smoke-1795827567-db-1 Running \n Container appmon-phase7-smoke-1795827567-backend-1 Creating \n Container appmon-phase7-smoke-1795827567-backend-1 Created \n Container appmon-phase7-smoke-1795827567-frontend-1 Creating \n Container appmon-phase7-smoke-1795827567-frontend-1 Created \n Container appmon-phase7-smoke-1795827567-db-1 Waiting \n Container appmon-phase7-smoke-1795827567-db-1 Healthy \n Container appmon-phase7-smoke-1795827567-backend-1 Starting \n Container appmon-phase7-smoke-1795827567-backend-1 Started \n Container appmon-phase7-smoke-1795827567-frontend-1 Starting \n Container appmon-phase7-smoke-1795827567-frontend-1 Started \n"
+  },
+  {
+    "args": [
+      "run",
+      "--rm",
+      "-e",
+      "APPMON_MAINTENANCE=1",
+      "backend",
+      "backup-restore",
+      "appmon-20261128T005938Z-09a9c969-eee3-48a9-98e8-caa18e3f1a7a.dump",
+      "appmon_restore_compose",
+      "--trusted-archive"
+    ],
+    "exit": 0,
+    "output": "{\"active_database_untouched\":true,\"pending_jobs_cancelled\":true,\"pending_outbox_held\":true,\"restore_audited\":true,\"restored_database\":\"appmon_restore_compose\",\"schema_version\":9,\"sequences_verified\":true,\"table_counts_and_checksums_match\":true,\"verified_tables\":31}\n Container appmon-phase7-smoke-1795827567-db-1 Running \n Container appmon-phase7-smoke-1795827567-db-1 Waiting \n Container appmon-phase7-smoke-1795827567-db-1 Healthy \n Container appmon-phase7-smoke-1795827567-backend-run-653e4f8ed4ba Creating \n Container appmon-phase7-smoke-1795827567-backend-run-653e4f8ed4ba Created \n"
+  },
+  {
+    "args": [
+      "down",
+      "--volumes"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase7-smoke-1795827567-frontend-1 Stopping \n Container appmon-phase7-smoke-1795827567-frontend-1 Stopped \n Container appmon-phase7-smoke-1795827567-frontend-1 Removing \n Container appmon-phase7-smoke-1795827567-frontend-1 Removed \n Container appmon-phase7-smoke-1795827567-backend-1 Stopping \n Container appmon-phase7-smoke-1795827567-backend-1 Stopped \n Container appmon-phase7-smoke-1795827567-backend-1 Removing \n Container appmon-phase7-smoke-1795827567-backend-1 Removed \n Container appmon-phase7-smoke-1795827567-db-1 Stopping \n Container appmon-phase7-smoke-1795827567-db-1 Stopped \n Container appmon-phase7-smoke-1795827567-db-1 Removing \n Container appmon-phase7-smoke-1795827567-db-1 Removed \n Volume appmon-phase7-smoke-1795827567_appmon_pgdata Removing \n Network appmon-phase7-smoke-1795827567_default Removing \n Volume appmon-phase7-smoke-1795827567_appmon_backups Removing \n Volume appmon-phase7-smoke-1795827567_appmon_pgdata Removed \n Volume appmon-phase7-smoke-1795827567_appmon_backups Removed \n Network appmon-phase7-smoke-1795827567_default Removed \n"
+  }
+]

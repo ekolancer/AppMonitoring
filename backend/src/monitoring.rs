@@ -358,6 +358,9 @@ async fn get_job(
     {
         return Ok(Json(job));
     }
+    if let Some(job) = crate::backup::job_status(&state.pool, &principal, id, &request_id).await? {
+        return Ok(Json(job));
+    }
     Ok(Json(
         job_view(&state.pool, id, &principal, &request_id).await?,
     ))

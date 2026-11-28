@@ -1,0 +1,31 @@
+   Compiling ring v0.17.14
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling rustls v0.23.46
+   Compiling rustls-webpki v0.103.17
+   Compiling zstd-safe v8.4.0
+   Compiling zstd v0.14.5
+   Compiling compression-codecs v0.4.49
+   Compiling async-compression v0.4.54
+   Compiling sqlx-core v0.8.6
+   Compiling tokio-rustls v0.26.6
+   Compiling sqlx-postgres v0.8.6
+   Compiling sqlx-macros-core v0.8.6
+   Compiling sqlx-macros v0.8.6
+   Compiling sqlx v0.8.6
+   Compiling app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.81s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/e9518f32b3310516/out/app_mon_backend-e9518f32b3310516)
+
+running 9 tests
+test analytics::tests::continuous_percentile_and_query_bounds ... ok
+test analytics::tests::month_half_open_jakarta_leap_year_and_future_validation ... ok
+test analytics::tests::anomaly_uses_prior_samples_configured_method_and_floor ... ok
+test analytics::tests::metadata_event_preserves_hold_but_pause_and_generation_clip_it ... ok
+test analytics::tests::no_data_unknown_and_expired_lifecycle_never_invent_uptime ... ok
+test analytics::tests::duplicate_timestamps_are_diagnosed_without_reweighting_or_summing_duration ... ok
+test analytics::tests::independent_synthetic_oracle_clips_pause_unknown_and_overlap ... ok
+test analytics::tests::import_boundary_identity_fixtures_do_not_guess_episode_counts ... ok
+test analytics::tests::timescale_historical_recent_partial_refresh_compression_and_retention_safety ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 42 filtered out; finished in 0.84s
+

@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "checks": {
+    "dump_created_with_manifest": true,
+    "archive_list_and_checksum_valid": true,
+    "clean_database_full_checksum_restore": true,
+    "restore_audit_committed": true,
+    "existing_database_refused": true,
+    "active_database_refused": true,
+    "maintenance_guard_enforced": true,
+    "timescale_chunks_and_cagg_restored": true,
+    "tampered_archive_refused": true
+  },
+  "restored_tables": 31,
+  "schema_version": 9,
+  "postgres_tools": "16 inside owned fixture container",
+  "source_and_restore_disposable": true,
+  "production_accessed": false,
+  "live_telegram": false
+}

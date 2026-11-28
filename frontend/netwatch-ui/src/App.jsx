@@ -1,11 +1,14 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Globe, CheckCircle2, WifiOff, ShieldAlert, Database, Bell, Menu, Settings, Users, LogOut, RefreshCw, Search, Lock } from "lucide-react";
+import { Globe, CheckCircle2, WifiOff, ShieldAlert, Database, Bell, Menu, Settings, Users, LogOut, RefreshCw, Search, Lock, BarChart3, FileDown } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AuthProvider, useAuth, useRole } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DetailPage } from "./pages/DetailPage";
 import { DomainManagementPage } from "./pages/DomainManagementPage";
+import { AnalyticsPage } from "./pages/AnalyticsPage";
+import { ReportsPage } from "./pages/ReportsPage";
+import { BackupPage } from "./pages/BackupPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
 import { ConfigModal } from "./components/modals/ConfigModal";
 import { UserManageModal } from "./components/modals/UserManageModal";
@@ -181,8 +184,11 @@ function AppInner() {
       <p className="text-xs text-nw-text-secondary pt-4 pb-1">{text("Monitoring", "Monitoring")}</p>
       {filters.map(([key, Icon, label]) => <button key={key} onClick={() => { setFilter(key); navigate("dashboard"); }} className={cn("nw-nav-item w-full", page === "dashboard" && filter === key && "active")} aria-current={page === "dashboard" && filter === key ? "page" : undefined}><Icon size={17} /><span className="flex-1 text-left">{label}</span><span>{stats[key]}</span></button>)}
       <button onClick={() => navigate("incidents")} className={cn("nw-nav-item w-full", page === "incidents" && "active")}><Bell size={17} /><span>{text("Incidents & alerts", "Insiden & alert")}</span></button>
+      <button onClick={() => navigate("analytics")} className={cn("nw-nav-item w-full", page === "analytics" && "active")}><BarChart3 size={17} /><span>SLA & time-series</span></button>
+      <button onClick={() => navigate("reports")} className={cn("nw-nav-item w-full", page === "reports" && "active")}><FileDown size={17} /><span>Laporan PDF</span></button>
+      {isAdmin && <button onClick={() => navigate("backups")} className={cn("nw-nav-item w-full", page === "backups" && "active")}><Database size={17} /><span>Backup & pemulihan</span></button>}
       <p className="text-xs text-nw-text-secondary pt-4">{text("Next migration phases", "Tahap migrasi berikutnya")}</p>
-      {[text("SLA, reports & backup: Phase 7", "SLA, laporan & backup: Fase 7"), text("Security scan: Phase 8", "Security scan: Fase 8"), "WebShield: Phase 8"].map((label) => <button key={label} disabled className="nw-nav-item w-full opacity-60 cursor-not-allowed text-left" title={text("Not available in this pilot", "Belum tersedia pada pilot ini")}><Lock size={14} /><span className="text-xs whitespace-normal">{label}</span></button>)}
+      {[text("Security scan: Phase 8", "Security scan: Fase 8"), "WebShield: Phase 8"].map((label) => <button key={label} disabled className="nw-nav-item w-full opacity-60 cursor-not-allowed text-left" title={text("Not available in this pilot", "Belum tersedia pada pilot ini")}><Lock size={14} /><span className="text-xs whitespace-normal">{label}</span></button>)}
     </nav>
     <div className="border-t border-nw-border p-4 text-xs text-nw-text-secondary space-y-2"><p>{loadError ? text("Backend unavailable; data may be stale", "Backend tidak tersedia; data mungkin lama") : snapshot ? text("Connected to Rust backend", "Terhubung ke backend Rust") : text("Connecting…", "Menghubungkan…")}</p><p>{auth.username} · {auth.role}</p></div>
   </>;
@@ -206,6 +212,9 @@ function AppInner() {
         {loading && !snapshot ? <div role="status" className="p-8 text-sm">{text("Loading monitoring data…", "Memuat data monitoring…")}</div> : !snapshot ? <div className="p-8"><p>{text("Monitoring data could not be loaded.", "Data monitoring belum dapat dimuat.")}</p><button className="nw-btn-secondary mt-4" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div> :
           page === "domain-management" ? <DomainManagementPage lang={lang} entries={entries} onAdd={isAdmin ? addDomains : null} onRemove={isAdmin ? removeDomain : null} onRecheck={isAdmin ? check : null} /> :
           page === "incidents" ? <IncidentsPage lang={lang} onSelect={navigate} /> :
+          page === "analytics" ? <AnalyticsPage domains={snapshot.domains} /> :
+          page === "reports" ? <ReportsPage domains={snapshot.domains} /> :
+          page === "backups" && isAdmin ? <BackupPage username={auth.username} /> :
           page === "dashboard" ? <DashboardPage entries={shownEntries} onSelect={navigate} onRecheck={isAdmin && !submitting ? check : null} onRemove={isAdmin ? (domain)=>removeDomain(domain).catch(()=>{}) : null} recheckAll={isAdmin && !submitting ? checkAll : null} onAddDomain={isAdmin ? () => navigate("domain-management") : null} filter={filter} search={search} schedStatus={loadError ? null : snapshot.status} config={settings} lang={lang} /> :
           current ? <DetailPage key={current.domain} entry={current} onBack={() => navigate("dashboard")} onRecheck={isAdmin && !submitting ? () => check(current.domain) : null} onRemove={isAdmin ? () => removeDomain(current.domain).catch(()=>{}) : null} config={settings} lang={lang} /> : <div className="p-8"><p>{text("Domain no longer available.", "Domain tidak lagi tersedia.")}</p><button className="nw-btn-secondary mt-4" onClick={() => navigate("dashboard")}>{text("Dashboard", "Dashboard")}</button></div>}
       </main>

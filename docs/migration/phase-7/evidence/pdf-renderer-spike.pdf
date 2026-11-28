@@ -1,0 +1,355 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R 12 0 R 14 0 R] /Count 5 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 4625 >>
+stream
+0.09 0.16 0.29 rg 40 788 515 20 re f
+1 1 1 rg
+BT /F2 10 Tf 1 0 0 1 48 795 Tm (APP-MON / NETWATCH) Tj ET
+0.09 0.16 0.29 rg
+BT /F2 16 Tf 1 0 0 1 40 761 Tm (Laporan Monitoring Domain) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 744 Tm (Generated: 2026-11-28 07:11:04 WIB) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 730 Tm (Synthetic renderer spike: 100 rows, repeated table headers, explicit unknown values.) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 719 Tm (A4 portrait / Helvetica + Courier / offline self-contained PDF 1.4) Tj ET
+0.92 0.94 0.97 rg 40 651 515 17 re f
+0.09 0.16 0.29 rg
+BT /F3 8 Tf 1 0 0 1 44 657 Tm (Domain                                   HTTP       TTFB ms      TLS         ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 638 Tm (service-000.example.invalid              down       0.00         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 627 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 616 Tm (service-001.example.invalid              up         0.33         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 605 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 594 Tm (service-002.example.invalid              up         0.67         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 583 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 572 Tm (service-003.example.invalid              down       1.00         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 561 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 550 Tm (service-004.example.invalid              up         1.33         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 539 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 528 Tm (service-005.example.invalid              up         1.67         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 517 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 506 Tm (service-006.example.invalid              down       2.00         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 495 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 484 Tm (service-007.example.invalid              up         2.33         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 473 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 462 Tm (service-008.example.invalid              up         2.67         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 451 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 440 Tm (service-009.example.invalid              down       3.00         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 429 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 418 Tm (service-010.example.invalid              up         3.33         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 407 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 396 Tm (service-011.example.invalid              up         3.67         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 385 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 374 Tm (service-012.example.invalid              down       4.00         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 363 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 352 Tm (service-013.example.invalid              up         4.33         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 341 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 330 Tm (service-014.example.invalid              up         4.67         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 319 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 308 Tm (service-015.example.invalid              down       5.00         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 297 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 286 Tm (service-016.example.invalid              up         5.33         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 275 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 264 Tm (service-017.example.invalid              up         5.67         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 253 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 242 Tm (service-018.example.invalid              down       6.00         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 231 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 220 Tm (service-019.example.invalid              up         6.33         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 209 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 198 Tm (service-020.example.invalid              up         6.67         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 187 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 176 Tm (service-021.example.invalid              down       7.00         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 165 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 154 Tm (service-022.example.invalid              up         7.33         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 143 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 132 Tm (service-023.example.invalid              up         7.67         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 121 Tm () Tj ET
+0.65 0.69 0.74 RG 40 88 m 555 88 l S
+0.3 0.35 0.42 rg
+BT /F1 7 Tf 1 0 0 1 40 74 Tm (Canonical identifiers. Non-ASCII/control characters are shown as [U+XXXX].) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 60 Tm (Page 1 / 5 | 100 rows | Read-only snapshot) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 4625 >>
+stream
+0.09 0.16 0.29 rg 40 788 515 20 re f
+1 1 1 rg
+BT /F2 10 Tf 1 0 0 1 48 795 Tm (APP-MON / NETWATCH) Tj ET
+0.09 0.16 0.29 rg
+BT /F2 16 Tf 1 0 0 1 40 761 Tm (Laporan Monitoring Domain) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 744 Tm (Generated: 2026-11-28 07:11:04 WIB) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 730 Tm (Synthetic renderer spike: 100 rows, repeated table headers, explicit unknown values.) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 719 Tm (A4 portrait / Helvetica + Courier / offline self-contained PDF 1.4) Tj ET
+0.92 0.94 0.97 rg 40 651 515 17 re f
+0.09 0.16 0.29 rg
+BT /F3 8 Tf 1 0 0 1 44 657 Tm (Domain                                   HTTP       TTFB ms      TLS         ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 638 Tm (service-024.example.invalid              down       8.00         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 627 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 616 Tm (service-025.example.invalid              up         8.33         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 605 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 594 Tm (service-026.example.invalid              up         8.67         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 583 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 572 Tm (service-027.example.invalid              down       9.00         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 561 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 550 Tm (service-028.example.invalid              up         9.33         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 539 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 528 Tm (service-029.example.invalid              up         9.67         unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 517 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 506 Tm (service-030.example.invalid              down       10.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 495 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 484 Tm (service-031.example.invalid              up         10.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 473 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 462 Tm (service-032.example.invalid              up         10.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 451 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 440 Tm (service-033.example.invalid              down       11.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 429 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 418 Tm (service-034.example.invalid              up         11.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 407 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 396 Tm (service-035.example.invalid              up         11.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 385 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 374 Tm (service-036.example.invalid              down       12.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 363 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 352 Tm (service-037.example.invalid              up         12.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 341 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 330 Tm (service-038.example.invalid              up         12.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 319 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 308 Tm (service-039.example.invalid              down       13.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 297 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 286 Tm (service-040.example.invalid              up         13.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 275 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 264 Tm (service-041.example.invalid              up         13.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 253 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 242 Tm (service-042.example.invalid              down       14.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 231 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 220 Tm (service-043.example.invalid              up         14.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 209 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 198 Tm (service-044.example.invalid              up         14.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 187 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 176 Tm (service-045.example.invalid              down       15.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 165 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 154 Tm (service-046.example.invalid              up         15.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 143 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 132 Tm (service-047.example.invalid              up         15.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 121 Tm () Tj ET
+0.65 0.69 0.74 RG 40 88 m 555 88 l S
+0.3 0.35 0.42 rg
+BT /F1 7 Tf 1 0 0 1 40 74 Tm (Canonical identifiers. Non-ASCII/control characters are shown as [U+XXXX].) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 60 Tm (Page 2 / 5 | 100 rows | Read-only snapshot) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 4625 >>
+stream
+0.09 0.16 0.29 rg 40 788 515 20 re f
+1 1 1 rg
+BT /F2 10 Tf 1 0 0 1 48 795 Tm (APP-MON / NETWATCH) Tj ET
+0.09 0.16 0.29 rg
+BT /F2 16 Tf 1 0 0 1 40 761 Tm (Laporan Monitoring Domain) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 744 Tm (Generated: 2026-11-28 07:11:04 WIB) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 730 Tm (Synthetic renderer spike: 100 rows, repeated table headers, explicit unknown values.) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 719 Tm (A4 portrait / Helvetica + Courier / offline self-contained PDF 1.4) Tj ET
+0.92 0.94 0.97 rg 40 651 515 17 re f
+0.09 0.16 0.29 rg
+BT /F3 8 Tf 1 0 0 1 44 657 Tm (Domain                                   HTTP       TTFB ms      TLS         ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 638 Tm (service-048.example.invalid              down       16.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 627 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 616 Tm (service-049.example.invalid              up         16.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 605 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 594 Tm (service-050.example.invalid              up         16.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 583 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 572 Tm (service-051.example.invalid              down       17.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 561 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 550 Tm (service-052.example.invalid              up         17.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 539 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 528 Tm (service-053.example.invalid              up         17.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 517 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 506 Tm (service-054.example.invalid              down       18.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 495 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 484 Tm (service-055.example.invalid              up         18.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 473 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 462 Tm (service-056.example.invalid              up         18.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 451 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 440 Tm (service-057.example.invalid              down       19.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 429 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 418 Tm (service-058.example.invalid              up         19.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 407 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 396 Tm (service-059.example.invalid              up         19.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 385 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 374 Tm (service-060.example.invalid              down       20.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 363 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 352 Tm (service-061.example.invalid              up         20.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 341 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 330 Tm (service-062.example.invalid              up         20.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 319 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 308 Tm (service-063.example.invalid              down       21.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 297 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 286 Tm (service-064.example.invalid              up         21.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 275 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 264 Tm (service-065.example.invalid              up         21.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 253 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 242 Tm (service-066.example.invalid              down       22.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 231 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 220 Tm (service-067.example.invalid              up         22.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 209 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 198 Tm (service-068.example.invalid              up         22.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 187 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 176 Tm (service-069.example.invalid              down       23.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 165 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 154 Tm (service-070.example.invalid              up         23.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 143 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 132 Tm (service-071.example.invalid              up         23.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 121 Tm () Tj ET
+0.65 0.69 0.74 RG 40 88 m 555 88 l S
+0.3 0.35 0.42 rg
+BT /F1 7 Tf 1 0 0 1 40 74 Tm (Canonical identifiers. Non-ASCII/control characters are shown as [U+XXXX].) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 60 Tm (Page 3 / 5 | 100 rows | Read-only snapshot) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 13 0 R >>
+endobj
+13 0 obj
+<< /Length 4625 >>
+stream
+0.09 0.16 0.29 rg 40 788 515 20 re f
+1 1 1 rg
+BT /F2 10 Tf 1 0 0 1 48 795 Tm (APP-MON / NETWATCH) Tj ET
+0.09 0.16 0.29 rg
+BT /F2 16 Tf 1 0 0 1 40 761 Tm (Laporan Monitoring Domain) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 744 Tm (Generated: 2026-11-28 07:11:04 WIB) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 730 Tm (Synthetic renderer spike: 100 rows, repeated table headers, explicit unknown values.) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 719 Tm (A4 portrait / Helvetica + Courier / offline self-contained PDF 1.4) Tj ET
+0.92 0.94 0.97 rg 40 651 515 17 re f
+0.09 0.16 0.29 rg
+BT /F3 8 Tf 1 0 0 1 44 657 Tm (Domain                                   HTTP       TTFB ms      TLS         ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 638 Tm (service-072.example.invalid              down       24.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 627 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 616 Tm (service-073.example.invalid              up         24.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 605 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 594 Tm (service-074.example.invalid              up         24.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 583 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 572 Tm (service-075.example.invalid              down       25.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 561 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 550 Tm (service-076.example.invalid              up         25.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 539 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 528 Tm (service-077.example.invalid              up         25.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 517 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 506 Tm (service-078.example.invalid              down       26.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 495 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 484 Tm (service-079.example.invalid              up         26.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 473 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 462 Tm (service-080.example.invalid              up         26.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 451 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 440 Tm (service-081.example.invalid              down       27.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 429 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 418 Tm (service-082.example.invalid              up         27.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 407 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 396 Tm (service-083.example.invalid              up         27.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 385 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 374 Tm (service-084.example.invalid              down       28.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 363 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 352 Tm (service-085.example.invalid              up         28.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 341 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 330 Tm (service-086.example.invalid              up         28.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 319 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 308 Tm (service-087.example.invalid              down       29.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 297 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 286 Tm (service-088.example.invalid              up         29.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 275 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 264 Tm (service-089.example.invalid              up         29.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 253 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 242 Tm (service-090.example.invalid              down       30.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 231 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 220 Tm (service-091.example.invalid              up         30.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 209 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 198 Tm (service-092.example.invalid              up         30.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 187 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 176 Tm (service-093.example.invalid              down       31.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 165 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 154 Tm (service-094.example.invalid              up         31.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 143 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 132 Tm (service-095.example.invalid              up         31.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 121 Tm () Tj ET
+0.65 0.69 0.74 RG 40 88 m 555 88 l S
+0.3 0.35 0.42 rg
+BT /F1 7 Tf 1 0 0 1 40 74 Tm (Canonical identifiers. Non-ASCII/control characters are shown as [U+XXXX].) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 60 Tm (Page 4 / 5 | 100 rows | Read-only snapshot) Tj ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 15 0 R >>
+endobj
+15 0 obj
+<< /Length 1525 >>
+stream
+0.09 0.16 0.29 rg 40 788 515 20 re f
+1 1 1 rg
+BT /F2 10 Tf 1 0 0 1 48 795 Tm (APP-MON / NETWATCH) Tj ET
+0.09 0.16 0.29 rg
+BT /F2 16 Tf 1 0 0 1 40 761 Tm (Laporan Monitoring Domain) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 744 Tm (Generated: 2026-11-28 07:11:04 WIB) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 730 Tm (Synthetic renderer spike: 100 rows, repeated table headers, explicit unknown values.) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 719 Tm (A4 portrait / Helvetica + Courier / offline self-contained PDF 1.4) Tj ET
+0.92 0.94 0.97 rg 40 651 515 17 re f
+0.09 0.16 0.29 rg
+BT /F3 8 Tf 1 0 0 1 44 657 Tm (Domain                                   HTTP       TTFB ms      TLS         ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 638 Tm (service-096.example.invalid              down       32.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 627 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 616 Tm (service-097.example.invalid              up         32.33        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 605 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 594 Tm (service-098.example.invalid              up         32.67        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 583 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 572 Tm (service-099.example.invalid              down       33.00        unknown     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 561 Tm () Tj ET
+0.65 0.69 0.74 RG 40 88 m 555 88 l S
+0.3 0.35 0.42 rg
+BT /F1 7 Tf 1 0 0 1 40 74 Tm (Canonical identifiers. Non-ASCII/control characters are shown as [U+XXXX].) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 60 Tm (Page 5 / 5 | 100 rows | Read-only snapshot) Tj ET
+endstream
+endobj
+xref
+0 16
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000148 00000 n 
+0000000218 00000 n 
+0000000293 00000 n 
+0000000361 00000 n 
+0000000513 00000 n 
+0000005189 00000 n 
+0000005341 00000 n 
+0000010017 00000 n 
+0000010171 00000 n 
+0000014848 00000 n 
+0000015002 00000 n 
+0000019679 00000 n 
+0000019833 00000 n 
+trailer
+<< /Size 16 /Root 1 0 R >>
+startxref
+21410
+%%EOF

@@ -23,9 +23,9 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://test:isolated-ci-password@localhost:5432/phase3_ci
           TEST_IMPORT_DATABASE_URL: postgres://test:isolated-ci-password@localhost:5432/phase3_importer
-      - run: docker build -t app-mon-rust-backend:phase6 .
-      - run: docker build -t app-mon-rust-frontend:phase6 frontend/netwatch-ui
-      - run: python3 docs/migration/phase-6/evidence/compose-check.py
+      - run: docker build -t app-mon-rust-backend:phase7 .
+      - run: docker build -t app-mon-rust-frontend:phase7 frontend/netwatch-ui
+      - run: python3 docs/migration/phase-7/evidence/compose-check.py
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -43,4 +43,4 @@ jobs:
       - run: npm run lint:pilot
       - run: node --test src/lib/api.test.js
       - run: npm run build
-      - run: docker build -t app-mon-rust-frontend:phase6 .
+      - run: docker build -t app-mon-rust-frontend:phase7 .

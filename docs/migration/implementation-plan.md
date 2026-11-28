@@ -1,7 +1,7 @@
 # Rencana Implementasi NetWatch Rust
 
 > **Document Type:** Implementation Plan / dasar Technical Design Specification (TDS)
-> **Status:** Fase0–6 selesai berdasarkan verifikasi lokal; Fase7 menunggu konfirmasi pengguna
+> **Status:** Fase0–7 selesai berdasarkan verifikasi lokal; Fase8 menunggu konfirmasi pengguna
 > **Owner:** Pengembang NetWatch; penanggung jawab operasional TBD
 > **Last Updated:** 2026-11-27
 > **Related Documents:** [Indeks](README.md), [Assessment awal](../../Optimization_Report.md), [Arsitektur lama](../../../NetWatch/ARCHITECTURE.md)
@@ -20,7 +20,8 @@ Sesuai instruksi pengguna, setelah setiap fase selesai, hasil dan keterbatasanny
 | 4 — HTTP/TLS dan histori | Selesai pada 2026-11-26; G4 diuji lokal ARM64 dengan fixture jaringan dan PostgreSQL | [Laporan G4 dan bukti](phase-4/README.md) |
 | 5 — Scheduler/incident/alert | Selesai pada2026-11-27; sender bersyarat disetujui, G5 diverifikasi lokalARM64 | [Laporan G5](phase-5/README.md) |
 | 6 — Frontend pilot | Selesai pada 2026-11-27; G6 diverifikasi lokal ARM64 | [Laporan G6](phase-6/README.md) |
-| 7–11 | Belum dimulai | Menunggu konfirmasi pengguna setelah G6 lokal selesai |
+| 7 — SLA/time-series/report/backup | Selesai lokal pada2026-11-28; G7 diverifikasi | [Laporan G7](phase-7/README.md) |
+| 8–11 | Belum dimulai | Menunggu gerbang dan konfirmasi per fase |
 
 Kebutuhan dari pengguna: **50 domain, interval 60 detik, server 2 vCPU/4 GB RAM/100 GB storage, downtime maksimal 24 jam**. Pengguna menerima reset/restore database karena memiliki backup. Timestamp backup, delta sesudah backup dan batas kehilangan data kuantitatif dilengkapi sebelum cutover; tidak menjanjikan RPO nol. Target internal/private dikonfirmasi dan memakai allowlist admin dengan CIDR/port aktual menyusul. Source agent Python tersedia di `git@github.com:ekolancer/NetWatch-Agent.git`, commit baseline `f5fb569`. Lihat [profil operasional](phase-0/operational-profile.md) dan [baseline agent](phase-0/agent-baseline.md).
 
@@ -268,6 +269,8 @@ Checkpoint G6: UI pilot memakai API Rust same-origin; login/session/RBAC, domain
 
 **Gerbang G7:** SLA cocok pada dataset sintetis dengan toleransi pembulatan tercatat; laporan visual diperiksa; backup dapat direstore ke DB bersih dan diverifikasi data/integritasnya. Keberhasilan membuat file dump saja belum cukup.
 
+Checkpoint G7: analitik oracle/qualityflags, raw/CAGG termasuk rawterhapus, PDF numerik/visual, jobbackup dan restore maintenance keDBbaru dengan proof/audit lulus lokal. Batas, perbedaan kontrak dan artefak ada pada [laporan G7](phase-7/README.md).
+
 ### Fase 8 — Security scanning dan WebShield backend (5–9 hari)
 
 **Dependensi:** G4/G5 dan policy jaringan fase 1. **Prioritas:** P2.
@@ -445,4 +448,4 @@ Jalur utama: baseline → TDS → fondasi → auth/data/domain → network/check
 | Fitur produksi yang wajib pada rilis pertama | Semua existing punya keputusan parity eksplisit | Sebelum G1 dan cek ulang G10 |
 | Pemilik review dan operasi | TBD | Sebelum pilot bersama dan cutover |
 
-Fase0–6 selesai berdasarkan verifikasi lokal terisolasi. Scheduler durable, lease/fencing/recovery, incident, MAD/digest SSL, sender bersyarat dan webhook telah diimplementasikan. Bukti G5 mencakup 41 tes workspace, 15 tes PostgreSQL, 14 pemeriksaan proses, lint, build dan Compose. G6 menambahkan UI pilot, 42 tes workspace, 16 tes PostgreSQL, 8 tes kontrak API, 17 alur browser dan 12 audit axe tanpa violation (pemeriksaan manual incomplete tetap dicatat). Pekerjaan berikutnya Fase7 setelah konfirmasi pengguna. Telegram nyata, database/target produksi, hostedCI/AMD64 dan benchmark kapasitas produksi belum dijalankan; backup aktual serta cutover tetap mengikuti gerbang Fase10–11.
+Fase0–7 selesai berdasarkan verifikasi lokal terisolasi. Scheduler durable, lease/fencing/recovery, incident, MAD/digest SSL, sender bersyarat dan webhook telah diimplementasikan. Bukti G5 mencakup 41 tes workspace, 15 tes PostgreSQL, 14 pemeriksaan proses, lint, build dan Compose. G6 menambahkan UI pilot, 42 tes workspace, 16 tes PostgreSQL, 8 tes kontrak API, 17 alur browser dan 12 audit axe tanpa violation (pemeriksaan manual incomplete tetap dicatat). G7 menambahkan SLA/coverage, Timescale, PDF dan backup/restore dengan57tes Rust,19tes PostgreSQL,10tes frontend,18alur browser serta cleanrestore/audit terverifikasi. Pekerjaan berikutnya Fase8 setelah konfirmasi pengguna. Telegram nyata, database/target produksi, hostedCI/AMD64 dan benchmark kapasitas produksi belum dijalankan; backup aktual serta cutover tetap mengikuti gerbang Fase10–11.

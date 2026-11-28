@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "unit_passed": 8,
+  "database_passed": 1,
+  "combined_targeted_passed": 9,
+  "database": "phase3_analytics_stage",
+  "database_evidence_note": "Final --include-ignored integration includes actual owned raw partial-boundary deletion with preserved materialized CAGG and structured partial completeness on raw/hourly APIs",
+  "log": "analytics-final-tests.log",
+  "clippy": "PASS -D warnings --workspace --all-targets",
+  "quality_fixture": "backend/tests/fixtures/phase7-identity.json",
+  "production_accessed": false,
+  "source_sha256": "a453bc41aeaf31078148b1a38851848ea53eb17541a90cca3d472e279e5dbcc4",
+  "migration_sha256": "b695483f3b1425b79ddb8628d7bdd589e7abcf4aa46ac0da1a92b204f7594b2b",
+  "aggregate_retention_boundary_regression": "PASS"
+}

@@ -193,7 +193,7 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
               </details>
               <div className="border-t border-nw-border pt-4 space-y-3">
                 <p className="text-xs text-nw-text-secondary">Fitur berikut tersedia pada fase migrasi berikutnya.</p>
-                <button type="button" className="nw-btn-secondary w-full justify-start" disabled>Backup dan laporan: Fase 7</button>
+                <p className="text-sm text-nw-text-secondary">Jadwal dan file backup tersedia melalui menu Backup &amp; pemulihan.</p>
                 <button type="button" className="nw-btn-secondary w-full justify-start" disabled>Security scan dan WebShield: Fase 8–9</button>
               </div>
             </TabsContent>

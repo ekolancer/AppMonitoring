@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "owned_phase7_containers_remaining": [],
+  "temporary_credentials_removed": true,
+  "compose_volumes_removed": true,
+  "verification_container_removed": true
+}

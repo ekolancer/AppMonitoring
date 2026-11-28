@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "file": "browser-sla.pdf",
+  "sha256": "5e62093833b2736bd9c5ccb2487921a449971a557f9ad654ce4ad1097309f7e4",
+  "reports_source_sha256": "5de52746a2c00d6d6800ba09c483729dfbefd8d1fef6d5326beaa85bb5f0f320",
+  "review": "A4 final SLA quality note, unknown MTTR/MTBF, partial provenance, timestamp WIB, rows and footer inspected; no clipping or overlap observed",
+  "fontconfig": "temporary system-font configuration for Poppler; font files not copied into project"
+}

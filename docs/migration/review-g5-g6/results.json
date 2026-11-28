@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-27",
+  "verdict": "G5 and G6 pass within local/pilot gate scope",
+  "fresh_rust_tests": 42,
+  "fresh_postgresql_tests": 16,
+  "fresh_api_tests": 8,
+  "fresh_pilot_lint_files": 33,
+  "fresh_pilot_lint_errors": 0,
+  "fresh_pilot_lint_warnings": 0,
+  "g6_manifest_verified_files": 191,
+  "g6_manifest_mismatches": 0,
+  "g5_historical_manifest_files": 77,
+  "g5_current_differences": [
+    "backend/src/lib.rs",
+    "backend/src/app.rs",
+    "backend/tests/api_boundary_phase3.rs",
+    "README.md",
+    "docs/migration/implementation-plan.md",
+    "docs/migration/README.md"
+  ],
+  "browser_evidence_reviewed_not_rerun": true,
+  "process_recovery_evidence_reviewed_not_rerun": true,
+  "production_accessed": false,
+  "live_telegram": false
+}

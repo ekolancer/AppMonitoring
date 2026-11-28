@@ -1,0 +1,827 @@
+use crate::{app::AppState, auth::Principal, error::ApiError};
+use axum::{
+    Router,
+    extract::{Query, State},
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use chrono::{DateTime, Utc};
+use serde::Deserialize;
+use serde_json::Value;
+use sqlx::Row;
+use std::sync::{Arc, LazyLock};
+use tokio::sync::Semaphore;
+
+const MAX_ROWS: usize = 1000;
+const MAX_BYTES: usize = 2 * 1024 * 1024;
+static QUERY: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(2)));
+static RENDER: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(1)));
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Filter {
+    domain: Option<String>,
+    limit: Option<usize>,
+    year: Option<i32>,
+    month: Option<u32>,
+    include: Option<String>,
+}
+fn size_error() -> ApiError {
+    ApiError::new(
+        StatusCode::PAYLOAD_TOO_LARGE,
+        "REPORT_TOO_LARGE",
+        "Report exceeds the row or output budget; narrow the filter",
+    )
+}
+fn busy() -> ApiError {
+    ApiError::new(
+        StatusCode::TOO_MANY_REQUESTS,
+        "REPORT_BUSY",
+        "Another report is being rendered",
+    )
+}
+fn domain(filter: &Filter) -> Result<Option<String>, ApiError> {
+    filter
+        .domain
+        .as_deref()
+        .map(crate::domains::canonicalize)
+        .transpose()
+}
+fn ascii(text: &str) -> String {
+    text.chars()
+        .flat_map(|c| {
+            if c.is_ascii() && !c.is_ascii_control() {
+                c.to_string().chars().collect::<Vec<_>>()
+            } else {
+                format!("[U+{:04X}]", c as u32).chars().collect()
+            }
+        })
+        .collect()
+}
+fn literal(text: &str) -> String {
+    ascii(text)
+        .replace('\\', "\\\\")
+        .replace('(', "\\(")
+        .replace(')', "\\)")
+}
+fn text(buf: &mut String, font: &str, size: f32, x: f32, y: f32, value: &str) {
+    buf.push_str(&format!(
+        "BT /{font} {size} Tf 1 0 0 1 {x} {y} Tm ({}) Tj ET\n",
+        literal(value)
+    ));
+}
+fn wrapped(value: &str, width: usize) -> Vec<String> {
+    let value = ascii(value);
+    let bytes = value.as_bytes();
+    if bytes.is_empty() {
+        return vec![String::new()];
+    }
+    bytes
+        .chunks(width)
+        .map(|v| String::from_utf8(v.to_vec()).unwrap())
+        .collect()
+}
+/// A bounded PDF 1.4 renderer. Only text/operators generated here enter page streams.
+fn pdf(
+    title: &str,
+    scope: &[String],
+    columns: &[(&str, usize)],
+    rows: &[Vec<String>],
+    generated: DateTime<Utc>,
+) -> Result<Vec<u8>, ApiError> {
+    if rows.len() > MAX_ROWS
+        || columns.is_empty()
+        || columns.iter().any(|(_, w)| *w == 0)
+        || columns.iter().map(|(_, w)| w + 1).sum::<usize>() > 106
+    {
+        return Err(size_error());
+    }
+    let widths: Vec<usize> = columns.iter().map(|(_, w)| *w).collect();
+    let heading = columns
+        .iter()
+        .map(|(s, w)| format!("{:<width$}", ascii(s), width = *w))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut lines = Vec::new();
+    for row in rows {
+        if row.len() != columns.len() || row.iter().any(|s| s.len() > 10000) {
+            return Err(size_error());
+        }
+        let cells: Vec<_> = row
+            .iter()
+            .zip(&widths)
+            .map(|(v, w)| wrapped(v, *w))
+            .collect();
+        let height = cells.iter().map(Vec::len).max().unwrap_or(1);
+        if height + 1 > 48 {
+            return Err(size_error());
+        }
+        let remainder = lines.len() % 48;
+        if remainder + height + 1 > 48 {
+            lines.extend(std::iter::repeat_n(String::new(), 48 - remainder));
+        }
+        for line in 0..height {
+            lines.push(
+                cells
+                    .iter()
+                    .zip(&widths)
+                    .map(|(cell, w)| {
+                        format!(
+                            "{:<width$}",
+                            cell.get(line).map(String::as_str).unwrap_or(""),
+                            width = *w
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            );
+        }
+        lines.push(String::new());
+    }
+    if lines.is_empty() {
+        lines.push("No matching data. No healthy result is inferred.".into());
+    }
+    let scope: Vec<String> = scope.iter().flat_map(|s| wrapped(s, 104)).collect();
+    if scope.len() > 6 || lines.len() > 8000 {
+        return Err(size_error());
+    }
+    let chunks: Vec<_> = lines.chunks(48).collect();
+    let page_count = chunks.len();
+    let mut objects = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        Vec::new(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>".to_vec(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>".to_vec(),
+    ];
+    let mut kids = Vec::new();
+    for (index, chunk) in chunks.iter().enumerate() {
+        let page_id = objects.len() + 1;
+        let stream_id = page_id + 1;
+        kids.push(format!("{page_id} 0 R"));
+        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents {stream_id} 0 R >>").into_bytes());
+        let mut content = String::from("0.09 0.16 0.29 rg 40 788 515 20 re f\n1 1 1 rg\n");
+        text(&mut content, "F2", 10.0, 48.0, 795.0, "APP-MON / NETWATCH");
+        content.push_str("0.09 0.16 0.29 rg\n");
+        text(&mut content, "F2", 16.0, 40.0, 761.0, title);
+        text(
+            &mut content,
+            "F1",
+            8.0,
+            40.0,
+            744.0,
+            &format!(
+                "Generated: {} WIB",
+                generated
+                    .with_timezone(&chrono_tz::Asia::Jakarta)
+                    .format("%Y-%m-%d %H:%M:%S")
+            ),
+        );
+        for (i, line) in scope.iter().enumerate() {
+            text(&mut content, "F1", 8.0, 40.0, 730.0 - i as f32 * 11.0, line);
+        }
+        content.push_str("0.92 0.94 0.97 rg 40 651 515 17 re f\n0.09 0.16 0.29 rg\n");
+        text(&mut content, "F3", 8.0, 44.0, 657.0, &heading);
+        for (i, line) in chunk.iter().enumerate() {
+            text(&mut content, "F3", 8.0, 44.0, 638.0 - i as f32 * 11.0, line);
+        }
+        content.push_str("0.65 0.69 0.74 RG 40 88 m 555 88 l S\n0.3 0.35 0.42 rg\n");
+        text(
+            &mut content,
+            "F1",
+            7.0,
+            40.0,
+            74.0,
+            "Canonical identifiers. Non-ASCII/control characters are shown as [U+XXXX].",
+        );
+        text(
+            &mut content,
+            "F1",
+            8.0,
+            40.0,
+            60.0,
+            &format!(
+                "Page {} / {} | {} rows | Read-only snapshot",
+                index + 1,
+                page_count,
+                rows.len()
+            ),
+        );
+        let mut stream = format!("<< /Length {} >>\nstream\n", content.len()).into_bytes();
+        stream.extend_from_slice(content.as_bytes());
+        stream.extend_from_slice(b"endstream");
+        objects.push(stream);
+    }
+    objects[1] = format!(
+        "<< /Type /Pages /Kids [{}] /Count {page_count} >>",
+        kids.join(" ")
+    )
+    .into_bytes();
+    let mut output = b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n".to_vec();
+    let mut offsets = vec![0];
+    for (index, object) in objects.iter().enumerate() {
+        offsets.push(output.len());
+        output.extend_from_slice(format!("{} 0 obj\n", index + 1).as_bytes());
+        output.extend_from_slice(object);
+        output.extend_from_slice(b"\nendobj\n");
+    }
+    let xref = output.len();
+    output
+        .extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", offsets.len()).as_bytes());
+    for offset in offsets.iter().skip(1) {
+        output.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
+    }
+    output.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            offsets.len()
+        )
+        .as_bytes(),
+    );
+    if output.len() > MAX_BYTES {
+        return Err(size_error());
+    }
+    Ok(output)
+}
+async fn render(
+    title: &'static str,
+    scope: Vec<String>,
+    columns: Vec<(&'static str, usize)>,
+    rows: Vec<Vec<String>>,
+    generated: DateTime<Utc>,
+    filename: &'static str,
+) -> Result<Response, ApiError> {
+    let permit = RENDER.clone().try_acquire_owned().map_err(|_| busy())?;
+    let worker = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        pdf(title, &scope, &columns, &rows, generated)
+    });
+    let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), worker)
+        .await
+        .map_err(|_| {
+            ApiError::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "REPORT_TIMEOUT",
+                "Report rendering timed out",
+            )
+        })?
+        .map_err(|_| ApiError::storage())??;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/pdf"),
+            (header::CONTENT_DISPOSITION, filename),
+            (header::CACHE_CONTROL, "no-store"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        bytes,
+    )
+        .into_response())
+}
+fn nullable<T: ToString>(value: Option<T>) -> String {
+    value
+        .map(|v| v.to_string())
+        .unwrap_or_else(|| "unknown".into())
+}
+fn state(value: Option<bool>) -> String {
+    match value {
+        Some(true) => "up".into(),
+        Some(false) => "down".into(),
+        None => "unknown".into(),
+    }
+}
+async fn monitoring(
+    State(app): State<AppState>,
+    _principal: Principal,
+    Query(filter): Query<Filter>,
+) -> Result<Response, ApiError> {
+    let _permit = QUERY.clone().try_acquire_owned().map_err(|_| busy())?;
+    if filter.year.is_some() || filter.month.is_some() || filter.include.is_some() {
+        return Err(ApiError::validation());
+    }
+    let limit = filter.limit.unwrap_or(50);
+    if !(1..=500).contains(&limit) {
+        return Err(ApiError::validation());
+    }
+    let domain = domain(&filter)?;
+    let rows=sqlx::query("SELECT domain,checked_at,http_online,http_status_code,http_latency_ms,ssl_valid,ssl_days_remaining FROM check_history WHERE ($1::text IS NULL OR domain=$1) ORDER BY checked_at DESC,id DESC LIMIT $2").bind(&domain).bind(limit as i64+1).fetch_all(&app.pool).await.map_err(|_|ApiError::storage())?;
+    let more = rows.len() > limit;
+    let rows = rows
+        .into_iter()
+        .take(limit)
+        .map(|r| {
+            vec![
+                r.get::<String, _>("domain"),
+                r.get::<DateTime<Utc>, _>("checked_at")
+                    .with_timezone(&chrono_tz::Asia::Jakarta)
+                    .format("%Y-%m-%d %H:%M:%S")
+                    .to_string(),
+                state(r.get("http_online")),
+                nullable(r.get::<Option<i32>, _>("http_status_code")),
+                r.get::<Option<f64>, _>("http_latency_ms")
+                    .map(|v| format!("{v:.2}"))
+                    .unwrap_or_else(|| "unknown".into()),
+                state(r.get("ssl_valid")),
+                nullable(r.get::<Option<i32>, _>("ssl_days_remaining")),
+            ]
+        })
+        .collect();
+    render(
+        "Laporan Monitoring Domain",
+        vec![
+            format!(
+                "Scope: {} | most recent {limit} observations (WIB)",
+                domain.as_deref().unwrap_or("all domains")
+            ),
+            format!(
+                "Additional matching rows beyond requested limit: {}",
+                if more { "yes" } else { "no" }
+            ),
+            "Online/down refer to recorded observations, not an SLA calculation.".into(),
+        ],
+        vec![
+            ("Domain", 26),
+            ("Observed WIB", 19),
+            ("HTTP", 7),
+            ("Code", 5),
+            ("TTFB ms", 10),
+            ("TLS", 7),
+            ("Days", 7),
+        ],
+        rows,
+        Utc::now(),
+        "attachment; filename=\"AppMon-Monitoring.pdf\"",
+    )
+    .await
+}
+async fn ssl(State(app): State<AppState>, _principal: Principal) -> Result<Response, ApiError> {
+    let _permit = QUERY.clone().try_acquire_owned().map_err(|_| busy())?;
+    let rows=sqlx::query("SELECT d.domain,r.checked_at,r.result_json FROM monitored_domains d JOIN monitor_latest_results r USING(domain_id) WHERE d.managed AND d.retired_at IS NULL AND r.generation=d.generation AND ((r.result_json#>>'{ssl,valid}')::boolean=false OR (r.result_json#>>'{ssl,days_remaining}')::integer<=30) ORDER BY d.domain LIMIT 1001").fetch_all(&app.pool).await.map_err(|_|ApiError::storage())?;
+    if rows.len() > MAX_ROWS {
+        return Err(size_error());
+    }
+    let rows = rows
+        .into_iter()
+        .map(|r| {
+            let v: Value = r.get("result_json");
+            let valid = v.pointer("/ssl/valid").and_then(Value::as_bool);
+            let days = v.pointer("/ssl/days_remaining").and_then(Value::as_i64);
+            vec![
+                r.get::<String, _>("domain"),
+                r.get::<DateTime<Utc>, _>("checked_at")
+                    .with_timezone(&chrono_tz::Asia::Jakarta)
+                    .format("%Y-%m-%d %H:%M:%S")
+                    .to_string(),
+                if valid == Some(false) || days.is_some_and(|d| d <= 7) {
+                    "Critical".into()
+                } else {
+                    "Warning".into()
+                },
+                state(valid),
+                nullable(days),
+            ]
+        })
+        .collect();
+    render(
+        "Laporan SSL Kritis",
+        vec![
+            "Scope: managed domains, latest result of the current generation.".into(),
+            "Critical: invalid TLS or <=7 days. Warning: <=30 days. Unknown values remain unknown."
+                .into(),
+            "Expiry days are those recorded at the observation time; see Observed WIB.".into(),
+        ],
+        vec![
+            ("Domain", 30),
+            ("Observed WIB", 19),
+            ("Severity", 9),
+            ("TLS", 8),
+            ("Days", 8),
+        ],
+        rows,
+        Utc::now(),
+        "attachment; filename=\"AppMon-SSL-Critical.pdf\"",
+    )
+    .await
+}
+async fn sla(
+    State(app): State<AppState>,
+    _principal: Principal,
+    Query(filter): Query<Filter>,
+) -> Result<Response, ApiError> {
+    let _permit = QUERY.clone().try_acquire_owned().map_err(|_| busy())?;
+    if filter.limit.is_some() {
+        return Err(ApiError::validation());
+    }
+    let include = filter.include.as_deref().unwrap_or("all");
+    if !["all", "sla", "incidents"].contains(&include) {
+        return Err(ApiError::validation());
+    }
+    let domain = domain(&filter)?;
+    let now = Utc::now();
+    let (start, end) = crate::analytics::month_period(filter.year, filter.month, now)?;
+    let rows = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let mut tx = app.pool.begin().await.map_err(|_| ApiError::storage())?;
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            .execute(&mut *tx)
+            .await
+            .map_err(|_| ApiError::storage())?;
+        let domains = if let Some(d) = domain {
+            vec![d]
+        } else {
+            let ds = sqlx::query_scalar::<_, String>(
+                "SELECT domain FROM monitored_domains WHERE managed ORDER BY domain LIMIT 101",
+            )
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(|_| ApiError::storage())?;
+            if ds.len() > 100 {
+                return Err(size_error());
+            }
+            ds
+        };
+        let mut rows = Vec::new();
+        for d in domains {
+            let v = crate::analytics::sla_report_on(&mut tx, &d, start, end).await?;
+            let needed = if include=="sla" { 1 } else {
+                let metrics = if include=="all" { 7 + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
+                metrics + v["incidents"].as_array().map_or(0, |incidents| incidents.len().max(1))
+            };
+            if rows.len().checked_add(needed).is_none_or(|count| count > MAX_ROWS) { return Err(size_error()); }
+            if include=="sla" {
+                rows.push(vec![if v["completeness"] == "partial" { format!("{d} [partial]") } else { d },metric(&v,"uptime_pct",2),metric(&v,"coverage_pct",2),metric(&v,"availability_time_pct",2),metric(&v,"mttr_secs",1),metric(&v,"mtbf_secs",1),metric(&v,"total_checks",0)]);
+            } else {
+                if include=="all" {
+                    for (key,label,decimals) in [("uptime_pct","Known samples uptime %",2),("coverage_pct","Time coverage %",2),("availability_time_pct","Time availability %",2),("mttr_secs","MTTR seconds",1),("mtbf_secs","MTBF seconds",1),("total_checks","Samples",0)] {
+                        rows.push(vec![d.clone(),label.into(),metric(&v,key,decimals)]);
+                    }
+                    rows.push(vec![d.clone(),"Source completeness".into(),v["completeness"].as_str().unwrap_or("unknown").to_owned()]);
+                    if v["incident_metrics_complete"] == false { rows.push(vec![d.clone(), "Incident quality".into(), "Legacy episode reconciliation required; derived metrics unknown".into()]); }
+                    if v["sample_identity_complete"] == false { rows.push(vec![d.clone(), "Sample quality".into(), "Duplicate timestamps; row ratios are not deduplicated".into()]); }
+
+                }
+                if let Some(incidents)=v["incidents"].as_array() {
+                    for inc in incidents {
+                        rows.push(vec![d.clone(),format!("Incident {}",inc["id"].as_str().unwrap_or("unknown")),format!("start={} | resolved={} | completed repair seconds={} | overlap seconds={} | reason={}",inc["started_at"].as_str().unwrap_or("unknown"),inc["resolved_at"].as_str().unwrap_or("open"),metric(inc,"duration_secs",1),metric(inc,"overlap_secs",1),inc["trigger_reason"].as_str().unwrap_or("unknown"))]);
+                    }
+                    if incidents.is_empty(){rows.push(vec![d.clone(),"Incidents".into(),"No matching incidents".into()]);}
+                }
+            }
+            if rows.len()>MAX_ROWS{return Err(size_error());}
+        }
+        tx.commit().await.map_err(|_| ApiError::storage())?;
+        Ok::<_, ApiError>(rows)
+    })
+    .await
+    .map_err(|_| {
+        ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "REPORT_TIMEOUT",
+            "Report data collection timed out",
+        )
+    })??;
+    let columns = if include == "sla" {
+        vec![
+            ("Domain", 27),
+            ("Uptime %", 9),
+            ("Cover %", 9),
+            ("Avail %", 9),
+            ("MTTR s", 10),
+            ("MTBF s", 10),
+            ("Samples", 8),
+        ]
+    } else {
+        vec![("Domain", 27), ("Metric / incident", 22), ("Value", 50)]
+    };
+    render("Laporan SLA Bulanan",vec![format!("Period: {} to {} (UTC half-open); month boundary Asia/Jakarta",start.format("%Y-%m-%d %H:%M"),end.format("%Y-%m-%d %H:%M")),"Uptime: known sample ratio. Coverage and availability use time; unknown is not healthy.".into(),"MTTR: resolved overlap repair duration. MTBF: known-up eligible seconds / incident onsets.".into(),"Null is unknown. Partial marks incomplete lifecycle, sample identity or incident provenance; see API quality flags.".into()],columns,rows,now,"attachment; filename=\"AppMon-SLA.pdf\"").await
+}
+fn metric(v: &Value, key: &str, decimals: usize) -> String {
+    v.get(key)
+        .and_then(Value::as_f64)
+        .filter(|v| v.is_finite())
+        .map(|v| format!("{v:.decimals$}"))
+        .unwrap_or_else(|| "unknown".into())
+}
+async fn webshield(_principal: Principal) -> Result<Response, ApiError> {
+    Err(ApiError::new(
+        StatusCode::NOT_IMPLEMENTED,
+        "FEATURE_NOT_MIGRATED",
+        "WebShield report data is unavailable until the WebShield migration phase",
+    ))
+}
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/report/pdf", get(monitoring))
+        .route("/report/ssl-critical/pdf", get(ssl))
+        .route("/report/sla/pdf", get(sla))
+        .route("/webshield/report/generate", post(webshield))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn renderer_escapes_literals_has_correct_xref_and_repeats_page_headers() {
+        let rows = (0..100)
+            .map(|n| {
+                vec![
+                    format!("domain-{n}.invalid"),
+                    "Literal (x) \\ line\n中".into(),
+                ]
+            })
+            .collect::<Vec<_>>();
+        let p = pdf(
+            "Renderer spike",
+            &["Synthetic fixture".into()],
+            &[("Domain", 35), ("Value", 60)],
+            &rows,
+            DateTime::parse_from_rfc3339("2026-01-01T00:00:00Z")
+                .unwrap()
+                .to_utc(),
+        )
+        .unwrap();
+        let s = String::from_utf8_lossy(&p);
+        assert!(s.starts_with("%PDF-1.4"));
+        assert!(s.contains("[U+4E2D]"));
+        assert!(s.contains("Literal \\(x\\) \\\\ line[U+000A]"));
+        assert_eq!(s.matches("APP-MON / NETWATCH").count(), 5);
+        assert!(s.contains("Page 5 / 5"));
+        let x = s
+            .split("startxref\n")
+            .nth(1)
+            .unwrap()
+            .lines()
+            .next()
+            .unwrap()
+            .parse::<usize>()
+            .unwrap();
+        assert_eq!(&p[x..x + 4], b"xref");
+    }
+    #[test]
+    fn renderer_rejects_oversize_instead_of_silent_truncation() {
+        assert!(
+            pdf(
+                "x",
+                &[],
+                &[("v", 40)],
+                &vec![vec!["x".into()]; 1001],
+                Utc::now()
+            )
+            .is_err()
+        );
+        assert!(pdf("x", &[], &[("v", 0)], &[], Utc::now()).is_err());
+        assert!(pdf("x", &[], &[("v", 1)], &[vec!["x".repeat(49)]], Utc::now()).is_err());
+        assert_eq!(
+            metric(&serde_json::json!({"uptime_pct":null}), "uptime_pct", 2),
+            "unknown"
+        );
+    }
+    #[test]
+    fn write_visual_fixture_when_requested() {
+        if let Ok(path) = std::env::var("APPMON_PDF_FIXTURE") {
+            let rows = (0..100)
+                .map(|n| {
+                    vec![
+                        format!("service-{n:03}.example.invalid"),
+                        if n % 3 == 0 { "down" } else { "up" }.to_owned(),
+                        format!("{:.2}", n as f64 / 3.0),
+                        "unknown".into(),
+                    ]
+                })
+                .collect::<Vec<_>>();
+            let data=pdf("Laporan Monitoring Domain",&["Synthetic renderer spike: 100 rows, repeated table headers, explicit unknown values.".into(),"A4 portrait / Helvetica + Courier / offline self-contained PDF 1.4".into()],&[("Domain",40),("HTTP",10),("TTFB ms",12),("TLS",12)],&rows,Utc::now()).unwrap();
+            std::fs::write(&path, data).unwrap();
+            let unicode=pdf("Literal and Unicode safety",&["Synthetic fixture: Unicode/control characters are explicit U+ escapes, not dropped.".into()],&[("Field",25),("Value",70)],&[vec!["Untrusted text".into(),"Literal (x) \\ line\n中".into()]],Utc::now()).unwrap();
+            std::fs::write(
+                std::path::Path::new(&path).with_file_name("appmon-phase7-unicode.pdf"),
+                unicode,
+            )
+            .unwrap();
+        }
+    }
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn report_endpoints_use_persisted_values_auth_and_explicit_bounds() {
+        use crate::{
+            auth::{self, AuthOptions, AuthService},
+            configuration::ConfigurationService,
+            database,
+        };
+        use axum::{
+            body::{Body, to_bytes},
+            http::Request,
+        };
+        use sqlx::postgres::PgPoolOptions;
+        use std::collections::BTreeMap;
+        use tower::ServiceExt;
+        let url = std::env::var("TEST_DATABASE_URL").unwrap();
+        assert!(
+            url::Url::parse(&url)
+                .unwrap()
+                .path()
+                .starts_with("/phase3_")
+        );
+        let admin = PgPoolOptions::new()
+            .max_connections(2)
+            .connect(&url)
+            .await
+            .unwrap();
+        let schema = format!("reports_{}", uuid::Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE SCHEMA {schema}"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        let search = schema.clone();
+        let pool = PgPoolOptions::new()
+            .max_connections(3)
+            .after_connect(move |c, _| {
+                let search = search.clone();
+                Box::pin(async move {
+                    sqlx::query("SELECT set_config('search_path',$1,false)")
+                        .bind(format!("{search},public"))
+                        .execute(c)
+                        .await?;
+                    Ok(())
+                })
+            })
+            .connect(&url)
+            .await
+            .unwrap();
+        database::MIGRATOR.run(&pool).await.unwrap();
+        let auth = Arc::new(
+            AuthService::new(AuthOptions {
+                signing_keys: BTreeMap::from([("test".into(), vec![17; 32])]),
+                active_kid: "test".into(),
+                issuer: "report-test".into(),
+                audience: "report-test".into(),
+                argon2_enabled: false,
+                ttl_seconds: 3600,
+            })
+            .unwrap(),
+        );
+        auth::bootstrap(&pool, &auth, "reader", "fixture-report-password".into())
+            .await
+            .unwrap();
+        sqlx::query("UPDATE users SET role='user' WHERE username='reader'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let id: uuid::Uuid =
+            sqlx::query_scalar("SELECT user_id FROM users WHERE username='reader'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let token = auth.issue_token("reader", id, "user", 1).unwrap();
+        let config = Arc::new(ConfigurationService::new([23; 32], "test".into()).unwrap());
+        let app = crate::app::router(AppState::new(pool.clone(), auth, config));
+        sqlx::query("INSERT INTO check_history(domain,checked_at,http_online,http_status_code,http_latency_ms,ssl_valid,ssl_days_remaining) VALUES('report.invalid','2026-01-01T00:00:00Z',true,200,12.345,false,5)").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO monitored_domains(domain,added_at) VALUES('report.invalid','2025-12-31T17:00:00Z')").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO monitor_lifecycle_events(domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor) SELECT domain_id,generation,added_at,true,true,false,60,'fixture' FROM monitored_domains WHERE domain='report.invalid'").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO monitor_latest_results(domain_id,generation,history_id,checked_at,result_json) SELECT domain_id,generation,1,'2026-01-01T00:00:00Z','{\"ssl\":{\"valid\":false,\"days_remaining\":5}}'::jsonb FROM monitored_domains WHERE domain='report.invalid'").execute(&pool).await.unwrap();
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/report/pdf")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/report/pdf?domain=report.invalid&limit=1")
+                    .header("authorization", format!("Bearer {token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/pdf");
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        let bytes = to_bytes(response.into_body(), MAX_BYTES).await.unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.contains("report.invalid"));
+        assert!(text.contains("12.35"));
+        assert!(text.contains("2026-01-01 07:00:00"));
+        assert!(text.contains("most recent 1 observations"));
+        if let Ok(dir) = std::env::var("APPMON_PDF_EVIDENCE_DIR") {
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(std::path::Path::new(&dir).join("monitoring.pdf"), &bytes).unwrap();
+        }
+        for (uri, expected, filename) in [
+            ("/report/ssl-critical/pdf", "Critical", "ssl.pdf"),
+            (
+                "/report/sla/pdf?domain=report.invalid&year=2026&month=1&include=sla",
+                "100.00",
+                "sla.pdf",
+            ),
+            (
+                "/report/sla/pdf?domain=report.invalid&year=2026&month=1&include=all",
+                "No matching incidents",
+                "sla-all.pdf",
+            ),
+        ] {
+            let response = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri(uri)
+                        .header("authorization", format!("Bearer {token}"))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK, "{uri}");
+            let bytes = to_bytes(response.into_body(), MAX_BYTES).await.unwrap();
+            let text = String::from_utf8_lossy(&bytes);
+            assert!(text.contains(expected), "{uri} expected {expected}");
+            if let Ok(dir) = std::env::var("APPMON_PDF_EVIDENCE_DIR") {
+                std::fs::write(std::path::Path::new(&dir).join(filename), &bytes).unwrap();
+            }
+        }
+        sqlx::query("INSERT INTO incidents(domain,started_at,resolved_at,resolved,trigger_reason) SELECT 'report.invalid','2026-01-02T00:00:00Z'::timestamptz+n*interval '1 minute','2026-01-02T00:00:30Z'::timestamptz+n*interval '1 minute',true,'Synthetic resolved episode' FROM generate_series(1,1001) n").execute(&pool).await.unwrap();
+        for include in ["incidents", "all"] {
+            let uri = format!(
+                "/report/sla/pdf?domain=report.invalid&year=2026&month=1&include={include}"
+            );
+            let response = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri(uri)
+                        .header("authorization", format!("Bearer {token}"))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(
+                response.status(),
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "1001 legacy incident rows must reject before formatting"
+            );
+        }
+        sqlx::query("INSERT INTO monitored_domains(domain,added_at) SELECT 'overflow-'||n||'.invalid',clock_timestamp() FROM generate_series(1,1001) n").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO monitor_latest_results(domain_id,generation,history_id,checked_at,result_json) SELECT domain_id,generation,1,clock_timestamp(),'{\"ssl\":{\"valid\":false,\"days_remaining\":5}}'::jsonb FROM monitored_domains WHERE domain LIKE 'overflow-%'").execute(&pool).await.unwrap();
+        for uri in [
+            "/report/ssl-critical/pdf",
+            "/report/sla/pdf?year=2026&month=1",
+        ] {
+            let r = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri(uri)
+                        .header("authorization", format!("Bearer {token}"))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(r.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        }
+        for (uri, status) in [
+            ("/report/pdf?limit=501", StatusCode::UNPROCESSABLE_ENTITY),
+            (
+                "/report/sla/pdf?include=invalid",
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+        ] {
+            let r = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri(uri)
+                        .header("authorization", format!("Bearer {token}"))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(r.status(), status);
+        }
+        let r = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/webshield/report/generate")
+                    .header("authorization", format!("Bearer {token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(r.status(), StatusCode::NOT_IMPLEMENTED);
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+}

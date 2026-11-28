@@ -1,0 +1,32 @@
+postgres-start 0
+migrate 0
+seed 0
+create 0
+verify 0
+restore 0
+restore-audit 0
+reused-target-refused 1
+active-target-refused 1
+maintenance-required 1
+timescale-integrity 0
+tamper-refused 1
+{
+  "status": "PASS",
+  "checks": {
+    "dump_created_with_manifest": true,
+    "archive_list_and_checksum_valid": true,
+    "clean_database_full_checksum_restore": true,
+    "restore_audit_committed": true,
+    "existing_database_refused": true,
+    "active_database_refused": true,
+    "maintenance_guard_enforced": true,
+    "timescale_chunks_and_cagg_restored": true,
+    "tampered_archive_refused": true
+  },
+  "restored_tables": 31,
+  "schema_version": 9,
+  "postgres_tools": "16 inside owned fixture container",
+  "source_and_restore_disposable": true,
+  "production_accessed": false,
+  "live_telegram": false
+}

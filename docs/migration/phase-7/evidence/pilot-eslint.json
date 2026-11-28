@@ -1,0 +1,1076 @@
+{
+  "scope": "Transitive local imports from src/main.jsx, plus Vite config and API contract tests; excludes inactive legacy pages",
+  "node_version": "v25.6.1",
+  "eslint_version": "9.39.3",
+  "source_sha256": {
+    "src/App.jsx": "3c72e350243109455f57e12b01ce3e1ec3730cdacd0d5ca1183f15c81b26707c",
+    "src/components/LatencyChart.jsx": "c5491e1d0a1ec7f1458a90eda275e1302245050f773d7e9429c36c2b0d0097a4",
+    "src/components/LivePulse.jsx": "ec322ff6376bbd485cf9addbf6d73c00a4fb899a403c097cfd4bf5a3a43e32f8",
+    "src/components/MonitorRow.jsx": "1ac5f64e15ae2ac06aef13e0c7c9d89dcb4cfc539cfeea5598146120bd347879",
+    "src/components/TagFilter.jsx": "9d9a0727bdc1e31bba8ab3bec5038622c37e513fa2186a64997df8497078ab69",
+    "src/components/modals/AddModal.jsx": "086d73bfdb8a175c0b4f78bf4aa539f563b892968c1ff07bd11c4e04bcf78df3",
+    "src/components/modals/ConfigModal.jsx": "fce488b593e78e36b7fb76f19853c3771402a8502b0a9753938e6860b198f6d6",
+    "src/components/modals/UserManageModal.jsx": "32c8522f47f9f7029bb111b3048b73b8f092beb37d76f0495e43a33bc59d5939",
+    "src/components/ui/PBar.jsx": "a92de17189b099b84a3cbe1b75953d86327951a6c5de9b0e3d1b89481e43d66a",
+    "src/components/ui/Pill.jsx": "304b10d4962cdc5059764cd0f719337ce4010cc57c61f35c8ab2a31f98e132ad",
+    "src/components/ui/Sparkline.jsx": "7bd9f636b9fb19da0370955e631e46c03f93b63e22657e92b55fbfa08bc58068",
+    "src/components/ui/StatCard.jsx": "6489d26945774e2385ac9ca35afd3da7ac03ec45305acc9d3761819a3ef524cf",
+    "src/components/ui/alert.jsx": "c5baf27fb6a4bf130236fa0f336c21084fee192e8215bb6b20c87436c27f3b38",
+    "src/components/ui/button.jsx": "c7a8757c74550cc4d5419a35ba1f0bf2d5acbfcb383ab914bef3841a16c757a0",
+    "src/components/ui/dialog.jsx": "79b0ffde28b2c2451d3e76d617d4a9f048dbf00861baf6001f1d7a31bacfb5f2",
+    "src/components/ui/input.jsx": "2a27117ac6630d5d0f2939aa9db9e57d3db2baf45af290a6156c35772285ecfa",
+    "src/components/ui/scroll-area.jsx": "d932a4919d0c2ca50af440cab3e8c8b8ba1dbc2b3bf7583cdfb7a9c8e286e62d",
+    "src/components/ui/tabs.jsx": "57591bdfb3fa931b06edcf4168b6881a79785c674ad0618003d12cd656072350",
+    "src/components/ui/textarea.jsx": "6b2c6dd8023a32be3b52af960d7615018488c5601fb05cec97ed76d1141ae2f4",
+    "src/components/useTagFilter.js": "a1c0dc346858ed93210cfacaae845204ee5b11184ae894c0ef2c1fa51f6a361c",
+    "src/context/AuthContext.jsx": "be0e90f9692a4c17ebec1c23bac32f850f6b2f450a5585749810eee2c7322fb2",
+    "src/lib/api.js": "a327db8ae5b6222daa797412c24a48746d94a6c4de16ec37d487ad9a94eb2c80",
+    "src/lib/api.test.js": "d2bb72e98ce885bbc6a7366dc173fd3bebb8599414dec1ec93341b1425a6cca2",
+    "src/lib/download.js": "074c4acb376e028d80456adba45e919c3e64be6b12ab7d99428a6c9dae732393",
+    "src/lib/helpers.js": "f762c3756a4845a1c40d7ae643efa73a0b654e8403f3ff70493253b0dcd308b2",
+    "src/lib/i18n.js": "6ce892d033cf1513cdc269a286dca00dc53da528dab608cb50ad786386a47f22",
+    "src/lib/period.js": "dd36cc8710e526257a0f76cda9cbf1e853c1c99883abc06056eda05f7979a012",
+    "src/lib/utils.js": "5ba0ae526d768600bbfb4a4d345c47f6208cb941adbf456de80804a4cf938350",
+    "src/main.jsx": "9534cd1bc825e3966aad24351b48ea9a1cf00a9970a8f54820462fdf8339e2de",
+    "src/pages/AnalyticsPage.jsx": "ded5983090d9b76655023d5d55175257afe8ab6c6bd06ee67f3de4f3ae8fdbca",
+    "src/pages/BackupPage.jsx": "59e0b9ac8c18cb2262ac6345efef2956beaa229e2af1d96e6abe9f6619e63b7c",
+    "src/pages/DashboardPage.jsx": "bce646d68a5cd1865aefa0af686a081cb520f60981acd3b7d3b53b56e888537b",
+    "src/pages/DetailPage.jsx": "d3a5eb96524ef8b1b6d4d4ca5d2c52d533c9a61d44f82388b33110fd8d69df40",
+    "src/pages/DomainManagementPage.jsx": "4aed7fc56af8d14c2b86ee378e68ddb824d019d8049114cd5797b5e8093ce19a",
+    "src/pages/IncidentsPage.jsx": "828e7a6794c675a02d070fd7fd78099a8ed776f56bd197c2b71be53a74ec1f5a",
+    "src/pages/LoginPage.jsx": "5fa5c2ad480c92651cf935af26ac4fc69b661084155a06e3c6ebf8fe13dd4c58",
+    "src/pages/ReportsPage.jsx": "5f16ae4e94d65747925d991fcca2c9790e6c7eb298643cec8b0e98565aacf390",
+    "vite.config.js": "d30ec62cae4df06e3f3b53dc9ab8731bfd0b6698f8d235d82ba27757dd698fe9"
+  },
+  "entries": [
+    "src/main.jsx",
+    "vite.config.js",
+    "src/lib/api.test.js"
+  ],
+  "files": [
+    "src/App.jsx",
+    "src/components/LatencyChart.jsx",
+    "src/components/LivePulse.jsx",
+    "src/components/MonitorRow.jsx",
+    "src/components/TagFilter.jsx",
+    "src/components/modals/AddModal.jsx",
+    "src/components/modals/ConfigModal.jsx",
+    "src/components/modals/UserManageModal.jsx",
+    "src/components/ui/PBar.jsx",
+    "src/components/ui/Pill.jsx",
+    "src/components/ui/Sparkline.jsx",
+    "src/components/ui/StatCard.jsx",
+    "src/components/ui/alert.jsx",
+    "src/components/ui/button.jsx",
+    "src/components/ui/dialog.jsx",
+    "src/components/ui/input.jsx",
+    "src/components/ui/scroll-area.jsx",
+    "src/components/ui/tabs.jsx",
+    "src/components/ui/textarea.jsx",
+    "src/components/useTagFilter.js",
+    "src/context/AuthContext.jsx",
+    "src/lib/api.js",
+    "src/lib/api.test.js",
+    "src/lib/download.js",
+    "src/lib/helpers.js",
+    "src/lib/i18n.js",
+    "src/lib/period.js",
+    "src/lib/utils.js",
+    "src/main.jsx",
+    "src/pages/AnalyticsPage.jsx",
+    "src/pages/BackupPage.jsx",
+    "src/pages/DashboardPage.jsx",
+    "src/pages/DetailPage.jsx",
+    "src/pages/DomainManagementPage.jsx",
+    "src/pages/IncidentsPage.jsx",
+    "src/pages/LoginPage.jsx",
+    "src/pages/ReportsPage.jsx",
+    "vite.config.js"
+  ],
+  "resources": [
+    "src/globals.css",
+    "src/index.css",
+    "src/lib/api-types.d.ts"
+  ],
+  "imports": [
+    {
+      "source": "src/main.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/main.jsx",
+      "specifier": "react-dom/client",
+      "resolved": null
+    },
+    {
+      "source": "src/main.jsx",
+      "specifier": "./index.css",
+      "resolved": "src/index.css"
+    },
+    {
+      "source": "src/main.jsx",
+      "specifier": "./globals.css",
+      "resolved": "src/globals.css"
+    },
+    {
+      "source": "src/main.jsx",
+      "specifier": "./App.jsx",
+      "resolved": "src/App.jsx"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "@radix-ui/react-dialog",
+      "resolved": null
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./context/AuthContext",
+      "resolved": "src/context/AuthContext.jsx"
+    },
+    {
+      "source": "src/context/AuthContext.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/context/AuthContext.jsx",
+      "specifier": "../lib/api",
+      "resolved": "src/lib/api.js"
+    },
+    {
+      "source": "src/lib/api.js",
+      "specifier": "./api-types",
+      "resolved": "src/lib/api-types.d.ts"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./pages/LoginPage",
+      "resolved": "src/pages/LoginPage.jsx"
+    },
+    {
+      "source": "src/pages/LoginPage.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/LoginPage.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/LoginPage.jsx",
+      "specifier": "../context/AuthContext",
+      "resolved": "src/context/AuthContext.jsx"
+    },
+    {
+      "source": "src/pages/LoginPage.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/lib/utils.js",
+      "specifier": "clsx",
+      "resolved": null
+    },
+    {
+      "source": "src/lib/utils.js",
+      "specifier": "tailwind-merge",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/LoginPage.jsx",
+      "specifier": "../lib/api",
+      "resolved": "src/lib/api.js"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./pages/DashboardPage",
+      "resolved": "src/pages/DashboardPage.jsx"
+    },
+    {
+      "source": "src/pages/DashboardPage.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/DashboardPage.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/DashboardPage.jsx",
+      "specifier": "recharts",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/DashboardPage.jsx",
+      "specifier": "@/components/ui/scroll-area",
+      "resolved": "src/components/ui/scroll-area.jsx"
+    },
+    {
+      "source": "src/components/ui/scroll-area.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/scroll-area.jsx",
+      "specifier": "@radix-ui/react-scroll-area",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/scroll-area.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/pages/DashboardPage.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/pages/DashboardPage.jsx",
+      "specifier": "../lib/i18n",
+      "resolved": "src/lib/i18n.js"
+    },
+    {
+      "source": "src/pages/DashboardPage.jsx",
+      "specifier": "../lib/api",
+      "resolved": "src/lib/api.js"
+    },
+    {
+      "source": "src/pages/DashboardPage.jsx",
+      "specifier": "../components/ui/StatCard",
+      "resolved": "src/components/ui/StatCard.jsx"
+    },
+    {
+      "source": "src/components/ui/StatCard.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/StatCard.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/StatCard.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/pages/DashboardPage.jsx",
+      "specifier": "../components/MonitorRow",
+      "resolved": "src/components/MonitorRow.jsx"
+    },
+    {
+      "source": "src/components/MonitorRow.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/MonitorRow.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/MonitorRow.jsx",
+      "specifier": "./ui/dialog",
+      "resolved": "src/components/ui/dialog.jsx"
+    },
+    {
+      "source": "src/components/ui/dialog.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/dialog.jsx",
+      "specifier": "@radix-ui/react-dialog",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/dialog.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/dialog.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/components/MonitorRow.jsx",
+      "specifier": "@/components/ui/button",
+      "resolved": "src/components/ui/button.jsx"
+    },
+    {
+      "source": "src/components/ui/button.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/button.jsx",
+      "specifier": "@radix-ui/react-slot",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/button.jsx",
+      "specifier": "class-variance-authority",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/button.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/components/MonitorRow.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/components/MonitorRow.jsx",
+      "specifier": "../lib/helpers",
+      "resolved": "src/lib/helpers.js"
+    },
+    {
+      "source": "src/components/MonitorRow.jsx",
+      "specifier": "./ui/Sparkline",
+      "resolved": "src/components/ui/Sparkline.jsx"
+    },
+    {
+      "source": "src/components/MonitorRow.jsx",
+      "specifier": "./ui/Pill",
+      "resolved": "src/components/ui/Pill.jsx"
+    },
+    {
+      "source": "src/components/ui/Pill.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/components/MonitorRow.jsx",
+      "specifier": "./LivePulse",
+      "resolved": "src/components/LivePulse.jsx"
+    },
+    {
+      "source": "src/components/LivePulse.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/LivePulse.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/pages/DashboardPage.jsx",
+      "specifier": "../components/LivePulse",
+      "resolved": "src/components/LivePulse.jsx"
+    },
+    {
+      "source": "src/pages/DashboardPage.jsx",
+      "specifier": "../components/TagFilter",
+      "resolved": "src/components/TagFilter.jsx"
+    },
+    {
+      "source": "src/components/TagFilter.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/TagFilter.jsx",
+      "specifier": "./useTagFilter",
+      "resolved": "src/components/useTagFilter.js"
+    },
+    {
+      "source": "src/components/useTagFilter.js",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/DashboardPage.jsx",
+      "specifier": "../components/useTagFilter",
+      "resolved": "src/components/useTagFilter.js"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./pages/DetailPage",
+      "resolved": "src/pages/DetailPage.jsx"
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "@/components/ui/alert",
+      "resolved": "src/components/ui/alert.jsx"
+    },
+    {
+      "source": "src/components/ui/alert.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/alert.jsx",
+      "specifier": "class-variance-authority",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/alert.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "@/components/ui/scroll-area",
+      "resolved": "src/components/ui/scroll-area.jsx"
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "../lib/i18n",
+      "resolved": "src/lib/i18n.js"
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "../lib/download",
+      "resolved": "src/lib/download.js"
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "../lib/api",
+      "resolved": "src/lib/api.js"
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "../lib/helpers",
+      "resolved": "src/lib/helpers.js"
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "../components/ui/Pill",
+      "resolved": "src/components/ui/Pill.jsx"
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "../components/ui/PBar",
+      "resolved": "src/components/ui/PBar.jsx"
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "../components/ui/Sparkline",
+      "resolved": "src/components/ui/Sparkline.jsx"
+    },
+    {
+      "source": "src/pages/DetailPage.jsx",
+      "specifier": "../components/LatencyChart",
+      "resolved": "src/components/LatencyChart.jsx"
+    },
+    {
+      "source": "src/components/LatencyChart.jsx",
+      "specifier": "recharts",
+      "resolved": null
+    },
+    {
+      "source": "src/components/LatencyChart.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/LatencyChart.jsx",
+      "specifier": "../lib/i18n",
+      "resolved": "src/lib/i18n.js"
+    },
+    {
+      "source": "src/components/LatencyChart.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./pages/DomainManagementPage",
+      "resolved": "src/pages/DomainManagementPage.jsx"
+    },
+    {
+      "source": "src/pages/DomainManagementPage.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/DomainManagementPage.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/DomainManagementPage.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/pages/DomainManagementPage.jsx",
+      "specifier": "../lib/api",
+      "resolved": "src/lib/api.js"
+    },
+    {
+      "source": "src/pages/DomainManagementPage.jsx",
+      "specifier": "../context/AuthContext",
+      "resolved": "src/context/AuthContext.jsx"
+    },
+    {
+      "source": "src/pages/DomainManagementPage.jsx",
+      "specifier": "../lib/i18n",
+      "resolved": "src/lib/i18n.js"
+    },
+    {
+      "source": "src/pages/DomainManagementPage.jsx",
+      "specifier": "@/components/ui/scroll-area",
+      "resolved": "src/components/ui/scroll-area.jsx"
+    },
+    {
+      "source": "src/pages/DomainManagementPage.jsx",
+      "specifier": "../components/modals/AddModal",
+      "resolved": "src/components/modals/AddModal.jsx"
+    },
+    {
+      "source": "src/components/modals/AddModal.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/modals/AddModal.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/modals/AddModal.jsx",
+      "specifier": "@/components/ui/dialog",
+      "resolved": "src/components/ui/dialog.jsx"
+    },
+    {
+      "source": "src/components/modals/AddModal.jsx",
+      "specifier": "@/components/ui/input",
+      "resolved": "src/components/ui/input.jsx"
+    },
+    {
+      "source": "src/components/ui/input.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/input.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/components/modals/AddModal.jsx",
+      "specifier": "@/components/ui/textarea",
+      "resolved": "src/components/ui/textarea.jsx"
+    },
+    {
+      "source": "src/components/ui/textarea.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/textarea.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/components/modals/AddModal.jsx",
+      "specifier": "../../lib/i18n",
+      "resolved": "src/lib/i18n.js"
+    },
+    {
+      "source": "src/components/modals/AddModal.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./pages/AnalyticsPage",
+      "resolved": "src/pages/AnalyticsPage.jsx"
+    },
+    {
+      "source": "src/pages/AnalyticsPage.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/AnalyticsPage.jsx",
+      "specifier": "../lib/period",
+      "resolved": "src/lib/period.js"
+    },
+    {
+      "source": "src/pages/AnalyticsPage.jsx",
+      "specifier": "../lib/api",
+      "resolved": "src/lib/api.js"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./pages/ReportsPage",
+      "resolved": "src/pages/ReportsPage.jsx"
+    },
+    {
+      "source": "src/pages/ReportsPage.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/ReportsPage.jsx",
+      "specifier": "../lib/period",
+      "resolved": "src/lib/period.js"
+    },
+    {
+      "source": "src/pages/ReportsPage.jsx",
+      "specifier": "../lib/api",
+      "resolved": "src/lib/api.js"
+    },
+    {
+      "source": "src/pages/ReportsPage.jsx",
+      "specifier": "../lib/download",
+      "resolved": "src/lib/download.js"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./pages/BackupPage",
+      "resolved": "src/pages/BackupPage.jsx"
+    },
+    {
+      "source": "src/pages/BackupPage.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/BackupPage.jsx",
+      "specifier": "@radix-ui/react-dialog",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/BackupPage.jsx",
+      "specifier": "../lib/api",
+      "resolved": "src/lib/api.js"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./pages/IncidentsPage",
+      "resolved": "src/pages/IncidentsPage.jsx"
+    },
+    {
+      "source": "src/pages/IncidentsPage.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/IncidentsPage.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/pages/IncidentsPage.jsx",
+      "specifier": "@/components/ui/scroll-area",
+      "resolved": "src/components/ui/scroll-area.jsx"
+    },
+    {
+      "source": "src/pages/IncidentsPage.jsx",
+      "specifier": "../lib/api",
+      "resolved": "src/lib/api.js"
+    },
+    {
+      "source": "src/pages/IncidentsPage.jsx",
+      "specifier": "../context/AuthContext",
+      "resolved": "src/context/AuthContext.jsx"
+    },
+    {
+      "source": "src/pages/IncidentsPage.jsx",
+      "specifier": "../lib/helpers",
+      "resolved": "src/lib/helpers.js"
+    },
+    {
+      "source": "src/pages/IncidentsPage.jsx",
+      "specifier": "../components/ui/Pill",
+      "resolved": "src/components/ui/Pill.jsx"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./components/modals/ConfigModal",
+      "resolved": "src/components/modals/ConfigModal.jsx"
+    },
+    {
+      "source": "src/components/modals/ConfigModal.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/modals/ConfigModal.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/modals/ConfigModal.jsx",
+      "specifier": "@/components/ui/dialog",
+      "resolved": "src/components/ui/dialog.jsx"
+    },
+    {
+      "source": "src/components/modals/ConfigModal.jsx",
+      "specifier": "@/components/ui/tabs",
+      "resolved": "src/components/ui/tabs.jsx"
+    },
+    {
+      "source": "src/components/ui/tabs.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/tabs.jsx",
+      "specifier": "@radix-ui/react-tabs",
+      "resolved": null
+    },
+    {
+      "source": "src/components/ui/tabs.jsx",
+      "specifier": "@/lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "src/components/modals/ConfigModal.jsx",
+      "specifier": "@/components/ui/input",
+      "resolved": "src/components/ui/input.jsx"
+    },
+    {
+      "source": "src/components/modals/ConfigModal.jsx",
+      "specifier": "../../lib/api",
+      "resolved": "src/lib/api.js"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./components/modals/UserManageModal",
+      "resolved": "src/components/modals/UserManageModal.jsx"
+    },
+    {
+      "source": "src/components/modals/UserManageModal.jsx",
+      "specifier": "react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/modals/UserManageModal.jsx",
+      "specifier": "lucide-react",
+      "resolved": null
+    },
+    {
+      "source": "src/components/modals/UserManageModal.jsx",
+      "specifier": "../ui/dialog",
+      "resolved": "src/components/ui/dialog.jsx"
+    },
+    {
+      "source": "src/components/modals/UserManageModal.jsx",
+      "specifier": "../../lib/api",
+      "resolved": "src/lib/api.js"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./lib/api",
+      "resolved": "src/lib/api.js"
+    },
+    {
+      "source": "src/App.jsx",
+      "specifier": "./lib/utils",
+      "resolved": "src/lib/utils.js"
+    },
+    {
+      "source": "vite.config.js",
+      "specifier": "vite",
+      "resolved": null
+    },
+    {
+      "source": "vite.config.js",
+      "specifier": "@vitejs/plugin-react",
+      "resolved": null
+    },
+    {
+      "source": "vite.config.js",
+      "specifier": "node:url",
+      "resolved": null
+    },
+    {
+      "source": "vite.config.js",
+      "specifier": "node:process",
+      "resolved": null
+    },
+    {
+      "source": "src/lib/api.test.js",
+      "specifier": "./period.js",
+      "resolved": "src/lib/period.js"
+    },
+    {
+      "source": "src/lib/api.test.js",
+      "specifier": "node:test",
+      "resolved": null
+    },
+    {
+      "source": "src/lib/api.test.js",
+      "specifier": "node:assert/strict",
+      "resolved": null
+    },
+    {
+      "source": "src/lib/api.test.js",
+      "specifier": "./api.js",
+      "resolved": "src/lib/api.js"
+    }
+  ],
+  "unresolved": [],
+  "error_count": 0,
+  "warning_count": 0,
+  "status": "PASS",
+  "results": [
+    {
+      "file": "src/App.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/LatencyChart.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/LivePulse.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/MonitorRow.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/TagFilter.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/modals/AddModal.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/modals/ConfigModal.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/modals/UserManageModal.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/ui/PBar.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/ui/Pill.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/ui/Sparkline.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/ui/StatCard.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/ui/alert.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/ui/button.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/ui/dialog.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/ui/input.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/ui/scroll-area.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/ui/tabs.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/ui/textarea.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/components/useTagFilter.js",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/context/AuthContext.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/lib/api.js",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/lib/api.test.js",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/lib/download.js",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/lib/helpers.js",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/lib/i18n.js",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/lib/period.js",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/lib/utils.js",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/main.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/pages/AnalyticsPage.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/pages/BackupPage.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/pages/DashboardPage.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/pages/DetailPage.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/pages/DomainManagementPage.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/pages/IncidentsPage.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/pages/LoginPage.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "src/pages/ReportsPage.jsx",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    },
+    {
+      "file": "vite.config.js",
+      "error_count": 0,
+      "warning_count": 0,
+      "messages": []
+    }
+  ]
+}

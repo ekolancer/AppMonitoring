@@ -1,0 +1,1401 @@
+use crate::{app::AppState, auth::Principal, domains::canonicalize, error::ApiError};
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    routing::{get, post},
+};
+use chrono::{DateTime, Datelike, Duration, TimeZone, Utc};
+use chrono_tz::Asia::Jakarta;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sqlx::{PgConnection, PgPool, Row};
+
+const SAMPLE_CAP: i64 = 600000;
+const EVENT_CAP: i64 = 10000;
+fn bound_error() -> ApiError {
+    ApiError::new(
+        axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+        "ANALYTICS_LIMIT",
+        "Requested detail exceeds analytics limit; shorten the period",
+    )
+}
+fn rounded(v: f64) -> f64 {
+    (v * 10000.0).round() / 10000.0
+}
+fn ratio(n: f64, d: f64) -> Option<f64> {
+    (d > 0.0).then(|| rounded(100.0 * n / d))
+}
+pub fn month_period(
+    year: Option<i32>,
+    month: Option<u32>,
+    now: DateTime<Utc>,
+) -> Result<(DateTime<Utc>, DateTime<Utc>), ApiError> {
+    let local = now.with_timezone(&Jakarta);
+    let y = year.unwrap_or(local.year());
+    let m = month.unwrap_or(local.month());
+    if !(1970..=2200).contains(&y) || !(1..=12).contains(&m) {
+        return Err(ApiError::validation());
+    }
+    let start = Jakarta
+        .with_ymd_and_hms(y, m, 1, 0, 0, 0)
+        .single()
+        .ok_or_else(ApiError::validation)?
+        .with_timezone(&Utc);
+    let end = Jakarta
+        .with_ymd_and_hms(
+            if m == 12 { y + 1 } else { y },
+            if m == 12 { 1 } else { m + 1 },
+            1,
+            0,
+            0,
+            0,
+        )
+        .single()
+        .ok_or_else(ApiError::validation)?
+        .with_timezone(&Utc)
+        .min(now);
+    if start >= end {
+        return Err(ApiError::validation());
+    }
+    Ok((start, end))
+}
+#[derive(Clone, Debug)]
+struct Life {
+    at: DateTime<Utc>,
+    eligible: bool,
+    interval: i64,
+    generation: i64,
+}
+#[derive(Clone, Debug)]
+struct Sample {
+    at: DateTime<Utc>,
+    online: Option<bool>,
+    latency: Option<f64>,
+    generation: Option<i64>,
+}
+fn life_at(lives: &[Life], at: DateTime<Utc>) -> Option<usize> {
+    let n = lives.partition_point(|l| l.at <= at);
+    n.checked_sub(1)
+}
+fn valid_sample(s: &Sample, l: &Life) -> bool {
+    l.eligible && s.generation.is_none_or(|g| g == l.generation)
+}
+fn seconds(a: DateTime<Utc>, b: DateTime<Utc>) -> f64 {
+    (b - a).num_microseconds().unwrap_or(0).max(0) as f64 / 1e6
+}
+fn sample_identity(samples: &[Sample], start: DateTime<Utc>, end: DateTime<Utc>) -> (usize, usize) {
+    let mut duplicate = 0;
+    let mut conflicting = 0;
+    let mut i = 0;
+    while i < samples.len() {
+        let mut j = i + 1;
+        while j < samples.len() && samples[j].at == samples[i].at {
+            j += 1;
+        }
+        if j - i > 1 && samples[i].at >= start - Duration::days(2) && samples[i].at < end {
+            duplicate += 1;
+            if samples[i + 1..j].iter().any(|s| {
+                s.online != samples[i].online
+                    || s.latency != samples[i].latency
+                    || s.generation != samples[i].generation
+            }) {
+                conflicting += 1;
+            }
+        }
+        i = j;
+    }
+    (duplicate, conflicting)
+}
+fn incident_quality(incidents: &[Value], end: DateTime<Utc>) -> Vec<&'static str> {
+    fn reason(reasons: &mut Vec<&'static str>, code: &'static str, condition: bool) {
+        if condition && !reasons.contains(&code) {
+            reasons.push(code);
+        }
+    }
+    let mut reasons = Vec::new();
+    let mut spans = Vec::new();
+    for i in incidents {
+        let a = DateTime::parse_from_rfc3339(i["started_at"].as_str().unwrap())
+            .unwrap()
+            .with_timezone(&Utc);
+        let b = i["resolved_at"]
+            .as_str()
+            .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+            .map(|d| d.with_timezone(&Utc));
+        let legacy = i["source"] == "legacy_import";
+        reason(
+            &mut reasons,
+            "unresolved_legacy_incident",
+            legacy && (i["resolved"] != true || b.is_none()),
+        );
+        reason(
+            &mut reasons,
+            "invalid_incident_interval",
+            (i["resolved"] == true) != b.is_some() || b.is_some_and(|b| b < a),
+        );
+        spans.push((a, b.unwrap_or(end).min(end), legacy));
+    }
+    spans.sort_by_key(|(a, _, _)| *a);
+    let mut last_legacy: Option<DateTime<Utc>> = None;
+    let mut last_monitor: Option<DateTime<Utc>> = None;
+    for (a, b, legacy) in spans {
+        reason(
+            &mut reasons,
+            "overlapping_incident_records",
+            last_legacy.is_some_and(|v| v > a) || last_monitor.is_some_and(|v| v > a),
+        );
+        reason(
+            &mut reasons,
+            "overlapping_mixed_incident_sources",
+            (legacy && last_monitor.is_some_and(|v| v > a))
+                || (!legacy && last_legacy.is_some_and(|v| v > a)),
+        );
+        let slot = if legacy {
+            &mut last_legacy
+        } else {
+            &mut last_monitor
+        };
+        *slot = Some(slot.map_or(b, |v| v.max(b)));
+    }
+    reasons
+}
+fn summarize(
+    samples: &[Sample],
+    lives: &[Life],
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Value {
+    let mut eligible = 0.0;
+    let mut up = 0.0;
+    let mut down = 0.0;
+    let mut ups = 0usize;
+    let mut downs = 0usize;
+    let mut unknowns = 0usize;
+    let mut latencies = Vec::new();
+    for (i, l) in lives.iter().enumerate() {
+        if l.eligible {
+            eligible += seconds(
+                l.at.max(start),
+                lives.get(i + 1).map_or(end, |n| n.at).min(end),
+            );
+        }
+    }
+    let mut next_boundary = vec![end; lives.len()];
+    for i in (0..lives.len().saturating_sub(1)).rev() {
+        next_boundary[i] = if lives[i + 1].eligible != lives[i].eligible
+            || lives[i + 1].generation != lives[i].generation
+        {
+            lives[i + 1].at
+        } else {
+            next_boundary[i + 1]
+        };
+    }
+    for (i, s) in samples.iter().enumerate() {
+        let Some(li) = life_at(lives, s.at) else {
+            continue;
+        };
+        let life = &lives[li];
+        if !valid_sample(s, life) {
+            continue;
+        }
+        if s.at >= start && s.at < end {
+            match s.online {
+                Some(true) => ups += 1,
+                Some(false) => downs += 1,
+                None => unknowns += 1,
+            }
+            if let Some(v) = s
+                .latency
+                .filter(|v| s.online.is_some() && v.is_finite() && *v >= 0.0)
+            {
+                latencies.push(v)
+            }
+        }
+        let stop = samples
+            .get(i + 1)
+            .map_or(end, |n| n.at)
+            .min(s.at + Duration::seconds(life.interval * 2))
+            .min(end);
+        let stop = stop.min(next_boundary[li]);
+        let duration = seconds(s.at.max(start), stop);
+        match s.online {
+            Some(true) => up += duration,
+            Some(false) => down += duration,
+            None => {}
+        }
+    }
+    latencies.sort_by(f64::total_cmp);
+    let n = latencies.len();
+    let avg = (n > 0).then(|| latencies.iter().sum::<f64>() / n as f64);
+    let (duplicate, conflicting) = sample_identity(samples, start, end);
+    let mut quality_reasons = Vec::new();
+    if duplicate > 0 {
+        quality_reasons.push("duplicate_observation_timestamps");
+    }
+    if conflicting > 0 {
+        quality_reasons.push("conflicting_observation_timestamps");
+    }
+    json!({"sample_identity_complete":duplicate==0,"duplicate_timestamp_count":duplicate,"conflicting_timestamp_count":conflicting,"quality_reasons":quality_reasons,"total_checks":ups+downs,"online_checks":ups,"offline_checks":downs,"unknown_checks":unknowns,"raw_checks":samples.iter().filter(|s|s.at>=start&&s.at<end).count(),"uptime_pct":ratio(ups as f64,(ups+downs) as f64),"availability_time_pct":ratio(up,up+down),"coverage_pct":ratio(up+down,eligible),"known_up_secs":rounded(up),"known_down_secs":rounded(down),"downtime_secs":rounded(down),"eligible_secs":rounded(eligible),"unknown_secs":rounded((eligible-up-down).max(0.0)),"avg_latency_ms":avg.map(rounded),"p95_latency_ms":percentile(&latencies,0.95).map(rounded),"p50_latency_ms":percentile(&latencies,0.5).map(rounded),"p99_latency_ms":percentile(&latencies,0.99).map(rounded)})
+}
+fn percentile(v: &[f64], p: f64) -> Option<f64> {
+    if v.is_empty() {
+        None
+    } else {
+        let k = (v.len() - 1) as f64 * p;
+        let lo = k.floor() as usize;
+        let hi = k.ceil() as usize;
+        Some(v[lo] + (v[hi] - v[lo]) * (k - lo as f64))
+    }
+}
+struct Data {
+    samples: Vec<Sample>,
+    lives: Vec<Life>,
+    incidents: Vec<Value>,
+    raw_removed_before: Option<DateTime<Utc>>,
+}
+async fn load_on(
+    conn: &mut PgConnection,
+    domain: &str,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Result<Data, ApiError> {
+    if start >= end || (end - start) > Duration::days(400) {
+        return Err(ApiError::validation());
+    }
+
+    let id: Option<uuid::Uuid> = sqlx::query_scalar(
+        "SELECT domain_id FROM monitored_domains WHERE domain=$1 AND managed=true",
+    )
+    .bind(domain)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(|_| ApiError::storage())?;
+    let id = id.ok_or_else(ApiError::not_found)?;
+    let rows=sqlx::query("SELECT checked_at,http_online,http_latency_ms,generation FROM check_history WHERE domain=$1 AND checked_at>=$2 AND checked_at<$3 ORDER BY checked_at,id LIMIT $4").bind(domain).bind(start-Duration::days(2)).bind(end).bind(SAMPLE_CAP+1).fetch_all(&mut *conn).await.map_err(|_|ApiError::storage())?;
+    if rows.len() > SAMPLE_CAP as usize {
+        return Err(bound_error());
+    }
+    let samples = rows
+        .into_iter()
+        .map(|r| Sample {
+            at: r.get("checked_at"),
+            online: r.get("http_online"),
+            latency: r.get("http_latency_ms"),
+            generation: r.get("generation"),
+        })
+        .collect();
+    let rows=sqlx::query("SELECT effective_at,is_active AND in_use AND NOT retired AS eligible,COALESCE(interval_seconds,60)::bigint AS interval_seconds,generation FROM monitor_lifecycle_events WHERE domain_id=$1 AND effective_at<$2 ORDER BY effective_at,id LIMIT $3").bind(id).bind(end).bind(EVENT_CAP+1).fetch_all(&mut *conn).await.map_err(|_|ApiError::storage())?;
+    if rows.len() > EVENT_CAP as usize {
+        return Err(bound_error());
+    }
+    let lives = rows
+        .into_iter()
+        .map(|r| Life {
+            at: r.get("effective_at"),
+            eligible: r.get("eligible"),
+            interval: r.get::<i64, _>("interval_seconds").clamp(60, 86400),
+            generation: r.get("generation"),
+        })
+        .collect();
+    let rows=sqlx::query("SELECT incident_id::text AS id,opened_at,resolved_at,resolved,trigger_reason,'monitoring'::text AS source FROM monitor_incidents WHERE domain_id=$1 AND opened_at<$3 AND (resolved_at IS NULL OR resolved_at>$2) UNION ALL SELECT 'legacy-'||id::text,started_at,resolved_at,resolved,COALESCE(trigger_reason,'Imported incident'),'legacy_import'::text FROM incidents WHERE domain=$4 AND started_at<$3 AND (resolved_at IS NULL OR resolved_at>$2) ORDER BY opened_at LIMIT $5").bind(id).bind(start).bind(end).bind(domain).bind(EVENT_CAP+1).fetch_all(&mut *conn).await.map_err(|_|ApiError::storage())?;
+    if rows.len() > EVENT_CAP as usize {
+        return Err(bound_error());
+    }
+    let incidents=rows.into_iter().map(|r|json!({"id":r.get::<String,_>("id"),"domain":domain,"started_at":r.get::<DateTime<Utc>,_>("opened_at"),"resolved_at":r.get::<Option<DateTime<Utc>>,_>("resolved_at"),"resolved":r.get::<bool,_>("resolved"),"trigger_reason":r.get::<String,_>("trigger_reason"),"source":r.get::<String,_>("source")})).collect();
+    let raw_removed_before:Option<DateTime<Utc>>=sqlx::query_scalar("SELECT CASE WHEN raw_retention_days IS NULL THEN raw_removed_before ELSE GREATEST(raw_removed_before,clock_timestamp()-make_interval(days=>raw_retention_days)) END FROM analytics_storage_state WHERE singleton").fetch_one(&mut *conn).await.map_err(|_|ApiError::storage())?;
+    Ok(Data {
+        samples,
+        lives,
+        incidents,
+        raw_removed_before,
+    })
+}
+async fn load(
+    pool: &PgPool,
+    domain: &str,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Result<Data, ApiError> {
+    let mut tx = pool.begin().await.map_err(|_| ApiError::storage())?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::storage())?;
+    let d = load_on(&mut tx, domain, start, end).await?;
+    tx.commit().await.map_err(|_| ApiError::storage())?;
+    Ok(d)
+}
+pub async fn sla_report_on(
+    conn: &mut PgConnection,
+    domain: &str,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Result<Value, ApiError> {
+    let domain = canonicalize(domain)?;
+    let d = load_on(conn, &domain, start, end).await?;
+    Ok(report(&domain, &d, start, end))
+}
+pub async fn sla_report(
+    pool: &PgPool,
+    domain: &str,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Result<Value, ApiError> {
+    let domain = canonicalize(domain)?;
+    let d = load(pool, &domain, start, end).await?;
+    Ok(report(&domain, &d, start, end))
+}
+fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> Value {
+    let mut result = summarize(&d.samples, &d.lives, start, end);
+    let mut repairs = Vec::new();
+    let mut started = 0;
+    let mut open = 0;
+    let mut incidents = Vec::new();
+    for inc in &d.incidents {
+        let a = DateTime::parse_from_rfc3339(inc["started_at"].as_str().unwrap())
+            .unwrap()
+            .with_timezone(&Utc);
+        let b = inc["resolved_at"]
+            .as_str()
+            .and_then(|v| DateTime::parse_from_rfc3339(v).ok())
+            .map(|v| v.with_timezone(&Utc));
+        if a >= end || b.is_some_and(|v| v <= start) {
+            continue;
+        }
+        if a >= start {
+            started += 1
+        }
+        if inc["resolved"] == true {
+            if let Some(b) = b {
+                repairs.push(seconds(a.max(start), b.min(end)));
+            }
+        } else {
+            open += 1
+        }
+        let mut inc = inc.clone();
+        if !inc["source"].is_string() {
+            inc["source"] = json!(if inc["id"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("legacy-"))
+            {
+                "legacy_import"
+            } else {
+                "monitoring"
+            });
+        }
+        inc["duration_secs"] = json!(b.map(|b| seconds(a, b)));
+        inc["overlap_secs"] = json!(seconds(a.max(start), b.unwrap_or(end).min(end)));
+        incidents.push(inc);
+    }
+    let incident_reasons = incident_quality(&incidents, end);
+    let incident_complete = incident_reasons.is_empty();
+    let mut quality_reasons: Vec<Value> = result["quality_reasons"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    quality_reasons.extend(incident_reasons.into_iter().map(|s| json!(s)));
+    if d.raw_removed_before.is_some_and(|b| b > start) {
+        quality_reasons.push(json!("raw_history_retention_boundary"));
+    }
+    if !d.lives.first().is_some_and(|l| l.at <= start) {
+        quality_reasons.push(json!("lifecycle_history_incomplete"));
+    }
+    let complete = quality_reasons.is_empty();
+    let known_up = result["known_up_secs"].as_f64().unwrap_or(0.0);
+    let object = result.as_object_mut().unwrap();
+    object.insert("domain".into(), json!(domain));
+    object.insert("period_start".into(), json!(start));
+    object.insert("period_end".into(), json!(end));
+    object.insert("timezone".into(), json!("Asia/Jakarta"));
+    object.insert(
+        "mttr_secs".into(),
+        json!(
+            (incident_complete && !repairs.is_empty())
+                .then(|| rounded(repairs.iter().sum::<f64>() / repairs.len() as f64))
+        ),
+    );
+    object.insert(
+        "mtbf_secs".into(),
+        json!((incident_complete && started > 0).then(|| rounded(known_up / started as f64))),
+    );
+    object.insert("incident_metrics_complete".into(), json!(incident_complete));
+    object.insert("quality_reasons".into(), json!(quality_reasons));
+    object.insert("incident_record_count".into(), json!(incidents.len()));
+    object.insert("started_incident_record_count".into(), json!(started));
+    object.insert("open_incident_record_count".into(), json!(open));
+    object.insert(
+        "incident_count".into(),
+        json!(incident_complete.then_some(incidents.len())),
+    );
+    object.insert(
+        "started_incident_count".into(),
+        json!(incident_complete.then_some(started)),
+    );
+    object.insert(
+        "open_incidents".into(),
+        json!(incident_complete.then_some(open)),
+    );
+    object.insert("incidents".into(), json!(incidents));
+    object.insert(
+        "completeness".into(),
+        json!(if complete { "complete" } else { "partial" }),
+    );
+    object.insert("method".into(),json!({"uptime":"eligible stored-row ratio; duplicate timestamps retained and diagnosed","timestamp_ties":"ordered by checked_at then history id; preceding equal-time rows hold zero duration; final id supplies held state","incident_identity":"legacy/runtime episodes are not merged or guessed; ambiguous exact metrics suppressed; reconciliation required before cutover","duration":"eligible lifecycle intersection; hold at most 2 effective intervals","mttr":"resolved overlapping incident wall-clock clipped to period","mtbf":"known_up_seconds / incident starts in period","rounding_decimals":4,"percentile":"continuous linear interpolation","raw_retention_boundary":d.raw_removed_before,"lifecycle_history_complete":d.lives.first().is_some_and(|l|l.at<=start)}));
+    result
+}
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Month {
+    year: Option<i32>,
+    month: Option<u32>,
+}
+async fn one(
+    State(s): State<AppState>,
+    _: Principal,
+    Path(domain): Path<String>,
+    Query(q): Query<Month>,
+) -> Result<Json<Value>, ApiError> {
+    let (a, b) = month_period(q.year, q.month, Utc::now())?;
+    Ok(Json(sla_report(&s.pool, &domain, a, b).await?))
+}
+async fn all(
+    State(s): State<AppState>,
+    _: Principal,
+    Query(q): Query<Month>,
+) -> Result<Json<Value>, ApiError> {
+    let (a, b) = month_period(q.year, q.month, Utc::now())?;
+    let mut tx = s.pool.begin().await.map_err(|_| ApiError::storage())?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::storage())?;
+    let domains:Vec<String>=sqlx::query_scalar("SELECT domain FROM monitored_domains WHERE managed AND retired_at IS NULL ORDER BY domain LIMIT 51").fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    if domains.len() > 50 {
+        return Err(bound_error());
+    }
+    let mut reports = Vec::new();
+    for d in domains {
+        reports.push(sla_report_on(&mut tx, &d, a, b).await?)
+    }
+    tx.commit().await.map_err(|_| ApiError::storage())?;
+    Ok(Json(
+        json!({"period":a.with_timezone(&Jakarta).format("%Y-%m").to_string(),"domains":reports}),
+    ))
+}
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IncidentQuery {
+    limit: Option<usize>,
+    open_only: Option<bool>,
+}
+async fn incident_list(
+    State(s): State<AppState>,
+    _: Principal,
+    Path(domain): Path<String>,
+    Query(q): Query<IncidentQuery>,
+) -> Result<Json<Value>, ApiError> {
+    let domain = canonicalize(&domain)?;
+    let limit = q.limit.unwrap_or(50);
+    if !(1..=500).contains(&limit) {
+        return Err(ApiError::validation());
+    }
+    let end = Utc::now();
+    let d = load(&s.pool, &domain, end - Duration::days(400), end).await?;
+    let incidents: Vec<_> = d
+        .incidents
+        .into_iter()
+        .rev()
+        .filter(|i| !q.open_only.unwrap_or(false) || i["resolved"] != true)
+        .take(limit)
+        .collect();
+    Ok(Json(
+        json!({"domain":domain,"incidents":incidents,"limit":limit}),
+    ))
+}
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Window {
+    hours: Option<i64>,
+    bucket_minutes: Option<i64>,
+    source: Option<String>,
+    start: Option<DateTime<Utc>>,
+    end: Option<DateTime<Utc>>,
+}
+fn window(q: &Window) -> Result<(DateTime<Utc>, DateTime<Utc>, i64), ApiError> {
+    let h = q.hours.unwrap_or(24);
+    let bucket = q.bucket_minutes.unwrap_or(60);
+    if !(1..=720).contains(&h) || !(5..=1440).contains(&bucket) {
+        return Err(ApiError::validation());
+    }
+    let end = q.end.unwrap_or_else(Utc::now);
+    let start = q.start.unwrap_or(end - Duration::hours(h));
+    if start >= end || end - start > Duration::days(30) || end > Utc::now() + Duration::minutes(1) {
+        return Err(ApiError::validation());
+    }
+    Ok((start, end, bucket))
+}
+async fn uptime(
+    State(s): State<AppState>,
+    _: Principal,
+    Path(domain): Path<String>,
+    Query(q): Query<Window>,
+) -> Result<Json<Value>, ApiError> {
+    let domain = canonicalize(&domain)?;
+    let (_, end, _) = window(&q)?;
+    let d = load(&s.pool, &domain, end - Duration::days(30), end).await?;
+    let windows:Vec<_>=[("1h",1),("6h",6),("24h",24),("7d",168),("30d",720)].into_iter().map(|(label,h)|{let start=end-Duration::hours(h);let v=summarize(&d.samples,&d.lives,start,end);json!({"window":label,"from_ts":start,"to_ts":end,"total":v["total_checks"],"online":v["online_checks"],"uptime_pct":v["uptime_pct"],"coverage_pct":v["coverage_pct"],"availability_time_pct":v["availability_time_pct"],"known_up_secs":v["known_up_secs"],"known_down_secs":v["known_down_secs"],"sample_identity_complete":v["sample_identity_complete"],"duplicate_timestamp_count":v["duplicate_timestamp_count"],"conflicting_timestamp_count":v["conflicting_timestamp_count"],"quality_reasons":v["quality_reasons"]})}).collect();
+    Ok(Json(json!({"domain":domain,"windows":windows})))
+}
+async fn latency(
+    State(s): State<AppState>,
+    _: Principal,
+    Path(domain): Path<String>,
+    Query(q): Query<Window>,
+) -> Result<Json<Value>, ApiError> {
+    let domain = canonicalize(&domain)?;
+    let (start, end, _) = window(&q)?;
+    let d = load(&s.pool, &domain, start, end).await?;
+    let stats = summarize(&d.samples, &d.lives, start, end);
+    let config = s.configuration.snapshot().await;
+    let baseline_count = config.settings["latency_baseline_window"]
+        .as_u64()
+        .unwrap_or(10)
+        .clamp(3, 1000) as usize;
+    let values: Vec<_> = d
+        .samples
+        .iter()
+        .filter(|x| {
+            x.at >= start
+                && x.at < end
+                && life_at(&d.lives, x.at).is_some_and(|i| valid_sample(x, &d.lives[i]))
+        })
+        .collect();
+    let mut baseline = Vec::new();
+    let mut anomalies = Vec::new();
+    let mut spikes = 0;
+    let mut baseline_generation = None;
+    for sample in &values {
+        if baseline_generation != Some(sample.generation) {
+            baseline.clear();
+            baseline_generation = Some(sample.generation);
+        }
+        if sample.online == Some(true)
+            && let Some(v) = sample.latency.filter(|v| v.is_finite() && *v >= 0.0)
+        {
+            if let Some(threshold) = display_anomaly(v, &baseline, baseline_count, &config.settings)
+            {
+                spikes += 1;
+                if anomalies.len() < 50 {
+                    anomalies.push(format!("{}: {:.2}ms > {:.2}ms", sample.at, v, threshold));
+                }
+            }
+            baseline.push(v);
+            if baseline.len() > baseline_count {
+                baseline.remove(0);
+            }
+        }
+    }
+    let mut sorted = baseline;
+    sorted.sort_by(f64::total_cmp);
+    let baseline_ms = percentile(&sorted, 0.5);
+    let n = values.len();
+    let group = n.div_ceil(720).max(1);
+    let mut points = Vec::new();
+    for chunk in values.chunks(group) {
+        let lat: Vec<f64> = chunk.iter().filter_map(|s| s.latency).collect();
+        let known: Vec<_> = chunk.iter().filter_map(|s| s.online).collect();
+        points.push(json!({"ts":chunk[0].at,"latency_ms":(!lat.is_empty()).then(||rounded(lat.iter().sum::<f64>()/lat.len() as f64)),"online":if known.is_empty(){None}else{Some(known.iter().filter(|x|**x).count()*2>=known.len())},"samples":chunk.len()}));
+    }
+    Ok(Json(
+        json!({"domain":domain,"window":format!("{}h",q.hours.unwrap_or(24)),"sample_identity_complete":stats["sample_identity_complete"],"duplicate_timestamp_count":stats["duplicate_timestamp_count"],"conflicting_timestamp_count":stats["conflicting_timestamp_count"],"quality_reasons":stats["quality_reasons"],"points":points,"avg_ms":stats["avg_latency_ms"],"p50_ms":stats["p50_latency_ms"],"p95_ms":stats["p95_latency_ms"],"p99_ms":stats["p99_latency_ms"],"spike_count":spikes,"baseline_ms":baseline_ms,"anomalies":anomalies,"anomalies_truncated":spikes>50,"anomaly_method":config.settings.get("latency_anomaly_method").cloned().unwrap_or(json!("mad")),"anomaly_semantics":"preceding eligible online samples within generation; F5 median/MAD or multiplier; display only, no sustained/grace delivery claim","point_resolution":if group>1{"grouped mean; no exact percentile from points"}else{"raw"}}),
+    ))
+}
+fn display_anomaly(
+    value: f64,
+    baseline: &[f64],
+    window: usize,
+    settings: &serde_json::Map<String, Value>,
+) -> Option<f64> {
+    if baseline.len() < 3.max(window / 2) {
+        return None;
+    }
+    let mut sorted = baseline.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let med = percentile(&sorted, 0.5)?;
+    let multiplier = settings
+        .get("latency_spike_multiplier")
+        .and_then(Value::as_f64)
+        .unwrap_or(3.0);
+    let threshold = if settings
+        .get("latency_anomaly_method")
+        .and_then(Value::as_str)
+        == Some("multiplier")
+    {
+        if med <= 0.0 {
+            return None;
+        }
+        med * multiplier
+    } else {
+        let floor = settings
+            .get("latency_min_floor_ms")
+            .and_then(Value::as_f64)
+            .unwrap_or(150.0);
+        if value < floor || value <= med {
+            return None;
+        }
+        let mut deviations: Vec<_> = sorted.iter().map(|x| (*x - med).abs()).collect();
+        deviations.sort_by(f64::total_cmp);
+        let mad = percentile(&deviations, 0.5)?;
+        if mad > 0.0 {
+            med + settings
+                .get("latency_mad_k")
+                .and_then(Value::as_f64)
+                .unwrap_or(3.5)
+                * 1.4826
+                * mad
+        } else {
+            if med <= 0.0 {
+                return None;
+            }
+            med * multiplier
+        }
+    };
+    (value > threshold).then_some(threshold)
+}
+async fn aggregated(
+    State(s): State<AppState>,
+    _: Principal,
+    Path(domain): Path<String>,
+    Query(q): Query<Window>,
+) -> Result<Json<Value>, ApiError> {
+    let domain = canonicalize(&domain)?;
+    let (start, end, bucket) = window(&q)?;
+    let source = q.source.as_deref().unwrap_or("raw");
+    if !["raw", "hourly"].contains(&source) || (source == "hourly" && bucket % 60 != 0) {
+        return Err(ApiError::validation());
+    }
+    let exists: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM monitored_domains WHERE domain=$1 AND managed)",
+    )
+    .bind(&domain)
+    .fetch_one(&s.pool)
+    .await
+    .map_err(|_| ApiError::storage())?;
+    if !exists {
+        return Err(ApiError::not_found());
+    }
+    let sql = if source == "raw" {
+        "SELECT date_bin(make_interval(mins=>$4::integer),checked_at,'1970-01-01 UTC'::timestamptz) AS bucket,count(*)::bigint AS total,count(*) FILTER(WHERE http_online=true)::bigint AS online,count(*) FILTER(WHERE http_online=false)::bigint AS offline,count(http_latency_ms)::bigint AS latency_count,sum(http_latency_ms)::float8 AS latency_sum,min(http_latency_ms)::float8 AS min_ms,max(http_latency_ms)::float8 AS max_ms FROM check_history WHERE domain=$1 AND checked_at>=$2 AND checked_at<$3 GROUP BY 1 ORDER BY 1 LIMIT 8641"
+    } else {
+        "WITH bounds AS (SELECT date_trunc('hour',$2::timestamptz)+CASE WHEN $2::timestamptz=date_trunc('hour',$2::timestamptz) THEN interval '0' ELSE interval '1 hour' END AS a,date_trunc('hour',$3::timestamptz) AS b), combined AS (SELECT bucket,total,online,offline,latency_count,latency_sum,min_ms,max_ms FROM check_history_hourly,bounds WHERE domain=$1 AND bucket>=a AND bucket<b UNION ALL SELECT public.time_bucket(interval '1 hour',checked_at),count(*)::bigint,count(*) FILTER(WHERE http_online=true)::bigint,count(*) FILTER(WHERE http_online=false)::bigint,count(http_latency_ms)::bigint,sum(http_latency_ms)::float8,min(http_latency_ms)::float8,max(http_latency_ms)::float8 FROM check_history,bounds WHERE domain=$1 AND checked_at>=$2 AND checked_at<$3 AND (checked_at<a OR checked_at>=b) GROUP BY 1) SELECT date_bin(make_interval(mins=>$4::integer),bucket,'1970-01-01 UTC'::timestamptz) AS bucket,sum(total)::bigint AS total,sum(online)::bigint AS online,sum(offline)::bigint AS offline,sum(latency_count)::bigint AS latency_count,sum(latency_sum)::float8 AS latency_sum,min(min_ms)::float8 AS min_ms,max(max_ms)::float8 AS max_ms FROM combined GROUP BY 1 ORDER BY 1 LIMIT 8641"
+    };
+    let rows = sqlx::query(sql)
+        .bind(&domain)
+        .bind(start)
+        .bind(end)
+        .bind(bucket as i32)
+        .fetch_all(&s.pool)
+        .await
+        .map_err(|_| ApiError::storage())?;
+    if rows.len() > 8640 {
+        return Err(bound_error());
+    }
+    let buckets:Vec<_>=rows.into_iter().map(|r|{let n:i64=r.get("latency_count");let sum:Option<f64>=r.get("latency_sum");let up:i64=r.get("online");let down:i64=r.get("offline");json!({"bucket":r.get::<DateTime<Utc>,_>("bucket"),"total":r.get::<i64,_>("total"),"online":up,"offline":down,"uptime_pct":ratio(up as f64,(up+down) as f64),"avg_ms":if n>0{sum.map(|s|rounded(s/n as f64))}else{None},"min_ms":r.get::<Option<f64>,_>("min_ms"),"max_ms":r.get::<Option<f64>,_>("max_ms"),"latency_count":n})}).collect();
+    let raw_removed_before:Option<DateTime<Utc>>=sqlx::query_scalar("SELECT CASE WHEN raw_retention_days IS NULL THEN raw_removed_before ELSE GREATEST(raw_removed_before,clock_timestamp()-make_interval(days=>raw_retention_days)) END FROM analytics_storage_state WHERE singleton").fetch_one(&s.pool).await.map_err(|_|ApiError::storage())?;
+    let mut quality_reasons = Vec::new();
+    if source == "hourly" {
+        quality_reasons.push("aggregate_refresh_dependency");
+    }
+    if raw_removed_before.is_some_and(|cutoff| start < cutoff) {
+        quality_reasons.push("raw_retention_boundary");
+    }
+    Ok(Json(
+        json!({"domain":domain,"from_ts":start,"to_ts":end,"bucket_minutes":bucket,"buckets":buckets,"source":source,"eligibility_applied":false,"semantics":"observation counts, not lifecycle-clipped SLA","completeness":if quality_reasons.is_empty(){"complete"}else{"partial"},"quality_reasons":quality_reasons,"raw_removed_before":raw_removed_before,"source_hint":if source=="hourly"{"full hourly CAGG buckets plus raw partial boundaries; refresh and retained-summary completeness are not proven"}else{"available raw observation rows; a retention boundary may omit required history"}}),
+    ))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Refresh {
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+}
+async fn refresh(
+    State(s): State<AppState>,
+    p: Principal,
+    Json(q): Json<Refresh>,
+) -> Result<Json<Value>, ApiError> {
+    p.require_admin()?;
+    if q.start >= q.end
+        || q.end - q.start > Duration::days(400)
+        || q.end > Utc::now() + Duration::minutes(1)
+    {
+        return Err(ApiError::validation());
+    }
+    for view in ["check_history_hourly", "check_history_daily"] {
+        let span = if view.ends_with("daily") { 86400 } else { 3600 };
+        let a = Utc
+            .timestamp_opt(q.start.timestamp().div_euclid(span) * span, 0)
+            .single()
+            .ok_or_else(ApiError::validation)?;
+        let mut b = Utc
+            .timestamp_opt(q.end.timestamp().div_euclid(span) * span, 0)
+            .single()
+            .ok_or_else(ApiError::validation)?;
+        if b < q.end {
+            b += Duration::seconds(span);
+        }
+        sqlx::query("CALL public.refresh_continuous_aggregate($1::regclass,$2::timestamptz,$3::timestamptz)").bind(view).bind(a).bind(b).execute(&s.pool).await.map_err(|_|ApiError::storage())?;
+    }
+    let mut tx = s.pool.begin().await.map_err(|_| ApiError::storage())?;
+    crate::audit::record(
+        &mut tx,
+        &p.username,
+        "analytics.refresh",
+        "check_history",
+        &json!({"start":q.start,"end":q.end}),
+    )
+    .await?;
+    tx.commit().await.map_err(|_| ApiError::storage())?;
+    Ok(Json(json!({"refreshed":true,"start":q.start,"end":q.end})))
+}
+static ANALYTICS_HTTP: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+async fn analytics_limit(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Result<axum::response::Response, ApiError> {
+    let _permit = ANALYTICS_HTTP.try_acquire().map_err(|_| {
+        ApiError::new(
+            axum::http::StatusCode::TOO_MANY_REQUESTS,
+            "ANALYTICS_BUSY",
+            "Analytics concurrency limit reached",
+        )
+    })?;
+    tokio::time::timeout(std::time::Duration::from_secs(30), next.run(request))
+        .await
+        .map_err(|_| {
+            ApiError::new(
+                axum::http::StatusCode::GATEWAY_TIMEOUT,
+                "ANALYTICS_TIMEOUT",
+                "Analytics request exceeded deadline",
+            )
+        })
+}
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/sla", get(all))
+        .route("/sla/{domain}", get(one))
+        .route("/sla/{domain}/incidents", get(incident_list))
+        .route("/timeseries/{domain}/latency", get(latency))
+        .route("/timeseries/{domain}/uptime", get(uptime))
+        .route("/timeseries/{domain}/aggregated", get(aggregated))
+        .route("/timeseries/refresh", post(refresh))
+        .route_layer(axum::middleware::from_fn(analytics_limit))
+}
+
+/// Operator-only storage policy change. Retention requires a separately confirmed preservation decision.
+pub async fn configure_storage_policies(
+    pool: &PgPool,
+    raw_days: Option<i32>,
+    summary_days: Option<i32>,
+    compression_days: Option<i32>,
+    confirm_purge: bool,
+) -> Result<Value, ApiError> {
+    if raw_days.is_some_and(|d| !(7..=3650).contains(&d))
+        || summary_days.is_some_and(|d| !(400..=7300).contains(&d))
+        || compression_days.is_some_and(|d| !(1..=3650).contains(&d))
+        || raw_days.zip(summary_days).is_some_and(|(r, s)| s < r)
+        || raw_days.zip(compression_days).is_some_and(|(r, c)| c >= r)
+    {
+        return Err(ApiError::validation());
+    }
+    if (raw_days.is_some() || summary_days.is_some()) && !confirm_purge {
+        return Err(ApiError::conflict(
+            "RETENTION_CONFIRMATION_REQUIRED",
+            "Retention requires an explicit preservation and deletion decision",
+        ));
+    }
+    let mut tx = pool.begin().await.map_err(|_| ApiError::storage())?;
+    for view in ["check_history_hourly", "check_history_daily"] {
+        sqlx::query(
+            "SELECT public.remove_continuous_aggregate_policy($1::regclass,if_exists=>true)",
+        )
+        .bind(view)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::storage())?;
+        sqlx::query("SELECT public.add_continuous_aggregate_policy($1::regclass,start_offset=>make_interval(days=>$2),end_offset=>interval '1 hour',schedule_interval=>interval '1 hour')").bind(view).bind(raw_days.map_or(400,|n|n-1)).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    }
+    for (view, days) in [
+        ("check_history", raw_days),
+        ("check_history_hourly", summary_days),
+        ("check_history_daily", summary_days),
+    ] {
+        sqlx::query("SELECT public.remove_retention_policy($1::regclass,if_exists=>true)")
+            .bind(view)
+            .execute(&mut *tx)
+            .await
+            .map_err(|_| ApiError::storage())?;
+        if let Some(days) = days {
+            sqlx::query("SELECT public.add_retention_policy($1::regclass,drop_after=>make_interval(days=>$2))").bind(view).bind(days).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        }
+    }
+    sqlx::query(
+        "SELECT public.remove_compression_policy('check_history'::regclass,if_exists=>true)",
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| ApiError::storage())?;
+    if let Some(days) = compression_days {
+        sqlx::query("SELECT public.add_compression_policy('check_history'::regclass,compress_after=>make_interval(days=>$1))").bind(days).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    }
+    sqlx::query("UPDATE analytics_storage_state SET retention_enabled=$1,raw_retention_days=$2,summary_retention_days=$3,compression_after_days=$4,raw_removed_before=CASE WHEN $2::integer IS NULL THEN raw_removed_before ELSE GREATEST(raw_removed_before,clock_timestamp()-make_interval(days=>$2)) END WHERE singleton").bind(raw_days.is_some()).bind(raw_days).bind(summary_days).bind(compression_days).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    crate::audit::record(&mut tx,"operator","analytics.storage_policy","check_history",&json!({"raw_days":raw_days,"summary_days":summary_days,"compression_days":compression_days,"confirmed":confirm_purge})).await?;
+    tx.commit().await.map_err(|_| ApiError::storage())?;
+    Ok(
+        json!({"raw_retention_days":raw_days,"summary_retention_days":summary_days,"compression_after_days":compression_days,"retention_confirmed":confirm_purge}),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn t(s: &str) -> DateTime<Utc> {
+        DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
+    }
+    fn sample(
+        base: DateTime<Utc>,
+        offset: i64,
+        online: Option<bool>,
+        latency: Option<f64>,
+        generation: i64,
+    ) -> Sample {
+        Sample {
+            at: base + Duration::seconds(offset),
+            online,
+            latency,
+            generation: Some(generation),
+        }
+    }
+    #[test]
+    fn month_half_open_jakarta_leap_year_and_future_validation() {
+        let (a, b) = month_period(Some(2026), Some(11), t("2026-12-15T00:00:00Z")).unwrap();
+        assert_eq!(a, t("2026-10-31T17:00:00Z"));
+        assert_eq!(b, t("2026-11-30T17:00:00Z"));
+        let (a, b) = month_period(Some(2024), Some(2), t("2025-01-01T00:00:00Z")).unwrap();
+        assert_eq!((b - a).num_days(), 29);
+        assert!(month_period(Some(2026), Some(13), Utc::now()).is_err());
+        assert!(month_period(Some(2200), Some(1), Utc::now()).is_err());
+    }
+    #[test]
+    fn independent_synthetic_oracle_clips_pause_unknown_and_overlap() {
+        let start = t("2026-10-31T17:00:00Z");
+        let end = start + Duration::seconds(600);
+        let lives = vec![
+            Life {
+                at: start - Duration::days(1),
+                eligible: true,
+                interval: 60,
+                generation: 1,
+            },
+            Life {
+                at: start + Duration::seconds(240),
+                eligible: false,
+                interval: 60,
+                generation: 2,
+            },
+            Life {
+                at: start + Duration::seconds(360),
+                eligible: true,
+                interval: 60,
+                generation: 3,
+            },
+        ];
+        let samples = vec![
+            sample(start, -30, Some(false), None, 1),
+            sample(start, 30, Some(true), Some(80.0), 1),
+            sample(start, 180, Some(false), None, 1),
+            sample(start, 250, Some(true), Some(999.0), 2),
+            sample(start, 360, Some(true), Some(120.0), 3),
+            sample(start, 540, Some(false), None, 3),
+            sample(start, 600, Some(true), Some(800.0), 3),
+        ];
+        let incidents = vec![
+            json!({"started_at":start-Duration::seconds(30),"resolved_at":start+Duration::seconds(30),"resolved":true}),
+            json!({"started_at":start+Duration::seconds(180),"resolved_at":start+Duration::seconds(360),"resolved":true}),
+            json!({"started_at":start+Duration::seconds(540),"resolved_at":null,"resolved":false}),
+        ];
+        let r = report(
+            "oracle.invalid",
+            &Data {
+                samples,
+                lives,
+                incidents,
+                raw_removed_before: None,
+            },
+            start,
+            end,
+        );
+        for (key, expected) in [
+            ("total_checks", 4.0),
+            ("uptime_pct", 50.0),
+            ("eligible_secs", 480.0),
+            ("known_up_secs", 240.0),
+            ("known_down_secs", 150.0),
+            ("unknown_secs", 90.0),
+            ("coverage_pct", 81.25),
+            ("availability_time_pct", 61.5385),
+            ("avg_latency_ms", 100.0),
+            ("p95_latency_ms", 118.0),
+            ("mttr_secs", 105.0),
+            ("mtbf_secs", 120.0),
+            ("incident_count", 3.0),
+            ("started_incident_count", 2.0),
+            ("open_incidents", 1.0),
+        ] {
+            assert!(
+                (r[key].as_f64().unwrap() - expected).abs() < 0.00005,
+                "{key}: {}",
+                r[key]
+            );
+        }
+        assert!(r["incidents"][2]["duration_secs"].is_null());
+        assert_eq!(r["completeness"], "complete");
+    }
+    #[test]
+    fn no_data_unknown_and_expired_lifecycle_never_invent_uptime() {
+        let a = t("2026-11-01T00:00:00Z");
+        let b = a + Duration::hours(1);
+        let l = vec![Life {
+            at: a,
+            eligible: true,
+            interval: 60,
+            generation: 1,
+        }];
+        let r = summarize(&[], &l, a, b);
+        assert!(r["uptime_pct"].is_null());
+        assert_eq!(r["coverage_pct"], 0.0);
+        assert!(r["availability_time_pct"].is_null());
+        let r = summarize(&[sample(a, 0, Some(true), Some(10.0), 1)], &l, a, b);
+        assert_eq!(r["known_up_secs"], 120.0);
+        assert_eq!(r["unknown_secs"], 3480.0);
+        let r = summarize(&[], &[], a, b);
+        assert!(r["coverage_pct"].is_null());
+        let data = Data {
+            samples: vec![],
+            lives: l,
+            incidents: vec![],
+            raw_removed_before: Some(a + Duration::minutes(1)),
+        };
+        assert_eq!(report("x", &data, a, b)["completeness"], "partial");
+    }
+    #[test]
+    fn metadata_event_preserves_hold_but_pause_and_generation_clip_it() {
+        let a = t("2026-11-01T00:00:00Z");
+        let mut lives = vec![
+            Life {
+                at: a,
+                eligible: true,
+                interval: 60,
+                generation: 1,
+            },
+            Life {
+                at: a + Duration::seconds(30),
+                eligible: true,
+                interval: 60,
+                generation: 1,
+            },
+        ];
+        let samples = vec![sample(a, 0, Some(true), Some(100.0), 1)];
+        assert_eq!(
+            summarize(&samples, &lives, a, a + Duration::seconds(300))["known_up_secs"],
+            120.0
+        );
+        lives.push(Life {
+            at: a + Duration::seconds(90),
+            eligible: false,
+            interval: 60,
+            generation: 2,
+        });
+        assert_eq!(
+            summarize(&samples, &lives, a, a + Duration::seconds(300))["known_up_secs"],
+            90.0
+        );
+    }
+    #[test]
+    fn continuous_percentile_and_query_bounds() {
+        assert_eq!(percentile(&[10.0, 20.0, 30.0, 40.0], 0.95), Some(38.5));
+        assert!(percentile(&[], 0.95).is_none());
+        assert!(
+            window(&Window {
+                hours: Some(721),
+                ..Default::default()
+            })
+            .is_err()
+        );
+        assert!(
+            window(&Window {
+                start: Some(t("2026-01-01T00:00:00Z")),
+                end: Some(t("2026-03-01T00:00:00Z")),
+                ..Default::default()
+            })
+            .is_err()
+        );
+    }
+    #[test]
+    fn import_boundary_identity_fixtures_do_not_guess_episode_counts() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../tests/fixtures/phase7-identity.json")).unwrap();
+        let a = t("2026-11-01T00:00:00Z");
+        let b = a + Duration::seconds(300);
+        for case in cases.as_array().unwrap() {
+            let lives = vec![Life {
+                at: a - Duration::days(1),
+                eligible: true,
+                interval: 60,
+                generation: 1,
+            }];
+            let samples = vec![
+                sample(a, 0, Some(true), Some(100.0), 1),
+                sample(a, 60, Some(false), None, 1),
+                sample(a, 120, Some(true), Some(100.0), 1),
+            ];
+            let incidents=case["incidents"].as_array().unwrap().iter().enumerate().map(|(n,i)|{let closed=i["end"].as_i64();json!({"id":format!("fixture-{n}"),"source":i["source"],"started_at":a+Duration::seconds(i["start"].as_i64().unwrap()),"resolved_at":closed.map(|v|a+Duration::seconds(v)),"resolved":closed.is_some(),"trigger_reason":"fixture"})}).collect();
+            let r = report(
+                "identity.invalid",
+                &Data {
+                    samples,
+                    lives,
+                    incidents,
+                    raw_removed_before: None,
+                },
+                a,
+                b,
+            );
+            for (key, expected) in case["expected"].as_object().unwrap() {
+                assert_eq!(&r[key], expected, "case {} key {key}", case["name"]);
+            }
+            assert_eq!(r["known_up_secs"], 180.0);
+            assert_eq!(r["known_down_secs"], 60.0);
+            assert!(
+                r["incidents"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|i| i["source"].is_string())
+            );
+            if let Some(reason) = case["reason"].as_str() {
+                assert!(
+                    r["quality_reasons"]
+                        .as_array()
+                        .unwrap()
+                        .contains(&json!(reason))
+                );
+                for field in [
+                    "incident_count",
+                    "started_incident_count",
+                    "open_incidents",
+                    "mttr_secs",
+                    "mtbf_secs",
+                ] {
+                    assert!(r[field].is_null(), "{} should be suppressed", field);
+                }
+            }
+        }
+    }
+    #[test]
+    fn duplicate_timestamps_are_diagnosed_without_reweighting_or_summing_duration() {
+        let a = t("2026-11-01T00:00:00Z");
+        let b = a + Duration::seconds(240);
+        let lives = vec![Life {
+            at: a - Duration::days(1),
+            eligible: true,
+            interval: 60,
+            generation: 1,
+        }];
+        let samples = vec![
+            sample(a, 0, Some(true), Some(100.0), 1),
+            sample(a, 0, Some(false), Some(200.0), 1),
+            sample(a, 60, Some(true), Some(100.0), 1),
+            sample(a, 60, Some(true), Some(100.0), 1),
+        ];
+        let r = report(
+            "duplicates.invalid",
+            &Data {
+                samples,
+                lives,
+                incidents: vec![],
+                raw_removed_before: None,
+            },
+            a,
+            b,
+        );
+        assert_eq!(r["sample_identity_complete"], false);
+        assert_eq!(r["duplicate_timestamp_count"], 2);
+        assert_eq!(r["conflicting_timestamp_count"], 1);
+        assert_eq!(r["total_checks"], 4);
+        assert_eq!(r["uptime_pct"], 75.0);
+        assert_eq!(r["known_down_secs"], 60.0);
+        assert_eq!(r["known_up_secs"], 120.0);
+        assert_eq!(r["completeness"], "partial");
+        assert_eq!(r["incident_metrics_complete"], true);
+        assert_eq!(r["incident_count"], 0);
+    }
+    #[test]
+    fn anomaly_uses_prior_samples_configured_method_and_floor() {
+        let mut cfg=json!({"latency_anomaly_method":"mad","latency_mad_k":3.5,"latency_min_floor_ms":150.0,"latency_spike_multiplier":3.0}).as_object().unwrap().clone();
+        assert!(display_anomaly(1000.0, &[90.0, 100.0], 10, &cfg).is_none());
+        assert!(display_anomaly(140.0, &[90.0, 100.0, 110.0], 3, &cfg).is_none());
+        assert!(display_anomaly(200.0, &[90.0, 100.0, 110.0], 3, &cfg).is_some());
+        cfg.insert("latency_anomaly_method".into(), json!("multiplier"));
+        assert!(display_anomaly(200.0, &[90.0, 100.0, 110.0], 3, &cfg).is_none());
+        assert_eq!(
+            display_anomaly(301.0, &[90.0, 100.0, 110.0], 3, &cfg),
+            Some(300.0)
+        );
+    }
+    async fn state(pool: PgPool) -> AppState {
+        use std::{collections::BTreeMap, sync::Arc};
+        AppState::new(
+            pool,
+            Arc::new(
+                crate::auth::AuthService::new(crate::auth::AuthOptions {
+                    signing_keys: BTreeMap::from([("test".into(), vec![17; 32])]),
+                    active_kid: "test".into(),
+                    issuer: "test".into(),
+                    audience: "test".into(),
+                    argon2_enabled: false,
+                    ttl_seconds: 3600,
+                })
+                .unwrap(),
+            ),
+            Arc::new(
+                crate::configuration::ConfigurationService::new([23; 32], "test".into()).unwrap(),
+            ),
+        )
+    }
+    fn principal() -> Principal {
+        Principal {
+            user_id: uuid::Uuid::new_v4(),
+            username: "owner".into(),
+            role: "admin".into(),
+            auth_revision: 1,
+        }
+    }
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn timescale_historical_recent_partial_refresh_compression_and_retention_safety() {
+        use sqlx::postgres::PgPoolOptions;
+        let url = std::env::var("TEST_DATABASE_URL").unwrap();
+        assert!(
+            url::Url::parse(&url)
+                .unwrap()
+                .path()
+                .starts_with("/phase3_")
+        );
+        let admin = PgPoolOptions::new()
+            .max_connections(2)
+            .connect(&url)
+            .await
+            .unwrap();
+        let schema = format!("analytics_{}", uuid::Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE SCHEMA {schema}"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        let search = schema.clone();
+        let pool = PgPoolOptions::new()
+            .max_connections(4)
+            .after_connect(move |c, _| {
+                let search = search.clone();
+                Box::pin(async move {
+                    sqlx::query("SELECT set_config('search_path',$1,false)")
+                        .bind(format!("{search},public"))
+                        .execute(c)
+                        .await?;
+                    Ok(())
+                })
+            })
+            .connect(&url)
+            .await
+            .unwrap();
+        crate::database::MIGRATOR.run(&pool).await.unwrap();
+        let id = uuid::Uuid::new_v4();
+        sqlx::query("INSERT INTO monitored_domains(domain,domain_id,added_at) VALUES('aggregate.invalid',$1,'2026-09-01 UTC')").bind(id).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO monitor_lifecycle_events(domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor) VALUES($1,1,'2026-09-01 UTC',true,true,false,60,'test')").bind(id).execute(&pool).await.unwrap();
+        for (stamp, online, latency) in [
+            ("2026-10-10T10:16:00Z", Some(true), Some(10.0)),
+            ("2026-10-10T10:59:00Z", Some(false), Some(20.0)),
+            ("2026-10-10T11:00:00Z", Some(true), Some(30.0)),
+            ("2026-10-10T11:59:00Z", None, None),
+            ("2026-10-10T12:44:00Z", Some(true), Some(50.0)),
+            ("2026-10-10T12:45:00Z", Some(true), Some(90.0)),
+        ] {
+            sqlx::query("INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms,completed_at) VALUES('aggregate.invalid',$1,1,$2,$3,$4,clock_timestamp())").bind(id).bind(t(stamp)).bind(online).bind(latency).execute(&pool).await.unwrap();
+        }
+        let app = state(pool.clone()).await;
+        let a = t("2026-10-10T10:15:00Z");
+        let b = t("2026-10-10T12:45:00Z");
+        let _ = refresh(
+            State(app.clone()),
+            principal(),
+            Json(Refresh {
+                start: t("2026-10-01T00:00:00Z"),
+                end: t("2026-11-01T00:00:00Z"),
+            }),
+        )
+        .await
+        .unwrap();
+        async fn buckets(
+            app: &AppState,
+            a: DateTime<Utc>,
+            b: DateTime<Utc>,
+            source: &str,
+        ) -> Value {
+            aggregated(
+                State(app.clone()),
+                principal(),
+                Path("aggregate.invalid".into()),
+                Query(Window {
+                    start: Some(a),
+                    end: Some(b),
+                    bucket_minutes: Some(60),
+                    source: Some(source.into()),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .unwrap()
+            .0["buckets"]
+                .clone()
+        }
+        assert_eq!(
+            buckets(&app, a, b, "raw").await,
+            buckets(&app, a, b, "hourly").await
+        );
+        sqlx::query("INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms) VALUES('aggregate.invalid',$1,1,'2026-10-10 11:15 UTC',true,70)").bind(id).execute(&pool).await.unwrap();
+        let _ = refresh(
+            State(app.clone()),
+            principal(),
+            Json(Refresh {
+                start: a - Duration::hours(1),
+                end: b + Duration::hours(1),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            buckets(&app, a, b, "raw").await,
+            buckets(&app, a, b, "hourly").await
+        );
+        let r = sla_report(&pool, "aggregate.invalid", a, b).await.unwrap();
+        assert_eq!(r["raw_checks"], 6);
+        let p95:Option<f64>=sqlx::query_scalar("SELECT percentile_cont(0.95) WITHIN GROUP (ORDER BY http_latency_ms) FROM check_history WHERE domain='aggregate.invalid' AND checked_at>=$1 AND checked_at<$2").bind(a).bind(b).fetch_one(&pool).await.unwrap();
+        assert_eq!(r["p95_latency_ms"], json!(p95.map(rounded)));
+        let recent = Utc::now() - Duration::hours(1);
+        sqlx::query("INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms) VALUES('aggregate.invalid',$1,1,$2,true,100)").bind(id).bind(recent).execute(&pool).await.unwrap();
+        let now = Utc::now();
+        assert_eq!(
+            buckets(&app, now - Duration::hours(2), now, "raw").await,
+            buckets(&app, now - Duration::hours(2), now, "hourly").await
+        );
+        let before = buckets(&app, a, b, "raw").await;
+        let chunks:Vec<String>=sqlx::query_scalar("SELECT c::text FROM public.show_chunks('check_history'::regclass,older_than=>'2026-11-01 UTC'::timestamptz) AS c").fetch_all(&pool).await.unwrap();
+        assert!(!chunks.is_empty());
+        for c in chunks {
+            sqlx::query("SELECT public.compress_chunk($1::regclass,if_not_compressed=>true)")
+                .bind(c)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        assert_eq!(before, buckets(&app, a, b, "raw").await);
+        let jobs:i64=sqlx::query_scalar("SELECT count(*) FROM timescaledb_information.jobs WHERE hypertable_schema=$1 AND proc_name IN ('policy_retention','policy_compression')").bind(&schema).fetch_one(&pool).await.unwrap();
+        assert_eq!(jobs, 0);
+        sqlx::query("INSERT INTO incidents(domain,started_at,resolved,trigger_reason) VALUES('aggregate.invalid',$1,false,'imported open')").bind(a-Duration::hours(1)).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,trigger_reason,resolved_at,resolved) VALUES($1,$2,'aggregate.invalid',1,1,$3,'runtime repaired',$4,true)").bind(uuid::Uuid::new_v4()).bind(id).bind(a+Duration::seconds(30)).bind(a+Duration::seconds(60)).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms) VALUES('aggregate.invalid',$1,1,'2026-10-10 10:16 UTC',false,10)").bind(id).execute(&pool).await.unwrap();
+        let guarded = sla_report(&pool, "aggregate.invalid", a, b).await.unwrap();
+        assert_eq!(guarded["incident_metrics_complete"], false);
+        assert_eq!(guarded["incident_record_count"], 2);
+        assert!(guarded["incident_count"].is_null());
+        assert_eq!(guarded["sample_identity_complete"], false);
+        assert_eq!(guarded["duplicate_timestamp_count"], 1);
+        assert_eq!(guarded["conflicting_timestamp_count"], 1);
+        let sources: Vec<_> = guarded["incidents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["source"].as_str().unwrap())
+            .collect();
+        assert!(sources.contains(&"legacy_import") && sources.contains(&"monitoring"));
+        let before_loss = buckets(&app, a, b, "raw").await;
+        let preserved_cagg:i64=sqlx::query_scalar("SELECT COALESCE(sum(total),0)::bigint FROM check_history_hourly WHERE domain='aggregate.invalid' AND bucket='2026-10-10 10:00 UTC'").fetch_one(&pool).await.unwrap();
+        assert!(preserved_cagg > 0);
+        let cutoff = t("2026-10-10T11:00:00Z");
+        let removed=sqlx::query("DELETE FROM check_history WHERE domain='aggregate.invalid' AND checked_at>=$1 AND checked_at<$2").bind(a).bind(cutoff).execute(&pool).await.unwrap();
+        assert!(removed.rows_affected() >= 2);
+        sqlx::query("UPDATE analytics_storage_state SET raw_removed_before=$1 WHERE singleton")
+            .bind(cutoff)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let after_loss = buckets(&app, a, b, "raw").await;
+        assert_ne!(before_loss, after_loss);
+        assert_eq!(after_loss, buckets(&app, a, b, "hourly").await);
+        let after_cagg:i64=sqlx::query_scalar("SELECT COALESCE(sum(total),0)::bigint FROM check_history_hourly WHERE domain='aggregate.invalid' AND bucket='2026-10-10 10:00 UTC'").fetch_one(&pool).await.unwrap();
+        assert_eq!(preserved_cagg, after_cagg);
+        for source in ["raw", "hourly"] {
+            let response = aggregated(
+                State(app.clone()),
+                principal(),
+                Path("aggregate.invalid".into()),
+                Query(Window {
+                    start: Some(a),
+                    end: Some(b),
+                    bucket_minutes: Some(60),
+                    source: Some(source.into()),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .unwrap()
+            .0;
+            assert_eq!(response["completeness"], "partial");
+            assert!(
+                response["quality_reasons"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("raw_retention_boundary"))
+            );
+            assert_eq!(response["raw_removed_before"], json!(cutoff));
+            assert!(response["source_hint"].is_string());
+            if source == "hourly" {
+                assert!(
+                    response["quality_reasons"]
+                        .as_array()
+                        .unwrap()
+                        .contains(&json!("aggregate_refresh_dependency"))
+                );
+            }
+        }
+        assert!(
+            configure_storage_policies(&pool, Some(30), Some(400), Some(7), false)
+                .await
+                .is_err()
+        );
+        configure_storage_policies(&pool, Some(30), Some(400), Some(7), true)
+            .await
+            .unwrap();
+        let jobs:i64=sqlx::query_scalar("SELECT count(*) FROM timescaledb_information.jobs WHERE hypertable_schema=$1 AND proc_name IN ('policy_retention','policy_compression')").bind(&schema).fetch_one(&pool).await.unwrap();
+        assert!(jobs >= 2);
+        configure_storage_policies(&pool, None, None, None, false)
+            .await
+            .unwrap();
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+}

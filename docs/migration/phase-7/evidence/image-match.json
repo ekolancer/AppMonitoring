@@ -1,0 +1,12 @@
+{
+  "backend": {
+    "running": "sha256:06cc48e85f4925c48d67170c4bf36499ab29574cfb6fddb977b4b54694987931",
+    "built": "sha256:06cc48e85f4925c48d67170c4bf36499ab29574cfb6fddb977b4b54694987931",
+    "matches": true
+  },
+  "frontend": {
+    "running": "sha256:c4644e5b075b3ee68a388a04cdcd8afb4735cba7d2ab60b3e82301b7eb968158",
+    "built": "sha256:c4644e5b075b3ee68a388a04cdcd8afb4735cba7d2ab60b3e82301b7eb968158",
+    "matches": true
+  }
+}

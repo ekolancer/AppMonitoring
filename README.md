@@ -2,8 +2,9 @@
 
 Migrasi NetWatch ke Rust/Axum/Tokio/SQLx, PostgreSQL/TimescaleDB dan frontend React.
 
-**Status 2026-11-27:** Fase0–6 selesai berdasarkan verifikasi lokal ARM64. Scheduler, incident dan alert termasuk sender bersyarat sudah diimplementasikan. Frontend pilot inti lulus G6; Fase7 menunggu konfirmasi pengguna; deployment produksi belum dilakukan.
+**Status 2026-11-28:** Fase0–7 selesai berdasarkan verifikasi lokal ARM64. Scheduler, incident dan alert termasuk sender bersyarat sudah diimplementasikan. SLA/time-series, PDF dan backup/restore lulus G7 lokal; Fase8 menunggu konfirmasi pengguna; deployment produksi belum dilakukan.
 
+- [Hasil Fase7 dan bukti G7](docs/migration/phase-7/README.md)
 - [Hasil Fase6 dan bukti G6](docs/migration/phase-6/README.md)
 - [Hasil Fase5 dan bukti G5](docs/migration/phase-5/README.md)
 - [Hasil Fase 4 dan bukti G4](docs/migration/phase-4/README.md)

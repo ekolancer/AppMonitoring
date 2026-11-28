@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "verified_files": 258,
+  "hashes_match": true,
+  "scope": "Current source/deployment and Fase7 evidence; historical pre-fix artifacts explicitly named; excludes node_modules/dist/target and self-referential manifest/validation",
+  "g7": "PASS_LOCAL",
+  "production_accessed": false
+}

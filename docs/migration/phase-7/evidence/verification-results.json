@@ -1,0 +1,48 @@
+{
+  "status": "PASS_LOCAL_G7",
+  "date": "2026-11-28",
+  "rust_workspace_tests": 57,
+  "postgresql_tests": 19,
+  "frontend_tests": 10,
+  "frontend_test_detail": "9 API contract tests and 1 Jakarta month-boundary test; repeated on host Node25.6.1 and pinned Node20.20.2",
+  "pilot_lint_files": 38,
+  "pilot_lint_errors": 0,
+  "pilot_lint_warnings": 0,
+  "browser_checks": 18,
+  "axe_audits": 19,
+  "axe_violations": 0,
+  "axe_incomplete_groups": 11,
+  "page_errors": 0,
+  "expected_console_http_errors": 12,
+  "backup_restore_checks": 9,
+  "restored_tables_verified_before_reconciliation": 31,
+  "restore_audit_committed": true,
+  "image_backup_restore_smoke": "PASS",
+  "pdf_spike_pages": 5,
+  "pdf_spike_rows": 100,
+  "pdf_visual_review": "10 staged fixture pages plus final quality-annotated SLA page; no clipping or overlap observed",
+  "percent_rounding_api_decimals": 4,
+  "percent_oracle_tolerance": 5e-05,
+  "pdf_percent_rounding_decimals": 2,
+  "dump_cap_bytes": 2147483648,
+  "upload_cap_bytes": 52428800,
+  "directory_budget_bytes": 21474836480,
+  "images": {
+    "backend": {
+      "running": "sha256:06cc48e85f4925c48d67170c4bf36499ab29574cfb6fddb977b4b54694987931",
+      "built": "sha256:06cc48e85f4925c48d67170c4bf36499ab29574cfb6fddb977b4b54694987931",
+      "matches": true
+    },
+    "frontend": {
+      "running": "sha256:c4644e5b075b3ee68a388a04cdcd8afb4735cba7d2ab60b3e82301b7eb968158",
+      "built": "sha256:c4644e5b075b3ee68a388a04cdcd8afb4735cba7d2ab60b3e82301b7eb968158",
+      "matches": true
+    }
+  },
+  "openapi_local_refs": "PASS",
+  "test_resources_cleaned": true,
+  "hosted_ci_executed": false,
+  "platform": "macOS ARM64 with local Linux containers",
+  "production_accessed": false,
+  "live_telegram": false
+}

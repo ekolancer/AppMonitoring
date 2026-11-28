@@ -1,0 +1,60 @@
+TAP version 13
+# Subtest: canonical config envelope, PATCH revision and write-only secret operations
+ok 1 - canonical config envelope, PATCH revision and write-only secret operations
+  ---
+  duration_ms: 12.851643
+  ...
+# Subtest: typed 403 and config conflict retain request IDs without logging out
+ok 2 - typed 403 and config conflict retain request IDs without logging out
+  ---
+  duration_ms: 0.553707
+  ...
+# Subtest: only current authenticated token 401 emits unauthorized; bad login and stale token do not
+ok 3 - only current authenticated token 401 emits unauthorized; bad login and stale token do not
+  ---
+  duration_ms: 0.509916
+  ...
+# Subtest: manual checks submit canonical durable jobs and never pretend 202 is a result
+ok 4 - manual checks submit canonical durable jobs and never pretend 202 is a result
+  ---
+  duration_ms: 0.787582
+  ...
+# Subtest: job polling progresses to committed completion, preserves pending and rejects terminal failure
+ok 5 - job polling progresses to committed completion, preserves pending and rejects terminal failure
+  ---
+  duration_ms: 22.945917
+  ...
+# Subtest: request timeout and caller abort release pending fetch/poll without a false result
+ok 6 - request timeout and caller abort release pending fetch/poll without a false result
+  ---
+  duration_ms: 9.796065
+  ...
+# Subtest: same-origin read contracts preserve null data and encode filters
+ok 7 - same-origin read contracts preserve null data and encode filters
+  ---
+  duration_ms: 1.358665
+  ...
+# Subtest: unmigrated features reject locally and configured Telegram tests cannot carry credentials
+ok 8 - unmigrated features reject locally and configured Telegram tests cannot carry credentials
+  ---
+  duration_ms: 0.264167
+  ...
+# Subtest: phase7 reads encode period and PDF failures retain canonical errors
+ok 9 - phase7 reads encode period and PDF failures retain canonical errors
+  ---
+  duration_ms: 1.860997
+  ...
+# Subtest: report month follows Jakarta at UTC month and leap-year boundaries
+ok 10 - report month follows Jakarta at UTC month and leap-year boundaries
+  ---
+  duration_ms: 19.851298
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 101.974231

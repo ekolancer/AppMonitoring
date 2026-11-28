@@ -28,6 +28,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 import { T } from "../lib/i18n";
+import { saveDownload } from "../lib/download";
 import { api } from "../lib/api";
 import { statusOf, sslDaysV, gradeV, fmtShort, fmtDt } from "../lib/helpers";
 import { Pill } from "../components/ui/Pill";
@@ -52,6 +53,7 @@ export function DetailPage({
   const [fullDetail, setFullDetail] = useState(null);
   const [hdrsOpen, setHdrsOpen] = useState(false);
   const [showTs, setShowTs] = useState(false);
+  const [pdfState, setPdfState] = useState({ pending: false, error: "" });
 
   const { domain, ssl, checked_at } = entry;
   const offset = pagination.domain === domain ? pagination.offset : 0;
@@ -171,12 +173,13 @@ export function DetailPage({
             </button>
 
             <button
-              disabled title="Laporan PDF tersedia pada Fase 7"
+              disabled={pdfState.pending} title="100 observasi terbaru untuk domain ini"
+              onClick={async () => { setPdfState({ pending: true, error: "" }); try { const blob = await api.exportPdf(domain); saveDownload(blob, "AppMon-Monitoring.pdf"); setPdfState({ pending: false, error: "" }); } catch (e) { setPdfState({ pending: false, error: e.message }); } }}
               className="flex items-center gap-2 px-3 py-2 rounded-sm border border-nw-border text-xs font-medium text-nw-text-secondary hover:text-nw-text hover:border-nw-border-strong transition-all"
               style={{ background: "rgba(255,255,255,0.03)" }}
             >
               <FileDown size={13} />
-              {t.exportPdfBtn} · Fase 7
+              {pdfState.pending ? "Menyiapkan…" : t.exportPdfBtn}
             </button>
 
             {onRecheck && (
@@ -357,7 +360,8 @@ export function DetailPage({
 
         {/* ── Health Matrix ── */}
         <div id="health-matrix-section">
-          <p className="nw-card p-4 text-sm text-nw-text-secondary">SLA, kalender ketersediaan dan time-series tersedia pada Fase 7. Grafik latency memakai halaman histori yang ditampilkan.</p>
+          {pdfState.error && <p role="alert" className="nw-card p-4 text-sm">{pdfState.error}</p>}
+          <p className="nw-card p-4 text-sm text-nw-text-secondary">SLA, coverage dan time-series tersedia melalui menu SLA &amp; time-series. Grafik di halaman ini memakai sampel histori yang ditampilkan.</p>
         </div>
 
         {/* ── Detail Grid — HTTP + SSL ── */}

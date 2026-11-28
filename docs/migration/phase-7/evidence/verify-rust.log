@@ -1,0 +1,18 @@
+fmt 0
+clippy 0
+rust-tests 0
+create-phase3_phase7_final_1795827335 0
+create-phase3_phase7_import_1795827335 0
+database-tests 0
+native-build 0
+{
+  "status": "PASS",
+  "normal_passed": 57,
+  "database_passed": 19,
+  "databases": [
+    "phase3_phase7_final_1795827335",
+    "phase3_phase7_import_1795827335"
+  ],
+  "platform": "local macOS ARM64; PostgreSQL16/Timescale2.17.2 disposable",
+  "production_accessed": false
+}

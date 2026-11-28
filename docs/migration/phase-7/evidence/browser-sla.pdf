@@ -1,0 +1,93 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 5061 >>
+stream
+0.09 0.16 0.29 rg 40 788 515 20 re f
+1 1 1 rg
+BT /F2 10 Tf 1 0 0 1 48 795 Tm (APP-MON / NETWATCH) Tj ET
+0.09 0.16 0.29 rg
+BT /F2 16 Tf 1 0 0 1 40 761 Tm (Laporan SLA Bulanan) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 744 Tm (Generated: 2026-11-28 07:58:09 WIB) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 730 Tm (Period: 2026-10-31 17:00 to 2026-11-28 00:58 \(UTC half-open\); month boundary Asia/Jakarta) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 719 Tm (Uptime: known sample ratio. Coverage and availability use time; unknown is not healthy.) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 708 Tm (MTTR: resolved overlap repair duration. MTBF: known-up eligible seconds / incident onsets.) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 697 Tm (Null is unknown. Partial marks incomplete lifecycle, sample identity or incident provenance; see API qua) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 686 Tm (lity flags.) Tj ET
+0.92 0.94 0.97 rg 40 651 515 17 re f
+0.09 0.16 0.29 rg
+BT /F3 8 Tf 1 0 0 1 44 657 Tm (Domain                      Metric / incident      Value                                             ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 638 Tm (phase7-browser-179582746177 Known samples uptime % 25.00                                             ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 627 Tm (6.invalid                                                                                            ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 616 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 605 Tm (phase7-browser-179582746177 Time coverage %        82.08                                             ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 594 Tm (6.invalid                                                                                            ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 583 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 572 Tm (phase7-browser-179582746177 Time availability %    61.03                                             ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 561 Tm (6.invalid                                                                                            ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 550 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 539 Tm (phase7-browser-179582746177 MTTR seconds           unknown                                           ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 528 Tm (6.invalid                                                                                            ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 517 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 506 Tm (phase7-browser-179582746177 MTBF seconds           unknown                                           ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 495 Tm (6.invalid                                                                                            ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 484 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 473 Tm (phase7-browser-179582746177 Samples                4                                                 ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 462 Tm (6.invalid                                                                                            ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 451 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 440 Tm (phase7-browser-179582746177 Source completeness    partial                                           ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 429 Tm (6.invalid                                                                                            ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 418 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 407 Tm (phase7-browser-179582746177 Incident quality       Legacy episode reconciliation required; derived me) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 396 Tm (6.invalid                                          trics unknown                                     ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 385 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 374 Tm (phase7-browser-179582746177 Sample quality         Duplicate timestamps; row ratios are not deduplica) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 363 Tm (6.invalid                                          ted                                               ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 352 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 341 Tm (phase7-browser-179582746177 Incident legacy-1      start=2026-11-27T23:58:07.506407Z | resolved=open ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 330 Tm (6.invalid                                          | completed repair seconds=unknown | overlap secon) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 319 Tm (                                                   ds=3601.7 | reason=phase7 legacy fixture          ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 308 Tm () Tj ET
+BT /F3 8 Tf 1 0 0 1 44 297 Tm (phase7-browser-179582746177 Incident 08b3e3e9-2765 start=2026-11-28T00:57:45.372707Z | resolved=open ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 286 Tm (6.invalid                   -49b9-b107-34b4f8181c6 | completed repair seconds=unknown | overlap secon) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 275 Tm (                            e                      ds=23.9 | reason=HTTP unavailable                 ) Tj ET
+BT /F3 8 Tf 1 0 0 1 44 264 Tm () Tj ET
+0.65 0.69 0.74 RG 40 88 m 555 88 l S
+0.3 0.35 0.42 rg
+BT /F1 7 Tf 1 0 0 1 40 74 Tm (Canonical identifiers. Non-ASCII/control characters are shown as [U+XXXX].) Tj ET
+BT /F1 8 Tf 1 0 0 1 40 60 Tm (Page 1 / 1 | 11 rows | Read-only snapshot) Tj ET
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000266 00000 n 
+0000000334 00000 n 
+0000000486 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+5598
+%%EOF

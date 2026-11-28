@@ -6,7 +6,7 @@ import { ESLint } from "eslint";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repository = path.resolve(root, "../..");
-const evidence = path.join(repository, "docs/migration/phase-6/evidence/pilot-eslint.json");
+const evidence = path.join(repository, "docs/migration/phase-7/evidence/pilot-eslint.json");
 const entries = ["src/main.jsx", "vite.config.js", "src/lib/api.test.js"];
 const extensions = [".jsx", ".js", ".mjs", ".cjs"];
 const visited = new Set();
