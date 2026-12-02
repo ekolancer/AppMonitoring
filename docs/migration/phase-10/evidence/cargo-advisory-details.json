@@ -1,0 +1,395 @@
+[
+  {
+    "id": "RUSTSEC-2025-0141",
+    "package": "bincode",
+    "version": "2.0.1",
+    "summary": "Bincode is unmaintained",
+    "details": "Due to a doxxing and harassment incident, the bincode team has taken the decision to cease development permanently.\n\nThe team considers version 1.3.3 a complete version of bincode that is not in need of any updates.\n\n## Alternatives to consider\n\n* [wincode](https://crates.io/crates/wincode)\n* [postcard](https://crates.io/crates/postcard)\n* [bitcode](https://crates.io/crates/bitcode)\n* [rkyv](https://crates.io/crates/rkyv)",
+    "database_specific": {
+      "license": "CC0-1.0"
+    },
+    "affected": [
+      {
+        "package": {
+          "name": "bincode",
+          "ecosystem": "crates.io",
+          "purl": "pkg:cargo/bincode"
+        },
+        "ranges": [
+          {
+            "type": "SEMVER",
+            "events": [
+              {
+                "introduced": "0.0.0-0"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "affected_functions": null,
+          "affects": {
+            "arch": [],
+            "functions": [],
+            "os": []
+          }
+        },
+        "database_specific": {
+          "categories": [],
+          "cvss": null,
+          "informational": "unmaintained",
+          "source": "https://github.com/rustsec/advisory-db/blob/osv/crates/RUSTSEC-2025-0141.json"
+        }
+      }
+    ],
+    "references": [
+      {
+        "type": "PACKAGE",
+        "url": "https://crates.io/crates/bincode"
+      },
+      {
+        "type": "ADVISORY",
+        "url": "https://rustsec.org/advisories/RUSTSEC-2025-0141.html"
+      },
+      {
+        "type": "WEB",
+        "url": "https://git.sr.ht/~stygianentity/bincode/tree/v3.0/item/README.md"
+      }
+    ]
+  },
+  {
+    "id": "RUSTSEC-2026-0543",
+    "package": "chrono",
+    "version": "0.4.45",
+    "summary": "chrono is unmaintained",
+    "details": "The chrono crate is unmaintained; all versions are affected.\n\nRecommended alternatives:\n\n- [jiff](https://crates.io/crates/jiff)\n- [time](https://crates.io/crates/time)",
+    "database_specific": {
+      "license": "CC0-1.0"
+    },
+    "affected": [
+      {
+        "package": {
+          "name": "chrono",
+          "ecosystem": "crates.io",
+          "purl": "pkg:cargo/chrono"
+        },
+        "ranges": [
+          {
+            "type": "SEMVER",
+            "events": [
+              {
+                "introduced": "0.0.0-0"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "affects": {
+            "os": [],
+            "functions": [],
+            "arch": []
+          },
+          "affected_functions": null
+        },
+        "database_specific": {
+          "informational": "unmaintained",
+          "source": "https://github.com/rustsec/advisory-db/blob/osv/crates/RUSTSEC-2026-0543.json",
+          "categories": [],
+          "cvss": null
+        }
+      }
+    ],
+    "references": [
+      {
+        "type": "PACKAGE",
+        "url": "https://crates.io/crates/chrono"
+      },
+      {
+        "type": "ADVISORY",
+        "url": "https://rustsec.org/advisories/RUSTSEC-2026-0543.html"
+      },
+      {
+        "type": "REPORT",
+        "url": "https://github.com/chronotope/chrono/issues/1768"
+      }
+    ]
+  },
+  {
+    "id": "RUSTSEC-2026-0555",
+    "package": "chrono-tz",
+    "version": "0.10.4",
+    "summary": "chrono-tz is unmaintained",
+    "details": "The chrono-tz crate is unmaintained; all versions are affected.",
+    "database_specific": {
+      "license": "CC0-1.0"
+    },
+    "affected": [
+      {
+        "package": {
+          "name": "chrono-tz",
+          "ecosystem": "crates.io",
+          "purl": "pkg:cargo/chrono-tz"
+        },
+        "ranges": [
+          {
+            "type": "SEMVER",
+            "events": [
+              {
+                "introduced": "0.0.0-0"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "affected_functions": null,
+          "affects": {
+            "os": [],
+            "functions": [],
+            "arch": []
+          }
+        },
+        "database_specific": {
+          "informational": "unmaintained",
+          "source": "https://github.com/rustsec/advisory-db/blob/osv/crates/RUSTSEC-2026-0555.json",
+          "categories": [],
+          "cvss": null
+        }
+      }
+    ],
+    "references": [
+      {
+        "type": "PACKAGE",
+        "url": "https://crates.io/crates/chrono-tz"
+      },
+      {
+        "type": "ADVISORY",
+        "url": "https://rustsec.org/advisories/RUSTSEC-2026-0555.html"
+      },
+      {
+        "type": "REPORT",
+        "url": "https://github.com/chronotope/chrono/issues/1768"
+      }
+    ]
+  },
+  {
+    "id": "RUSTSEC-2026-0387",
+    "package": "crypto-bigint",
+    "version": "0.5.5",
+    "summary": "Multiple timing variability issues in operations intended to be constant-time",
+    "details": "## Summary\n\nSeveral operations intended to be constant-time could execute secret-dependent\nbranches, depending on the compiler and target CPU. These include subtraction,\nzero counting, division, and Montgomery multiplication.\n\nAdditionally, `UintRef` equality could terminate at the first unequal limb,\nand `BoxedMontyForm::invert` branched on whether an inverse exists.\n\n## Impact\n\nApplications using affected operations on secret integers may leak information\nthrough timing or microarchitectural side channels. This includes information\nabout intermediate arithmetic values, matching limbs, and invertibility.\n\nSuch leakage could potentially enable recovery of cryptographic secrets.\nPractical exploitability depends on the downstream algorithm, compiler, target\nCPU, and an attacker's ability to observe the side channel.\n\n## Resolution\n\nUpgrade to v0.7.6, which removes the identified branches, updates `ctutils` to\ninclude its constant-time fixes, and adds BINSEC-based regression checks using\n`cargo checkct` for arithmetic on multiple targets.",
+    "database_specific": {
+      "license": "CC-BY-4.0"
+    },
+    "affected": [
+      {
+        "package": {
+          "name": "crypto-bigint",
+          "ecosystem": "crates.io",
+          "purl": "pkg:cargo/crypto-bigint"
+        },
+        "ranges": [
+          {
+            "type": "SEMVER",
+            "events": [
+              {
+                "introduced": "0.0.0-0"
+              },
+              {
+                "fixed": "0.7.6"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "affects": {
+            "arch": [],
+            "os": [],
+            "functions": []
+          },
+          "affected_functions": null
+        },
+        "database_specific": {
+          "cvss": null,
+          "informational": null,
+          "source": "https://github.com/rustsec/advisory-db/blob/osv/crates/RUSTSEC-2026-0387.json",
+          "categories": [
+            "crypto-failure"
+          ]
+        }
+      }
+    ],
+    "references": [
+      {
+        "type": "PACKAGE",
+        "url": "https://crates.io/crates/crypto-bigint"
+      },
+      {
+        "type": "ADVISORY",
+        "url": "https://rustsec.org/advisories/RUSTSEC-2026-0387.html"
+      },
+      {
+        "type": "WEB",
+        "url": "https://github.com/RustCrypto/crypto-bigint/pull/1365"
+      }
+    ]
+  },
+  {
+    "id": "RUSTSEC-2026-0459",
+    "package": "libsqlite3-sys",
+    "version": "0.30.1",
+    "summary": "`libsqlite3-sys` via C SQLite CVE-2026-119375",
+    "details": "SQLite versions before 3.54.0 can return uninitialized page-cache memory when a process opens a database file together with a sibling write-ahead-log (`-wal`) file whose page size differs from the database's. A crafted pair of files can make ordinary queries return stale bytes from the process's memory. The attack vector is local and needs the victim to open the files.\n\nAs `libsqlite3-sys` bundles SQLite when it is built from its bundled source (the `bundled` feature, which `rusqlite`'s `bundled` feature enables), it is susceptible to the vulnerability. The releases `0.6.0` to `0.38.2` bundle SQLite `3.13.0` to `3.53.2` and are affected; the earlier releases contain no SQLite source. `libsqlite3-sys` was updated to bundle the patched version of SQLite in `0.39.0` (SQLite `3.54.0`) and `0.39.1` (SQLite `3.54.1`), released with [`rusqlite` 0.41](https://github.com/rusqlite/rusqlite/releases/tag/v0.41.0). `libsqlite3-sys` `0.39` declares Rust 1.88 and `rusqlite` `0.41` declares Rust 1.89.\n\nOnly a process that opens a database file, with its `-wal`, that a less trusted party could have written is exposed. A build that links a system SQLite instead of the bundled source is not affected by the copy in this crate; its exposure is that of the system library's version. The `bundled-sqlcipher` feature builds SQLCipher instead of SQLite; in `0.39.0` and `0.39.1` it depends on `sqlcipher-src =419.0.6`, which bundles SQLite `3.53.4` and is affected.",
+    "database_specific": {
+      "license": "CC0-1.0"
+    },
+    "affected": [
+      {
+        "package": {
+          "name": "libsqlite3-sys",
+          "ecosystem": "crates.io",
+          "purl": "pkg:cargo/libsqlite3-sys"
+        },
+        "ranges": [
+          {
+            "type": "SEMVER",
+            "events": [
+              {
+                "introduced": "0.6.0"
+              },
+              {
+                "fixed": "0.39.0"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "affects": {
+            "arch": [],
+            "os": [],
+            "functions": []
+          },
+          "affected_functions": null
+        },
+        "database_specific": {
+          "categories": [
+            "memory-exposure"
+          ],
+          "source": "https://github.com/rustsec/advisory-db/blob/osv/crates/RUSTSEC-2026-0459.json",
+          "cvss": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:P/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+          "informational": null
+        }
+      }
+    ],
+    "references": [
+      {
+        "type": "PACKAGE",
+        "url": "https://crates.io/crates/libsqlite3-sys"
+      },
+      {
+        "type": "ADVISORY",
+        "url": "https://rustsec.org/advisories/RUSTSEC-2026-0459.html"
+      },
+      {
+        "type": "WEB",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-119375"
+      },
+      {
+        "type": "WEB",
+        "url": "https://sqlite.org/bugs/info/2026-08-17T15:54:41Z"
+      },
+      {
+        "type": "WEB",
+        "url": "https://github.com/sqlite/sqlite/commit/e5bf119821f25be1d7f10ef0a2edbe175289166e"
+      },
+      {
+        "type": "WEB",
+        "url": "https://sqlite.org/releaselog/3_54_0.html"
+      },
+      {
+        "type": "WEB",
+        "url": "https://github.com/rusqlite/rusqlite/releases/tag/v0.41.0"
+      }
+    ]
+  },
+  {
+    "id": "RUSTSEC-2023-0071",
+    "package": "rsa",
+    "version": "0.9.10",
+    "summary": "Marvin Attack: potential key recovery through timing sidechannels",
+    "details": "### Impact\nDue to a non-constant-time implementation, information about the private key is leaked through timing information which is observable over the network. An attacker may be able to use that information to recover the key.\n\n### Patches\nThe `rsa` v0.10 series includes a migration to `crypto-bigint` and constant-time mitigations recommended in `draft-irtf-cfrg-rsa-guidance`. Upgrading to this release should resolve all known constant-time issues.\n\n### References\nThis vulnerability was discovered as part of the \"[Marvin Attack]\", which revealed several implementations of RSA including OpenSSL had not properly mitigated timing sidechannel attacks.\n\n[Marvin Attack]: https://people.redhat.com/~hkario/marvin/",
+    "database_specific": {
+      "license": "CC0-1.0"
+    },
+    "affected": [
+      {
+        "package": {
+          "name": "rsa",
+          "ecosystem": "crates.io",
+          "purl": "pkg:cargo/rsa"
+        },
+        "ranges": [
+          {
+            "type": "SEMVER",
+            "events": [
+              {
+                "introduced": "0.0.0-0"
+              },
+              {
+                "fixed": "0.10.0"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "affects": {
+            "arch": [],
+            "os": [],
+            "functions": []
+          },
+          "affected_functions": null
+        },
+        "database_specific": {
+          "source": "https://github.com/rustsec/advisory-db/blob/osv/crates/RUSTSEC-2023-0071.json",
+          "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+          "informational": null,
+          "categories": [
+            "crypto-failure"
+          ]
+        }
+      }
+    ],
+    "references": [
+      {
+        "type": "PACKAGE",
+        "url": "https://crates.io/crates/rsa"
+      },
+      {
+        "type": "ADVISORY",
+        "url": "https://rustsec.org/advisories/RUSTSEC-2023-0071.html"
+      },
+      {
+        "type": "REPORT",
+        "url": "https://github.com/RustCrypto/RSA/issues/626"
+      },
+      {
+        "type": "REPORT",
+        "url": "https://github.com/RustCrypto/RSA/issues/19#issuecomment-1822995643"
+      },
+      {
+        "type": "WEB",
+        "url": "https://people.redhat.com/~hkario/marvin/"
+      },
+      {
+        "type": "WEB",
+        "url": "https://github.com/RustCrypto/RSA/pull/394"
+      },
+      {
+        "type": "WEB",
+        "url": "https://github.com/RustCrypto/RSA/pull/680"
+      },
+      {
+        "type": "WEB",
+        "url": "https://github.com/RustCrypto/RSA/pull/702"
+      }
+    ]
+  }
+]

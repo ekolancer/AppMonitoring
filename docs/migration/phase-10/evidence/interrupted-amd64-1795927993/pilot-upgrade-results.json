@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "run": "appmon-phase10-pilot-1795927993",
+  "old_image": "sha256:6f2364c32ffd41f2d3381af0912d6f6fe910956597ddc1ced3161eff29b66c58",
+  "new_image": "sha256:e04659d9d35c591fc1666e963a9c2f3115a51113f96659c6a505eba470bd7ad0",
+  "same_private_ip": true,
+  "same_environment": true,
+  "same_resource_caps": true,
+  "same_ports": true,
+  "duration_seconds": 41.001994166,
+  "scope": "L4 controlled upgrade duringmixed; normalwindow remains bound toprevious immutabletestimage; v1privacyfilter changed, validv2/monitoring unchanged",
+  "production_accessed": false
+}

@@ -1,0 +1,12 @@
+{
+  "image": "sha256:1be3c1c2fbf74cc7bf912b61ab8ed661bae6a9e8e3aad4bcaebc3c474cb22218",
+  "architecture": "amd64",
+  "tag": "app-mon-rust-frontend:phase10-release-amd64",
+  "prior_frontend_image": "sha256:23394eb0883dfa73967ca116fea50abeab8d308bf568bd670007c741ed27b0c4",
+  "source_sha256": {
+    "frontend/netwatch-ui/src/lib/api.js": "71135eab2ac07bba8376f3382ba0d3429a04b2f831af6152b8286aa76fb6a533",
+    "frontend/netwatch-ui/src/lib/api.test.js": "51a4cd2dc8485f705468ec02a8dc00cc864257f6c03e1d1053bcc1022f2e7242",
+    "frontend/netwatch-ui/Dockerfile": "1cd7601c86306e697aab7bcdd62d3717675616f11f549e8dc879d01e236021ac"
+  },
+  "scope": "Alert state legacy envelope adapter; same UI layout/Nginx runtime pin"
+}

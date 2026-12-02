@@ -1,0 +1,207 @@
+{
+  "status": "PASS_LOCAL_OPERATIONAL_DRILL",
+  "test_id": "TEST-057",
+  "legacy_implementation": "actual NetWatch Python FastAPI/scheduler/sender source copied unmodified into private fixture",
+  "legacy_database": "actual PostgreSQL16 synthetic fixture; no production or selected backup credentials loaded",
+  "proxy_implementation": "real loopback Python HTTP reverse-proxy process with maintenance/live routing; not deployed Nginx reload",
+  "failure_injection": "actual final Rust CLI rejects source-commit corruption after unchanged freeze snapshot first passes export+dryrun",
+  "legacy_before": {
+    "pid": 62607,
+    "scheduler_running": true,
+    "check_count": 1,
+    "scheduler_task_alive": true,
+    "sender_observed": {
+      "entered": 1,
+      "completed": 1,
+      "active": 0
+    },
+    "sender_inline_with_scheduler": true,
+    "telegram_config_enabled": false,
+    "auto_backup_enabled": false
+  },
+  "legacy_after": {
+    "pid": 62668,
+    "scheduler_running": true,
+    "check_count": 1,
+    "scheduler_task_alive": true,
+    "sender_observed": {
+      "entered": 1,
+      "completed": 1,
+      "active": 0
+    },
+    "sender_inline_with_scheduler": true,
+    "telegram_config_enabled": false,
+    "auto_backup_enabled": false
+  },
+  "old_db_all15table_proof_unchanged_during_failed_import": true,
+  "frozen_all15table_proof": {
+    "check_history": {
+      "count": 1,
+      "sum_hash": "2718783818937803002"
+    },
+    "app_config": {
+      "count": 52,
+      "sum_hash": "28087430068312430475"
+    },
+    "monitored_domains": {
+      "count": 1,
+      "sum_hash": "5898313368425803061"
+    },
+    "incidents": {
+      "count": 1,
+      "sum_hash": "-8684440844125082304"
+    },
+    "alert_state": {
+      "count": 0,
+      "sum_hash": "0"
+    },
+    "alert_outbox": {
+      "count": 0,
+      "sum_hash": "0"
+    },
+    "users": {
+      "count": 1,
+      "sum_hash": "2589089551137760581"
+    },
+    "security_scans": {
+      "count": 0,
+      "sum_hash": "0"
+    },
+    "agents": {
+      "count": 0,
+      "sum_hash": "0"
+    },
+    "scan_jobs": {
+      "count": 0,
+      "sum_hash": "0"
+    },
+    "scan_results": {
+      "count": 0,
+      "sum_hash": "0"
+    },
+    "yara_rules": {
+      "count": 0,
+      "sum_hash": "0"
+    },
+    "file_baselines": {
+      "count": 0,
+      "sum_hash": "0"
+    },
+    "alerts_webshield": {
+      "count": 0,
+      "sum_hash": "0"
+    },
+    "backup_log": {
+      "count": 0,
+      "sum_hash": "0"
+    }
+  },
+  "original_history_hash": "2718783818937803002",
+  "source_python_sha256": {
+    "alerts.py": "f9121baf50d0072fc643d9dbf1a627936b4af2f135efc95b891817d1fd31a009",
+    "auth.py": "f0d9ddb3b7f361947d79f86c8c28cd4d7f5c2f7d9616a9843a1fa1523f74e6b3",
+    "backup.py": "dbf3a9129a48bf765c7ecc2d2239a49081d23999fd80c8dc362ad46ffa38fd2d",
+    "models.py": "46b9fd885ce3c0e4e643c9b236f066726347a18e24c57a51e387422c426cc00f",
+    "security.py": "efd3b4af87d4f76ff46ade881437b9be262ebcc4d06fef3a6c232318bf4edbf8",
+    "webshield.py": "1afa37f1a0a778f448e06c04e617dd3a404f333cae4d1cb0069bb2eb7fd7b91f",
+    "sla.py": "75232352bc9e1316a43d0598083705e4b75837f23cc4986bb25befb677f96953",
+    "pdf_header.py": "e35037f98bfd3e71b59017cdb38352c635647363c5a85c80b8b0678f7146e7cf",
+    "scheduler.py": "686942bed30f99a63309f0952dd3870cc8b87f2227101ab62b449f77cb57a8be",
+    "main.py": "1e67ebfc4bd778fd2d719b70f82801b50d57fa0d3ff4f2a1853074edc111121f",
+    "checker.py": "5f477203a4d574342845b7a6f2927d1549731854b8e9ae46ae550e482af2cb4f",
+    "timeseries.py": "bb240feb98951199de8564099934135711e553ece11cd5d5d6318c0056c2f10a",
+    "routers/alerts.py": "77356d6fc0dc127a15cc1f7b8b4abd2151b137f090f0958211ae902b4f7ef23f",
+    "routers/auth.py": "d15885fb45388c61cc1a818a40da743a00fdf4873003ba642c27994a7f8d2f08",
+    "routers/deps.py": "8143fe639c2ff47db43a865504b9fe349c978829996257426c492d65fc7a524e",
+    "routers/backup.py": "d95bcff0013d3e0fe69c29e5af76e5df825e391f91d19781c57be50fba7f8f50",
+    "routers/config.py": "0f869a9939fdc5068df98a74721d0709852a1ca5518f610f026df9589fc7697d",
+    "routers/monitor.py": "ce26c3fcceefdcbe7c6ba9fbc0d985489eb03455ba9c8ebc7216b5f14be69076",
+    "routers/check.py": "6ea9162499cd5e81955d94a43a5d93f7f0476aaf8efc6d0327002cf016911631",
+    "routers/health.py": "db6116e835d101875c98c7f779c43a8fccfc5edfbb3c3f787756e2d11f2d12ac",
+    "routers/security.py": "1b914b5c90528a0437ceeb25717c06a7f49d3b8155a966325c7792b80bc7ccbb",
+    "routers/__init__.py": "b708cc9e288ef86088a73f775486ebeb50d1a198cabed74201489a0f0e042630",
+    "routers/sla.py": "8c3087860c56eecead59ed7cbaa89615a3a24487e8a2a8f08ab0193337667f7d",
+    "routers/report.py": "99c62d1b93451198692c95486c119e67a1f0caa132835be5df1d6bc23425acc6",
+    "routers/history.py": "350b4005cb72e70e8edb67fc13b1d62f16417c0620915cf967ddba5675c644f5",
+    "routers/timeseries.py": "675b7f955adc27378a3a5f949425eeb0e4cc5a821cee75ce0364b903b626b209",
+    "tests/conftest.py": "5871342a3e70184e301d861d5ea3b2df1f40dc252976076d636d99132f81106b",
+    "tests/test_scanning_critical.py": "a7965aa87333f5a4b5243c5ad500324be699ac1d8e5707628b9fcd06ecee50c4",
+    "tests/__init__.py": "156325e0dc823adf30dc3b5e826cd8ae3a04f5686231f409e0684d9fab89c95a",
+    "tests/test_history_writes.py": "9288d811c45bcdb4678a917c22a62deeb2c57c1653860a9b6942bee72afe6f2c",
+    "tests/test_scheduler.py": "875b361ef87b66515bdeb97a2d882ee768027b34bb3a4cabad8820cf64ea377b",
+    "tests/test_alerts.py": "aeacfc6322e8fdaaabe21b90ace84adbbd85b2dcfa8d24c7ccee1fd08ae4350b",
+    "tests/test_backup_config.py": "3e4af84d6903603f238a7eddd6239c5c0325afd40a545fe55e8f4c903828cd88",
+    "tests/test_scanning_sprint3.py": "d622b64f7c733d21376ad3632b1a2b92e27a9c9eb5c8c11b64dc47905889ecda",
+    "tests/test_checker.py": "d2e6bbda099ff76fd63f0834c8c1bbd809a7078564d3d2810d8453f5422ad239",
+    "tests/test_scanning_sprint2.py": "8103c9b1c47ddc519b1a9ab38389431c8002aed92d83d5ae748faa764cb686ba",
+    "tests/test_sla.py": "0d7a03622bdf61a0a07452be62a18b15f4ba2f28c9b30641a4a585022dfbc54e"
+  },
+  "helper_sha256": "57150408cbd72ee70105de9035279fd33af7eb3bcd03f928549e76d51071ae40",
+  "frozen_original_history_rows_preserved": 1,
+  "resume_new_legacy_history_rows": 1,
+  "proxy_original_config_restored_byte_for_byte": true,
+  "proxy_ready_before_and_after": true,
+  "no_dual_writer": true,
+  "no_dual_sender": true,
+  "new_rust_writer_ever_enabled": false,
+  "old_sender_config_enabled": false,
+  "old_sender_actual_invoked_before_and_after": true,
+  "backup_checkpoint_sha256": "49e5ec28a390487739276b4490c1dcdd78d3ce84be34a15682c7f006a087679e",
+  "checkpoint_taken_after_process_exit": true,
+  "actual_freeze_snapshot_dry_run_passed": true,
+  "rollback_seconds": 0.755,
+  "total_maintenance_seconds": 2.946,
+  "maintenance_budget_seconds": 86400,
+  "recovery_budget_seconds": 21600,
+  "temporary_legacy_runtime_dependency": "greenlet==3.5.6 (private venv only)",
+  "egress_denied_events": 2,
+  "actual_selected_backup_sha256_before_after": "5e9ec1f809799b0ffb00ab0bdf29cdc5a323c28e16134ef75e1c73b96b52955d",
+  "production_accessed": false,
+  "live_telegram": false,
+  "source_python_unchanged": true,
+  "rust_image_id": "sha256:63320f6f85e807c24120a0c82ef16da7caadf407086c45a7a9020705155eca6f",
+  "events": [
+    {
+      "at": "2026-11-29T22:39:50.798405+00:00",
+      "monotonic": 4.320876958,
+      "event": "old_service_running",
+      "pid": 62607,
+      "legacy_writers": 1,
+      "rust_writers": 0,
+      "sender_owner": "legacy-inline-disabled-config"
+    },
+    {
+      "at": "2026-11-29T22:39:50.984454+00:00",
+      "monotonic": 4.506632791,
+      "event": "old_service_frozen",
+      "legacy_writers": 0,
+      "rust_writers": 0,
+      "legacy_exit": -15
+    },
+    {
+      "at": "2026-11-29T22:39:51.803086+00:00",
+      "monotonic": 5.32528275,
+      "event": "freeze_snapshot_verified",
+      "rows": 1,
+      "checkpoint_sha256": "49e5ec28a390487739276b4490c1dcdd78d3ce84be34a15682c7f006a087679e"
+    },
+    {
+      "at": "2026-11-29T22:39:52.990986+00:00",
+      "monotonic": 6.513186416,
+      "event": "new_verification_failed_before_writer",
+      "legacy_writers": 0,
+      "rust_writers": 0,
+      "exit_code": 1,
+      "code": "SNAPSHOT_INVALID"
+    },
+    {
+      "at": "2026-11-29T22:39:53.746305+00:00",
+      "monotonic": 7.268502625,
+      "event": "old_proxy_scheduler_restored",
+      "pid": 62668,
+      "legacy_writers": 1,
+      "rust_writers": 0,
+      "sender_owner": "legacy-inline-disabled-config"
+    }
+  ]
+}

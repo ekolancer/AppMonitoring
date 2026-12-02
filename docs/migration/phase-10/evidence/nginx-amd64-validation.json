@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "source_sha256_all_match": true,
+  "frontend_image": "sha256:3417f342f7faf67c8feb067a38d5b1faa46b2e43794c3a9704fdabec2377fc8b",
+  "nginx_version": "1.30.8",
+  "platform": "linux/amd64",
+  "ui_workflows": 6,
+  "axe_audits": 14,
+  "axe_violations": 0,
+  "secured_contrast": 6.994,
+  "remaining_owned_nginx_containers": [],
+  "temporary_snapshot_removed": true,
+  "pilot_stopped": false
+}

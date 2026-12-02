@@ -1,0 +1,5 @@
+{"status": "FAIL", "passed": 0, "exit_code": 101, "compiler": "actual container YARA via stdin, no fixture simulator", "production_accessed": false}
+Traceback (most recent call last):
+  File "/Users/yodhi/Project Odin/App-Mon-Rust/docs/migration/phase-10/evidence/postgres-check.py", line 27, in <module>
+    result={'status':'PASS' if p.returncode==0 else 'FAIL','passed':sum(counts),'exit_code':p.returncode,'compiler':'actual container YARA via stdin, no fixture simulator','production_accessed':False};(OUT/'postgres-results.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result));assert p.returncode==0
+AssertionError

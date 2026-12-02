@@ -1,0 +1,19 @@
+{
+  "hub_url": "https://monitor.example.invalid/api",
+  "credential_file": "/etc/appmon-agent/api-key",
+  "state_dir": "/var/lib/appmon-agent",
+  "watch_roots": ["/var/www/html"],
+  "exclusions": ["/var/www/html/cache", "/var/www/html/vendor"],
+  "max_file_bytes": 2097152,
+  "max_files": 10000,
+  "spool_max_bytes": 67108864,
+  "spool_max_items": 10000,
+  "reconcile_secs": 300,
+  "heartbeat_secs": 60,
+  "rules_sync_secs": 300,
+  "debounce_ms": 500,
+  "scan_timeout_secs": 2,
+  "queue_capacity": 1024,
+  "scan_delay_ms": 10,
+  "allow_insecure_loopback": false
+}

@@ -22,27 +22,7 @@ export default {
       colors: {
         /* ── TailAdmin Dark Palette ── */
         'nw': {
-          bg:             '#1C2434',
-          surface:        '#24303F',
-          'surface-2':    '#1C2434',
-          'surface-muted':'#101828',
-          border:         '#2E3A47',
-          'border-muted': '#1d2939',
-          'border-strong':'#344054',
-          text:           '#DEE4EE',
-          'text-secondary':'#a3adbc',
-          'text-tertiary': '#d0d5dd',
-          'text-muted':   '#a3adbc',
-          primary:        '#3C50E0',
-          'primary-ink': '#a5b4fc',
-          'danger-ink': '#fca5a5',
-          'success-ink': '#6ee7b7',
-          'info-ink': '#93c5fd',
-          'primary-dim':  '#3347cc',
-          success:        '#10b981',
-          warning:        '#f59e0b',
-          danger:         '#ef4444',
-          info:           '#3b82f6',
+          ...Object.fromEntries(['bg', 'surface', 'surface-2', 'surface-muted', 'border', 'border-muted', 'border-strong', 'text', 'text-secondary', 'text-tertiary', 'text-muted', 'primary', 'primary-ink', 'danger-ink', 'success-ink', 'info-ink', 'primary-dim', 'success', 'warning', 'danger', 'info'].map(token => [token, `rgb(var(--nw-${token}-rgb) / <alpha-value>)`])),
         },
         /* shadcn compatibility */
         background:  'hsl(var(--background))',

@@ -1,0 +1,37 @@
+{
+  "status": "PASS_LOCAL_G8",
+  "local_date": "2026-11-28",
+  "rust_tests": 66,
+  "postgres_tests": 21,
+  "frontend_tests": 13,
+  "frontend_runtime_checks": [
+    "host Node25.6.1",
+    "Node20 Alpine container"
+  ],
+  "scoped_lint_files": 41,
+  "lint_errors": 0,
+  "lint_warnings": 0,
+  "browser_flows": 10,
+  "axe_audits": 11,
+  "axe_violations": 0,
+  "axe_incomplete_groups": 0,
+  "browser_javascript_errors": [],
+  "actual_process_restart": "PASS; first committed item retained; fixture lease clock accelerated after restart",
+  "real_yara_compile": "PASS YARA4.2.3 baseline + CRUD rollback + protocol test",
+  "corpus": [
+    "yara6cases TP3 FP1 TN1 FN1",
+    "blackbox6cases TP3 FP1 TN1 FN1"
+  ],
+  "image_smoke": "PASS including typedsecurityjob and cleanbackuprestore",
+  "pdf": "PASS numeric literals4rows and visual",
+  "fmt": "PASS",
+  "clippy_all_targets": "PASS",
+  "native_build": "PASS",
+  "docker_builds": "PASS",
+  "production_accessed": false,
+  "live_telegram_sent": false,
+  "hosted_ci_run": false,
+  "amd64_verified": false,
+  "phase9_started": false,
+  "cleanup": "PASS"
+}

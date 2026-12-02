@@ -133,11 +133,25 @@ async fn migration_and_schema_readiness() {
     database::MIGRATOR.run(&pool).await.unwrap();
     assert!(database::schema_ready(&pool).await);
     database::MIGRATOR.run(&pool).await.unwrap();
+    let checksums: Vec<(i64, Vec<u8>)> =
+        sqlx::query_as("SELECT version, checksum FROM _sqlx_migrations")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
     sqlx::query("UPDATE _sqlx_migrations SET checksum = decode('00','hex')")
         .execute(&pool)
         .await
         .unwrap();
     assert!(!database::schema_ready(&pool).await);
+    for (version, checksum) in checksums {
+        sqlx::query("UPDATE _sqlx_migrations SET checksum=$1 WHERE version=$2")
+            .bind(checksum)
+            .bind(version)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    assert!(database::schema_ready(&pool).await);
     pool.close().await;
 }
 

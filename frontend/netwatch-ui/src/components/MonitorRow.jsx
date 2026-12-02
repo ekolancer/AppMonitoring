@@ -105,7 +105,7 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0 }) {
               "text-[28px] font-extrabold tabular-nums tracking-tight leading-none transition-colors duration-300",
               latencyColor
             )}>
-              {latency}
+              {Number.isFinite(latency) ? latency.toFixed(1) : "—"}
               <span className="text-[11px] ml-1 font-semibold text-nw-text-muted">ms</span>
             </span>
             <div className="flex items-center gap-1 mt-1">

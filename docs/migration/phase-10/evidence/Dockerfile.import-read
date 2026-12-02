@@ -1,0 +1,10 @@
+ARG IMPORT_BASE_IMAGE=app-mon-rust-backend:phase10-import-amd64
+FROM rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS build
+WORKDIR /build
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY backend ./backend
+COPY agent ./agent
+RUN --mount=type=cache,id=appmon-backend-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-backend-phase9-target,target=/build/target cargo build --locked --release --example import_rehearsal_read -p app-mon-backend && cp target/release/examples/import_rehearsal_read /usr/local/bin/import-rehearsal-read
+FROM ${IMPORT_BASE_IMAGE}
+COPY --from=build /usr/local/bin/import-rehearsal-read /usr/local/bin/import-rehearsal-read
+ENTRYPOINT ["import-rehearsal-read"]

@@ -1,0 +1,10 @@
+{
+  "status": "RUNNING",
+  "run": "appmon-phase10-agent50-1795928291",
+  "domain_pilot_run": "appmon-phase10-pilot-1795927993",
+  "started_at": "2026-11-29T05:58:27.417089+00:00",
+  "alive": 50,
+  "pending": 0,
+  "churn_rounds": 2339,
+  "peak_node_rss_bytes": 35893248
+}

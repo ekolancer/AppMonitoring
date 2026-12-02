@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "container_removed": "appmon-phase10-import-1795927995",
+  "private_snapshot_stream_keys_and_backup_removed": true,
+  "production_accessed": false,
+  "earlier_arm_diagnostic_container_removed": "appmon-phase10-import-1795920637",
+  "earlier_private_state_and_dump_removed": true,
+  "remaining_owned_import_containers": [],
+  "anonymous_volumes_removed_after_explicit_attribution": [
+    {
+      "volume": "6e898d2701b00f9b998b1132ac630daa5dcf37a35117d099dfe74d227b177391",
+      "created_at": "2026-11-29T11:53:15+07:00",
+      "owned_fixture": "appmon-phase10-import-1795927995",
+      "attribution": "exact creation second equals recorded task-generated namespace epoch; dangling and no attached container"
+    },
+    {
+      "volume": "8ffe55f922bc3163e18da9391d00dceb834b4d8fb89d30a63e9862d1486f2e1d",
+      "created_at": "2026-11-29T09:50:37+07:00",
+      "owned_fixture": "appmon-phase10-import-1795920637",
+      "attribution": "exact creation second equals recorded task-generated namespace epoch; dangling and no attached container"
+    }
+  ],
+  "cleanup_correction": "Container-only removal initially left anonymous Postgres storage; explicit owned dangling volumes were then removed and helpers now use rm -fv."
+}

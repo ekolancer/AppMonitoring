@@ -1,0 +1,2971 @@
+{
+  "scope": "Allnon200including0transporterrors retained. Only actual SIGKILL/DBstop windows classify acceptable faults (10spre/120srecovery). Hostgaps are correlated separately and NEVER excuse errors.",
+  "fault_windows": [
+    {
+      "kind": "backend_sigkill_start",
+      "start": "2026-11-30T01:59:04.135133+00:00",
+      "end": "2026-11-30T01:59:05.269500+00:00"
+    },
+    {
+      "kind": "db_stop_start",
+      "start": "2026-11-30T02:29:16.420523+00:00",
+      "end": "2026-11-30T02:30:03.678402+00:00"
+    }
+  ],
+  "non200": [
+    {
+      "at": "2026-11-30T00:03:08.518806+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.017214,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T00:03:08.518964+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.021992,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T00:03:08.519171+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.023622,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T00:03:08.519230+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.018365,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T01:59:04.790635+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 0.001879,
+      "classified_faults": [
+        "backend_sigkill_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:19.938290+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.006709,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:20.102032+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006448,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:20.393291+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005205,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:20.521610+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004809,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:20.521795+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.00679,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:21.996142+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.004467,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:22.163567+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.006745,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:22.449788+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005829,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:22.580662+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.00721,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:22.580833+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006296,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:24.052936+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005395,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:24.225531+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006771,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:24.509002+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004651,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:24.641434+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005163,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:24.641524+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.004938,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:26.112889+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.00539,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:26.284767+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.007361,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:26.567782+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006423,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:26.702222+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005065,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:26.702344+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.00776,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:28.171944+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.00496,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:28.345385+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005334,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:28.628267+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.009663,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:28.766723+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.007412,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:28.766815+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.009222,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:30.233125+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005758,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:30.403328+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005737,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:30.692723+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.009687,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:30.830032+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.008139,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:30.830199+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.009656,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:32.295470+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.008415,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:32.463542+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005594,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:32.748522+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.004312,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:32.888727+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005835,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:32.888823+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004436,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:34.358708+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.008241,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:34.524906+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005864,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:34.805819+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005455,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:34.947062+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.003032,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:34.947291+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004353,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:36.418461+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005541,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:36.585147+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.004643,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:36.866692+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005335,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:37.006769+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005357,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:37.006932+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004666,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:38.475660+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004855,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:38.641471+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004784,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:38.927537+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005873,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:39.063991+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005549,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:39.064114+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005091,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:40.533697+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005684,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:40.697731+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.003767,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:40.990931+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.007831,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:41.122198+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.004647,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:41.122259+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.006171,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:42.591330+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006627,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:42.754394+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.004747,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:43.052959+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.006401,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:43.178253+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005514,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:43.180229+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.002804,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:44.654062+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.007977,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:44.811984+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006761,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:45.111922+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005107,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:45.241997+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.009636,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:45.242147+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.009407,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:46.737622+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.031176,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:46.869469+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.003662,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:47.172870+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006463,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:47.299742+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.00588,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:47.299876+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004435,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:48.794685+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.003699,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:48.925806+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.002879,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:49.233535+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005034,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:49.354862+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.003559,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:49.359935+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.004478,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:50.856131+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.006223,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:50.987170+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006051,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:51.293431+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.00801,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:51.414259+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.003915,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:51.416877+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.002947,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:52.914850+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.004985,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:53.046484+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005292,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:53.352842+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005247,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:53.468377+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.003624,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:53.470977+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.002693,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:54.972740+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004217,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:55.107052+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.00529,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:55.412035+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005798,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:55.529208+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005151,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:55.529277+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.003906,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:57.030339+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004776,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:57.163935+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004041,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:57.468261+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.00442,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:57.587828+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005718,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:57.587962+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004512,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:59.092069+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.00679,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:59.223204+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.00586,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:59.529413+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.007448,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:59.642498+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.003664,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:29:59.647424+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004137,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:30:01.150907+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005693,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:30:01.284885+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006467,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:30:01.584517+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.003577,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:30:01.700676+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004153,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:30:01.700734+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.002842,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:30:02.634391+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 0.879276,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:30:02.634665+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 0.883189,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:30:02.634699+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 0.994898,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:30:02.634804+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 1.294614,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T02:30:02.634922+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 1.43095,
+      "classified_faults": [
+        "db_stop_start"
+      ],
+      "correlated_host_gaps": []
+    },
+    {
+      "at": "2026-11-30T07:47:04.529345+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.024055,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T07:47:04.532672+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.010257,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T07:47:04.549016+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.007689,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T07:47:05.845105+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.268245,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T08:57:51.021177+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.003213,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T08:57:51.021286+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.001228,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T08:57:51.025093+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.001074,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T08:57:51.025143+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.001447,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T08:57:51.025169+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002844,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap",
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:14:19.704575+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.005505,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:14:19.705121+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.005396,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:14:19.706093+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002712,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:14:19.711662+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002821,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:14:19.715017+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002539,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:17:13.543726+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.003356,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:17:13.543858+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.003975,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:17:13.543888+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002992,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:17:13.543904+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.003395,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:17:13.543918+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.005194,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:34:13.298875+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.003833,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:34:13.298965+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.003417,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:34:13.298994+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.001964,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:34:13.299014+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.003107,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T09:34:13.299034+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.00327,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:09:05.631267+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.003427,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:09:05.631487+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002084,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:09:05.631532+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.004103,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:09:05.631559+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002456,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:09:05.631587+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.001921,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:18:08.356411+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002109,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:18:08.356843+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.003411,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:18:08.356923+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.00466,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:18:08.361301+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002443,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:18:08.361375+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002625,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:20:42.132362+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.003123,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:20:42.132629+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.004172,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:20:42.132725+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.003174,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:20:42.132802+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.004922,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:20:42.132848+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.004256,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:20:50.191264+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.001949,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:20:50.192283+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.003917,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:20:50.192379+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002651,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:20:50.192512+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002256,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:20:50.193015+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002548,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:52:56.604921+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002174,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:52:56.605148+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.001995,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:52:56.606496+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002132,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:52:56.606533+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.000762,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T10:52:56.609646+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002383,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:09:10.382382+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.00316,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:09:10.388679+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002738,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:09:10.388762+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002335,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:09:10.388816+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002162,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:09:10.388853+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002301,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:19:11.193186+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.003091,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:19:11.202185+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002567,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:19:11.205558+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002919,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:19:11.205650+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002757,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:19:11.205713+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.001213,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:51:16.948076+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.003106,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:51:16.957828+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002631,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:51:16.967458+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.003079,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:51:16.967561+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002909,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T11:51:16.967622+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.001945,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:08:57.768065+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.003537,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:08:57.781590+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002708,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:08:57.789430+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002625,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:08:57.794349+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.00304,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:08:57.794439+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002839,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:35:55.502372+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.001496,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:35:55.516518+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.00268,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:35:55.532853+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002435,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:35:55.536493+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002684,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:35:55.536534+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.00253,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:53:54.307424+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002841,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:53:54.320813+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002613,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:53:54.342132+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002705,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:53:54.349623+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002588,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T12:53:54.349705+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002859,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:21:05.861498+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002005,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:21:05.881559+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002662,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:21:05.901076+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002781,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:21:05.909638+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002011,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:21:05.909698+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002662,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:36:57.874436+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002822,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:36:57.901026+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002584,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:36:57.924509+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002673,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:36:57.924601+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.003044,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:36:57.924651+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002905,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:48:03.002823+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.003011,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:48:03.032735+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002754,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:48:03.053598+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.003112,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:48:03.053709+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002718,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:48:03.053770+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002624,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:04:16.440559+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.004987,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:04:16.463617+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002948,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:04:16.482637+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002645,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:04:16.491889+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002653,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:04:16.491933+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002974,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:04:49.415561+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002907,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:04:49.437440+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002702,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:04:49.459477+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002569,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:04:49.468477+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002743,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:04:49.468572+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002655,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:22.361952+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.003064,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:22.381520+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002227,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:22.407346+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002637,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:22.420483+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002815,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:22.420622+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002679,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:30.426989+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.003229,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:30.443671+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002725,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:30.469713+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.001088,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:30.482179+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002419,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:30.482650+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002703,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:38.492633+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002959,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:38.500759+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.000745,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:38.531084+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.001393,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:38.545681+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.000703,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:38.547544+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002767,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:46.552229+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.003844,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:46.561050+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002229,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:46.585007+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.001355,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:46.606475+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002676,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:46.607287+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 8.002322,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:54.614327+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.002519,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:54.623032+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.002705,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:54.643839+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 8.0027,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:54.664335+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.001337,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:05:54.666552+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 8.00205,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    },
+    {
+      "at": "2026-11-30T14:19:19.779055+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 5.821984,
+      "classified_faults": [],
+      "correlated_host_gaps": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    }
+  ],
+  "unclassified_non200": 134
+}

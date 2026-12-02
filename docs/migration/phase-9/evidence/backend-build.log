@@ -1,0 +1,648 @@
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.00kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 117B done
+#4 DONE 0.0s
+
+#5 [build 1/6] FROM docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#5 DONE 0.0s
+
+#6 [stage-1 1/4] FROM docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 169.28kB done
+#7 DONE 0.0s
+
+#8 [build 3/6] COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+#8 CACHED
+
+#9 [build 2/6] WORKDIR /build
+#9 CACHED
+
+#10 [build 4/6] COPY backend ./backend
+#10 CACHED
+
+#11 [build 5/6] COPY agent ./agent
+#11 DONE 0.1s
+
+#12 [build 6/6] RUN --mount=type=cache,id=appmon-backend-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-backend-phase9-target,target=/build/target cargo build --locked --release -p app-mon-backend && cp /build/target/release/app-mon-backend /usr/local/bin/app-mon-backend
+#12 0.307 info: syncing channel updates for 1.100.0-aarch64-unknown-linux-gnu
+#12 0.581 info: latest update on 2026-11-12 for version 1.100.0 (0ef1bc386 2026-11-09)
+#12 0.591 info: downloading 2 components
+#12 1.574     Updating crates.io index
+#12 6.019  Downloading crates ...
+#12 6.132   Downloaded http-body-util v0.1.5
+#12 6.133   Downloaded adler2 v2.0.1
+#12 6.163   Downloaded httpdate v1.0.3
+#12 6.164   Downloaded heck v0.5.0
+#12 6.174   Downloaded inout v0.1.4
+#12 6.180   Downloaded itoa v1.0.19
+#12 6.181   Downloaded hex v0.4.3
+#12 6.182   Downloaded matchers v0.2.0
+#12 6.185   Downloaded ghash v0.5.1
+#12 6.188   Downloaded lazy_static v1.5.1
+#12 6.189   Downloaded rusticata-macros v4.1.0
+#12 6.192   Downloaded md-5 v0.10.6
+#12 6.193   Downloaded rand_chacha v0.3.1
+#12 6.204   Downloaded phf_shared v0.12.1
+#12 6.206   Downloaded powerfmt v0.2.1
+#12 6.209   Downloaded num-conv v0.2.2
+#12 6.209   Downloaded parking v2.2.1
+#12 6.210   Downloaded scopeguard v1.2.0
+#12 6.211   Downloaded opaque-debug v0.3.1
+#12 6.268   Downloaded generic-array v0.14.7
+#12 6.274   Downloaded home v0.5.12
+#12 6.275   Downloaded http-body v1.1.0
+#12 6.276   Downloaded num-iter v0.1.46
+#12 6.276   Downloaded potential_utf v0.1.6
+#12 6.277   Downloaded rfc6979 v0.4.0
+#12 6.278   Downloaded rustc_version v0.4.1
+#12 6.278   Downloaded tower-service v0.3.3
+#12 6.279   Downloaded atomic-waker v1.1.2
+#12 6.279   Downloaded idna_adapter v1.2.2
+#12 6.286   Downloaded sha1 v0.10.7
+#12 6.287   Downloaded stable_deref_trait v1.2.1
+#12 6.287   Downloaded compression-core v0.4.34
+#12 6.288   Downloaded futures-core v0.3.34
+#12 6.293   Downloaded futures-io v0.3.34
+#12 6.293   Downloaded ipnet v2.12.2
+#12 6.293   Downloaded serde_urlencoded v0.7.1
+#12 6.293   Downloaded num-integer v0.1.47
+#12 6.294   Downloaded jobserver v0.1.35
+#12 6.297   Downloaded nu-ansi-term v0.50.3
+#12 6.309   Downloaded pem-rfc7468 v0.7.0
+#12 6.310   Downloaded lock_api v0.4.14
+#12 6.311   Downloaded polyval v0.6.2
+#12 6.314   Downloaded percent-encoding v2.3.2
+#12 6.314   Downloaded crc v3.4.0
+#12 6.316   Downloaded password-hash v0.5.0
+#12 6.317   Downloaded siphasher v1.0.4
+#12 6.318   Downloaded sync_wrapper v1.0.2
+#12 6.329   Downloaded ppv-lite86 v0.2.21
+#12 6.330   Downloaded mime v0.3.18
+#12 6.331   Downloaded rand_core v0.6.4
+#12 6.332   Downloaded oid-registry v0.8.1
+#12 6.332   Downloaded pkg-config v0.3.34
+#12 6.333   Downloaded primeorder v0.13.6
+#12 6.334   Downloaded sec1 v0.7.3
+#12 6.335   Downloaded phf v0.12.1
+#12 6.336   Downloaded thread_local v1.1.10
+#12 6.337   Downloaded icu_collections v2.4.0
+#12 6.341   Downloaded quote v1.0.47
+#12 6.343   Downloaded sqlx-macros v0.8.6
+#12 6.343   Downloaded futures-macro v0.3.34
+#12 6.351   Downloaded hashlink v0.10.0
+#12 6.353   Downloaded group v0.13.0
+#12 6.378   Downloaded subtle v2.6.1
+#12 6.379   Downloaded time-core v0.1.9
+#12 6.398   Downloaded atoi v2.0.0
+#12 6.401   Downloaded futures-task v0.3.34
+#12 6.404   Downloaded utf8_iter v1.1.0
+#12 6.404   Downloaded version_check v0.9.5
+#12 6.405   Downloaded want v0.3.2
+#12 6.406   Downloaded yoke-derive v0.8.4
+#12 6.406   Downloaded hmac v0.12.1
+#12 6.408   Downloaded httparse v1.10.1
+#12 6.409   Downloaded iana-time-zone v0.1.65
+#12 6.411   Downloaded matchit v0.8.4
+#12 6.412   Downloaded cpufeatures v0.2.17
+#12 6.413   Downloaded litemap v0.8.3
+#12 6.419   Downloaded parking_lot_core v0.9.12
+#12 6.421   Downloaded pin-project-lite v0.2.18
+#12 6.424   Downloaded semver v1.0.28
+#12 6.425   Downloaded pkcs1 v0.7.5
+#12 6.427   Downloaded once_cell v1.21.4
+#12 6.428   Downloaded pkcs8 v0.10.2
+#12 6.430   Downloaded parking_lot v0.12.5
+#12 6.431   Downloaded rustls-pki-types v1.16.0
+#12 6.434   Downloaded equivalent v1.0.3
+#12 6.445   Downloaded tokio-stream v0.1.19
+#12 6.456   Downloaded tracing-log v0.2.0
+#12 6.457   Downloaded form_urlencoded v1.2.3
+#12 6.463   Downloaded cfg-if v1.0.5
+#12 6.463   Downloaded log v0.4.35
+#12 6.494   Downloaded crypto-common v0.1.7
+#12 6.513   Downloaded ryu v1.0.23
+#12 6.534   Downloaded p256 v0.13.2
+#12 6.536   Downloaded futures-sink v0.3.34
+#12 6.538   Downloaded icu_provider v2.4.0
+#12 6.539   Downloaded num-traits v0.2.19
+#12 6.540   Downloaded tinyvec v1.13.3
+#12 6.543   Downloaded asn1-rs-impl v0.2.0
+#12 6.544   Downloaded getrandom v0.3.4
+#12 6.546   Downloaded icu_normalizer_data v2.4.0
+#12 6.548   Downloaded proc-macro2 v1.0.107
+#12 6.550   Downloaded jsonwebtoken v10.4.0
+#12 6.554   Downloaded tower-layer v0.3.3
+#12 6.558   Downloaded getrandom v0.4.3
+#12 6.560   Downloaded zerovec-derive v0.11.7
+#12 6.571   Downloaded unicode-bidi v0.3.18
+#12 6.575   Downloaded axum-core v0.5.6
+#12 6.578   Downloaded tracing-serde v0.2.0
+#12 6.602   Downloaded icu_locale_core v2.4.0
+#12 6.611   Downloaded miniz_oxide v0.9.1
+#12 6.618   Downloaded rand v0.8.8
+#12 6.622   Downloaded zerofrom v0.1.8
+#12 6.624   Downloaded alloc-no-stdlib v3.0.0
+#12 6.625   Downloaded base16ct v0.2.0
+#12 6.625   Downloaded zerofrom-derive v0.1.8
+#12 6.629   Downloaded aead v0.5.2
+#12 6.631   Downloaded rsa v0.9.10
+#12 6.670   Downloaded webpki-roots v0.26.11
+#12 6.683   Downloaded http v1.5.0
+#12 6.686   Downloaded indexmap v2.14.2
+#12 6.689   Downloaded minimal-lexical v0.2.1
+#12 6.698   Downloaded num-bigint v0.4.8
+#12 6.701   Downloaded rustls-webpki v0.103.17
+#12 6.703   Downloaded zeroize_derive v1.5.0
+#12 6.704   Downloaded alloc-stdlib v0.3.0
+#12 6.707   Downloaded whoami v1.6.1
+#12 6.711   Downloaded try-lock v0.2.5
+#12 6.716   Downloaded tokio-macros v2.7.2
+#12 6.722   Downloaded tracing-attributes v0.1.31
+#12 6.725   Downloaded yoke v0.8.4
+#12 6.726   Downloaded zeroize v1.9.2
+#12 6.736   Downloaded untrusted v0.9.0
+#12 6.747   Downloaded base64ct v1.8.3
+#12 6.753   Downloaded memchr v2.8.3
+#12 6.757   Downloaded nom v7.1.3
+#12 6.760   Downloaded autocfg v1.5.1
+#12 6.761   Downloaded mio v1.2.5
+#12 6.765   Downloaded universal-hash v0.5.1
+#12 6.765   Downloaded zstd-safe v8.4.0
+#12 6.767   Downloaded zmij v1.0.23
+#12 6.773   Downloaded tracing-core v0.1.36
+#12 6.775   Downloaded typenum v1.20.1
+#12 6.792   Downloaded cipher v0.4.4
+#12 6.792   Downloaded futures-executor v0.3.34
+#12 6.799   Downloaded unicode-properties v0.1.5
+#12 6.801   Downloaded blowfish v0.9.1
+#12 6.802   Downloaded errno v0.3.15
+#12 6.803   Downloaded ff v0.13.1
+#12 6.813   Downloaded hyper-util v0.1.21
+#12 6.816   Downloaded byteorder v1.5.0
+#12 6.817   Downloaded crossbeam-queue v0.3.14
+#12 6.820   Downloaded unicode-ident v1.0.27
+#12 6.827   Downloaded num-bigint-dig v0.8.6
+#12 6.839   Downloaded data-encoding v2.11.1
+#12 6.856   Downloaded block-buffer v0.10.4
+#12 6.858   Downloaded spki v0.7.3
+#12 6.864   Downloaded zstd v0.14.5
+#12 6.868   Downloaded tinystr v0.8.5
+#12 6.873   Downloaded base64 v0.22.1
+#12 6.907   Downloaded signal-hook-registry v1.4.8
+#12 6.908   Downloaded zerotrie v0.2.5
+#12 6.910   Downloaded bcrypt v0.17.1
+#12 6.911   Downloaded hashbrown v0.15.5
+#12 6.919   Downloaded deranged v0.5.9
+#12 6.924   Downloaded icu_properties v2.4.0
+#12 6.927   Downloaded slab v0.4.12
+#12 6.927   Downloaded synstructure v0.14.0
+#12 6.928   Downloaded thiserror v2.0.21
+#12 6.931   Downloaded hashbrown v0.17.2
+#12 6.935   Downloaded thiserror-impl v2.0.21
+#12 6.939   Downloaded libm v0.2.16
+#12 6.946   Downloaded signature v2.2.0
+#12 6.947   Downloaded synstructure v0.13.2
+#12 6.948   Downloaded displaydoc v0.2.7
+#12 6.949   Downloaded dotenvy v0.15.7
+#12 6.950   Downloaded asn1-rs v0.7.2
+#12 6.955   Downloaded url v2.5.9
+#12 6.958   Downloaded simd-adler32 v0.3.10
+#12 6.960   Downloaded foldhash v0.1.5
+#12 6.961   Downloaded ctr v0.9.2
+#12 6.965   Downloaded hkdf v0.12.4
+#12 6.968   Downloaded hyper v1.13.0
+#12 6.978   Downloaded sqlx-macros-core v0.8.6
+#12 6.982   Downloaded p384 v0.13.1
+#12 6.986   Downloaded digest v0.10.7
+#12 6.989   Downloaded x509-parser v0.18.1
+#12 6.992   Downloaded async-compression v0.4.54
+#12 6.997   Downloaded icu_properties_data v2.4.0
+#12 7.004   Downloaded serde_path_to_error v0.1.20
+#12 7.005   Downloaded shlex v2.0.1
+#12 7.006   Downloaded crc-catalog v2.5.0
+#12 7.009   Downloaded tower v0.5.3
+#12 7.020   Downloaded idna v1.1.0
+#12 7.023   Downloaded aes-gcm v0.10.3
+#12 7.026   Downloaded ed25519 v2.2.3
+#12 7.039   Downloaded unicode-normalization v0.1.26
+#12 7.042   Downloaded aes v0.8.4
+#12 7.044   Downloaded ecdsa v0.16.9
+#12 7.049   Downloaded sha2 v0.10.9
+#12 7.054   Downloaded aho-corasick v1.1.5
+#12 7.064   Downloaded either v1.19.0
+#12 7.089   Downloaded tokio-rustls v0.26.6
+#12 7.095   Downloaded utf_types v1.0.0
+#12 7.106   Downloaded writeable v0.6.4
+#12 7.117   Downloaded axum v0.8.9
+#12 7.127   Downloaded argon2 v0.5.3
+#12 7.128   Downloaded asn1-rs-derive v0.6.0
+#12 7.133   Downloaded futures-channel v0.3.34
+#12 7.135   Downloaded webpki-roots v1.0.12
+#12 7.140   Downloaded tracing-subscriber v0.3.23
+#12 7.163   Downloaded vcpkg v0.2.15
+#12 7.189   Downloaded spin v0.9.9
+#12 7.191   Downloaded smallvec v1.16.6
+#12 7.191   Downloaded stringprep v0.1.5
+#12 7.196   Downloaded const-oid v0.9.6
+#12 7.203   Downloaded regex-syntax v0.8.12
+#12 7.209   Downloaded rustls v0.23.46
+#12 7.217   Downloaded zerocopy v0.8.66
+#12 7.233   Downloaded find-msvc-tools v0.1.15
+#12 7.256   Downloaded time-macros v0.2.32
+#12 7.270   Downloaded crossbeam-utils v0.8.23
+#12 7.276   Downloaded cc v1.11.3
+#12 7.305   Downloaded tracing v0.1.44
+#12 7.337   Downloaded icu_normalizer v2.4.0
+#12 7.364   Downloaded serde_core v1.0.229
+#12 7.376   Downloaded regex-automata v0.4.19
+#12 7.387   Downloaded compression-codecs v0.4.49
+#12 7.396   Downloaded socket2 v0.6.5
+#12 7.402   Downloaded event-listener v5.4.2
+#12 7.457   Downloaded bitflags v2.13.2
+#12 7.467   Downloaded blake2 v0.10.6
+#12 7.469   Downloaded libc v0.2.191
+#12 7.497   Downloaded getrandom v0.2.17
+#12 7.499   Downloaded elliptic-curve v0.13.8
+#12 7.504   Downloaded allocator-api2 v0.2.22
+#12 7.526   Downloaded flume v0.11.1
+#12 7.536   Downloaded crc32fast v1.5.6
+#12 7.560   Downloaded serde_derive v1.0.229
+#12 7.621   Downloaded bytes v1.12.2
+#12 7.635   Downloaded der-parser v10.0.0
+#12 7.655   Downloaded uuid v1.29.3
+#12 7.658   Downloaded ring v0.17.14
+#12 7.692   Downloaded sharded-slab v0.1.7
+#12 7.695   Downloaded futures-intrusive v0.5.0
+#12 7.697   Downloaded ed25519-dalek v2.2.0
+#12 7.699   Downloaded serde v1.0.229
+#12 7.702   Downloaded crypto-bigint v0.5.5
+#12 7.706   Downloaded sqlx-sqlite v0.8.6
+#12 7.709   Downloaded flate2 v1.1.11
+#12 7.712   Downloaded sqlx-mysql v0.8.6
+#12 7.756   Downloaded der v0.7.10
+#12 7.929   Downloaded zerovec v0.11.9
+#12 7.945   Downloaded sqlx-postgres v0.8.6
+#12 7.952   Downloaded sqlx-core v0.8.6
+#12 7.983   Downloaded tokio-util v0.7.20
+#12 7.992   Downloaded serde_json v1.0.154
+#12 8.069   Downloaded futures-util v0.3.34
+#12 8.107   Downloaded sqlx v0.8.6
+#12 8.144   Downloaded libsqlite3-sys v0.30.1
+#12 8.346   Downloaded chrono v0.4.45
+#12 8.401   Downloaded zlib-rs v0.6.9
+#12 8.437   Downloaded time v0.3.55
+#12 8.465   Downloaded curve25519-dalek v4.1.3
+#12 8.499   Downloaded syn v3.0.10
+#12 8.508   Downloaded brotli-decompressor v6.4.0
+#12 8.518   Downloaded syn v2.0.119
+#12 8.957   Downloaded brotli v9.1.3
+#12 8.984   Downloaded chrono-tz v0.10.4
+#12 9.008   Downloaded zstd-sys v2.2.0+zstd.1.6.0
+#12 9.047   Downloaded tokio v1.54.1
+#12 9.149    Compiling proc-macro2 v1.0.107
+#12 9.149    Compiling quote v1.0.47
+#12 9.149    Compiling unicode-ident v1.0.27
+#12 9.149    Compiling libc v0.2.191
+#12 9.149    Compiling cfg-if v1.0.5
+#12 9.152    Compiling version_check v0.9.5
+#12 9.157    Compiling serde v1.0.229
+#12 9.157    Compiling typenum v1.20.1
+#12 9.157    Compiling subtle v2.6.1
+#12 9.160    Compiling serde_core v1.0.229
+#12 9.196    Compiling shlex v2.0.1
+#12 9.272    Compiling find-msvc-tools v0.1.15
+#12 9.316    Compiling autocfg v1.5.1
+#12 9.338    Compiling const-oid v0.9.6
+#12 9.496    Compiling generic-array v0.14.7
+#12 9.504    Compiling icu_properties_data v2.4.0
+#12 9.513    Compiling libm v0.2.16
+#12 9.513    Compiling icu_normalizer_data v2.4.0
+#12 9.669    Compiling pin-project-lite v0.2.18
+#12 9.679    Compiling memchr v2.8.3
+#12 9.679    Compiling stable_deref_trait v1.2.1
+#12 9.724    Compiling zerocopy v0.8.66
+#12 9.728    Compiling num-traits v0.2.19
+#12 9.960    Compiling base64ct v1.8.3
+#12 10.02    Compiling bytes v1.12.2
+#12 10.30    Compiling syn v3.0.10
+#12 10.30    Compiling syn v2.0.119
+#12 10.37    Compiling zmij v1.0.23
+#12 10.55    Compiling jobserver v0.1.35
+#12 10.56    Compiling getrandom v0.2.17
+#12 10.59    Compiling itoa v1.0.19
+#12 10.60    Compiling parking_lot_core v0.9.12
+#12 10.70    Compiling rand_core v0.6.4
+#12 10.72    Compiling cc v1.11.3
+#12 10.77    Compiling thiserror v2.0.21
+#12 10.82    Compiling pem-rfc7468 v0.7.0
+#12 10.97    Compiling serde_json v1.0.154
+#12 10.97    Compiling futures-core v0.3.34
+#12 11.06    Compiling errno v0.3.15
+#12 11.12    Compiling once_cell v1.21.4
+#12 11.35    Compiling crossbeam-utils v0.8.23
+#12 11.39    Compiling signal-hook-registry v1.4.8
+#12 11.41    Compiling cpufeatures v0.2.17
+#12 11.48    Compiling socket2 v0.6.5
+#12 11.49    Compiling mio v1.2.5
+#12 11.51    Compiling utf_types v1.0.0
+#12 11.52    Compiling litemap v0.8.3
+#12 11.65    Compiling rustls v0.23.46
+#12 11.65    Compiling writeable v0.6.4
+#12 11.68    Compiling utf8_iter v1.1.0
+#12 11.75    Compiling tracing-core v0.1.36
+#12 11.82    Compiling zeroize v1.9.2
+#12 11.92    Compiling rustls-pki-types v1.16.0
+#12 11.98    Compiling block-buffer v0.10.4
+#12 11.99    Compiling crypto-common v0.1.7
+#12 12.03    Compiling digest v0.10.7
+#12 12.05    Compiling log v0.4.35
+#12 12.13    Compiling ring v0.17.14
+#12 12.19    Compiling equivalent v1.0.3
+#12 12.19    Compiling scopeguard v1.2.0
+#12 12.20    Compiling futures-sink v0.3.34
+#12 12.22    Compiling untrusted v0.9.0
+#12 12.24    Compiling pkg-config v0.3.34
+#12 12.25    Compiling lock_api v0.4.14
+#12 12.49    Compiling num-integer v0.1.47
+#12 12.52    Compiling ff v0.13.1
+#12 12.63    Compiling synstructure v0.14.0
+#12 12.65    Compiling zstd-sys v2.2.0+zstd.1.6.0
+#12 13.05    Compiling base16ct v0.2.0
+#12 13.08    Compiling slab v0.4.12
+#12 13.15    Compiling spin v0.9.9
+#12 13.19    Compiling percent-encoding v2.3.2
+#12 13.24    Compiling futures-task v0.3.34
+#12 13.26    Compiling allocator-api2 v0.2.22
+#12 13.30    Compiling futures-io v0.3.34
+#12 13.32    Compiling foldhash v0.1.5
+#12 13.47    Compiling form_urlencoded v1.2.3
+#12 13.49    Compiling hashbrown v0.15.5
+#12 13.88    Compiling lazy_static v1.5.1
+#12 13.94    Compiling tokio v1.54.1
+#12 13.97    Compiling zeroize_derive v1.5.0
+#12 14.00    Compiling tracing-attributes v0.1.31
+#12 14.06    Compiling serde_derive v1.0.229
+#12 14.10    Compiling zerofrom-derive v0.1.8
+#12 15.17    Compiling yoke-derive v0.8.4
+#12 15.27    Compiling displaydoc v0.2.7
+#12 15.28    Compiling zerovec-derive v0.11.7
+#12 15.39    Compiling zerofrom v0.1.8
+#12 15.49    Compiling der v0.7.10
+#12 15.54    Compiling thiserror-impl v2.0.21
+#12 15.60    Compiling tokio-macros v2.7.2
+#12 15.86    Compiling hmac v0.12.1
+#12 15.93    Compiling hkdf v0.12.4
+#12 16.06    Compiling yoke v0.8.4
+#12 16.18    Compiling zerovec v0.11.9
+#12 16.59    Compiling tinystr v0.8.5
+#12 16.72    Compiling spki v0.7.3
+#12 16.72    Compiling icu_locale_core v2.4.0
+#12 16.84    Compiling pkcs8 v0.10.2
+#12 16.90    Compiling potential_utf v0.1.6
+#12 16.96    Compiling smallvec v1.16.6
+#12 17.03    Compiling zerotrie v0.2.5
+#12 17.10    Compiling icu_collections v2.4.0
+#12 17.46    Compiling icu_provider v2.4.0
+#12 17.62    Compiling icu_normalizer v2.4.0
+#12 17.65    Compiling icu_properties v2.4.0
+#12 17.70    Compiling sha2 v0.10.9
+#12 17.75    Compiling signature v2.2.0
+#12 17.92    Compiling tracing v0.1.44
+#12 18.19    Compiling ppv-lite86 v0.2.21
+#12 18.20    Compiling futures-macro v0.3.34
+#12 18.33    Compiling parking_lot v0.12.5
+#12 18.42    Compiling rand_chacha v0.3.1
+#12 18.56    Compiling idna_adapter v1.2.2
+#12 18.61    Compiling idna v1.1.0
+#12 18.76    Compiling futures-util v0.3.34
+#12 18.89    Compiling sec1 v0.7.3
+#12 19.09    Compiling inout v0.1.4
+#12 19.16    Compiling crypto-bigint v0.5.5
+#12 19.45    Compiling rustls-webpki v0.103.17
+#12 19.81    Compiling group v0.13.0
+#12 20.09    Compiling webpki-roots v1.0.12
+#12 20.23    Compiling http v1.5.0
+#12 20.27    Compiling minimal-lexical v0.2.1
+#12 20.27    Compiling hashbrown v0.17.2
+#12 20.30    Compiling iana-time-zone v0.1.65
+#12 20.44    Compiling crc-catalog v2.5.0
+#12 20.50    Compiling parking v2.2.1
+#12 20.57    Compiling time-core v0.1.9
+#12 20.60    Compiling semver v1.0.28
+#12 20.61    Compiling num-conv v0.2.2
+#12 20.70    Compiling getrandom v0.4.3
+#12 20.71    Compiling tinyvec v1.13.3
+#12 20.85    Compiling http-body v1.1.0
+#12 20.92    Compiling unicode-normalization v0.1.26
+#12 20.93    Compiling rustc_version v0.4.1
+#12 20.97    Compiling time-macros v0.2.32
+#12 21.03    Compiling indexmap v2.14.2
+#12 21.21    Compiling event-listener v5.4.2
+#12 21.34    Compiling crc v3.4.0
+#12 21.52    Compiling nom v7.1.3
+#12 21.53    Compiling chrono v0.4.45
+#12 22.32    Compiling crossbeam-queue v0.3.14
+#12 22.43    Compiling webpki-roots v0.26.11
+#12 22.45    Compiling elliptic-curve v0.13.8
+#12 22.69    Compiling cipher v0.4.4
+#12 22.78    Compiling url v2.5.9
+#12 22.79    Compiling rand v0.8.8
+#12 22.85    Compiling futures-intrusive v0.5.0
+#12 22.87    Compiling either v1.19.0
+#12 23.09    Compiling tokio-stream v0.1.19
+#12 23.10    Compiling hashlink v0.10.0
+#12 23.22    Compiling synstructure v0.13.2
+#12 23.38    Compiling crc32fast v1.5.6
+#12 23.39    Compiling base64 v0.22.1
+#12 23.42    Compiling unicode-bidi v0.3.18
+#12 23.50    Compiling zstd-safe v8.4.0
+#12 23.61    Compiling powerfmt v0.2.1
+#12 23.65    Compiling alloc-no-stdlib v3.0.0
+#12 23.70    Compiling uuid v1.29.3
+#12 23.70    Compiling unicode-properties v0.1.5
+#12 23.71    Compiling deranged v0.5.9
+#12 23.71    Compiling httparse v1.10.1
+#12 23.91    Compiling stringprep v0.1.5
+#12 23.92    Compiling alloc-stdlib v0.3.0
+#12 24.00    Compiling asn1-rs-derive v0.6.0
+#12 24.47    Compiling time v0.3.55
+#12 24.69    Compiling rusticata-macros v4.1.0
+#12 25.04    Compiling sqlx-core v0.8.6
+#12 25.44    Compiling curve25519-dalek v4.1.3
+#12 25.74    Compiling rfc6979 v0.4.0
+#12 25.78    Compiling asn1-rs-impl v0.2.0
+#12 25.82    Compiling futures-channel v0.3.34
+#12 26.06    Compiling atoi v2.0.0
+#12 26.20    Compiling md-5 v0.10.6
+#12 26.22    Compiling adler2 v2.0.1
+#12 26.30    Compiling simd-adler32 v0.3.10
+#12 26.37    Compiling hex v0.4.3
+#12 26.52    Compiling whoami v1.6.1
+#12 26.74    Compiling tower-service v0.3.3
+#12 26.83    Compiling try-lock v0.2.5
+#12 26.85    Compiling byteorder v1.5.0
+#12 26.88    Compiling num-bigint-dig v0.8.6
+#12 27.09    Compiling home v0.5.12
+#12 27.10    Compiling dotenvy v0.15.7
+#12 27.11    Compiling bitflags v2.13.2
+#12 27.16    Compiling want v0.3.2
+#12 27.23    Compiling sqlx-postgres v0.8.6
+#12 27.40    Compiling asn1-rs v0.7.2
+#12 27.42    Compiling miniz_oxide v0.9.1
+#12 27.45    Compiling ecdsa v0.16.9
+#12 28.13    Compiling brotli-decompressor v6.4.0
+#12 28.21    Compiling primeorder v0.13.6
+#12 28.71    Compiling universal-hash v0.5.1
+#12 28.72    Compiling num-iter v0.1.46
+#12 28.75    Compiling opaque-debug v0.3.1
+#12 28.77    Compiling heck v0.5.0
+#12 28.78    Compiling sync_wrapper v1.0.2
+#12 28.78    Compiling tower-layer v0.3.3
+#12 28.83    Compiling getrandom v0.3.4
+#12 28.88    Compiling httpdate v1.0.3
+#12 28.91    Compiling oid-registry v0.8.1
+#12 28.99    Compiling siphasher v1.0.4
+#12 29.09    Compiling atomic-waker v1.1.2
+#12 29.15    Compiling regex-syntax v0.8.12
+#12 29.16    Compiling hyper v1.13.0
+#12 30.29    Compiling phf_shared v0.12.1
+#12 30.44    Compiling brotli v9.1.3
+#12 30.52    Compiling polyval v0.6.2
+#12 30.61    Compiling regex-automata v0.4.19
+#12 30.70    Compiling sqlx-macros-core v0.8.6
+#12 32.37    Compiling flate2 v1.1.11
+#12 33.90    Compiling http-body-util v0.1.5
+#12 34.12    Compiling ed25519 v2.2.3
+#12 34.14    Compiling pkcs1 v0.7.5
+#12 34.92    Compiling num-bigint v0.4.8
+#12 35.46    Compiling compression-core v0.4.34
+#12 35.54    Compiling mime v0.3.18
+#12 35.76    Compiling ryu v1.0.23
+#12 35.92    Compiling chrono-tz v0.10.4
+#12 36.01    Compiling serde_urlencoded v0.7.1
+#12 36.12    Compiling der-parser v10.0.0
+#12 36.20    Compiling axum-core v0.5.6
+#12 36.23    Compiling rsa v0.9.10
+#12 36.36    Compiling ed25519-dalek v2.2.0
+#12 36.68    Compiling matchers v0.2.0
+#12 36.75    Compiling sqlx-macros v0.8.6
+#12 36.80    Compiling ghash v0.5.1
+#12 36.87    Compiling hyper-util v0.1.21
+#12 37.14    Compiling phf v0.12.1
+#12 37.37    Compiling tower v0.5.3
+#12 37.71    Compiling p256 v0.13.2
+#12 38.01    Compiling p384 v0.13.1
+#12 38.29    Compiling blowfish v0.9.1
+#12 38.47    Compiling aes v0.8.4
+#12 38.53    Compiling ctr v0.9.2
+#12 38.55    Compiling tracing-serde v0.2.0
+#12 38.57    Compiling blake2 v0.10.6
+#12 38.61    Compiling aead v0.5.2
+#12 38.62    Compiling sharded-slab v0.1.7
+#12 38.66    Compiling tracing-log v0.2.0
+#12 38.71    Compiling serde_path_to_error v0.1.20
+#12 38.88    Compiling password-hash v0.5.0
+#12 38.93    Compiling thread_local v1.1.10
+#12 39.02    Compiling matchit v0.8.4
+#12 39.05    Compiling data-encoding v2.11.1
+#12 39.05    Compiling app-mon-backend v0.1.0 (/build/backend)
+#12 39.18    Compiling nu-ansi-term v0.50.3
+#12 39.20    Compiling argon2 v0.5.3
+#12 39.52    Compiling tracing-subscriber v0.3.23
+#12 39.55    Compiling sqlx v0.8.6
+#12 39.62    Compiling x509-parser v0.18.1
+#12 39.84    Compiling axum v0.8.9
+#12 40.09    Compiling aes-gcm v0.10.3
+#12 40.12    Compiling jsonwebtoken v10.4.0
+#12 40.14    Compiling bcrypt v0.17.1
+#12 40.57    Compiling tokio-rustls v0.26.6
+#12 40.87    Compiling tokio-util v0.7.20
+#12 41.84    Compiling ipnet v2.12.2
+#12 45.15    Compiling zstd v0.14.5
+#12 45.56    Compiling compression-codecs v0.4.49
+#12 45.82    Compiling async-compression v0.4.54
+#12 68.96     Finished `release` profile [optimized] target(s) in 1m 07s
+#12 DONE 70.0s
+
+#6 [stage-1 1/4] FROM docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#6 CACHED
+
+#13 [stage-1 2/4] COPY --from=build /usr/local/bin/app-mon-backend /usr/local/bin/app-mon-backend
+#13 DONE 0.1s
+
+#14 [stage-1 3/4] RUN apt-get update && apt-get install -y --no-install-recommends yara && rm -rf /var/lib/apt/lists/*
+#14 0.499 Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]
+#14 0.553 Get:2 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+#14 0.575 Get:3 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+#14 0.613 Get:4 http://deb.debian.org/debian bookworm/main arm64 Packages [8,689 kB]
+#14 1.133 Get:5 http://apt.postgresql.org/pub/repos/apt bookworm-pgdg InRelease [189 kB]
+#14 1.255 Get:6 http://apt.postgresql.org/pub/repos/apt bookworm-pgdg/16 arm64 Packages [7,377 B]
+#14 1.284 Get:7 http://apt.postgresql.org/pub/repos/apt bookworm-pgdg/main arm64 Packages [1,262 kB]
+#14 1.370 Get:8 http://deb.debian.org/debian bookworm-updates/main arm64 Packages [6,936 B]
+#14 1.370 Get:9 http://deb.debian.org/debian-security bookworm-security/main arm64 Packages [382 kB]
+#14 2.609 Fetched 10.8 MB in 2s (4,458 kB/s)
+#14 2.609 Reading package lists...
+#14 3.263 Reading package lists...
+#14 4.068 Building dependency tree...
+#14 4.295 Reading state information...
+#14 4.690 The following additional packages will be installed:
+#14 4.690   libjansson4 libmagic-mgc libmagic1 libyara9
+#14 4.692 Suggested packages:
+#14 4.692   file
+#14 4.763 The following NEW packages will be installed:
+#14 4.763   libjansson4 libmagic-mgc libmagic1 libyara9 yara
+#14 4.841 0 upgraded, 5 newly installed, 0 to remove and 6 not upgraded.
+#14 4.841 Need to get 612 kB of archives.
+#14 4.841 After this operation, 9,337 kB of additional disk space will be used.
+#14 4.841 Get:1 http://deb.debian.org/debian bookworm/main arm64 libjansson4 arm64 2.14-2 [40.2 kB]
+#14 4.867 Get:2 http://deb.debian.org/debian bookworm/main arm64 libmagic-mgc arm64 1:5.44-3 [305 kB]
+#14 4.906 Get:3 http://deb.debian.org/debian bookworm/main arm64 libmagic1 arm64 1:5.44-3 [98.5 kB]
+#14 4.913 Get:4 http://deb.debian.org/debian bookworm/main arm64 libyara9 arm64 4.2.3-4 [145 kB]
+#14 4.927 Get:5 http://deb.debian.org/debian bookworm/main arm64 yara arm64 4.2.3-4 [22.9 kB]
+#14 5.044 debconf: delaying package configuration, since apt-utils is not installed
+#14 5.077 Fetched 612 kB in 0s (4,123 kB/s)
+#14 5.119 Selecting previously unselected package libjansson4:arm64.
+#14 5.119 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 12973 files and directories currently installed.)
+#14 5.133 Preparing to unpack .../libjansson4_2.14-2_arm64.deb ...
+#14 5.192 Unpacking libjansson4:arm64 (2.14-2) ...
+#14 5.340 Selecting previously unselected package libmagic-mgc.
+#14 5.342 Preparing to unpack .../libmagic-mgc_1%3a5.44-3_arm64.deb ...
+#14 5.347 Unpacking libmagic-mgc (1:5.44-3) ...
+#14 5.470 Selecting previously unselected package libmagic1:arm64.
+#14 5.472 Preparing to unpack .../libmagic1_1%3a5.44-3_arm64.deb ...
+#14 5.477 Unpacking libmagic1:arm64 (1:5.44-3) ...
+#14 5.540 Selecting previously unselected package libyara9:arm64.
+#14 5.542 Preparing to unpack .../libyara9_4.2.3-4_arm64.deb ...
+#14 5.550 Unpacking libyara9:arm64 (4.2.3-4) ...
+#14 5.625 Selecting previously unselected package yara.
+#14 5.627 Preparing to unpack .../yara_4.2.3-4_arm64.deb ...
+#14 5.635 Unpacking yara (4.2.3-4) ...
+#14 5.695 Setting up libmagic-mgc (1:5.44-3) ...
+#14 5.711 Setting up libmagic1:arm64 (1:5.44-3) ...
+#14 5.751 Setting up libjansson4:arm64 (2.14-2) ...
+#14 5.766 Setting up libyara9:arm64 (4.2.3-4) ...
+#14 5.793 Setting up yara (4.2.3-4) ...
+#14 5.816 Processing triggers for libc-bin (2.36-9+deb12u14) ...
+#14 DONE 5.9s
+
+#15 [stage-1 4/4] RUN mkdir -p /var/lib/appmon/backups && chown 65532:65532 /var/lib/appmon/backups
+#15 DONE 0.2s
+
+#16 exporting to image
+#16 exporting layers 0.1s done
+#16 writing image sha256:8a2eaf0abbf6c37688853a6d8c94f8d1c476266795db8f43edb89163b31498aa done
+#16 naming to docker.io/library/app-mon-rust-backend:phase9 done
+#16 DONE 0.1s

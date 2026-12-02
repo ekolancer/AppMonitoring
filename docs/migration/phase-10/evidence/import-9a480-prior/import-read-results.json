@@ -1,0 +1,15 @@
+{
+  "actual_names_redacted": true,
+  "latest_domains_matched": 59,
+  "lifecycle_history_complete": false,
+  "outbound_target_requests": false,
+  "pdf_bytes": 4145,
+  "pdf_sha256": "3c734127e5d398a70fe15b922fdd30160da81fb7fb7b73b82c52ddb621731784",
+  "sample_sla_completeness": "partial",
+  "sample_sla_quality_reasons": [
+    "lifecycle_history_incomplete"
+  ],
+  "sample_sla_raw_checks": 4872,
+  "status": "PASS",
+  "worker_started": false
+}

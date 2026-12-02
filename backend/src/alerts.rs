@@ -17,17 +17,38 @@ async fn states(
     State(state): State<AppState>,
     _principal: Principal,
     Query(query): Query<StateQuery>,
-) -> Result<Json<Vec<Value>>, ApiError> {
+) -> Result<Json<Value>, ApiError> {
     let domain = query
         .domain
         .as_deref()
         .map(crate::domains::canonicalize)
         .transpose()?;
-    let rows=sqlx::query("SELECT domain,last_status,consecutive_failures,alerted_offline,is_flapping,muted_until,muted_until_resolved,last_alert_at,generation,last_applied_seq FROM alert_state WHERE ($1::text IS NULL OR domain=$1) ORDER BY domain LIMIT 1001").bind(domain).fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT domain,last_status,consecutive_failures,alerted_offline,is_flapping,muted_until,muted_until_resolved,last_alert_at,offline_since,last_escalation_at,last_escalation_step,last_days_remain,last_ssl_grade,ssl_warn_last_date,ssl_crit_last_date,ssl_exp_last_date,generation,last_applied_seq FROM alert_state WHERE ($1::text IS NULL OR domain=$1) ORDER BY domain LIMIT 1001").bind(domain).fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
     if rows.len() > 1000 {
         return Err(ApiError::validation());
     }
-    Ok(Json(rows.into_iter().map(|r|json!({"domain":r.get::<String,_>("domain"),"status":r.get::<Option<String>,_>("last_status"),"consecutive_failures":r.get::<Option<i32>,_>("consecutive_failures").unwrap_or(0),"offline":r.get::<Option<bool>,_>("alerted_offline").unwrap_or(false),"flapping":r.get::<Option<bool>,_>("is_flapping").unwrap_or(false),"muted_until":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("muted_until"),"muted_until_resolved":r.get::<Option<bool>,_>("muted_until_resolved").unwrap_or(false),"last_alert_at":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("last_alert_at"),"generation":r.get::<i64,_>("generation"),"last_applied_seq":r.get::<i64,_>("last_applied_seq")})).collect()))
+    let states: Vec<Value> = rows.into_iter().map(|r|json!({
+        "domain":r.get::<String,_>("domain"),
+        "last_status":r.get::<Option<String>,_>("last_status"),
+        "alerted_offline":r.get::<Option<bool>,_>("alerted_offline"),
+        "offline_since":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("offline_since"),
+        "last_escalation_at":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("last_escalation_at"),
+        "last_escalation_step":r.get::<Option<i32>,_>("last_escalation_step"),
+        "last_days_remain":r.get::<Option<i32>,_>("last_days_remain"),
+        "last_ssl_grade":r.get::<Option<String>,_>("last_ssl_grade"),
+        "ssl_warn_last_date":r.get::<Option<chrono::NaiveDate>,_>("ssl_warn_last_date"),
+        "ssl_crit_last_date":r.get::<Option<chrono::NaiveDate>,_>("ssl_crit_last_date"),
+        "ssl_exp_last_date":r.get::<Option<chrono::NaiveDate>,_>("ssl_exp_last_date"),
+        "status":r.get::<Option<String>,_>("last_status"),
+        "consecutive_failures":r.get::<Option<i32>,_>("consecutive_failures").unwrap_or(0),
+        "offline":r.get::<Option<bool>,_>("alerted_offline").unwrap_or(false),
+        "flapping":r.get::<Option<bool>,_>("is_flapping").unwrap_or(false),
+        "muted_until":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("muted_until"),
+        "muted_until_resolved":r.get::<Option<bool>,_>("muted_until_resolved").unwrap_or(false),
+        "last_alert_at":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("last_alert_at"),
+        "generation":r.get::<i64,_>("generation"),"last_applied_seq":r.get::<i64,_>("last_applied_seq")
+    })).collect();
+    Ok(Json(json!({"states": states})))
 }
 
 async fn outbox(
@@ -39,10 +60,50 @@ async fn outbox(
         .fetch_one(&state.pool)
         .await
         .map_err(|_| ApiError::storage())?;
-    let rows=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,next_attempt_at,last_error_code,terminal_reason FROM alert_outbox WHERE import_hold=false ORDER BY id DESC LIMIT 100").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
-    Ok(Json(
-        json!({"counts":counts.into_iter().map(|r|(r.get::<String,_>("status"),r.get::<i64,_>("count"))).collect::<std::collections::BTreeMap<_,_>>(),"held_import":held,"items":rows.into_iter().map(|r|json!({"id":r.get::<i32,_>("id"),"domain":r.get::<String,_>("domain"),"severity":r.get::<String,_>("severity"),"event_type":r.get::<Option<String>,_>("event_type"),"status":r.get::<String,_>("status"),"attempts":r.get::<i32,_>("attempts"),"created_at":r.get::<chrono::DateTime<chrono::Utc>,_>("created_at"),"next_attempt_at":r.get::<chrono::DateTime<chrono::Utc>,_>("next_attempt_at"),"last_error_code":r.get::<Option<String>,_>("last_error_code"),"terminal_reason":r.get::<Option<String>,_>("terminal_reason")})).collect::<Vec<_>>(),"delivery_enabled":crate::alert_delivery::enabled(&state).await,"limit":100}),
-    ))
+    let rows=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,sent_at,next_attempt_at,last_error_code,terminal_reason FROM alert_outbox WHERE import_hold=false ORDER BY created_at DESC,id DESC LIMIT 100").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let failed=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,sent_at,next_attempt_at,last_error_code,terminal_reason FROM alert_outbox WHERE import_hold=false AND status='failed' ORDER BY created_at DESC,id DESC LIMIT 20").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let safe_code = |code: Option<String>| {
+        code.map(|code| match code.as_str() {
+            "INVALID_BOT_TOKEN"
+            | "TRANSPORT_ERROR"
+            | "PROVIDER_TIMEOUT"
+            | "PROVIDER_RESPONSE_LIMIT"
+            | "PROVIDER_RATE_LIMIT"
+            | "PROVIDER_UNAVAILABLE"
+            | "PROVIDER_REDIRECT_REJECTED"
+            | "PROVIDER_REJECTED"
+            | "PROVIDER_INVALID_RESPONSE"
+            | "BOT_DESTINATION_REVOKED"
+            | "MESSAGE_TOO_LONG"
+            | "RETRY_EXHAUSTED" => code,
+            _ => "DELIVERY_ERROR".to_owned(),
+        })
+    };
+    let row_view = |r: sqlx::postgres::PgRow| {
+        json!({
+            "id":r.get::<i32,_>("id"),"domain":r.get::<String,_>("domain"),"severity":r.get::<String,_>("severity"),
+            "event_type":r.get::<Option<String>,_>("event_type"),"status":r.get::<String,_>("status"),
+            "attempts":r.get::<i32,_>("attempts"),"created_at":r.get::<chrono::DateTime<chrono::Utc>,_>("created_at"),
+            "sent_at":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("sent_at"),
+            "next_attempt_at":r.get::<chrono::DateTime<chrono::Utc>,_>("next_attempt_at"),
+            "last_error_code":safe_code(r.get::<Option<String>,_>("last_error_code")),"terminal_reason":safe_code(r.get::<Option<String>,_>("terminal_reason"))
+        })
+    };
+    let items: Vec<Value> = rows.into_iter().map(row_view).collect();
+    let dead_letter: Vec<Value> = failed.into_iter().map(row_view).collect();
+    let mut counts: std::collections::BTreeMap<String, i64> = counts
+        .into_iter()
+        .map(|r| (r.get::<String, _>("status"), r.get::<i64, _>("count")))
+        .collect();
+    for status in ["pending", "sent", "failed"] {
+        counts.entry(status.to_owned()).or_insert(0);
+    }
+    let failed_total = counts["failed"];
+    Ok(Json(json!({
+        "counts": counts,"failed_total":failed_total,"dead_letter":dead_letter,
+        "recent":items.iter().take(50).collect::<Vec<_>>(),"items":items,"held_import":held,
+        "delivery_enabled":crate::alert_delivery::enabled(&state).await,"limit":100
+    })))
 }
 
 async fn retry(
@@ -286,6 +347,125 @@ mod digest_tests {
             .await
             .unwrap();
         assert_eq!(count().await.unwrap(), 3);
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+}
+
+#[cfg(test)]
+mod compatibility_read_tests {
+    use super::*;
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn legacy_fields_and_old_dead_letters_are_visible_without_raw_errors() {
+        use std::{collections::BTreeMap, sync::Arc};
+        let url = std::env::var("TEST_DATABASE_URL").unwrap();
+        let parsed = url::Url::parse(&url).unwrap();
+        assert!(
+            parsed.path().starts_with("/phase3_")
+                && matches!(parsed.host_str(), Some("127.0.0.1" | "localhost"))
+        );
+        let admin = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(2)
+            .connect(&url)
+            .await
+            .unwrap();
+        let schema = format!("alerts_compat_{}", uuid::Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE SCHEMA {schema}"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        let search = schema.clone();
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(3)
+            .after_connect(move |c, _| {
+                let search = search.clone();
+                Box::pin(async move {
+                    sqlx::query("SELECT set_config('search_path',$1,false)")
+                        .bind(format!("{search},public"))
+                        .execute(c)
+                        .await?;
+                    Ok(())
+                })
+            })
+            .connect(&url)
+            .await
+            .unwrap();
+        crate::database::MIGRATOR.run(&pool).await.unwrap();
+        let auth = crate::auth::AuthService::new(crate::auth::AuthOptions {
+            signing_keys: BTreeMap::from([("test".into(), vec![17; 32])]),
+            active_kid: "test".into(),
+            issuer: "test".into(),
+            audience: "test".into(),
+            argon2_enabled: false,
+            ttl_seconds: 3600,
+        })
+        .unwrap();
+        let state = AppState::new(
+            pool.clone(),
+            Arc::new(auth),
+            Arc::new(
+                crate::configuration::ConfigurationService::new([23; 32], "test".into()).unwrap(),
+            ),
+        );
+        let principal = || Principal {
+            user_id: uuid::Uuid::new_v4(),
+            username: "reader".into(),
+            role: "user".into(),
+            auth_revision: 1,
+        };
+        sqlx::query("INSERT INTO alert_state(domain,last_status,alerted_offline,offline_since,last_escalation_at,last_escalation_step,last_days_remain,last_ssl_grade,ssl_warn_last_date,ssl_crit_last_date,ssl_exp_last_date) VALUES('legacy.example','offline',true,'2026-11-28T00:00:00Z','2026-11-29T00:00:00Z',2,5,'F','2026-11-27','2026-11-28','2026-11-29')").execute(&pool).await.unwrap();
+        let Json(v) = states(
+            State(state.clone()),
+            principal(),
+            Query(StateQuery { domain: None }),
+        )
+        .await
+        .unwrap();
+        let item = &v["states"][0];
+        for key in [
+            "domain",
+            "last_alert_at",
+            "last_status",
+            "alerted_offline",
+            "offline_since",
+            "last_escalation_at",
+            "last_escalation_step",
+            "last_days_remain",
+            "last_ssl_grade",
+            "ssl_warn_last_date",
+            "ssl_crit_last_date",
+            "ssl_exp_last_date",
+        ] {
+            assert!(item.get(key).is_some(), "missing {key}");
+        }
+        assert_eq!(item["last_status"], "offline");
+        assert_eq!(item["alerted_offline"], true);
+        assert_eq!(item["last_escalation_step"], 2);
+        assert_eq!(item["ssl_warn_last_date"], "2026-11-27");
+        assert_eq!(item["status"], item["last_status"]);
+        sqlx::query("INSERT INTO alert_outbox(domain,payload,status,created_at,last_error_code,terminal_reason) SELECT 'legacy.example','private-outbox-payload','failed',clock_timestamp()-interval '1 day','SECRET_TOKEN_123','{nested:SECRET_TOKEN_123}' FROM generate_series(1,21)").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO alert_outbox(domain,payload,status,created_at,sent_at) SELECT 'legacy.example','private-outbox-payload','sent',clock_timestamp(),clock_timestamp() FROM generate_series(1,100)").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO alert_outbox(domain,payload,status,import_hold) VALUES('legacy.example','SECRET_TOKEN_123','failed',true)").execute(&pool).await.unwrap();
+        let Json(v) = outbox(State(state), principal()).await.unwrap();
+        assert_eq!(v["counts"]["pending"], 0);
+        assert_eq!(v["counts"]["sent"], 100);
+        assert_eq!(v["failed_total"], 21);
+        assert_eq!(v["held_import"], 1);
+        assert_eq!(v["items"].as_array().unwrap().len(), 100);
+        assert_eq!(v["recent"].as_array().unwrap().len(), 50);
+        assert_eq!(v["dead_letter"].as_array().unwrap().len(), 20);
+        for row in v["dead_letter"].as_array().unwrap() {
+            assert_eq!(row["status"], "failed");
+            assert!(row.get("sent_at").is_some());
+            assert_eq!(row["last_error_code"], "DELIVERY_ERROR");
+        }
+        assert!(!v.to_string().contains("SECRET_TOKEN_123"));
+        assert!(!v.to_string().contains("private-outbox-payload"));
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
             .execute(&admin)

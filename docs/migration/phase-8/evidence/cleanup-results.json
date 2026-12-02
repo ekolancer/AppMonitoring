@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "owned_containers_remaining": [],
+  "compose_volumes_removed": true,
+  "test_state_credentials_removed": true,
+  "compiler_wrapper_removed": true,
+  "production_accessed": false
+}

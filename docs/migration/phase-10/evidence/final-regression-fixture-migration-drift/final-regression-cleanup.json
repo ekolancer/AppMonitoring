@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "fixture_container": "appmon-phase10-final-regression-1795991676",
+  "container_removed": true,
+  "owned_volumes_removed": [
+    "c1564c43fe6db1c10ae3bd743db5dfcd93dcd9085d2a6a52ccd9fcd99a334afb"
+  ],
+  "remaining_owned_volumes": [],
+  "private_compiler_wrapper_removed": true,
+  "production_accessed": false
+}

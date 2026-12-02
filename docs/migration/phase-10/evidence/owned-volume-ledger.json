@@ -1,0 +1,187 @@
+{
+  "controller_pid": 63908,
+  "scope": "Exact mount identities of task-owned names observed while active; no global prune authorization",
+  "containers": {
+    "e614d8712c02c4328af3e80ec3bdadfb2c6b7605ff01fb21481f52bf814c2563": {
+      "name": "appmon-phase10-pilot-1795927993-backend",
+      "volumes": [
+        {
+          "name": "7801aad5cd7ce057b610ac1abbcb72f49c0c6f48d9baba0274fdfb53e8e631f4",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "626e45d0fe75040bfed91f9406965b189934fc90507e3fd35ad78361f5aebe18": {
+      "name": "appmon-phase10-pilot-1795927993-fixture",
+      "volumes": [
+        {
+          "name": "981d5593212463521cf5ba72fa846145918cef5ac383c4eaaac861ea561a7c6d",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "a022b182857492b60fcb9599eddbb8b1978034c2fbd9a26d1355783ad58c655f": {
+      "name": "appmon-phase10-pilot-1795927993-db",
+      "volumes": [
+        {
+          "name": "af9b815f54adf1411f7441ca8d1d62fe0aab450217bd7eff7f0e2e3e37eda134",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "9297484837cc46f9daf5a9bee2d2f6cbd8406aef1f695491611567cccc03a7ec": {
+      "name": "appmon-phase10-agent50-1795928291-nodes",
+      "volumes": [
+        {
+          "name": "appmon-phase10-agent50-1795928291-data",
+          "destination": "/fixture"
+        },
+        {
+          "name": "beedfda45ef41b5fd5882a55276db6908aecc447758cea3d7a480f9484b2961d",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "f26139d7e0764b392cf25a83dbfbb0334aafc0eed3e92a55aba18456827b6bea": {
+      "name": "appmon-phase10-agent50-1795928291-relay",
+      "volumes": [
+        {
+          "name": "385950ed321303b493e780ea197d5fa3f706fcf42d7f53b914ef70b70077abc7",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "fb75f912902f0689c6f0116131988630d073a0855d4f2b0e7de6b6464385f8da": {
+      "name": "appmon-phase10-pilot-1795927993-backend",
+      "volumes": [
+        {
+          "name": "7801aad5cd7ce057b610ac1abbcb72f49c0c6f48d9baba0274fdfb53e8e631f4",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "e570b01a36d26987405f6dfb9e70947c8eebe29c36f94b359fe55fb59754ee74": {
+      "name": "appmon-phase10-smoke-1795949344-db-1",
+      "volumes": [
+        {
+          "name": "appmon-phase10-smoke-1795949344_appmon_pgdata",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "7a0c7393019b783d2b5f9a8bc8a0dc620c14986f3782482b88ed5cd23d7e2914": {
+      "name": "appmon-phase10-smoke-1795949344-frontend-1",
+      "volumes": []
+    },
+    "579c6a012fbd72918ad2f219dbc850579dfbfa6ee5ccf93ecfe54dbeeddd55ac": {
+      "name": "appmon-phase10-smoke-1795949344-backend-1",
+      "volumes": [
+        {
+          "name": "appmon-phase10-smoke-1795949344_appmon_backups",
+          "destination": "/var/lib/appmon/backups"
+        },
+        {
+          "name": "244cf733c2c7ff1b686afa928b9a2752fcd316ce37fbeea0bc629745fe642ab7",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "7069d4f926d73d89b5b9ba544ae3bdac8fa5a8cb2a84a02fb795eb7e9d079244": {
+      "name": "appmon-phase10-smoke-1795949344-frontend-1",
+      "volumes": []
+    },
+    "0d7812ac8a3bd85656a57beec9ccb7c2707302fac311f882e87f689e32a92a17": {
+      "name": "appmon-phase10-smoke-1795949946-db-1",
+      "volumes": [
+        {
+          "name": "appmon-phase10-smoke-1795949946_appmon_pgdata",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "8e729f3d541411dc3bbbda0d3124cc41831d2707cf834bbfc8fe26c890d6e8c0": {
+      "name": "appmon-phase10-smoke-1795949946-frontend-1",
+      "volumes": []
+    },
+    "858ab616374859a39abb0afb79b9fc3f8ebdb534562ac89daadfd34aa23194c2": {
+      "name": "appmon-phase10-smoke-1795949946-backend-1",
+      "volumes": [
+        {
+          "name": "appmon-phase10-smoke-1795949946_appmon_backups",
+          "destination": "/var/lib/appmon/backups"
+        },
+        {
+          "name": "68b46d6866123bde1ce0d7fed203b4e8e25f8647e54f52861a3e953a8bcc8baf",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "1461b8ab6b49027d937b6149fed5507bae18aa4346e10d7aaa91e4d95cf60545": {
+      "name": "appmon-phase10-regression-1795951014",
+      "volumes": [
+        {
+          "name": "166d7ad15935467e100b0ffe845c897d333727947cb2fdff99051d9c33dae227",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "2a2d9f154b77109ef9d3108909e97b72baba4f7745a277c485ba65373dc77048": {
+      "name": "appmon-phase10-regression-1795951105",
+      "volumes": [
+        {
+          "name": "f4020a51e694573e05ca206b3d9d23e44e35eb4f83c6f8edf425ed7f5510a626",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "1bbd7d642140c5f3b359fd4be2cb16761cf471d42f2d9051edadc4d06f307524": {
+      "name": "appmon-phase10-pilot-1795992359-backend",
+      "volumes": [
+        {
+          "name": "eecf93a00c8cb2d62da8a337a8a1318f74b4b23031daeb21e1d6e2d8d5de4b02",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "f31a7a417d212c7887e64a9ffc0bb79aafd4241459a24698c30fd11dbe2a81f8": {
+      "name": "appmon-phase10-pilot-1795992359-fixture",
+      "volumes": [
+        {
+          "name": "5c0217585295854fc84387b3d913315a75ab49072f5c373c84a9889daf44d2af",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "9443b943a0dac697becc5bdbe488ec88f44d4cdd14e7db2fbc23b841dbab2242": {
+      "name": "appmon-phase10-pilot-1795992359-db",
+      "volumes": [
+        {
+          "name": "21c22c1429b83f729e4586e10b64b182a9c4481ddc7cf3ac9a031d38b2aee61c",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "c5f7230d2ec8e1aeac1f1438db0b3c0d08d9ff6f949caff5bc96f751bf5358be": {
+      "name": "appmon-phase10-agent50-1795992394-nodes",
+      "volumes": [
+        {
+          "name": "appmon-phase10-agent50-1795992394-data",
+          "destination": "/fixture"
+        },
+        {
+          "name": "7f7f8d2b446dcc9e19e472a4db7c30fa83e9d5db5cff8560a2ab4fa8090ee1fc",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    },
+    "d65c3e21369852d7cfbabc59d92f410db9bc5f2e6b13766ce4cb5a53d0e6a9f4": {
+      "name": "appmon-phase10-agent50-1795992394-relay",
+      "volumes": [
+        {
+          "name": "7714fb898f5690a0045687ad3cc01a2856e3fd7606947f9cf105e61b1afe5093",
+          "destination": "/var/lib/postgresql/data"
+        }
+      ]
+    }
+  }
+}

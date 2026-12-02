@@ -1,0 +1,21 @@
+{
+  "run": "appmon-phase10-pilot-1795992359",
+  "captured_at": "2026-11-29T22:47:00.772351+00:00",
+  "owned_volumes": [
+    {
+      "container": "appmon-phase10-pilot-1795992359-db",
+      "volume": "21c22c1429b83f729e4586e10b64b182a9c4481ddc7cf3ac9a031d38b2aee61c",
+      "destination": "/var/lib/postgresql/data"
+    },
+    {
+      "container": "appmon-phase10-pilot-1795992359-backend",
+      "volume": "eecf93a00c8cb2d62da8a337a8a1318f74b4b23031daeb21e1d6e2d8d5de4b02",
+      "destination": "/var/lib/postgresql/data"
+    },
+    {
+      "container": "appmon-phase10-pilot-1795992359-fixture",
+      "volume": "5c0217585295854fc84387b3d913315a75ab49072f5c373c84a9889daf44d2af",
+      "destination": "/var/lib/postgresql/data"
+    }
+  ]
+}

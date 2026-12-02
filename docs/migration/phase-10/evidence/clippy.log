@@ -1,0 +1,4 @@
+    Blocking waiting for file lock on build directory
+    Checking app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+    Checking appmon-agent v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/agent)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.54s

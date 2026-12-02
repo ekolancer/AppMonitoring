@@ -1,0 +1,27 @@
+{
+  "status": "PASS_APP_POOL_BOUND",
+  "at": "2026-11-29T10:49:37.006801+00:00",
+  "app_pool_gauge_peak": 10.0,
+  "app_pool_budget": 10,
+  "pg_stat_activity_snapshot": [
+    {
+      "application_name": "",
+      "state": "idle",
+      "client_addr": "192.168.107.4",
+      "connections": 5
+    },
+    {
+      "application_name": "TimescaleDB Background Worker Scheduler",
+      "state": "idle",
+      "client_addr": null,
+      "connections": 1
+    },
+    {
+      "application_name": "psql",
+      "state": "active",
+      "client_addr": null,
+      "connections": 1
+    }
+  ],
+  "scope": "ApplicationSQLxpool10isnotallPostgreSQLconnections: psqloverheadobserver+Timescaleinternalbackgroundconnectionsareseparate. SnapshotclientIPidentifiessamebackendpod."
+}

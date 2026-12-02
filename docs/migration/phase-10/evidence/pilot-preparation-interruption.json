@@ -1,0 +1,10 @@
+{
+  "status": "FAILED_OR_INTERRUPTED",
+  "run": "appmon-phase10-pilot-1795920979",
+  "phase": "setup",
+  "at": "2026-11-29T02:57:32.764440+00:00",
+  "exception_type": "KeyboardInterrupt",
+  "message": "",
+  "state_file": "/private/tmp/appmon-phase10-pilot-1795920979-state.json",
+  "production_accessed": false
+}

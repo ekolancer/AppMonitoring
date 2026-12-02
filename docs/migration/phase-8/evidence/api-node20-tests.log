@@ -1,0 +1,75 @@
+TAP version 13
+# Subtest: canonical config envelope, PATCH revision and write-only secret operations
+ok 1 - canonical config envelope, PATCH revision and write-only secret operations
+  ---
+  duration_ms: 50.307438
+  ...
+# Subtest: typed 403 and config conflict retain request IDs without logging out
+ok 2 - typed 403 and config conflict retain request IDs without logging out
+  ---
+  duration_ms: 1.701368
+  ...
+# Subtest: only current authenticated token 401 emits unauthorized; bad login and stale token do not
+ok 3 - only current authenticated token 401 emits unauthorized; bad login and stale token do not
+  ---
+  duration_ms: 3.386443
+  ...
+# Subtest: manual checks submit canonical durable jobs and never pretend 202 is a result
+ok 4 - manual checks submit canonical durable jobs and never pretend 202 is a result
+  ---
+  duration_ms: 1.539159
+  ...
+# Subtest: job polling progresses to committed completion, preserves pending and rejects terminal failure
+ok 5 - job polling progresses to committed completion, preserves pending and rejects terminal failure
+  ---
+  duration_ms: 52.876844
+  ...
+# Subtest: request timeout and caller abort release pending fetch/poll without a false result
+ok 6 - request timeout and caller abort release pending fetch/poll without a false result
+  ---
+  duration_ms: 25.399385
+  ...
+# Subtest: same-origin read contracts preserve null data and encode filters
+ok 7 - same-origin read contracts preserve null data and encode filters
+  ---
+  duration_ms: 1.242703
+  ...
+# Subtest: unmigrated features reject locally and configured Telegram tests cannot carry credentials
+ok 8 - unmigrated features reject locally and configured Telegram tests cannot carry credentials
+  ---
+  duration_ms: 1.80095
+  ...
+# Subtest: phase7 reads encode period and PDF failures retain canonical errors
+ok 9 - phase7 reads encode period and PDF failures retain canonical errors
+  ---
+  duration_ms: 15.555888
+  ...
+# Subtest: report month follows Jakarta at UTC month and leap-year boundaries
+ok 10 - report month follows Jakarta at UTC month and leap-year boundaries
+  ---
+  duration_ms: 433.286867
+  ...
+# Subtest: phase8 scanner acceptance persists a job instead of returning fabricated scan evidence
+ok 11 - phase8 scanner acceptance persists a job instead of returning fabricated scan evidence
+  ---
+  duration_ms: 1.656993
+  ...
+# Subtest: WebShield shares current session auth, PATCHes audited triage and encodes bounded filters
+ok 12 - WebShield shares current session auth, PATCHes audited triage and encodes bounded filters
+  ---
+  duration_ms: 0.951288
+  ...
+# Subtest: WebShield credential lifecycle and PDF use canonical bounded/error-aware requests
+ok 13 - WebShield credential lifecycle and PDF use canonical bounded/error-aware requests
+  ---
+  duration_ms: 2.611905
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 782.244326

@@ -1,0 +1,10 @@
+{
+  "containers_removed": true,
+  "volumes_removed": true,
+  "private_state_removed": true,
+  "pilot_untouched": true,
+  "namespaces": [
+    "appmon-phase10-smoke-1795992014",
+    "appmon-phase10-smoke-1795992281"
+  ]
+}

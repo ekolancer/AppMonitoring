@@ -1,0 +1,54 @@
+{
+  "status": "PASS_NGINX_AMD64_RUNTIME",
+  "pilot_run": "appmon-phase10-pilot-1795927993",
+  "image_id": "sha256:3417f342f7faf67c8feb067a38d5b1faa46b2e43794c3a9704fdabec2377fc8b",
+  "built_equals_running": true,
+  "platform": "linux/amd64",
+  "nginx_version": "1.30.8",
+  "alpine": "3.24.4",
+  "smoke": [
+    {
+      "path": "/api/health",
+      "status": 200,
+      "request_id_present": true,
+      "nosniff": true,
+      "frame_options": "SAMEORIGIN",
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/api/v1/webshield/dashboard/stats",
+      "status": 200,
+      "request_id_present": true,
+      "nosniff": true,
+      "frame_options": "SAMEORIGIN",
+      "cache_control": "no-store"
+    }
+  ],
+  "anonymous_health": 401,
+  "ui_checks": 6,
+  "axe_audits": 14,
+  "axe_violations": 0,
+  "js_errors": [],
+  "all_static_assets_identical": false,
+  "app_source_changed": true,
+  "sidecar_limits": {
+    "cpu_cores": 0.25,
+    "memory_bytes": 134217728,
+    "readonly": true,
+    "user": "101:101",
+    "cap_drop": [
+      "ALL"
+    ],
+    "no_new_privileges": true
+  },
+  "scope": "newAMD64NginxsidecaronexistingmixedpilotHub; notnativeUbuntu; domain/scheduler/settingsnotmodified",
+  "production_accessed": false,
+  "intentional_change": "StatCardstatusforegroundNWtokens; MonitorRowlatency1decimal; actualavailabilitytext/statuswitharc-onlyanimation",
+  "color_fix_evidence": "nginx-amd64-color-fix.json",
+  "secured_replay_status": "PASS_UI_SECURED_REPLAY",
+  "app_source_changes": [
+    "frontend/netwatch-ui/src/components/ui/StatCard.jsx",
+    "frontend/netwatch-ui/src/components/MonitorRow.jsx",
+    "frontend/netwatch-ui/src/pages/DashboardPage.jsx"
+  ]
+}

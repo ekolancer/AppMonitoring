@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "removed_owned_volumes": [
+    {
+      "volume": "6e898d2701b00f9b998b1132ac630daa5dcf37a35117d099dfe74d227b177391",
+      "created_at": "2026-11-29T11:53:15+07:00",
+      "owned_fixture": "appmon-phase10-import-1795927995",
+      "attribution": "exact creation second equals recorded task-generated namespace epoch; dangling and no attached container"
+    },
+    {
+      "volume": "8ffe55f922bc3163e18da9391d00dceb834b4d8fb89d30a63e9862d1486f2e1d",
+      "created_at": "2026-11-29T09:50:37+07:00",
+      "owned_fixture": "appmon-phase10-import-1795920637",
+      "attribution": "exact creation second equals recorded task-generated namespace epoch; dangling and no attached container"
+    },
+    {
+      "volume": "db5d18608be271ee4a798390ee8d3dec649c84469f8a1eba766fae4db805d4d5",
+      "created_at": "2026-11-29T13:23:06+07:00",
+      "owned_fixture": "appmon-phase10-metadata-1795933386",
+      "attribution": "exact creation second equals recorded task-generated namespace epoch; dangling and no attached container"
+    }
+  ],
+  "other_volumes_untouched": true,
+  "future_helpers_use_rm_fv": true
+}

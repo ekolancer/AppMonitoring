@@ -1,0 +1,24 @@
+   Compiling ring v0.17.14
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling rustls v0.23.46
+   Compiling zstd-safe v8.4.0
+   Compiling rustls-webpki v0.103.17
+   Compiling zstd v0.14.5
+   Compiling compression-codecs v0.4.49
+   Compiling async-compression v0.4.54
+   Compiling sqlx-core v0.8.6
+   Compiling tokio-rustls v0.26.6
+   Compiling sqlx-postgres v0.8.6
+   Compiling sqlx-macros-core v0.8.6
+   Compiling sqlx-macros v0.8.6
+   Compiling sqlx v0.8.6
+   Compiling app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.24s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/17c4e66f0bafb22c/out/app_mon_backend-17c4e66f0bafb22c)
+
+running 1 test
+PHASE10_CLASS_LIMITS high_reserved=12 low_cap=4 global=16 late_low_wait_seconds=0.317077583 cancellation_restored_all=true
+test network::tests::mixed_class_limits_preserve_monitor_floor_and_cancelled_permits ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 70 filtered out; finished in 0.37s
+

@@ -1,0 +1,63 @@
+[
+  {
+    "args": [
+      "config",
+      "--quiet"
+    ],
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "args": [
+      "up",
+      "-d",
+      "--wait",
+      "db"
+    ],
+    "exit": 0,
+    "output": " Network appmon-phase10-smoke-1795992014_default Creating \n Volume appmon-phase10-smoke-1795992014_appmon_pgdata Creating \n Network appmon-phase10-smoke-1795992014_default Creating \n Volume appmon-phase10-smoke-1795992014_appmon_pgdata Creating \n Volume appmon-phase10-smoke-1795992014_appmon_pgdata Created \n Volume appmon-phase10-smoke-1795992014_appmon_pgdata Created \n Network appmon-phase10-smoke-1795992014_default Created \n Network appmon-phase10-smoke-1795992014_default Created \n Container appmon-phase10-smoke-1795992014-db-1 Creating \n Container appmon-phase10-smoke-1795992014-db-1 Created \n Container appmon-phase10-smoke-1795992014-db-1 Starting \n Container appmon-phase10-smoke-1795992014-db-1 Started \n Container appmon-phase10-smoke-1795992014-db-1 Waiting \n Container appmon-phase10-smoke-1795992014-db-1 Healthy \n"
+  },
+  {
+    "args": [
+      "run",
+      "--rm",
+      "migrate"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase10-smoke-1795992014-db-1 Running \n Container appmon-phase10-smoke-1795992014-db-1 Waiting \n Container appmon-phase10-smoke-1795992014-db-1 Healthy \n Container appmon-phase10-smoke-1795992014-migrate-run-0e342539f85b Creating \n migrate The requested image's platform (linux/amd64) does not match the detected host platform (linux/arm64/v8) and no specific platform was requested \n Container appmon-phase10-smoke-1795992014-migrate-run-0e342539f85b Created \n"
+  },
+  {
+    "args": [
+      "run",
+      "--rm",
+      "bootstrap"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase10-smoke-1795992014-db-1 Running \n Volume appmon-phase10-smoke-1795992014_appmon_backups Creating \n Volume appmon-phase10-smoke-1795992014_appmon_backups Creating \n Volume appmon-phase10-smoke-1795992014_appmon_backups Created \n Volume appmon-phase10-smoke-1795992014_appmon_backups Created \n Container appmon-phase10-smoke-1795992014-db-1 Waiting \n Container appmon-phase10-smoke-1795992014-db-1 Healthy \n Container appmon-phase10-smoke-1795992014-bootstrap-run-3d698a077297 Creating \n Container appmon-phase10-smoke-1795992014-bootstrap-run-3d698a077297 Created \n"
+  },
+  {
+    "args": [
+      "up",
+      "-d",
+      "backend",
+      "frontend"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase10-smoke-1795992014-db-1 Running \n Container appmon-phase10-smoke-1795992014-backend-1 Creating \n Container appmon-phase10-smoke-1795992014-backend-1 Created \n Container appmon-phase10-smoke-1795992014-frontend-1 Creating \n Container appmon-phase10-smoke-1795992014-frontend-1 Created \n Container appmon-phase10-smoke-1795992014-db-1 Waiting \n Container appmon-phase10-smoke-1795992014-db-1 Healthy \n Container appmon-phase10-smoke-1795992014-backend-1 Starting \n Container appmon-phase10-smoke-1795992014-backend-1 Started \n Container appmon-phase10-smoke-1795992014-frontend-1 Starting \n Container appmon-phase10-smoke-1795992014-frontend-1 Started \n"
+  },
+  {
+    "args": [
+      "run",
+      "--rm",
+      "-e",
+      "APPMON_MAINTENANCE=1",
+      "backend",
+      "backup-restore",
+      "appmon-20261129T224027Z-565a5cd7-28fa-44a9-bc5b-f08447abd159.dump",
+      "appmon_restore_compose",
+      "--trusted-archive"
+    ],
+    "exit": 0,
+    "output": "{\"active_database_untouched\":true,\"pending_jobs_cancelled\":true,\"pending_outbox_held\":true,\"restore_audited\":true,\"restored_database\":\"appmon_restore_compose\",\"schema_version\":11,\"sequences_verified\":true,\"table_counts_and_checksums_match\":true,\"verified_tables\":35}\n Container appmon-phase10-smoke-1795992014-db-1 Running \n Container appmon-phase10-smoke-1795992014-db-1 Waiting \n Container appmon-phase10-smoke-1795992014-db-1 Healthy \n Container appmon-phase10-smoke-1795992014-backend-run-fc3d99b16788 Creating \n Container appmon-phase10-smoke-1795992014-backend-run-fc3d99b16788 Created \n"
+  }
+]

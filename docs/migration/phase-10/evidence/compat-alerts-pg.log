@@ -1,0 +1,101 @@
+
+running 1 test
+test alerts::compatibility_read_tests::legacy_fields_and_old_dead_letters_are_visible_without_raw_errors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 74 filtered out; finished in 0.53s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+   Compiling ring v0.17.14
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling rustls v0.23.46
+   Compiling zstd-safe v8.4.0
+   Compiling zstd v0.14.5
+   Compiling compression-codecs v0.4.49
+   Compiling rustls-webpki v0.103.17
+   Compiling async-compression v0.4.54
+   Compiling sqlx-core v0.8.6
+   Compiling tokio-rustls v0.26.6
+   Compiling sqlx-postgres v0.8.6
+   Compiling sqlx-macros-core v0.8.6
+   Compiling sqlx-macros v0.8.6
+   Compiling sqlx v0.8.6
+   Compiling app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.46s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/17c4e66f0bafb22c/out/app_mon_backend-17c4e66f0bafb22c)
+     Running unittests src/main.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/41badf6a1e21a63a/out/app_mon_backend-41badf6a1e21a63a)
+     Running tests/alerts_phase5.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/022baf668c1e844d/out/alerts_phase5-022baf668c1e844d)
+     Running tests/api_boundary_phase3.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/20eb91bfab30441b/out/api_boundary_phase3-20eb91bfab30441b)
+     Running tests/auth_phase3.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/8d210c5ccca241ae/out/auth_phase3-8d210c5ccca241ae)
+     Running tests/config_domains.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/7d05ead809b85d58/out/config_domains-7d05ead809b85d58)
+     Running tests/foundation.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/0f3f1aec42601f12/out/foundation-0f3f1aec42601f12)
+     Running tests/history.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/405a71e1e4f1eeae/out/history-405a71e1e4f1eeae)
+     Running tests/import_stream.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/d6363acb16369beb/out/import_stream-d6363acb16369beb)
+     Running tests/importer.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/fa1e0acc6aeaaed9/out/importer-fa1e0acc6aeaaed9)
+     Running tests/migration_shadow.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/8d67fd73a2bc38ec/out/migration_shadow-8d67fd73a2bc38ec)
+     Running tests/monitoring.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/0588c3275bdab2b2/out/monitoring-0588c3275bdab2b2)
+     Running tests/phase10_commit_budget.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/0f6a3920e7750695/out/phase10_commit_budget-0f6a3920e7750695)
+     Running tests/security_settings.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/13020aef2e461f82/out/security_settings-13020aef2e461f82)

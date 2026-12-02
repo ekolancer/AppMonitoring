@@ -1,0 +1,17 @@
+{
+  "archive": "/private/tmp/appmon-portable-runs/appmon-dev-smoke-20261201032553-92f0ab/evidence.tar.gz",
+  "archive_sha256": "97ccdd91b7a50dc4f565e57ca4460a42cabd80f6c84aede02b38da6569c70128",
+  "archive_integrity_status": "PASS",
+  "run_id": "appmon-dev-smoke-20261201032553-92f0ab",
+  "mode": "smoke",
+  "source_status": "FAIL",
+  "offline_review": {
+    "status": "FAIL",
+    "failures": [
+      "analysis evidence hash mismatch"
+    ]
+  },
+  "production_gate_passed": false,
+  "real_g10_profile_completed": false,
+  "finding": "analysis hashed status.json before runner final rewrite; reported to runner owner; no integrity check weakened"
+}

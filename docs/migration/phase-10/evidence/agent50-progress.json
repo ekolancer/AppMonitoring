@@ -1,0 +1,8 @@
+{
+  "status": "FAILED_LOCAL_AGENT50",
+  "run": "appmon-phase10-agent50-1795992394",
+  "at": "2026-11-30T14:29:14.685692+00:00",
+  "exception_type": "AssertionError",
+  "message": "agent health remains degraded",
+  "production_accessed": false
+}

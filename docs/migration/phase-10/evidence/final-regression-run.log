@@ -1,0 +1,8 @@
+{
+  "status": "PASS_FINAL_SOURCE_REGRESSION",
+  "workspace_unit_tests": 98,
+  "postgres_tests": 30,
+  "source_files": 82,
+  "source_changed_during_run": [],
+  "elapsed_seconds": 84.594
+}

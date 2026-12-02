@@ -1,0 +1,11 @@
+ARG PILOT_BASE_IMAGE=app-mon-rust-backend:phase9
+FROM rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS build
+WORKDIR /build
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY backend ./backend
+COPY agent ./agent
+RUN --mount=type=cache,id=appmon-backend-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-backend-phase9-target,target=/build/target RUSTUP_TOOLCHAIN="1.100.0-$(uname -m)-unknown-linux-gnu" cargo test --locked --release -p app-mon-backend --lib --no-run --message-format=json > /tmp/artifacts.json && cp "$(sed -n 's/.*"executable":"\([^"]*\)".*/\1/p' /tmp/artifacts.json | tail -1)" /usr/local/bin/appmon-pilot
+FROM ${PILOT_BASE_IMAGE}
+ENV PILOT_TEST_NAMESPACE=appmon-phase10
+COPY --from=build /usr/local/bin/appmon-pilot /usr/local/bin/appmon-pilot
+ENTRYPOINT ["/usr/local/bin/appmon-pilot", "pilot_test::serve", "--exact", "--ignored", "--nocapture"]

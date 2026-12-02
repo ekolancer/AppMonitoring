@@ -1,0 +1,26 @@
+{
+  "status": "FAIL",
+  "started_at": "2026-11-29T11:02:05.021858+00:00",
+  "finished_at": "2026-11-29T11:02:18.275462+00:00",
+  "checks": {
+    "critical_health_degraded": false,
+    "critical_backup_admission_refused": false,
+    "no_backup_job_accepted": false
+  },
+  "observed": {
+    "health_status": 200,
+    "health_state": "healthy",
+    "backup_status": 202,
+    "backup_code": null,
+    "backup_job_delta": 1
+  },
+  "image": "sha256:67476f0fbda734d5c41af135b11ee586c51df0b12b2550e64a6ce5b5c927a44f",
+  "pressure": {
+    "filesystem": "owned tmpfs",
+    "capacity_bytes": 67108864,
+    "filled_bytes": 60817408,
+    "expected_available_percent": 9.375
+  },
+  "scope": "Actual tmpfs statvfs and authenticated routes; no host disk filled; no domains/production/live Telegram",
+  "production_accessed": false
+}

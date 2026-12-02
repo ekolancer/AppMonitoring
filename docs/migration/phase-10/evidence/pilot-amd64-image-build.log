@@ -1,0 +1,54 @@
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.pilot
+#1 transferring dockerfile: 932B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/app-mon-rust-backend:phase10-amd64
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#3 DONE 2.1s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 117B done
+#4 DONE 0.0s
+
+#5 [build 1/6] FROM docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 1.09MB 0.0s done
+#6 DONE 0.1s
+
+#7 [stage-1 1/2] FROM docker.io/library/app-mon-rust-backend:phase10-amd64
+#7 DONE 0.1s
+
+#8 [build 3/6] COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+#8 CACHED
+
+#9 [build 4/6] COPY backend ./backend
+#9 CACHED
+
+#10 [build 2/6] WORKDIR /build
+#10 CACHED
+
+#11 [build 5/6] COPY agent ./agent
+#11 CACHED
+
+#12 [build 6/6] RUN --mount=type=cache,id=appmon-backend-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-backend-phase9-target,target=/build/target cargo test --locked --release -p app-mon-backend --lib --no-run --message-format=json > /tmp/artifacts.json && cp "$(sed -n 's/.*"executable":"\([^"]*\)".*/\1/p' /tmp/artifacts.json | tail -1)" /usr/local/bin/appmon-pilot
+#12 0.666 info: syncing channel updates for 1.100.0-x86_64-unknown-linux-gnu
+#12 1.311 info: latest update on 2026-11-12 for version 1.100.0 (0ef1bc386 2026-11-09)
+#12 1.325 info: downloading 2 components
+#12 3.119    Compiling app-mon-backend v0.1.0 (/build/backend)
+#12 25.23     Finished `release` profile [optimized] target(s) in 22.87s
+#12 DONE 25.3s
+
+#13 [stage-1 2/2] COPY --from=build /usr/local/bin/appmon-pilot /usr/local/bin/appmon-pilot
+#13 DONE 0.0s
+
+#14 exporting to image
+#14 exporting layers 0.0s done
+#14 writing image sha256:6f2364c32ffd41f2d3381af0912d6f6fe910956597ddc1ced3161eff29b66c58 done
+#14 naming to docker.io/library/app-mon-rust-backend:phase10-pilot-amd64 done
+#14 DONE 0.1s

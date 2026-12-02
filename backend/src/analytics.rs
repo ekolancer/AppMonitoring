@@ -297,11 +297,11 @@ async fn load_on(
             generation: r.get("generation"),
         })
         .collect();
-    let rows=sqlx::query("SELECT incident_id::text AS id,opened_at,resolved_at,resolved,trigger_reason,'monitoring'::text AS source FROM monitor_incidents WHERE domain_id=$1 AND opened_at<$3 AND (resolved_at IS NULL OR resolved_at>$2) UNION ALL SELECT 'legacy-'||id::text,started_at,resolved_at,resolved,COALESCE(trigger_reason,'Imported incident'),'legacy_import'::text FROM incidents WHERE domain=$4 AND started_at<$3 AND (resolved_at IS NULL OR resolved_at>$2) ORDER BY opened_at LIMIT $5").bind(id).bind(start).bind(end).bind(domain).bind(EVENT_CAP+1).fetch_all(&mut *conn).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT incident_id::text AS id,opened_at,resolved_at,resolved,trigger_reason,'monitoring'::text AS source,CASE WHEN resolved AND resolved_at>=opened_at THEN floor(extract(epoch FROM resolved_at-opened_at))::bigint ELSE NULL END AS duration_secs FROM monitor_incidents WHERE domain_id=$1 AND opened_at<$3 AND (resolved_at IS NULL OR resolved_at>$2) UNION ALL SELECT 'legacy-'||id::text,started_at,resolved_at,resolved,COALESCE(trigger_reason,'Imported incident'),'legacy_import'::text,duration_secs::bigint FROM incidents WHERE domain=$4 AND started_at<$3 AND (resolved_at IS NULL OR resolved_at>$2) ORDER BY opened_at LIMIT $5").bind(id).bind(start).bind(end).bind(domain).bind(EVENT_CAP+1).fetch_all(&mut *conn).await.map_err(|_|ApiError::storage())?;
     if rows.len() > EVENT_CAP as usize {
         return Err(bound_error());
     }
-    let incidents=rows.into_iter().map(|r|json!({"id":r.get::<String,_>("id"),"domain":domain,"started_at":r.get::<DateTime<Utc>,_>("opened_at"),"resolved_at":r.get::<Option<DateTime<Utc>>,_>("resolved_at"),"resolved":r.get::<bool,_>("resolved"),"trigger_reason":r.get::<String,_>("trigger_reason"),"source":r.get::<String,_>("source")})).collect();
+    let incidents=rows.into_iter().map(|r|json!({"id":r.get::<String,_>("id"),"domain":domain,"started_at":r.get::<DateTime<Utc>,_>("opened_at"),"resolved_at":r.get::<Option<DateTime<Utc>>,_>("resolved_at"),"resolved":r.get::<bool,_>("resolved"),"trigger_reason":r.get::<String,_>("trigger_reason"),"source":r.get::<String,_>("source"),"duration_secs":r.get::<Option<i64>,_>("duration_secs")})).collect();
     let raw_removed_before:Option<DateTime<Utc>>=sqlx::query_scalar("SELECT CASE WHEN raw_retention_days IS NULL THEN raw_removed_before ELSE GREATEST(raw_removed_before,clock_timestamp()-make_interval(days=>raw_retention_days)) END FROM analytics_storage_state WHERE singleton").fetch_one(&mut *conn).await.map_err(|_|ApiError::storage())?;
     Ok(Data {
         samples,
@@ -509,7 +509,7 @@ async fn incident_list(
         .take(limit)
         .collect();
     Ok(Json(
-        json!({"domain":domain,"incidents":incidents,"limit":limit}),
+        json!({"domain":domain,"total":incidents.len(),"incidents":incidents,"limit":limit}),
     ))
 }
 #[derive(Default, Deserialize)]
@@ -1391,6 +1391,62 @@ mod tests {
         configure_storage_policies(&pool, None, None, None, false)
             .await
             .unwrap();
+        sqlx::query("INSERT INTO incidents(domain,started_at,resolved_at,resolved,duration_secs,trigger_reason) VALUES('aggregate.invalid',$1,$2,true,17,'legacy stored duration')").bind(a+Duration::seconds(100)).bind(a+Duration::seconds(140)).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,trigger_reason,resolved) VALUES($1,$2,'aggregate.invalid',1,2,$3,'runtime open',false)").bind(uuid::Uuid::new_v4()).bind(id).bind(a+Duration::seconds(150)).execute(&pool).await.unwrap();
+        let listed = incident_list(
+            State(app.clone()),
+            principal(),
+            Path("aggregate.invalid".into()),
+            Query(IncidentQuery::default()),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert_eq!(listed["total"], 4);
+        let items = listed["incidents"].as_array().unwrap();
+        for item in items {
+            assert!(item.get("duration_secs").is_some());
+            if item["resolved"] == false {
+                assert!(item["duration_secs"].is_null());
+            } else if item["source"] == "legacy_import" {
+                assert_eq!(item["duration_secs"], 17);
+            } else {
+                assert_eq!(item["duration_secs"], 30);
+            }
+        }
+        let limited = incident_list(
+            State(app.clone()),
+            principal(),
+            Path("aggregate.invalid".into()),
+            Query(IncidentQuery {
+                limit: Some(1),
+                open_only: None,
+            }),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert_eq!(limited["total"], 1);
+        let open = incident_list(
+            State(app.clone()),
+            principal(),
+            Path("aggregate.invalid".into()),
+            Query(IncidentQuery {
+                limit: None,
+                open_only: Some(true),
+            }),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert_eq!(open["total"], 2);
+        assert!(
+            open["incidents"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|item| item["resolved"] == false && item["duration_secs"].is_null())
+        );
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
             .execute(&admin)

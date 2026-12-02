@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "passed": 21,
+  "exit_code": 0,
+  "compiler": "actual container YARA via stdin, no fixture simulator",
+  "production_accessed": false
+}

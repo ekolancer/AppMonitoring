@@ -627,7 +627,7 @@ export function DetailPage({
                           className="text-[10px] px-2 py-0.5 rounded-sm font-medium"
                           style={{
                             background: "rgba(60,80,224,0.1)",
-                            color: "#3C50E0",
+                            color: "rgb(var(--nw-primary-ink-rgb))",
                           }}
                         >
                           {d}
@@ -844,7 +844,7 @@ export function DetailPage({
             <div className="flex items-center justify-center gap-2 mt-1">
               <span
                 className="text-[10px] px-2 py-0.5 rounded-sm"
-                style={{ background: "rgba(16,185,129,0.1)", color: "#10b981" }}
+                style={{ background: "rgba(16,185,129,0.1)", color: "rgb(var(--nw-success-ink-rgb))" }}
               >
                 NetWatch v2.4.0
               </span>

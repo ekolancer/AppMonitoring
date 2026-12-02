@@ -1,0 +1,103 @@
+Traceback (most recent call last):
+  File "/Users/yodhi/Project Odin/App-Mon-Rust/docs/migration/phase-10/evidence/pilot-load.py", line 165, in <module>
+    docker('run','-d','--platform',ARGS.platform,'--name',DB,'--network',NETWORK,'--cpus','1.5','--memory','3g','--memory-swap','3g','-p','127.0.0.1:56432:5432','-e','POSTGRES_USER=appmon','-e','POSTGRES_DB=appmon','-e','POSTGRES_PASSWORD='+PASSWORD,'timescale/timescaledb:2.17.2-pg16@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12');created.append(('container',DB))
+  File "/Users/yodhi/Project Odin/App-Mon-Rust/docs/migration/phase-10/evidence/pilot-load.py", line 34, in docker
+    def docker(*args,**kw):return command(['docker',*args],**kw)
+  File "/Users/yodhi/Project Odin/App-Mon-Rust/docs/migration/phase-10/evidence/pilot-load.py", line 31, in command
+    raise RuntimeError('command failed '+repr(args[:3])+': '+text)
+RuntimeError: command failed ['docker', 'run', '-d']: escaledb@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12: Pulling from timescale/timescaledb
+1f3e46996e29: Pulling fs layer
+a4c802027a04: Pulling fs layer
+54c224fb2df5: Pulling fs layer
+3a17d2b659b0: Pulling fs layer
+49ad3884a129: Pulling fs layer
+4b6b7646a219: Pulling fs layer
+5d9818035392: Pulling fs layer
+bcb6070a0663: Pulling fs layer
+7574d2c7e353: Pulling fs layer
+633c8f215c66: Pulling fs layer
+03a7edb641e8: Pulling fs layer
+7f2102b1f14e: Pulling fs layer
+19316b9ff171: Pulling fs layer
+61e62a76ee42: Pulling fs layer
+64fd1cf75530: Pulling fs layer
+37f3576c8f62: Pulling fs layer
+06b7639c4a86: Pulling fs layer
+4b6bfd45e982: Pulling fs layer
+7ad33726f98b: Pulling fs layer
+03a7edb641e8: Waiting
+3a17d2b659b0: Waiting
+bcb6070a0663: Waiting
+7f2102b1f14e: Waiting
+49ad3884a129: Waiting
+7574d2c7e353: Waiting
+19316b9ff171: Waiting
+633c8f215c66: Waiting
+4b6b7646a219: Waiting
+61e62a76ee42: Waiting
+5d9818035392: Waiting
+4b6bfd45e982: Waiting
+64fd1cf75530: Waiting
+06b7639c4a86: Waiting
+37f3576c8f62: Waiting
+a4c802027a04: Verifying Checksum
+a4c802027a04: Download complete
+3a17d2b659b0: Download complete
+54c224fb2df5: Verifying Checksum
+54c224fb2df5: Download complete
+1f3e46996e29: Verifying Checksum
+1f3e46996e29: Download complete
+49ad3884a129: Verifying Checksum
+49ad3884a129: Download complete
+1f3e46996e29: Pull complete
+a4c802027a04: Pull complete
+54c224fb2df5: Pull complete
+3a17d2b659b0: Pull complete
+49ad3884a129: Pull complete
+5d9818035392: Verifying Checksum
+5d9818035392: Download complete
+bcb6070a0663: Verifying Checksum
+bcb6070a0663: Download complete
+633c8f215c66: Verifying Checksum
+633c8f215c66: Download complete
+7574d2c7e353: Verifying Checksum
+7574d2c7e353: Download complete
+03a7edb641e8: Verifying Checksum
+03a7edb641e8: Download complete
+19316b9ff171: Verifying Checksum
+19316b9ff171: Download complete
+7f2102b1f14e: Verifying Checksum
+7f2102b1f14e: Download complete
+64fd1cf75530: Verifying Checksum
+64fd1cf75530: Download complete
+37f3576c8f62: Verifying Checksum
+37f3576c8f62: Download complete
+4b6b7646a219: Verifying Checksum
+4b6b7646a219: Download complete
+4b6b7646a219: Pull complete
+5d9818035392: Pull complete
+bcb6070a0663: Pull complete
+7574d2c7e353: Pull complete
+633c8f215c66: Pull complete
+03a7edb641e8: Pull complete
+7f2102b1f14e: Pull complete
+19316b9ff171: Pull complete
+06b7639c4a86: Verifying Checksum
+06b7639c4a86: Download complete
+7ad33726f98b: Verifying Checksum
+7ad33726f98b: Download complete
+4b6bfd45e982: Verifying Checksum
+4b6bfd45e982: Download complete
+61e62a76ee42: Verifying Checksum
+61e62a76ee42: Download complete
+61e62a76ee42: Pull complete
+64fd1cf75530: Pull complete
+37f3576c8f62: Pull complete
+06b7639c4a86: Pull complete
+4b6bfd45e982: Pull complete
+7ad33726f98b: Pull complete
+Digest: sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12
+docker: cannot overwrite digest sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12
+
+Run 'docker run --help' for more information
+

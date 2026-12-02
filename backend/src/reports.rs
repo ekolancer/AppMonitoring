@@ -4,7 +4,7 @@ use axum::{
     extract::{Query, State},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::get,
 };
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
@@ -244,7 +244,7 @@ fn pdf(
     }
     Ok(output)
 }
-async fn render(
+pub(crate) async fn render(
     title: &'static str,
     scope: Vec<String>,
     columns: Vec<(&'static str, usize)>,
@@ -252,6 +252,7 @@ async fn render(
     generated: DateTime<Utc>,
     filename: &'static str,
 ) -> Result<Response, ApiError> {
+    crate::storage_capacity::admit_workspace()?;
     let permit = RENDER.clone().try_acquire_owned().map_err(|_| busy())?;
     let worker = tokio::task::spawn_blocking(move || {
         let _permit = permit;
@@ -501,19 +502,11 @@ fn metric(v: &Value, key: &str, decimals: usize) -> String {
         .map(|v| format!("{v:.decimals$}"))
         .unwrap_or_else(|| "unknown".into())
 }
-async fn webshield(_principal: Principal) -> Result<Response, ApiError> {
-    Err(ApiError::new(
-        StatusCode::NOT_IMPLEMENTED,
-        "FEATURE_NOT_MIGRATED",
-        "WebShield report data is unavailable until the WebShield migration phase",
-    ))
-}
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/report/pdf", get(monitoring))
         .route("/report/ssl-critical/pdf", get(ssl))
         .route("/report/sla/pdf", get(sla))
-        .route("/webshield/report/generate", post(webshield))
 }
 
 #[cfg(test)]
@@ -805,18 +798,6 @@ mod tests {
                 .unwrap();
             assert_eq!(r.status(), status);
         }
-        let r = app
-            .oneshot(
-                Request::builder()
-                    .method("POST")
-                    .uri("/webshield/report/generate")
-                    .header("authorization", format!("Bearer {token}"))
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(r.status(), StatusCode::NOT_IMPLEMENTED);
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
             .execute(&admin)

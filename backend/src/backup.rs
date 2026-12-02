@@ -138,6 +138,7 @@ fn checksum(path: &Path) -> Result<String, ApiError> {
     Ok(format!("{:x}", hash.finalize()))
 }
 fn disk_budget(dir: &Path) -> Result<(), ApiError> {
+    crate::storage_capacity::admit(dir, MAX_DUMP)?;
     let mut total = 0u64;
     for entry in fs::read_dir(dir).map_err(|_| fail("BACKUP_DIRECTORY_UNAVAILABLE"))? {
         let entry = entry.map_err(|_| fail("BACKUP_DIRECTORY_UNAVAILABLE"))?;
@@ -431,6 +432,7 @@ async fn enqueue(
     scheduled: bool,
 ) -> Result<Uuid, ApiError> {
     if let Some(key) = key && let Some(id)=sqlx::query_scalar("SELECT job_id FROM jobs WHERE owner_id=$1 AND job_type='backup' AND idempotency_key=$2").bind(owner).bind(key).fetch_optional(&mut **tx).await.map_err(|_|ApiError::storage())?{return Ok(id);}
+    disk_budget(&directory()?)?;
     crate::monitoring::queue_capacity(tx, 1, !scheduled).await?;
     let id = Uuid::new_v4();
     sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,idempotency_key,payload_hash,status,timeout_seconds,tls_port) VALUES($1,'standalone','backup',$2,$3,$4,$5,'backup-v1','pending',20,443)").bind(id).bind(if scheduled{"scheduled"}else{"manual"}).bind(owner).bind(username).bind(key).execute(&mut **tx).await.map_err(|_|ApiError::storage())?;
@@ -501,7 +503,12 @@ async fn list(
 ) -> Result<Json<Value>, ApiError> {
     principal.require_admin()?;
     let rows=sqlx::query("SELECT filename,manifest,created_at FROM backup_artifacts WHERE status='available' ORDER BY created_at DESC LIMIT 100").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
-    let items:Vec<_>=rows.iter().map(|row|{let m:Value=row.get("manifest");json!({"file":row.get::<String,_>("filename"),"size_bytes":m["size_bytes"],"sha256":m["sha256"],"created_at":row.get::<DateTime<Utc>,_>("created_at"),"status":"success","schema_version":m["schema_version"],"restore_mode":"offline-new-database-only"})}).collect();
+    let dir = directory().ok();
+    let items:Vec<_>=rows.iter().map(|row|{
+        let m:Value=row.get("manifest");let name:String=row.get("filename");
+        let exists=dir.as_ref().and_then(|dir|file_path(dir,&name).ok()).and_then(|path|fs::symlink_metadata(path).ok()).is_some_and(|meta|meta.is_file()&&!meta.file_type().is_symlink());
+        json!({"file":name,"size_bytes":m["size_bytes"],"sha256":m["sha256"],"created_at":row.get::<DateTime<Utc>,_>("created_at"),"status":"success","error":null,"exists":exists,"schema_version":m["schema_version"],"restore_mode":"offline-new-database-only"})
+    }).collect();
     Ok(Json(json!({"backups":items,"limit":100})))
 }
 async fn status(
@@ -516,9 +523,30 @@ async fn status(
             .fetch_one(&state.pool)
             .await
             .map_err(|_| ApiError::storage())?;
-    Ok(Json(
-        json!({"enabled":enabled()&&cfg.settings["auto_backup_enabled"].as_bool().unwrap_or(false),"deployment_enabled":enabled(),"mode":cfg.settings["auto_backup_schedule_mode"],"timezone":cfg.settings["auto_backup_timezone"],"time":cfg.settings["auto_backup_time"],"interval_hours":cfg.settings["auto_backup_interval_hours"],"keep_days":cfg.settings["backup_keep_days"],"last_scheduled_at":last,"restore_mode":"offline-new-database-only","max_upload_bytes":MAX_UPLOAD,"max_dump_bytes":MAX_DUMP,"directory_budget_bytes":MAX_DIRECTORY}),
-    ))
+    let now = Utc::now();
+    let active = enabled()
+        && cfg.settings["auto_backup_enabled"]
+            .as_bool()
+            .unwrap_or(false);
+    let last_backup: Option<DateTime<Utc>> =
+        sqlx::query_scalar("SELECT max(at) FROM (SELECT created_at AS at FROM backup_artifacts WHERE status IN ('available','deleted') UNION ALL SELECT created_at FROM backup_log WHERE status='success') history")
+            .fetch_one(&state.pool)
+            .await
+            .map_err(|_| ApiError::storage())?;
+    let latest_status:Option<String>=sqlx::query_scalar("SELECT status FROM (SELECT status,COALESCE(finished_at,submitted_at) AS at FROM jobs WHERE job_type='backup' AND status IN ('completed','failed') UNION ALL SELECT CASE WHEN status='success' THEN 'completed' ELSE 'failed' END,created_at FROM backup_log WHERE status IN ('success','failed')) history ORDER BY at DESC,status DESC LIMIT 1").fetch_optional(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let last_error =
+        (latest_status.as_deref() == Some("failed")).then_some("BACKUP_OPERATION_FAILED");
+    Ok(Json(json!({
+        "enabled":active,"deployment_enabled":enabled(),"mode":cfg.settings["auto_backup_schedule_mode"],
+        "schedule_mode":cfg.settings["auto_backup_schedule_mode"],"timezone":cfg.settings["auto_backup_timezone"],
+        "time":cfg.settings["auto_backup_time"],"interval_hours":cfg.settings["auto_backup_interval_hours"],
+        "on_startup":cfg.settings["auto_backup_on_startup"],"keep_days":cfg.settings["backup_keep_days"],
+        "last_scheduled_at":last,"next_run":if active {next_slot(&json!(cfg.settings),last,now)}else{None},
+        "next_run_meaning":"earliest schedule eligibility; worker admission may delay execution",
+        "last_backup":last_backup,"last_error":last_error,"last_error_present":last_error.is_some(),
+        "running":state.backup_worker_running.load(std::sync::atomic::Ordering::Acquire),
+        "restore_mode":"offline-new-database-only","max_upload_bytes":MAX_UPLOAD,"max_dump_bytes":MAX_DUMP,"directory_budget_bytes":MAX_DIRECTORY
+    })))
 }
 async fn remove(
     State(state): State<AppState>,
@@ -710,6 +738,43 @@ fn due(settings: &Value, last: DateTime<Utc>, now: DateTime<Utc>) -> bool {
             )
     }
 }
+fn next_slot(settings: &Value, last: DateTime<Utc>, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    if due(settings, last, now) {
+        return Some(now);
+    }
+    if settings["auto_backup_schedule_mode"] == "daily" {
+        let zone = settings["auto_backup_timezone"]
+            .as_str()?
+            .parse::<chrono_tz::Tz>()
+            .ok()?;
+        let (h, m) = settings["auto_backup_time"].as_str()?.split_once(':')?;
+        let (h, m) = (h.parse::<u32>().ok()?, m.parse::<u32>().ok()?);
+        let mut date = now.with_timezone(&zone).date_naive();
+        for _ in 0..4 {
+            if let Some(local) = date
+                .and_hms_opt(h, m, 0)
+                .and_then(|naive| zone.from_local_datetime(&naive).earliest())
+            {
+                let candidate = local.with_timezone(&Utc);
+                if candidate > now && candidate > last {
+                    return Some(candidate);
+                }
+            }
+            date = date.succ_opt()?;
+        }
+        None
+    } else {
+        Some(
+            (last
+                + chrono::Duration::hours(
+                    settings["auto_backup_interval_hours"]
+                        .as_i64()
+                        .unwrap_or(24),
+                ))
+            .max(now),
+        )
+    }
+}
 async fn schedule(state: &AppState, startup: bool) -> Result<(), ApiError> {
     state.configuration.initialize(&state.pool).await?;
     let settings = &state.configuration.snapshot().await.settings;
@@ -741,6 +806,19 @@ async fn schedule(state: &AppState, startup: bool) -> Result<(), ApiError> {
     }
     tx.commit().await.map_err(|_| ApiError::storage())
 }
+async fn prune_candidates(pool: &PgPool, keep: i32) -> Result<Vec<String>, ApiError> {
+    sqlx::query_scalar("SELECT filename FROM backup_artifacts WHERE status='available' AND created_at<clock_timestamp()-make_interval(days=>$1) AND filename<>(SELECT filename FROM backup_artifacts WHERE status='available' ORDER BY created_at DESC,filename DESC LIMIT 1) ORDER BY created_at,filename LIMIT 100")
+        .bind(keep).fetch_all(pool).await.map_err(|_| ApiError::storage())
+}
+fn require_checkpoint(dir: &Path, name: &str) -> Result<(), ApiError> {
+    let missing = || fail("BACKUP_CHECKPOINT_UNAVAILABLE");
+    let path = file_path(dir, name).map_err(|_| missing())?;
+    let metadata = fs::symlink_metadata(path).map_err(|_| missing())?;
+    if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() == 0 {
+        return Err(missing());
+    }
+    Ok(())
+}
 async fn prune(state: &AppState) -> Result<(), ApiError> {
     let keep = state.configuration.snapshot().await.settings["backup_keep_days"]
         .as_i64()
@@ -749,7 +827,11 @@ async fn prune(state: &AppState) -> Result<(), ApiError> {
         return Ok(());
     }
     let dir = directory()?;
-    let rows:Vec<String>=sqlx::query_scalar("SELECT filename FROM backup_artifacts WHERE status='available' AND created_at<clock_timestamp()-make_interval(days=>$1) ORDER BY created_at LIMIT 100").bind(keep as i32).fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let checkpoint: Option<String> = sqlx::query_scalar("SELECT filename FROM backup_artifacts WHERE status='available' ORDER BY created_at DESC,filename DESC LIMIT 1").fetch_optional(&state.pool).await.map_err(|_| ApiError::storage())?;
+    if let Some(name) = checkpoint {
+        require_checkpoint(&dir, &name)?;
+    }
+    let rows = prune_candidates(&state.pool, keep as i32).await?;
     for name in rows {
         let path = file_path(&dir, &name)?;
         if fs::remove_file(path).is_ok() {
@@ -820,6 +902,19 @@ pub async fn run(state: AppState) {
     if !enabled() {
         return;
     }
+    run_enabled(state).await;
+}
+async fn run_enabled(state: AppState) {
+    struct WorkerRunning(std::sync::Arc<std::sync::atomic::AtomicBool>);
+    impl Drop for WorkerRunning {
+        fn drop(&mut self) {
+            self.0.store(false, std::sync::atomic::Ordering::Release);
+        }
+    }
+    state
+        .backup_worker_running
+        .store(true, std::sync::atomic::Ordering::Release);
+    let _running = WorkerRunning(state.backup_worker_running.clone());
     let mut startup = true;
     loop {
         if state.cancel.is_cancelled() {
@@ -863,13 +958,30 @@ async fn verify_serial_safety(pool: &PgPool) -> Result<(), ApiError> {
         .await
         .map_err(|_| ApiError::storage())?;
         if let Some(maximum) = maximum {
-            let last: Option<i64> =
-                sqlx::query_scalar("SELECT pg_sequence_last_value($1::regclass)")
-                    .bind(sequence)
+            let quoted = sequence
+                .split('.')
+                .map(|name| format!("\"{}\"", name.replace('"', "\"\"")))
+                .collect::<Vec<_>>()
+                .join(".");
+            let (last, called): (i64, bool) =
+                sqlx::query_as(&format!("SELECT last_value,is_called FROM {quoted}"))
                     .fetch_one(pool)
                     .await
                     .map_err(|_| ApiError::storage())?;
-            if last.is_none_or(|value| value < maximum) {
+            let (increment, cycle): (i64, bool) = sqlx::query_as(
+                "SELECT seqincrement,seqcycle FROM pg_sequence WHERE seqrelid=$1::regclass",
+            )
+            .bind(&sequence)
+            .fetch_one(pool)
+            .await
+            .map_err(|_| ApiError::storage())?;
+            // A freshly restarted sequence has no pg_sequence_last_value yet, but its next value is known.
+            let next = if called {
+                last.checked_add(increment)
+            } else {
+                Some(last)
+            };
+            if cycle || increment <= 0 || next.is_none_or(|value| value <= maximum) {
                 return Err(ApiError::conflict(
                     "RESTORE_SEQUENCE_BEHIND_DATA",
                     "Restored sequence could duplicate a stored key",
@@ -1197,5 +1309,223 @@ mod tests {
             assert!(file_path(&dir, "appmon-link.dump").is_err());
         }
         fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod serial_safety_tests {
+    use super::*;
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn restored_unused_sequence_is_safe_only_when_next_value_exceeds_data() {
+        let url = std::env::var("TEST_DATABASE_URL").unwrap();
+        let mut target = url::Url::parse(&url).unwrap();
+        assert!(target.path().starts_with("/phase3_"));
+        let admin = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(2)
+            .connect(&url)
+            .await
+            .unwrap();
+        let name = format!("phase3_sequence_{}", Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE DATABASE {name}"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        target.set_path(&format!("/{name}"));
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(3)
+            .connect(target.as_str())
+            .await
+            .unwrap();
+        crate::database::MIGRATOR.run(&pool).await.unwrap();
+        sqlx::query("INSERT INTO check_history(id,domain,checked_at) VALUES(100,'sequence.invalid',clock_timestamp())").execute(&pool).await.unwrap();
+        assert!(verify_serial_safety(&pool).await.is_err());
+        sqlx::query("ALTER SEQUENCE check_history_id_seq RESTART WITH 101")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let last: Option<i64> =
+            sqlx::query_scalar("SELECT pg_sequence_last_value('check_history_id_seq'::regclass)")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(last, None);
+        verify_serial_safety(&pool).await.unwrap();
+        let next: i64 = sqlx::query_scalar("SELECT nextval('check_history_id_seq')")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(next, 101);
+        sqlx::query("INSERT INTO check_history(id,domain,checked_at) VALUES(101,'sequence.invalid',clock_timestamp())").execute(&pool).await.unwrap();
+        verify_serial_safety(&pool).await.unwrap();
+        sqlx::query("ALTER SEQUENCE check_history_id_seq RESTART WITH 101")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(verify_serial_safety(&pool).await.is_err());
+        pool.close().await;
+        sqlx::query(&format!("DROP DATABASE {name} WITH (FORCE)"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+}
+
+#[cfg(test)]
+mod retention_tests {
+    use super::*;
+    #[test]
+    fn missing_or_empty_checkpoint_stops_automatic_retention() {
+        let dir = std::env::temp_dir().join(format!("appmon-retention-{}", Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let name = format!("appmon-20261129T000000Z-{}.dump", Uuid::new_v4());
+        assert_eq!(
+            require_checkpoint(&dir, &name).unwrap_err().code,
+            "BACKUP_CHECKPOINT_UNAVAILABLE"
+        );
+        fs::write(dir.join(&name), b"").unwrap();
+        assert!(require_checkpoint(&dir, &name).is_err());
+        fs::write(dir.join(&name), b"owned existing artifact").unwrap();
+        require_checkpoint(&dir, &name).unwrap();
+        fs::remove_file(dir.join(&name)).unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("/etc/passwd", dir.join(&name)).unwrap();
+            assert!(require_checkpoint(&dir, &name).is_err());
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn retention_never_selects_last_available_checkpoint() {
+        let raw = std::env::var("TEST_DATABASE_URL").unwrap();
+        assert!(
+            url::Url::parse(&raw)
+                .unwrap()
+                .path()
+                .starts_with("/phase3_")
+        );
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&raw)
+            .await
+            .unwrap();
+        let schema = format!("backup_retention_{}", Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE SCHEMA {schema}"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("SELECT set_config('search_path',$1,false)")
+            .bind(&schema)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("CREATE TABLE backup_artifacts(filename text PRIMARY KEY,status text NOT NULL,created_at timestamptz NOT NULL)").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO backup_artifacts VALUES('older.dump','available',clock_timestamp()-interval '365 days'),('last.dump','available',clock_timestamp()-interval '364 days'),('deleted.dump','deleted',clock_timestamp())").execute(&pool).await.unwrap();
+        let candidates = prune_candidates(&pool, 1).await.unwrap();
+        assert_eq!(candidates, vec!["older.dump"]);
+        sqlx::query("DELETE FROM backup_artifacts WHERE filename='older.dump'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(prune_candidates(&pool, 1).await.unwrap().is_empty());
+        sqlx::query("INSERT INTO backup_artifacts VALUES('same-time-z.dump','available',(SELECT created_at FROM backup_artifacts WHERE filename='last.dump'))").execute(&pool).await.unwrap();
+        assert_eq!(prune_candidates(&pool, 1).await.unwrap(), vec!["last.dump"]);
+        sqlx::query("SELECT set_config('search_path','public',false)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        pool.close().await;
+    }
+}
+
+#[cfg(test)]
+mod compatibility_read_tests {
+    use super::*;
+    #[test]
+    fn next_slot_matches_interval_and_daily_eligibility() {
+        let at = |v: &str| DateTime::parse_from_rfc3339(v).unwrap().with_timezone(&Utc);
+        let settings = json!({"auto_backup_enabled":true,"auto_backup_schedule_mode":"interval","auto_backup_interval_hours":2});
+        assert_eq!(
+            next_slot(
+                &settings,
+                at("2026-11-29T01:00:00Z"),
+                at("2026-11-29T02:00:00Z")
+            ),
+            Some(at("2026-11-29T03:00:00Z"))
+        );
+        assert_eq!(
+            next_slot(
+                &settings,
+                at("2026-11-29T01:00:00Z"),
+                at("2026-11-29T04:00:00Z")
+            ),
+            Some(at("2026-11-29T04:00:00Z"))
+        );
+        let settings = json!({"auto_backup_enabled":true,"auto_backup_schedule_mode":"daily","auto_backup_timezone":"Asia/Jakarta","auto_backup_time":"02:00"});
+        assert_eq!(
+            next_slot(
+                &settings,
+                at("2026-11-28T19:00:00Z"),
+                at("2026-11-29T01:00:00Z")
+            ),
+            Some(at("2026-11-29T19:00:00Z"))
+        );
+    }
+    #[tokio::test]
+    async fn running_tracks_actual_loop_cancel_and_drop() {
+        use std::sync::{Arc, atomic::Ordering};
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(Duration::from_millis(20))
+            .connect_lazy("postgres://unused:unused@127.0.0.1:1/phase3_no_database")
+            .unwrap();
+        let auth = crate::auth::AuthService::new(crate::auth::AuthOptions {
+            signing_keys: BTreeMap::from([("test".into(), vec![17; 32])]),
+            active_kid: "test".into(),
+            issuer: "test".into(),
+            audience: "test".into(),
+            argon2_enabled: false,
+            ttl_seconds: 3600,
+        })
+        .unwrap();
+        let state = AppState::new(
+            pool,
+            Arc::new(auth),
+            Arc::new(
+                crate::configuration::ConfigurationService::new([23; 32], "test".into()).unwrap(),
+            ),
+        );
+        assert!(!state.backup_worker_running.load(Ordering::Acquire));
+        let task = tokio::spawn(run_enabled(state.clone()));
+        tokio::time::timeout(Duration::from_secs(1), async {
+            while !state.backup_worker_running.load(Ordering::Acquire) {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        state.cancel.cancel();
+        task.await.unwrap();
+        assert!(!state.backup_worker_running.load(Ordering::Acquire));
+        let mut other = state.clone();
+        other.cancel = CancellationToken::new();
+        let task = tokio::spawn(run_enabled(other.clone()));
+        tokio::time::timeout(Duration::from_secs(1), async {
+            while !other.backup_worker_running.load(Ordering::Acquire) {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        task.abort();
+        let _ = task.await;
+        assert!(!other.backup_worker_running.load(Ordering::Acquire));
+        state.pool.close().await;
     }
 }

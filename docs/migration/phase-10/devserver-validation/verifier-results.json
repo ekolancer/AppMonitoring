@@ -1,0 +1,16 @@
+{
+  "status": "PASS_TOOLING_TESTS_ONLY",
+  "unit_tests": 30,
+  "real_devserver_result": "PENDING",
+  "production_gate_passed": false,
+  "source_sha256": {
+    "verify_bundle.py": "67f5ba293e360867350c04f713e0848eb3daed25caba7bbef5ed151f4331268d",
+    "test_verify_bundle.py": "270a299fa28aa92ab0124c484181e7e8993ba228fcf1c12adb1271a3433469c5",
+    "offline-review.md": "fecdb407186420c1ee349d5e35f0d62ed51524b0953f592c9b2ad92e1d48ffd9",
+    "ops-checklist.md": "9016193635af8817a94b73a4040cc8fdbe9828128465c7df459b3fd3a16f9614",
+    "ops-checklist-template.json": "138a1ffbd695b09e27ad1d9426100c450714d71cfab69cf4e38e851b1795f801",
+    "host-profile-template.json": "e44e5a62a0aa2148e084b0f94335ec50218c6d2b524da762fa60a64ecee81891"
+  },
+  "tests": "python3 -m unittest discover -s docs/migration/phase-10/devserver-validation -p test_verify_bundle.py -v",
+  "no_docker_or_network_required": true
+}

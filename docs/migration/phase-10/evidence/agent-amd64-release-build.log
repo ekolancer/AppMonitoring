@@ -1,0 +1,58 @@
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 730B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 117B done
+#4 DONE 0.0s
+
+#5 [build 1/6] FROM docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#5 DONE 0.0s
+
+#6 [stage-1 1/2] FROM docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 57.66kB done
+#7 DONE 0.0s
+
+#8 [build 2/6] WORKDIR /build
+#8 CACHED
+
+#9 [build 3/6] COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+#9 CACHED
+
+#10 [build 4/6] COPY backend ./backend
+#10 DONE 0.1s
+
+#11 [build 5/6] COPY agent ./agent
+#11 DONE 0.1s
+
+#12 [build 6/6] RUN --mount=type=cache,id=appmon-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-phase9-target,target=/build/target cargo build --locked --release -p appmon-agent && cp /build/target/release/appmon-agent /usr/local/bin/appmon-agent
+#12 0.359 info: syncing channel updates for 1.100.0-x86_64-unknown-linux-gnu
+#12 1.494 info: latest update on 2026-11-12 for version 1.100.0 (0ef1bc386 2026-11-09)
+#12 1.514 info: downloading 2 components
+#12 3.956    Compiling appmon-agent v0.1.0 (/build/agent)
+#12 29.57     Finished `release` profile [optimized] target(s) in 26.25s
+#12 DONE 29.9s
+
+#6 [stage-1 1/2] FROM docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#6 CACHED
+
+#13 [stage-1 2/2] COPY --from=build /usr/local/bin/appmon-agent /usr/local/bin/appmon-agent
+#13 DONE 0.0s
+
+#14 exporting to image
+#14 exporting layers 0.1s done
+#14 writing image sha256:1c43410dbf1a76935b0d2e6d8cabe814e447279f7ca33fc764e6775024dd730d
+#14 writing image sha256:1c43410dbf1a76935b0d2e6d8cabe814e447279f7ca33fc764e6775024dd730d done
+#14 naming to docker.io/library/appmon-agent:phase10-release-amd64 done
+#14 DONE 0.1s

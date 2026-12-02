@@ -1,0 +1,13 @@
+{
+  "method": "Offline recalculation from preserved readonly DB exports. Original tail workers failed Python3.9 ISO parsing of variable fractional digits; parser now normalizes to six digits. No DB/test/runtime rerun.",
+  "primary_pilot_status": "FAIL_LOCAL_PILOT",
+  "run": "appmon-phase10-pilot-1795992359",
+  "reviewed_at": "2026-12-01T01:50:37.477420+00:00",
+  "status": "PASS_PERSISTED_QUEUE_BOUND",
+  "rows": 21048,
+  "peak_nonterminal_ordinary_rows": 50,
+  "peak_manual_top_level": 2,
+  "global_cap": 100,
+  "manual_cap": 20,
+  "limitation": "Accepted-to-terminal DB interval witness, including parent lifetime until allchildren terminal. Not live per-tick saturation proof."
+}

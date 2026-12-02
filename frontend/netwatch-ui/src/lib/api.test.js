@@ -1,3 +1,4 @@
+import { wsApi } from "./webshield_api.js";
 import { jakartaMonth } from "./period.js";
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -95,7 +96,7 @@ test('request timeout and caller abort release pending fetch/poll without a fals
 
 test('same-origin read contracts preserve null data and encode filters', async () => {
   const calls = [];
-  globalThis.fetch = async (url) => { calls.push(url); return json({ results: [{ domain: 'example.com', checked_at: null, http: null }], total: 1 }); };
+  globalThis.fetch = async (url) => { calls.push(url); if (url.startsWith('/api/alerts/state')) return json({ states: [] }); return json({ results: [{ domain: 'example.com', checked_at: null, http: null }], total: 1 }); };
   const result = await api.getResults();
   assert.equal(result.results[0].http, null);
   await api.health();
@@ -108,7 +109,7 @@ test('same-origin read contracts preserve null data and encode filters', async (
 test('unmigrated features reject locally and configured Telegram tests cannot carry credentials', async () => {
   let calls = 0;
   globalThis.fetch = async () => { calls++; return json({ job_id: 'alert-job', status: 'pending' }, 202); };
-  for (const method of ['securityScan', 'exportIncidentsPdf']) await assert.rejects(api[method]('example.com'), error => error instanceof NotMigratedError && error.code === 'NOT_MIGRATED');
+  for (const method of ['exportIncidentsPdf']) await assert.rejects(api[method]('example.com'), error => error instanceof NotMigratedError && error.code === 'NOT_MIGRATED');
   await assert.rejects(api.testTelegram({ telegram_bot_token: 'never-send' }), error => error.code === 'VALIDATION_FAILED');
   assert.equal(calls, 0);
   assert.equal((await api.testTelegram({})).status, 'pending');
@@ -136,4 +137,60 @@ test('report month follows Jakarta at UTC month and leap-year boundaries', () =>
   assert.equal(jakartaMonth(new Date('2026-10-31T16:59:59Z')),'2026-10');
   assert.equal(jakartaMonth(new Date('2026-10-31T17:00:00Z')),'2026-11');
   assert.equal(jakartaMonth(new Date('2024-02-29T17:00:00Z')),'2024-03');
+});
+
+
+test('phase8 scanner acceptance persists a job instead of returning fabricated scan evidence', async () => {
+  const calls = [];
+  globalThis.fetch = async (url, options) => { calls.push({url,options}); return json({job_id:'scan-1',status:'pending'},202); };
+  assert.equal((await api.securityScan('example.com')).job_id,'scan-1');
+  assert.equal(calls[0].url,'/api/jobs/security');
+  assert.equal(calls[0].options.method,'POST');
+  assert.deepEqual(JSON.parse(calls[0].options.body),{domains:['example.com']});
+  await api.securityBulkScan(['example.com','two.invalid']);
+  assert.deepEqual(JSON.parse(calls[1].options.body),{domains:['example.com','two.invalid']});
+  globalThis.fetch = async () => json({code:'POLICY_DENIED',detail:'Target denied'},403);
+  await assert.rejects(api.securityScan('internal.invalid'), e => e.status===403 && e.code==='POLICY_DENIED');
+  globalThis.fetch = async () => json({job_id:'fake',status:'completed'},200);
+  await assert.rejects(api.securityScan('example.com'), e => e.code==='INVALID_JOB_RESPONSE');
+});
+
+test('WebShield shares current session auth, PATCHes audited triage and encodes bounded filters', async () => {
+  setApiToken('webshield-session');
+  const calls=[];
+  globalThis.fetch=async (url,options)=>{calls.push({url,options});return json({status:'acknowledged'});};
+  await wsApi.updateResultAction('id/1','acknowledge','Reviewed evidence');
+  assert.equal(calls[0].url,'/api/v1/webshield/results/id%2F1/action');
+  assert.equal(calls[0].options.method,'PATCH');
+  assert.equal(calls[0].options.headers.Authorization,'Bearer webshield-session');
+  assert.deepEqual(JSON.parse(calls[0].options.body),{action:'acknowledge',reason:'Reviewed evidence'});
+  await wsApi.getResults({risk_level:'high',agent_id:'agent/1',threat_type:'path match'});
+  assert.equal(calls[1].url,'/api/v1/webshield/results?limit=100&risk_level=high&agent_id=agent%2F1&threat_type=path+match');
+  globalThis.fetch=async()=>json({code:'ACTION_NOT_AVAILABLE',detail:'No filesystem command'},409);
+  await assert.rejects(wsApi.updateResultAction('id','quarantine','reason'),e=>e.status===409&&e.code==='ACTION_NOT_AVAILABLE');
+});
+
+test('WebShield credential lifecycle and PDF use canonical bounded/error-aware requests', async () => {
+  const calls=[];
+  globalThis.fetch=async(url,options)=>{calls.push({url,options});return json({agent_id:'agent-1',api_key:'one-time-key'},201);};
+  assert.equal((await wsApi.registerAgent({name:'test'})).agent_id,'agent-1');
+  await wsApi.rotateAgent('agent/1');
+  await wsApi.deleteAgent('agent/1');
+  assert.equal(calls[1].url,'/api/v1/webshield/agents/agent%2F1/rotate');
+  assert.equal(calls[2].options.method,'DELETE');
+  globalThis.fetch=async()=>new Response('%PDF-1.4\nfixture',{headers:{'Content-Type':'application/pdf'}});
+  assert.equal((await wsApi.generateReport()).type,'application/pdf');
+  globalThis.fetch=async()=>json({code:'INVALID_RULE',detail:'Compiler validation failed'},422);
+  await assert.rejects(wsApi.createRule({name:'invalid',content:'broken'}),e=>e.status===422&&e.message==='Compiler validation failed');
+});
+
+
+test('alert state envelope keeps legacy fields and adapts the active reader', async () => {
+  const state = { domain: 'example.com', last_status: null, alerted_offline: false, status: null, consecutive_failures: 0 };
+  globalThis.fetch = async () => json({ states: [state] });
+  assert.deepEqual(await api.getAlertState(), [state]);
+  globalThis.fetch = async () => json([state]);
+  assert.deepEqual(await api.getAlertState(), [state]);
+  globalThis.fetch = async () => json({ states: null });
+  await assert.rejects(api.getAlertState(), error => error.code === 'INVALID_RESPONSE');
 });

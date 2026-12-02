@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "project": "appmon-phase10-smoke-1795949344",
+  "frontend_html": 200,
+  "proxy_ready": 200,
+  "anonymous_domain": 401,
+  "bootstrap_login": 200,
+  "configured_alert_delivery": false,
+  "rust_monitor_status": true,
+  "incident_route": true,
+  "phase10_sla": true,
+  "phase10_timeseries": true,
+  "phase10_pdf": true,
+  "image_backup_job": true,
+  "image_clean_restore": true,
+  "phase10_security_typed_job": true,
+  "phase10_webshield_routes": true,
+  "html_no_store": true,
+  "readonly_frontend_uid": 101,
+  "production_accessed": false
+}

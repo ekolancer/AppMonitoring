@@ -1,0 +1,164 @@
+{
+  "run": "appmon-phase10-pilot-1795992359",
+  "reviewed_at": "2026-12-01T01:53:17.619100+00:00",
+  "status": "G10_LOAD_AGENT_BLOCKERS_REMAIN",
+  "primary_status_preserved": "FAIL_LOCAL_PILOT",
+  "primary_artifact_sha256": "c77877bb3b58413d5277323839eab9fd47dccbceb58abe25d3b5997913e83ff7",
+  "primary_artifact_modified": false,
+  "normal60min": "PASS",
+  "mixed_active_seconds": 21600.001823874998,
+  "mixed_wall_seconds": 52757.568058,
+  "continuity_gap_count": 10,
+  "scheduled_window_statuses": {
+    "completed": 17508,
+    "cancelled": 68,
+    "failed": 2
+  },
+  "all_exported_window_jobs_terminal": true,
+  "legacy_mixed_terminal_predicate_limitation": "Primarypredicatecountscompleted+failedonly;68cancelledCOALESCEDrowsareterminal,butnotcounted. Falsepredicateisnot68pendingjobs. PrimaryFAILnotrewritten.",
+  "cancelled_reasons": {
+    "COALESCED": 68
+  },
+  "failed_jobs": [
+    {
+      "job_id": "7def8c63-e7e3-4542-9fc4-f78ebb1d20a6",
+      "domain": "d47.pilot.test",
+      "source_kind": "scheduled",
+      "scheduled_for": "2026-11-30T07:16:45+00:00",
+      "started_at": "2026-11-30T07:16:48.645441+00:00",
+      "finished_at": "2026-11-30T07:16:59.052545+00:00",
+      "status": "failed",
+      "error_code": "CHECK_CANCELLED",
+      "start_lag_seconds": 3.645441,
+      "freshness_seconds": null,
+      "slot_seconds": 10.407104,
+      "network_ms": null,
+      "recovery_count": 0,
+      "claim_count": 1,
+      "network_error": null,
+      "body_truncated": null
+    },
+    {
+      "job_id": "5520b478-ee1f-4146-ab5e-867e9b1d001c",
+      "domain": "d48.pilot.test",
+      "source_kind": "scheduled",
+      "scheduled_for": "2026-11-30T07:16:48+00:00",
+      "started_at": "2026-11-30T07:16:50.674071+00:00",
+      "finished_at": "2026-11-30T07:17:00.348185+00:00",
+      "status": "failed",
+      "error_code": "CHECK_CANCELLED",
+      "start_lag_seconds": 2.674071,
+      "freshness_seconds": null,
+      "slot_seconds": 9.674114,
+      "network_ms": null,
+      "recovery_count": 0,
+      "claim_count": 1,
+      "network_error": null,
+      "body_truncated": null
+    }
+  ],
+  "failed_cause_limit": "BothCHECK_CANCELLEDfinishinsideobserved07:15:56\u201307:23:38clockgap;correlationnotcausalproof. No newrun/rootcauseexperiment performed.",
+  "api_non200": 245,
+  "api_unclassified": 134,
+  "image_upgrade_events": 0,
+  "corrected_analyzer": "pilot-longrun-review.py",
+  "original_reports_archive": "review-2026-12-01/pre-correction-*",
+  "agent": {
+    "primary_status": "FAILED_LOCAL_AGENT50",
+    "run": "appmon-phase10-agent50-1795992394",
+    "last_sample_at": "2026-11-30T14:27:59.381841+00:00",
+    "elapsed_seconds": 21606.208,
+    "churn_rounds": 3600,
+    "alive": 50,
+    "pending": 0,
+    "peak_pending_sampled": 832,
+    "peak_rss_per_node_bytes": 35893248,
+    "last_degraded": [
+      {
+        "node": 20,
+        "degraded": [
+          "scan_unknown"
+        ],
+        "pending": 0
+      },
+      {
+        "node": 29,
+        "degraded": [
+          "scan_unknown"
+        ],
+        "pending": 0
+      },
+      {
+        "node": 31,
+        "degraded": [
+          "scan_unknown"
+        ],
+        "pending": 0
+      },
+      {
+        "node": 43,
+        "degraded": [
+          "scan_unknown"
+        ],
+        "pending": 0
+      },
+      {
+        "node": 49,
+        "degraded": [
+          "scan_unknown"
+        ],
+        "pending": 0
+      }
+    ],
+    "lastsample_vs_final_assertion": "Lasttimeseriesprecedes65sdrain;finalassertionproveshealthstilldegraded,butfinalpernodehealthsummarynotpersisted. Fivecodesarelastobserved,notguaranteedcompletefinalset.",
+    "scan_unknown_evidence": "agent/src/runtime.rs174\u2013183setshealthflagforunreadable/non-MLunsupportedscan;sourcehasnoscan_unknownclear. Exactreasonmetadataisnotinagenttimeseries. Do notassumeallsleeporFILE_CHANGED.",
+    "final500hash_parity_verified": false,
+    "final_minimum_events_verified": false,
+    "unreached_proof_reason": "HealthassertionfailsbeforeHubhash/minimum-eventqueries;Hubandcredentialvolumelatercleaned."
+  },
+  "tail_analysis": {
+    "method": "Offlinefrompreservedintervalexports;ISOvariablefractiondigitsnormalized;nonewrun/DBaccess",
+    "logical": {
+      "method": "Offline recalculation from preserved readonly DB exports. Original tail workers failed Python3.9 ISO parsing of variable fractional digits; parser now normalizes to six digits. No DB/test/runtime rerun.",
+      "primary_pilot_status": "FAIL_LOCAL_PILOT",
+      "run": "appmon-phase10-pilot-1795992359",
+      "reviewed_at": "2026-12-01T01:50:37.477420+00:00",
+      "status": "PASS_UNRECOVERED_INTERVAL_BOUND",
+      "rows": 17643,
+      "recovered_rows_excluded": 9,
+      "peak_logical_overlap_unrecovered_rows": 8,
+      "peak_manual_overlap_unrecovered_rows": 2,
+      "logical_cap": 8,
+      "manual_cap": 2,
+      "limitation": "Partial witness: recovered intervals span first claim through final finish and include inactive leasewait, so omitted. Separate semaphore/direct tests prove admission caps."
+    },
+    "queue": {
+      "method": "Offline recalculation from preserved readonly DB exports. Original tail workers failed Python3.9 ISO parsing of variable fractional digits; parser now normalizes to six digits. No DB/test/runtime rerun.",
+      "primary_pilot_status": "FAIL_LOCAL_PILOT",
+      "run": "appmon-phase10-pilot-1795992359",
+      "reviewed_at": "2026-12-01T01:50:37.477420+00:00",
+      "status": "PASS_PERSISTED_QUEUE_BOUND",
+      "rows": 21048,
+      "peak_nonterminal_ordinary_rows": 50,
+      "peak_manual_top_level": 2,
+      "global_cap": 100,
+      "manual_cap": 20,
+      "limitation": "Accepted-to-terminal DB interval witness, including parent lifetime until allchildren terminal. Not live per-tick saturation proof."
+    }
+  },
+  "cleanup": {
+    "independent_status": "PASS_OWNED_CLEANUP",
+    "private_state_exists": false,
+    "private_prefix_paths_remaining": 0,
+    "agent_cleanup": {
+      "run": "appmon-phase10-agent50-1795992394",
+      "owned_resources_removed": true,
+      "credential_volume_removed": true,
+      "remaining_or_unverified": []
+    },
+    "current_docker_readonly_check": "Noexactpilot/agentcontainers/network/credentialvolume;unrelatednetwatchdevcontainersuntouched"
+  },
+  "runtime_source_modified_for_review": false,
+  "new_test_run_started": false,
+  "phase11_started": false
+}

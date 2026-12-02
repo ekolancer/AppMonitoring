@@ -1,0 +1,86 @@
+:root {
+  --nw-bg-rgb: 28 36 52;
+  --nw-surface-rgb: 36 48 63;
+  --nw-surface-2-rgb: 28 36 52;
+  --nw-surface-muted-rgb: 16 24 40;
+  --nw-border-rgb: 46 58 71;
+  --nw-border-muted-rgb: 29 41 57;
+  --nw-border-strong-rgb: 113 128 150;
+  --nw-text-rgb: 222 228 238;
+  --nw-text-secondary-rgb: 163 173 188;
+  --nw-text-tertiary-rgb: 208 213 221;
+  --nw-text-muted-rgb: 163 173 188;
+  --nw-primary-rgb: 60 80 224;
+  --nw-primary-dim-rgb: 51 71 204;
+  --nw-primary-ink-rgb: 165 180 252;
+  --nw-success-ink-rgb: 110 231 183;
+  --nw-danger-ink-rgb: 252 165 165;
+  --nw-info-ink-rgb: 147 197 253;
+  --nw-success-rgb: 16 185 129;
+  --nw-warning-rgb: 245 158 11;
+  --nw-danger-rgb: 239 68 68;
+  --nw-info-rgb: 59 130 246;
+}
+html[data-theme="light"] {
+  --nw-bg-rgb: 248 250 252;
+  --nw-surface-rgb: 255 255 255;
+  --nw-surface-2-rgb: 241 245 249;
+  --nw-surface-muted-rgb: 226 232 240;
+  --nw-border-rgb: 123 139 161;
+  --nw-border-muted-rgb: 203 213 225;
+  --nw-border-strong-rgb: 71 85 105;
+  --nw-text-rgb: 15 23 42;
+  --nw-text-secondary-rgb: 71 85 105;
+  --nw-text-tertiary-rgb: 51 65 85;
+  --nw-text-muted-rgb: 71 85 105;
+  --nw-primary-ink-rgb: 49 46 129;
+  --nw-success-ink-rgb: 6 95 70;
+  --nw-danger-ink-rgb: 153 27 27;
+  --nw-info-ink-rgb: 30 64 175;
+  --nw-success-rgb: 4 120 87;
+  --nw-warning-rgb: 146 64 14;
+  --nw-danger-rgb: 185 28 28;
+  --nw-info-rgb: 29 78 216;
+  --background: 210 40% 98%; --foreground: 222 47% 11%;
+  --card: 0 0% 100%; --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%; --popover-foreground: 222 47% 11%;
+  --secondary: 214 32% 91%; --secondary-foreground: 222 47% 11%;
+  --muted: 214 32% 91%; --muted-foreground: 215 25% 27%;
+  --accent: 214 32% 91%; --accent-foreground: 222 47% 11%;
+  --border: 215 19% 56%; --input: 215 19% 56%; --ring: 231 60% 56%;
+}
+:root, html[data-theme="light"] {
+  --nw-bg: rgb(var(--nw-bg-rgb)); --nw-surface: rgb(var(--nw-surface-rgb));
+  --nw-surface-2: rgb(var(--nw-surface-2-rgb)); --nw-surface-muted: rgb(var(--nw-surface-muted-rgb));
+  --nw-border: rgb(var(--nw-border-rgb)); --nw-border-muted: rgb(var(--nw-border-muted-rgb));
+  --nw-border-strong: rgb(var(--nw-border-strong-rgb)); --nw-text: rgb(var(--nw-text-rgb));
+  --nw-text-secondary: rgb(var(--nw-text-secondary-rgb)); --nw-text-tertiary: rgb(var(--nw-text-tertiary-rgb));
+  --nw-text-muted: rgb(var(--nw-text-muted-rgb)); --nw-primary: rgb(var(--nw-primary-rgb));
+  --nw-primary-dim: rgb(var(--nw-primary-dim-rgb)); --nw-success: rgb(var(--nw-success-rgb));
+  --nw-warning: rgb(var(--nw-warning-rgb)); --nw-danger: rgb(var(--nw-danger-rgb)); --nw-info: rgb(var(--nw-info-rgb));
+}
+body { background: var(--nw-bg); color: var(--nw-text); }
+h1, h2, h3, h4, h5, h6 { color: var(--nw-text); }
+.nw-badge-success { color: rgb(var(--nw-success-ink-rgb)); }
+.nw-badge-danger { color: rgb(var(--nw-danger-ink-rgb)); }
+.nw-badge-warning { color: var(--nw-warning); }
+.nw-badge-info { color: rgb(var(--nw-info-ink-rgb)); }
+.nw-badge-primary { color: rgb(var(--nw-primary-ink-rgb)); }
+.nw-btn-ghost, .nw-btn-primary, .nw-btn-secondary { min-height: 40px; }
+header .nw-btn-ghost { min-height: 44px; min-width: 44px; flex-shrink: 0; }
+header select { min-height: 44px; }
+.nw-nav-item { transition-property: border-color; }
+html.theme-changing *, html.theme-changing *::before, html.theme-changing *::after { transition: none !important; }
+html[data-theme] [role="dialog"] { animation: none !important; }
+html[data-theme] main .nw-fadein, html[data-theme] main .animate-in { animation: none !important; }
+html[data-theme="light"] :focus-visible { outline-color: var(--nw-primary); }
+html[data-theme="dark"] :focus-visible { outline-color: rgb(var(--nw-primary-ink-rgb)); }
+html[data-theme="light"] .recharts-cartesian-axis-tick-value { fill: var(--nw-text-secondary); }
+html[data-theme="light"] .recharts-cartesian-grid line { stroke: var(--nw-border); }
+html[data-theme] .bg-\[\#24303F\] { background-color: var(--nw-surface); }
+html[data-theme] .border-\[\#2E3A47\] { border-color: var(--nw-border); }
+html[data-theme] .text-\[\#DEE4EE\] { color: var(--nw-text); }
+html[data-theme] .text-\[\#8A99AF\] { color: var(--nw-text-secondary); }
+html[data-theme="light"] .text-\[\#fcd34d\] { color: var(--nw-warning); }
+html[data-theme="light"] .text-\[\#fca5a5\] { color: rgb(var(--nw-danger-ink-rgb)); }
+html[data-theme="light"] .text-\[\#6ee7b7\] { color: rgb(var(--nw-success-ink-rgb)); }

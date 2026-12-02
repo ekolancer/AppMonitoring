@@ -1,0 +1,15 @@
+{
+  "status": "FAIL_FINAL_CANDIDATE",
+  "started_at": "2026-11-29T22:40:14.639999+00:00",
+  "expected_backend": "sha256:63320f6f85e807c24120a0c82ef16da7caadf407086c45a7a9020705155eca6f",
+  "error": "ui-03-final-copy.log failed",
+  "cleanup": {
+    "project": "appmon-phase10-smoke-1795992014",
+    "private_state_removed": true,
+    "containers_removed": true,
+    "volumes_removed": true,
+    "pilot_untouched": true,
+    "completed_at": "2026-11-29T22:42:54.392517+00:00"
+  },
+  "finished_at": "2026-11-29T22:42:54.393273+00:00"
+}

@@ -1,0 +1,10 @@
+*
+!agent/
+!agent/deploy/
+!agent/deploy/**
+!docs/
+!docs/migration/
+!docs/migration/phase-9/
+!docs/migration/phase-9/evidence/
+!docs/migration/phase-9/evidence/resource-check.py
+!docs/migration/phase-9/evidence/packaging-check.py

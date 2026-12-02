@@ -1,0 +1,38 @@
+{
+  "status": "PASS_LOCAL_CORRECTIONS_PENDING_DEVSERVER",
+  "date": "2026-12-01",
+  "g10_passed": false,
+  "phase11_started": false,
+  "tests": {
+    "normal_rust": 105,
+    "postgres": 30,
+    "agent_included_in_normal": 28,
+    "portable_python": 58,
+    "linux_amd64_agent": 29
+  },
+  "artifacts": {
+    "final-regression-results.json": "e2c0ffd76887e359e3c5f9bd4dbd2227f3607a947329d3b3032d11b5bfc73bc9",
+    "final-regression-cleanup.json": "16663e1003137752d5dd4dfd2113219dbbe5b809b2f0aae9d8a97f30677c2f0d",
+    "agent-package.json": "94c5f5e871870d6f9c779dfda51ca4c4dc09f9a499cc7fec16221826971629a1",
+    "portable-unit-tests.log": "7f2e615dbf1867d758de979cc1ebc2aa155da67f6ec727f7f3adf8f6da3c74f2",
+    "agent-linux-tests-retry.log": "49505865ac8c496d724e935e176b0ac9fae8712e0a08c18b2059b8931bc1c464",
+    "candidate-images.json": "809108cbdcef940dadc2bcee84dc74a99e0ffdb3d4decfbcd0fceb98a8d266e4",
+    "failure-diagnosis.json": "4199b95a073411d72614663b96128df0ee99a0486bf3b5b913099e734f7e142f",
+    "portable-unit-tests-final.log": "3ed79b0d0c8cf1be4e3b312ee3442a572a8be5532b64cfef49c17f821ec01880",
+    "runner-lifecycle-tests.log": "a115624924fd80947cf50dfad96b5674af653bb005a473bdf80285aa3ad644ad",
+    "regression-runner.py": "35add4476fe1b733a6e74fac4908852c1e9549c85bd31792c3a50c9cf7e77ca3",
+    "portable-smoke-final-results.json": "c1689ba88c0f284f83248aa50874a40dd837ac5cf648830cc3d20cc7c2f36270",
+    "fixture-linux-permissions.json": "d38c694a6464ca0ef8cd8db30ce212874cf5354b6884959887402031a6b0df75",
+    "handoff-final-results.json": "beb52e6375eca615a9fb934349389fd07b7cc233c55c2ac55cf6df7959a444df",
+    "handoff-independent-cleanup.json": "6dc08f1dc7768ae6ca786eb69b848c1b16fe3b06c57a6d5c1933879e83e53f71"
+  },
+  "pending": [
+    "actual continuous60minute normal+6hour mixed devserver profile",
+    "50agent500hash and event proof on complete profile",
+    "native host/storage/key/operator acceptance"
+  ],
+  "historical_failed_evidence_preserved": true,
+  "production_accessed": false,
+  "live_telegram": false,
+  "handoff_status": "READY_FOR_DEVSERVER"
+}

@@ -1,0 +1,14 @@
+{
+  "status": "PASS_FINAL_FAST_RECOVERY",
+  "run": "appmon-phase10-pilot-1795992359",
+  "drain_seen_at": "2026-11-30T14:28:08.918211+00:00",
+  "captured_at": "2026-11-30T14:29:49.144833+00:00",
+  "seconds_after_drain_seen": 100,
+  "values": {
+    "latest_total": 50,
+    "trusted_tls_and_http_online": 50,
+    "max_latest_age_seconds": 59.827313,
+    "active_nonterminal_rows": 1
+  },
+  "scope": "All50targetsmodefastduringfinaldrain, after6hmixedwithallslow/faultscenarios; samplerisreadonlyanddoesnotchangegeneration/schedules."
+}

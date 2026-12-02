@@ -1,0 +1,889 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "App-Mon Phase8 route inventory",
+    "version": "phase8-local",
+    "description": "Route/security/response inventory; exact bounded payload contracts are in scanner.md and webshield-protocol.md. Not a generated complete DTO schema."
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "paths": {
+    "/jobs/security": {
+      "post": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Durable job accepted"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/jobs/{job_id}": {
+      "get": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/security/scan-all": {
+      "post": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Durable job accepted"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/security/bulk-scan": {
+      "post": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Durable job accepted"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/security/batch-status": {
+      "get": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/security/clear-batch": {
+      "post": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/security/{domain}": {
+      "get": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Durable job accepted"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/security/{domain}/latest": {
+      "get": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/webshield/agents": {
+      "get": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v1/webshield/agents/register": {
+      "post": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          },
+          "201": {
+            "description": "Successful committed response"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v1/webshield/agents/{id}": {
+      "delete": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/webshield/agents/{id}/rotate": {
+      "post": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/webshield/agents/heartbeat": {
+      "post": {
+        "security": [
+          {
+            "AgentKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v1/webshield/results": {
+      "get": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      },
+      "post": {
+        "security": [
+          {
+            "AgentKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v1/webshield/results/{id}": {
+      "get": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/webshield/results/{id}/action": {
+      "patch": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/webshield/rules": {
+      "get": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      },
+      "post": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v1/webshield/rules/{id}": {
+      "put": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/webshield/dashboard/stats": {
+      "get": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v1/webshield/scan/blackbox": {
+      "post": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Durable job accepted"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v1/webshield/reports/generate": {
+      "post": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/webshield/report/generate": {
+      "post": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v2/webshield/agents": {
+      "post": {
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          },
+          "201": {
+            "description": "Successful committed response"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v2/webshield/agents/heartbeat": {
+      "post": {
+        "security": [
+          {
+            "AgentKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v2/webshield/results": {
+      "post": {
+        "security": [
+          {
+            "AgentKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          },
+          "201": {
+            "description": "Stored ack after commit; replay200"
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v2/webshield/rules/sync": {
+      "get": {
+        "security": [
+          {
+            "AgentKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful committed response"
+          },
+          "401": {
+            "description": "Invalid or revoked credential"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "422": {
+            "description": "Invalid payload"
+          },
+          "503": {
+            "description": "Storage or compiler unavailable"
+          }
+        },
+        "parameters": []
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "AgentKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      }
+    }
+  }
+}

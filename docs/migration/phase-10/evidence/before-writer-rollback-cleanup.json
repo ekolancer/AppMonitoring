@@ -1,0 +1,1 @@
+{"status": "PASS", "legacy_proxy_processes_stopped": true, "candidate_pg_containers_and_owned_volumes_removed": true, "private_checkpoint_credentials_logs_removed": true, "production_accessed": false}

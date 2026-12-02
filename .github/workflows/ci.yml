@@ -18,14 +18,18 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends yara
       - run: docker exec ${{ job.services.postgres.id }} createdb -U test phase3_importer
-      - run: cargo test --locked --workspace -- --ignored --test-threads=1
+      - run: cargo test --locked --workspace -- --ignored --skip pilot_test::serve --test-threads=1
         env:
           TEST_DATABASE_URL: postgres://test:isolated-ci-password@localhost:5432/phase3_ci
           TEST_IMPORT_DATABASE_URL: postgres://test:isolated-ci-password@localhost:5432/phase3_importer
-      - run: docker build -t app-mon-rust-backend:phase7 .
-      - run: docker build -t app-mon-rust-frontend:phase7 frontend/netwatch-ui
-      - run: python3 docs/migration/phase-7/evidence/compose-check.py
+      - run: docker build -f agent/Dockerfile.test -t appmon-agent:phase10-test-amd64 .
+      - run: docker build -f agent/Dockerfile -t appmon-agent:phase10-release-amd64 .
+      - run: docker build -t app-mon-rust-backend:phase10-amd64 .
+      - run: docker build -t app-mon-rust-frontend:phase10-amd64 frontend/netwatch-ui
+      - run: python3 docs/migration/phase-10/evidence/linux-package-check.py
+      - run: python3 docs/migration/phase-10/evidence/integration-check.py
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -43,4 +47,4 @@ jobs:
       - run: npm run lint:pilot
       - run: node --test src/lib/api.test.js
       - run: npm run build
-      - run: docker build -t app-mon-rust-frontend:phase7 .
+      - run: docker build -t app-mon-rust-frontend:phase10-amd64 .

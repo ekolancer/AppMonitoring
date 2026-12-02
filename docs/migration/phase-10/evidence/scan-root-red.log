@@ -1,0 +1,24 @@
+   Compiling appmon-agent v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/agent)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.61s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/appmon-agent/73f2a7cfe09c1448/out/appmon_agent-73f2a7cfe09c1448)
+
+running 1 test
+test engine::tests::missing_root_is_not_deletion_proof ... FAILED
+
+failures:
+
+---- engine::tests::missing_root_is_not_deletion_proof stdout ----
+
+thread 'engine::tests::missing_root_is_not_deletion_proof' (61838799) panicked at agent/src/engine.rs:627:9:
+assertion `left == right` failed
+  left: "deleted"
+ right: "unreadable"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    engine::tests::missing_root_is_not_deletion_proof
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.05s
+
+error: test failed, to rerun pass `-p appmon-agent --lib`

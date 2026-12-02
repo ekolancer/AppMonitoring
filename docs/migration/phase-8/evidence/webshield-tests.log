@@ -1,0 +1,88 @@
+   Compiling ring v0.17.14
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling rustls v0.23.46
+   Compiling rustls-webpki v0.103.17
+   Compiling zstd-safe v8.4.0
+   Compiling zstd v0.14.5
+   Compiling compression-codecs v0.4.49
+   Compiling async-compression v0.4.54
+   Compiling sqlx-core v0.8.6
+   Compiling tokio-rustls v0.26.6
+   Compiling sqlx-postgres v0.8.6
+   Compiling sqlx-macros-core v0.8.6
+   Compiling sqlx-macros v0.8.6
+   Compiling sqlx v0.8.6
+   Compiling app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.71s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/e9518f32b3310516/out/app_mon_backend-e9518f32b3310516)
+
+running 6 tests
+test webshield::tests::canonical_manifest_checksum ... ok
+test webshield::corpus_tests::blackbox_corpus_records_false_positive_and_negative_limits ... ok
+test webshield::corpus_tests::compile_rejects_include_before_process ... ok
+test webshield::tests::path_and_hash_limits ... ok
+test webshield::tests::event_validation_and_legacy_evidence ... ok
+test webshield::database_tests::protocol_commit_replay_revoke_rules_and_triage ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 56 filtered out; finished in 1.01s
+
+     Running unittests src/main.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/acfb900f79bb405f/out/app_mon_backend-acfb900f79bb405f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/alerts_phase5.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/96062643b430a823/out/alerts_phase5-96062643b430a823)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/api_boundary_phase3.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/b4971a79d8569f40/out/api_boundary_phase3-b4971a79d8569f40)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/auth_phase3.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/0a56dcfc18544258/out/auth_phase3-0a56dcfc18544258)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/config_domains.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/d219f1696598b744/out/config_domains-d219f1696598b744)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/foundation.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/4d2ee1157ab9d4bd/out/foundation-4d2ee1157ab9d4bd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/history.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/13189f9645ed8757/out/history-13189f9645ed8757)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/importer.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/49e2c296f471a1ac/out/importer-49e2c296f471a1ac)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests/monitoring.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/9db6974df2f2662d/out/monitoring-9db6974df2f2662d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/security_settings.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/417cfc2f294cb2d1/out/security_settings-417cfc2f294cb2d1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+

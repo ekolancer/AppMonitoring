@@ -1,0 +1,21 @@
+{
+  "status": "PASS_LOCAL_CORE_CONTRACT69",
+  "operations": 69,
+  "explicit_operation_fixtures": 70,
+  "role_negative_fixtures": 96,
+  "request_negative_fixtures": 13,
+  "persistence_groups": 5,
+  "runtime_images": {
+    "backend": "sha256:67476f0fbda734d5c41af135b11ee586c51df0b12b2550e64a6ce5b5c927a44f",
+    "frontend": "sha256:23394eb0883dfa73967ca116fea50abeab8d308bf568bd670007c741ed27b0c4"
+  },
+  "harness_sha256": {
+    "contract-fixture-check.py": "b29b192775fe3b87902b523c491e6c3e56f8173e0641eedd3209351e9545d131",
+    "contract-persistence-check.py": "6c3deebb3132e39f20c00f5a6b7e13b3c705a99c1954e067a89c86455da1bcbc"
+  },
+  "source_bound_fixture_matches": true,
+  "checked_at": "2026-11-29T11:09:16.890642+00:00",
+  "scope": "Core request/response/error/status/header parity with explicit intentional differences; not every DTO combination or byte-identical Python responses",
+  "production_accessed": false,
+  "live_telegram": false
+}

@@ -1,0 +1,78 @@
+{
+  "reviewed_at": "2026-12-01T08:51:03.803062+07:00",
+  "gate": "G10",
+  "status": "NOT_PASSED",
+  "phase10": "TEST_EXECUTION_COMPLETED_WITH_FAILURES",
+  "phase11_started": false,
+  "run": "appmon-phase10-pilot-1795992359",
+  "normal_pass": true,
+  "normal_summary": {
+    "scheduled_jobs": 3001,
+    "completed": 3001,
+    "failed": 0,
+    "api_samples": 8979,
+    "api_non200": 0,
+    "api_p95_seconds": 0.205358,
+    "api_p99_seconds": 0.410117
+  },
+  "mixed": {
+    "recorded_active_seconds": 21600,
+    "continuity_gaps": 10,
+    "continuous_soak_pass": false,
+    "api_non200": 245,
+    "http503": 118,
+    "transport_status0": 127,
+    "outside_planned_fault_windows": 134,
+    "job_status_counts": {
+      "completed": 17508,
+      "cancelled": 68,
+      "failed": 2
+    },
+    "all_exported_jobs_terminal": true,
+    "cancelled_reason": "COALESCED",
+    "failed_reason": "CHECK_CANCELLED",
+    "raw_mixed_terminal_predicate": "False because original success+failure sum excluded 68 cancelled; this is not evidence of missing jobs"
+  },
+  "agents": {
+    "status": "FAILED_LOCAL_AGENT50",
+    "same_run_samples": 2108,
+    "last_sample_at": "2026-11-30T14:27:59.381841+00:00",
+    "elapsed_seconds": 21606.208,
+    "churn_rounds": 3600,
+    "alive": 50,
+    "pending": 0,
+    "last_sample_scan_unknown_nodes": [
+      20,
+      29,
+      31,
+      43,
+      49
+    ],
+    "all500_final_hashes_verified": null,
+    "hash_verification_note": "Controller assertion on degraded health failed before final 500-file hash/count validation",
+    "final_hash_verification_status": "NOT_EXECUTED_AFTER_HEALTH_ASSERTION"
+  },
+  "source_stable": true,
+  "open_requirements": [
+    "G10-P1-SOAK",
+    "G10-P1-AGENTS",
+    "G10-P1-OPS"
+  ],
+  "source_observation": "agent/runtime.rs scan_one inserts scan_unknown; no removal path found in current bounded source inspection. Initial unknown cause and safe recovery require reproduction; not proven to be host-only.",
+  "production_accessed": false,
+  "evidence_sha256": {
+    "pilot-results.json": "c77877bb3b58413d5277323839eab9fd47dccbceb58abe25d3b5997913e83ff7",
+    "pilot-workload-audit.json": "1d510329b0d5b808af052abb76a32166893afaf527d726b91a04deb627162724",
+    "agent50-results.json": "a7907c91461735f3502b398935ea00a08d7928f6bda8a7e5445d2b616606b928",
+    "final-regression-results.json": "da8eabedf1cfdbc1ba800baa3d871b3f7811bcb220d300614a2f319dd70ce397",
+    "final-runtime-regression-results.json": "819e73e7db62498f94b51abb011ca6860996a9873399a39ee01bc216e99e286d",
+    "import-results.json": "8bd2ced98e2a41aed1483bfc6ff3cc1a2cbd09b29394dfcf1d9e30f11187cd76",
+    "import-reconciliation.json": "25746253b7c0f7accb5844319de1976e7660618fe21fee0413f5cc255c7f4b99",
+    "import-rollback-drill.json": "8ec5ebbe6d9510baa229b5e411757e63b44b094f70ea8b9f042a6dc694d21edc",
+    "storage-results.json": "f1d99e12a7ccde4a58b8fbab091d5d927c5670ba7742a2b18844acd87bef68c9",
+    "pilot-cleanup-independent-results.json": "e9d0a98b2d198426f1e1bfbc5b195520fe116d564b80105bb28936da0546605f",
+    "agent50-cleanup.json": "64ced92b1229f5ffa52a96c558004331a7d862b87b2b2a71819f230e616de867",
+    "pilot-final-review.json": "9282fc6dad415af0a3fd1d510e33f87110037c1b8e87c82245fcc1af792c3ec7"
+  },
+  "additional_review_evidence": "pilot-final-review.json"
+}

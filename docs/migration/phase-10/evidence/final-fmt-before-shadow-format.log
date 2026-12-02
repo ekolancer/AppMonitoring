@@ -1,0 +1,12 @@
+Diff in /Users/yodhi/Project Odin/App-Mon-Rust/backend/tests/migration_shadow.rs:105:
+         }
+     }
+     let old_before = proof(&source).await;
+-    let mut zones: BTreeMap<String,String> = serde_json::from_value(fixture["naive_timezones"].clone()).unwrap();
+-    zones.insert("alert_outbox.sent_at".into(),"UTC".into());
++    let mut zones: BTreeMap<String, String> =
++        serde_json::from_value(fixture["naive_timezones"].clone()).unwrap();
++    zones.insert("alert_outbox.sent_at".into(), "UTC".into());
+     let snapshot = importer::export_snapshot(&source, zones).await.unwrap();
+     let snapshot_hash = format!("{:x}", Sha256::digest(&snapshot));
+     let config = Arc::new(ConfigurationService::new([73; 32], "shadow-fixture".into()).unwrap());

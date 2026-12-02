@@ -1,0 +1,275 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.index.v1+json",
+  "digest": "sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3",
+  "size": 10317,
+  "manifests": [
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:0616b208d25086f7a903e993626c56193787307fec4423bf7d3ce77194d2b1c5",
+      "size": 2493,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "amd64",
+        "org.opencontainers.image.base.digest": "sha256:2ffee964b2052318d42de4243ea2a4eca5d2260049f872a95f115987e80cc81e",
+        "org.opencontainers.image.base.name": "nginx:1.30.8-alpine-slim",
+        "org.opencontainers.image.created": "2026-11-23T20:09:55Z",
+        "org.opencontainers.image.revision": "d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e",
+        "org.opencontainers.image.source": "https://github.com/nginx/docker-nginx.git#d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e:stable/alpine",
+        "org.opencontainers.image.url": "https://hub.docker.com/_/nginx",
+        "org.opencontainers.image.version": "1.30.8-alpine"
+      },
+      "platform": {
+        "architecture": "amd64",
+        "os": "linux"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:22f09559db762b3750be8054ab6558e3985b52f93835cd8b2c01bf23ccf1d5ec",
+      "size": 840,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "amd64",
+        "vnd.docker.reference.digest": "sha256:0616b208d25086f7a903e993626c56193787307fec4423bf7d3ce77194d2b1c5",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:dbca1c2717385546532ab350a951646201e292e3dfb66556af41041c6c091a9d",
+      "size": 2495,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "arm32v6",
+        "org.opencontainers.image.base.digest": "sha256:d6459596f52540303ccc8d6efb34944cfa7ac35b2c08dc63dff0980edac3427a",
+        "org.opencontainers.image.base.name": "nginx:1.30.8-alpine-slim",
+        "org.opencontainers.image.created": "2026-11-23T20:07:12Z",
+        "org.opencontainers.image.revision": "d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e",
+        "org.opencontainers.image.source": "https://github.com/nginx/docker-nginx.git#d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e:stable/alpine",
+        "org.opencontainers.image.url": "https://hub.docker.com/_/nginx",
+        "org.opencontainers.image.version": "1.30.8-alpine"
+      },
+      "platform": {
+        "architecture": "arm",
+        "os": "linux",
+        "variant": "v6"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:e0785db0877a2ad8fb5b95e2ff6d96052a265c52259ea70e4bda21fc83335d36",
+      "size": 567,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "arm32v6",
+        "vnd.docker.reference.digest": "sha256:dbca1c2717385546532ab350a951646201e292e3dfb66556af41041c6c091a9d",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:a9db89254c34c51b42fd82d3551acc28e1a4f7e8932e65e182f096d6381abcad",
+      "size": 2495,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "arm32v7",
+        "org.opencontainers.image.base.digest": "sha256:14c907668bd01a180b0959c28068ce0fe89abb807fd6da8e454d80f16efa5d56",
+        "org.opencontainers.image.base.name": "nginx:1.30.8-alpine-slim",
+        "org.opencontainers.image.created": "2026-11-23T20:08:42Z",
+        "org.opencontainers.image.revision": "d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e",
+        "org.opencontainers.image.source": "https://github.com/nginx/docker-nginx.git#d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e:stable/alpine",
+        "org.opencontainers.image.url": "https://hub.docker.com/_/nginx",
+        "org.opencontainers.image.version": "1.30.8-alpine"
+      },
+      "platform": {
+        "architecture": "arm",
+        "os": "linux",
+        "variant": "v7"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:da67ac5d348d43855e00c6930c8f9677cb6aea618e543f046e703760ed3f4c20",
+      "size": 840,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "arm32v7",
+        "vnd.docker.reference.digest": "sha256:a9db89254c34c51b42fd82d3551acc28e1a4f7e8932e65e182f096d6381abcad",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:4bd7abff67b3541b9f2ff905196b1f29d204c167c238af6f05f49f2fb061788f",
+      "size": 2495,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "arm64v8",
+        "org.opencontainers.image.base.digest": "sha256:c8439eba389cb9bafc07dbeddf35f3706e87094a63ef9f25df9a49b6e0430e2a",
+        "org.opencontainers.image.base.name": "nginx:1.30.8-alpine-slim",
+        "org.opencontainers.image.created": "2026-11-23T20:09:18Z",
+        "org.opencontainers.image.revision": "d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e",
+        "org.opencontainers.image.source": "https://github.com/nginx/docker-nginx.git#d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e:stable/alpine",
+        "org.opencontainers.image.url": "https://hub.docker.com/_/nginx",
+        "org.opencontainers.image.version": "1.30.8-alpine"
+      },
+      "platform": {
+        "architecture": "arm64",
+        "os": "linux",
+        "variant": "v8"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:4d8b5d110347c9157b7bcd80fef8968bb3d91195cf414253183a49b7ca5fb663",
+      "size": 840,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "arm64v8",
+        "vnd.docker.reference.digest": "sha256:4bd7abff67b3541b9f2ff905196b1f29d204c167c238af6f05f49f2fb061788f",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:171f8abc0c86316620ec6f54f4d8e33c290bdb7c7b2767844abc2cb5d7ab61a2",
+      "size": 2492,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "i386",
+        "org.opencontainers.image.base.digest": "sha256:5fd78b9438ac6294433b74900b89d6c62aae92164b760e09960d7f8530de114f",
+        "org.opencontainers.image.base.name": "nginx:1.30.8-alpine-slim",
+        "org.opencontainers.image.created": "2026-11-23T20:08:40Z",
+        "org.opencontainers.image.revision": "d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e",
+        "org.opencontainers.image.source": "https://github.com/nginx/docker-nginx.git#d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e:stable/alpine",
+        "org.opencontainers.image.url": "https://hub.docker.com/_/nginx",
+        "org.opencontainers.image.version": "1.30.8-alpine"
+      },
+      "platform": {
+        "architecture": "386",
+        "os": "linux"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:a6605454b3f262c0f11c0397655d223dfa19c1afc3745656bb37db3497cf2252",
+      "size": 840,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "i386",
+        "vnd.docker.reference.digest": "sha256:171f8abc0c86316620ec6f54f4d8e33c290bdb7c7b2767844abc2cb5d7ab61a2",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:e5f009b637c5bb601ceda00b9007741bf47f42b845435ff995dac9ae375ef57f",
+      "size": 2495,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "ppc64le",
+        "org.opencontainers.image.base.digest": "sha256:03b7dda39faf925845c3cf5280962d21e6b98f000a9ec87e0141ca55d870f55a",
+        "org.opencontainers.image.base.name": "nginx:1.30.8-alpine-slim",
+        "org.opencontainers.image.created": "2026-11-23T20:24:26Z",
+        "org.opencontainers.image.revision": "d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e",
+        "org.opencontainers.image.source": "https://github.com/nginx/docker-nginx.git#d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e:stable/alpine",
+        "org.opencontainers.image.url": "https://hub.docker.com/_/nginx",
+        "org.opencontainers.image.version": "1.30.8-alpine"
+      },
+      "platform": {
+        "architecture": "ppc64le",
+        "os": "linux"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:bb49fc8a53003e089ddec4ae9b06a6c3e7e8765104252183a0a23e404428be73",
+      "size": 840,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "ppc64le",
+        "vnd.docker.reference.digest": "sha256:e5f009b637c5bb601ceda00b9007741bf47f42b845435ff995dac9ae375ef57f",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:721174bbffe673c8b5f63f9af8d81f5723f4fa77d4f35f6b7066335aa587d540",
+      "size": 2495,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "riscv64",
+        "org.opencontainers.image.base.digest": "sha256:f6580bedf3a801477753ac73c77d0ecf787553d19445f483d5db49616d4dce91",
+        "org.opencontainers.image.base.name": "nginx:1.30.8-alpine-slim",
+        "org.opencontainers.image.created": "2026-11-25T10:45:02Z",
+        "org.opencontainers.image.revision": "d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e",
+        "org.opencontainers.image.source": "https://github.com/nginx/docker-nginx.git#d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e:stable/alpine",
+        "org.opencontainers.image.url": "https://hub.docker.com/_/nginx",
+        "org.opencontainers.image.version": "1.30.8-alpine"
+      },
+      "platform": {
+        "architecture": "riscv64",
+        "os": "linux"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:460d751e57df1a43d6a85e5768987f77f177969619483f3e0fd28d5c0b6bc62f",
+      "size": 840,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "riscv64",
+        "vnd.docker.reference.digest": "sha256:721174bbffe673c8b5f63f9af8d81f5723f4fa77d4f35f6b7066335aa587d540",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:01420206024b2430aa7d2ea718d096520129bd9d9b91ddaa4ffd7c4c425bf660",
+      "size": 2493,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "s390x",
+        "org.opencontainers.image.base.digest": "sha256:b71d2a0692ad1aa5699b37e1df5545e14d1524d6b03b60fd5a8a12fef6d2fad5",
+        "org.opencontainers.image.base.name": "nginx:1.30.8-alpine-slim",
+        "org.opencontainers.image.created": "2026-11-23T20:07:23Z",
+        "org.opencontainers.image.revision": "d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e",
+        "org.opencontainers.image.source": "https://github.com/nginx/docker-nginx.git#d6e8ee84e5fa87b7279a3a25b0b6de7d55c24f3e:stable/alpine",
+        "org.opencontainers.image.url": "https://hub.docker.com/_/nginx",
+        "org.opencontainers.image.version": "1.30.8-alpine"
+      },
+      "platform": {
+        "architecture": "s390x",
+        "os": "linux"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:314b4f12b28c00680384e560953d4fca754390691519d6f5391dfe992e111222",
+      "size": 840,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "s390x",
+        "vnd.docker.reference.digest": "sha256:01420206024b2430aa7d2ea718d096520129bd9d9b91ddaa4ffd7c4c425bf660",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "active_target_probes": 0,
+  "duplicate_job_kept_row_count": true,
+  "imported_pending_held": true,
+  "imported_sent_not_resent": true,
+  "late_lower_sequence_rejected": true,
+  "legacy_snapshot_sha256": "7586a9ae0dcc60180aa3c93ac8ef8e14e55708ef011c14b843a30368a706c785",
+  "live_provider_disabled_in_test_binary": true,
+  "mismatch_ledger": [
+    {
+      "classification": "intended reliability change",
+      "difference": "Incident time source",
+      "legacy": "processing wall clock per F0 source; requires frozen clock for deterministic replay",
+      "rust": "committed observation time/fence; actual replay resolved120seconds"
+    },
+    {
+      "classification": "operator episode reconciliation remains explicit",
+      "difference": "Imported unresolved legacy episode",
+      "legacy": "retained in legacy incidents table",
+      "rust": "not silently merged with new runtime monitor_incidents"
+    }
+  ],
+  "old_db_unchanged": true,
+  "outbox_attempts": 0,
+  "production_accessed": false,
+  "production_sender_loop_exercised": true,
+  "replayed_observations": 4,
+  "runtime_incident_duration_seconds": 120,
+  "runtime_incidents": 1,
+  "scheduler_started": false,
+  "sender_gate_enabled": false,
+  "status": "PASS",
+  "test_id": "TEST-056",
+  "timeline": "phase-0/fixtures/incidents-sla.json INCIDENT-RECOVERY, domain remapped to synthetic imported domain",
+  "actual_selected_backup_sha256_before_after": "5e9ec1f809799b0ffb00ab0bdf29cdc5a323c28e16134ef75e1c73b96b52955d",
+  "elapsed_seconds": 19.754,
+  "source_sha256": "4e1fc650523e6993afb9a5c1c907b6eb8e6165d173b3ae9409e787f28ecb32db",
+  "command": [
+    "/private/tmp/netwatch-cargo/bin/cargo",
+    "test",
+    "--locked",
+    "-p",
+    "app-mon-backend",
+    "--test",
+    "migration_shadow",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ]
+}

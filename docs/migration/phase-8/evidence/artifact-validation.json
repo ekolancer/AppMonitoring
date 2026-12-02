@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "verified_files": 193,
+  "hashes_match": true,
+  "lint_source_hashes_match": true,
+  "scanner_source_hashes_match": true,
+  "phase8_document_links_exist": true,
+  "openapi_routes": 26,
+  "g8": "PASS_LOCAL",
+  "phase9_started": false,
+  "production_accessed": false
+}

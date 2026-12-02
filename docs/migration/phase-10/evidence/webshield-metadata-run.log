@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "source_sha256": "d4fceb8658fd4f2fad623a76f18b15bed3f57df2aed5f069ba16ee934506a770",
+  "source_stable": true,
+  "tests": [
+    {
+      "test": "typed_health_unit",
+      "exit_code": 0
+    },
+    {
+      "test": "real_postgres_protocol",
+      "exit_code": 0
+    }
+  ],
+  "database": "owned disposable PostgreSQL schema, no pilot mutation",
+  "compiler": "actual YARA in local image, no simulator",
+  "legacy_db_config_preserved_on_get": true,
+  "strict_v1_values_and_registry_projection": true,
+  "production_accessed": false,
+  "live_telegram": false,
+  "elapsed_seconds": 13.484
+}

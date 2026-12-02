@@ -73,6 +73,23 @@ impl NetworkChecker {
             fixture_connect_failures: AtomicUsize::new(0),
         }
     }
+    #[cfg(test)]
+    pub(crate) fn with_pilot_ca(der: Vec<u8>) -> Self {
+        assert!(!der.is_empty() && der.len() <= 65536, "pilot CA size");
+        let mut roots = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        roots
+            .add(rustls::pki_types::CertificateDer::from(der))
+            .expect("valid pilot CA");
+        let tls =
+            ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_root_certificates(roots)
+                .with_no_client_auth();
+        let mut checker = Self::new();
+        checker.tls = Arc::new(tls);
+        checker
+    }
     pub async fn check(
         &self,
         host: &str,
@@ -209,6 +226,152 @@ impl NetworkChecker {
             answers.clear();
         }
         (checker, requests, task)
+    }
+    /// Bounded security probe: no redirects, cookies, authorization or unverified content.
+    pub(crate) async fn security_fetch(
+        &self,
+        url: Url,
+        policy: &Value,
+    ) -> Result<Value, &'static str> {
+        self.security_fetch_inner(url, policy, false).await
+    }
+    pub(crate) async fn security_content(
+        &self,
+        url: Url,
+        policy: &Value,
+    ) -> Result<Value, &'static str> {
+        self.security_fetch_inner(url, policy, true).await
+    }
+    async fn security_fetch_inner(
+        &self,
+        url: Url,
+        policy: &Value,
+        content: bool,
+    ) -> Result<Value, &'static str> {
+        let work = async {
+            let _low = self.low.acquire().await.map_err(|_| "CANCELLED")?;
+            let plan = self.plan(&url, policy).await?;
+            let _permit = self.permits.acquire().await.map_err(|_| "CANCELLED")?;
+            let tcp = self.dial(plan.address).await?;
+            let (response, _guard) = if url.scheme() == "https" {
+                let name = ServerName::try_from(plan.host.clone()).map_err(|_| "INVALID_TARGET")?;
+                let tls = tokio::time::timeout(
+                    STEP,
+                    TlsConnector::from(self.tls.clone()).connect(name, tcp),
+                )
+                .await
+                .map_err(|_| "TLS_TIMEOUT")?
+                .map_err(|_| "TLS_VERIFICATION_FAILED")?;
+                request(tls, &url).await?
+            } else {
+                request(tcp, &url).await?
+            };
+            let status = response.status().as_u16();
+            let mut headers = serde_json::Map::new();
+            for name in [
+                "strict-transport-security",
+                "content-security-policy",
+                "x-frame-options",
+                "x-content-type-options",
+                "referrer-policy",
+                "permissions-policy",
+                "x-xss-protection",
+                "server",
+                "x-powered-by",
+                "content-type",
+            ] {
+                if let Some(value) = response.headers().get(name).and_then(|v| v.to_str().ok()) {
+                    headers.insert(
+                        name.into(),
+                        json!(
+                            value
+                                .chars()
+                                .filter(|c| !c.is_control())
+                                .take(2048)
+                                .collect::<String>()
+                        ),
+                    );
+                }
+            }
+            let encoded = response
+                .headers()
+                .get("content-encoding")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("identity")
+                .to_owned();
+            let mut body = Vec::new();
+            let mut truncated = false;
+            if content && (encoded == "identity" || encoded.is_empty()) {
+                let stream = response
+                    .into_body()
+                    .into_data_stream()
+                    .map_err(io::Error::other);
+                let mut reader = StreamReader::new(Box::pin(stream)).take(65537);
+                reader
+                    .read_to_end(&mut body)
+                    .await
+                    .map_err(|_| "BODY_READ_FAILED")?;
+                truncated = body.len() > 65536;
+                body.truncate(65536);
+            } else {
+                drop(response);
+                if content {
+                    truncated = true;
+                }
+            }
+            Ok(
+                json!({"url":sanitize(&url),"status_code":status,"headers":headers,"approved_ip":plan.address.ip().to_string(),"redirect_followed":false,"body_bytes_read":body.len(),"body_encoding":encoded,"body_truncated":truncated,"body":if content{Some(String::from_utf8_lossy(&body).into_owned())}else{None}}),
+            )
+        };
+        tokio::time::timeout(Duration::from_secs(10), work)
+            .await
+            .map_err(|_| "DEADLINE_EXCEEDED")?
+    }
+    pub(crate) async fn security_port(
+        &self,
+        host: &str,
+        port: u16,
+        policy: &Value,
+    ) -> Result<bool, &'static str> {
+        let authority = if host.contains(':') {
+            format!("[{host}]")
+        } else {
+            host.to_owned()
+        };
+        let url =
+            Url::parse(&format!("https://{authority}:{port}/")).map_err(|_| "INVALID_TARGET")?;
+        let work = async {
+            let _low = self.low.acquire().await.map_err(|_| "CANCELLED")?;
+            let plan = self.plan(&url, policy).await?;
+            let _permit = self.permits.acquire().await.map_err(|_| "CANCELLED")?;
+            Ok(
+                tokio::time::timeout(Duration::from_secs(2), self.dial(plan.address))
+                    .await
+                    .is_ok_and(|r| r.is_ok()),
+            )
+        };
+        tokio::time::timeout(Duration::from_secs(8), work)
+            .await
+            .map_err(|_| "DEADLINE_EXCEEDED")?
+    }
+    pub(crate) async fn security_tls(&self, host: &str, policy: &Value) -> Value {
+        let authority = if host.contains(':') {
+            format!("[{host}]")
+        } else {
+            host.to_owned()
+        };
+        let url = Url::parse(&format!("https://{authority}/")).expect("canonical host");
+        let work = async {
+            let _low = self.low.acquire().await.map_err(|_| "CANCELLED")?;
+            self.probe_tls(&url, policy).await
+        };
+        match tokio::time::timeout(Duration::from_secs(10), work).await {
+            Ok(Ok(v)) => v,
+            Ok(Err(code)) => serde_json::json!({"error":code,"valid":null,"verified":false}),
+            Err(_) => {
+                serde_json::json!({"error":"DEADLINE_EXCEEDED","valid":null,"verified":false})
+            }
+        }
     }
     pub fn active_probes(&self) -> usize {
         16usize.saturating_sub(self.permits.available_permits())
@@ -1570,5 +1733,190 @@ mod tests {
             )
             .is_err()
         );
+    }
+    #[tokio::test]
+    async fn security_content_cap_and_redirect_nonfollowing() {
+        let mut response = b"HTTP/1.1 200 OK\r\nContent-Length: 70000\r\n\r\n".to_vec();
+        response.extend(vec![b'x'; 70000]);
+        let (checker, _, task) = fixture(response, true, false).await;
+        let result = checker
+            .security_content(Url::parse("https://fixture.example/").unwrap(), &policy())
+            .await
+            .unwrap();
+        assert_eq!(result["body_bytes_read"], 65536);
+        assert_eq!(result["body_truncated"], true);
+        assert_eq!(checker.active_probes(), 0);
+        assert_eq!(checker.low.available_permits(), 4);
+        task.abort();
+        let (checker, requests, task) = fixture(
+            b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1/\r\nContent-Length: 0\r\n\r\n"
+                .to_vec(),
+            true,
+            false,
+        )
+        .await;
+        let result = checker
+            .security_content(Url::parse("https://fixture.example/").unwrap(), &policy())
+            .await
+            .unwrap();
+        assert_eq!(result["status_code"], 302);
+        assert_eq!(result["redirect_followed"], false);
+        assert_eq!(requests.load(Ordering::SeqCst), 1);
+        task.abort();
+    }
+    #[tokio::test]
+    async fn mixed_class_limits_preserve_monitor_floor_and_cancelled_permits() {
+        async fn seen(counter: &AtomicUsize, expected: usize) {
+            tokio::time::timeout(Duration::from_secs(4), async {
+                while counter.load(Ordering::SeqCst) < expected {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            })
+            .await
+            .unwrap();
+        }
+        #[cfg(target_os = "linux")]
+        fn physical_client_fds(port: u16) -> usize {
+            let inodes: std::collections::HashSet<_> = std::fs::read_dir("/proc/self/fd")
+                .unwrap()
+                .filter_map(Result::ok)
+                .filter_map(|e| std::fs::read_link(e.path()).ok())
+                .filter_map(|p| p.to_str().map(str::to_owned))
+                .filter_map(|p| {
+                    p.strip_prefix("socket:[")
+                        .and_then(|v| v.strip_suffix(']'))
+                        .map(str::to_owned)
+                })
+                .collect();
+            std::fs::read_to_string("/proc/self/net/tcp")
+                .unwrap()
+                .lines()
+                .filter(|line| {
+                    let columns: Vec<_> = line.split_whitespace().collect();
+                    columns.len() > 9
+                        && inodes.contains(columns[9])
+                        && columns[2]
+                            .rsplit(':')
+                            .next()
+                            .and_then(|v| u16::from_str_radix(v, 16).ok())
+                            == Some(port)
+                })
+                .count()
+        }
+        let (checker, requests, server) = fixture(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\nx".to_vec(),
+            true,
+            true,
+        )
+        .await;
+        #[cfg(target_os = "linux")]
+        let port = checker.fixture.as_ref().unwrap().1.port();
+        let checker = Arc::new(checker);
+        let mut tasks = Vec::new();
+        let mut cancels = Vec::new();
+        for _ in 0..4 {
+            let c = checker.clone();
+            let cancel = CancellationToken::new();
+            cancels.push(cancel.clone());
+            tasks.push(tokio::spawn(async move {
+                c.check_priority(
+                    "fixture.example",
+                    &policy(),
+                    Duration::from_secs(10),
+                    443,
+                    cancel,
+                    true,
+                )
+                .await
+            }));
+        }
+        seen(&requests, 4).await;
+        assert_eq!(checker.low.available_permits(), 0);
+        for _ in 0..12 {
+            let c = checker.clone();
+            let cancel = CancellationToken::new();
+            cancels.push(cancel.clone());
+            tasks.push(tokio::spawn(async move {
+                c.check_priority(
+                    "fixture.example",
+                    &policy(),
+                    Duration::from_secs(10),
+                    443,
+                    cancel,
+                    false,
+                )
+                .await
+            }));
+        }
+        seen(&requests, 16).await;
+        assert_eq!(checker.active_probes(), 16);
+        #[cfg(target_os = "linux")]
+        assert_eq!(physical_client_fds(port), 16);
+        let wait_start = Instant::now();
+        let c = checker.clone();
+        let late = CancellationToken::new();
+        cancels.push(late.clone());
+        tasks.push(tokio::spawn(async move {
+            c.check_priority(
+                "fixture.example",
+                &policy(),
+                Duration::from_secs(10),
+                443,
+                late,
+                true,
+            )
+            .await
+        }));
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert_eq!(requests.load(Ordering::SeqCst), 16);
+        cancels[4].cancel();
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while checker.active_probes() != 15 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        let c = checker.clone();
+        let replacement = CancellationToken::new();
+        cancels.push(replacement.clone());
+        tasks.push(tokio::spawn(async move {
+            c.check_priority(
+                "fixture.example",
+                &policy(),
+                Duration::from_secs(10),
+                443,
+                replacement,
+                false,
+            )
+            .await
+        }));
+        seen(&requests, 17).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(
+            requests.load(Ordering::SeqCst),
+            17,
+            "fifth low-priority operation must remain blocked while monitor uses freed global slot"
+        );
+        assert_eq!(checker.active_probes(), 16);
+        cancels[0].cancel();
+        seen(&requests, 18).await;
+        let lower_wait = wait_start.elapsed();
+        assert!(lower_wait >= Duration::from_millis(300));
+        #[cfg(target_os = "linux")]
+        assert_eq!(physical_client_fds(port), 16);
+        for cancel in cancels {
+            cancel.cancel();
+        }
+        for task in tasks {
+            task.await.unwrap();
+        }
+        assert_eq!(checker.active_probes(), 0);
+        assert_eq!(checker.low.available_permits(), 4);
+        println!(
+            "PHASE10_CLASS_LIMITS high_reserved=12 low_cap=4 global=16 late_low_wait_seconds={} cancellation_restored_all=true",
+            lower_wait.as_secs_f64()
+        );
+        server.abort();
     }
 }

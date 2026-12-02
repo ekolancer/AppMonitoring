@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "image": "sha256:63320f6f85e807c24120a0c82ef16da7caadf407086c45a7a9020705155eca6f",
+  "at": "2026-11-29T22:37:08.030299+00:00",
+  "exit_code": 1,
+  "expected_error": "MAINTENANCE_REQUIRES_OFFLINE_COMMAND",
+  "network": "none",
+  "production_accessed": false
+}

@@ -1,0 +1,19 @@
+{
+  "requests": [
+    {
+      "path": "/",
+      "error": "URLError",
+      "message": "<urlopen error [Errno 61] Connection refused>"
+    },
+    {
+      "path": "/api/health/ready",
+      "error": "URLError",
+      "message": "<urlopen error [Errno 61] Connection refused>"
+    },
+    {
+      "running": true,
+      "exit_code": 0
+    }
+  ],
+  "nginx_logs": ""
+}

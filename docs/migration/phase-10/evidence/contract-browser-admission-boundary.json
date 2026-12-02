@@ -1,0 +1,183 @@
+{
+  "started_at": "2026-11-29T22:41:26.104908+00:00",
+  "samples": [
+    {
+      "at": "2026-11-29T22:41:26.206719+00:00",
+      "submitted_last_minute": 5,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:27.315932+00:00",
+      "submitted_last_minute": 5,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:28.419449+00:00",
+      "submitted_last_minute": 5,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:29.523951+00:00",
+      "submitted_last_minute": 5,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:30.627420+00:00",
+      "submitted_last_minute": 4,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:31.721838+00:00",
+      "submitted_last_minute": 4,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:32.817507+00:00",
+      "submitted_last_minute": 4,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:33.903609+00:00",
+      "submitted_last_minute": 4,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:34.992655+00:00",
+      "submitted_last_minute": 4,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:36.083096+00:00",
+      "submitted_last_minute": 4,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:37.206176+00:00",
+      "submitted_last_minute": 4,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:38.304372+00:00",
+      "submitted_last_minute": 4,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:39.408431+00:00",
+      "submitted_last_minute": 4,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:40.526064+00:00",
+      "submitted_last_minute": 4,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:41.634322+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:42.745902+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:43.863623+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:44.976831+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:46.075686+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:47.186749+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:48.316996+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:49.432891+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:50.554505+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:51.656787+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:52.779340+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:53.870693+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:54.975883+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:56.074866+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:57.207815+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:58.331056+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:41:59.440130+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:42:00.549607+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:42:01.663033+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:42:02.765770+00:00",
+      "submitted_last_minute": 3,
+      "queued": 0
+    },
+    {
+      "at": "2026-11-29T22:42:03.861487+00:00",
+      "submitted_last_minute": 2,
+      "queued": 0
+    }
+  ],
+  "finished_at": "2026-11-29T22:42:03.861512+00:00",
+  "wait_seconds": 37.738,
+  "counter_or_config_changed": false
+}

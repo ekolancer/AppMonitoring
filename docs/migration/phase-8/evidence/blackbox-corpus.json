@@ -1,0 +1,43 @@
+{
+  "status": "PASS_EXPECTED_EVIDENCE",
+  "source_test": "webshield::corpus_tests::blackbox_corpus_records_false_positive_and_negative_limits",
+  "cases": [
+    {
+      "name": "clean_home",
+      "expected_findings": 0,
+      "classification": "true_negative"
+    },
+    {
+      "name": "suspicious_link_unicode_prefix",
+      "expected_findings": 1,
+      "classification": "true_positive"
+    },
+    {
+      "name": "gambling_keyword",
+      "expected_findings": 1,
+      "classification": "true_positive"
+    },
+    {
+      "name": "hidden_iframe",
+      "expected_findings": 1,
+      "classification": "true_positive"
+    },
+    {
+      "name": "security_training_article",
+      "expected_findings": 1,
+      "classification": "false_positive"
+    },
+    {
+      "name": "script_generated_keyword",
+      "expected_findings": 0,
+      "classification": "false_negative"
+    }
+  ],
+  "counts": {
+    "true_positive": 3,
+    "true_negative": 1,
+    "false_positive": 1,
+    "false_negative": 1
+  },
+  "limitation": "Six synthetic cases, no production accuracy estimate; payloads only parsed as inert strings."
+}

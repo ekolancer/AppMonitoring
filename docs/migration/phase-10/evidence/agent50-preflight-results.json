@@ -1,0 +1,12 @@
+{
+  "status": "PASS_PREFLIGHT_ONLY",
+  "nodes": 50,
+  "churn_rounds": 14,
+  "elapsed_seconds": 155.446,
+  "peak_node_rss_bytes": 36802560,
+  "pending": 0,
+  "degraded_nodes": 0,
+  "scope": "Short setup/resource/delivery preflight only; not six-hour G10 acceptance",
+  "image": "sha256:84180f17e3e2a13f5b88f15c8bb83777b3412d3afbd09fadffe7418ea268cc0b",
+  "production_accessed": false
+}

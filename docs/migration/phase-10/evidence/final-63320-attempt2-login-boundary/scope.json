@@ -1,0 +1,6 @@
+{
+  "contract69_and_browser10": "PASS",
+  "ui03": "Five workflows passed; final userlogin429 due combined sharedIP10/min; not acceptancePASS",
+  "cleanup": "owned fixture removed",
+  "remedy": "UI03 in fresh isolated controlled namespace, same immutable release images; passed69/browser not repeated"
+}

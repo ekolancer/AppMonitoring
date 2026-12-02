@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/yodhi/Project Odin/App-Mon-Rust/docs/migration/phase-10/evidence/nginx-amd64-check.py", line 77, in <module>
+    if time.monotonic()>end:raise RuntimeError('Nginx sidecar readiness timeout')
+RuntimeError: Nginx sidecar readiness timeout

@@ -1,0 +1,7 @@
+ARG AGENT_IMAGE=appmon-agent:g10-candidate-amd64
+ARG VERIFY_TOOLS_IMAGE=appmon-agent-verify:phase10-amd64
+FROM ${AGENT_IMAGE} AS binary
+FROM ${VERIFY_TOOLS_IMAGE}
+COPY --from=binary /usr/local/bin/appmon-agent /usr/local/bin/appmon-agent
+COPY --from=binary /usr/local/bin/appmon-agent /opt/appmon-agent/current/appmon-agent
+ENTRYPOINT []

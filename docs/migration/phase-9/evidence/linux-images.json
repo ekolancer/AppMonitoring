@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "platform": "linux/arm64",
+  "source_sha256": {
+    "agent/src/engine.rs": "039d76fba193b72e642b640fe002f88b44b4c329fa21a4db1bd22b1d76939ceb",
+    "agent/src/runtime.rs": "7c4019d50504955be51c963d732531b454650c2fc3849903b3bf83eb6dd41211",
+    "agent/src/hub.rs": "d514c1869a63dfa4a22da12f387982d6424b46a3bb545d248deb35d5a602906a",
+    "agent/src/config.rs": "d90d812d80e45cebb28a9afe980a8e5e66786379af787fe1e60b9e7ca202756b",
+    "agent/src/spool.rs": "996e2096dd3c1b0d7ea201fe42e0614575c31babbed3f6775ec12aac8193b6fb",
+    "agent/src/state.rs": "144313ea87c163666ab4b1bd9231fec73934a9f81ae80a19cd18bfa9a1eb6b0f",
+    "agent/src/main.rs": "af8c54ef0317677c6336410021336b3c62ab03ab17531ee65252040b0bc867e5",
+    "agent/Cargo.toml": "302a43cd1bca30513f0ffdf606781951c36a1c04f5491cfc6d18ac6ba709f369",
+    "Cargo.lock": "aa915eab3a69815327903858402b62025017a5583109cf77515ff29403718f96",
+    "agent/Dockerfile": "8f51e18e18165cc627169c39af1ebc23c355b1712947c4d4b2886341623aa4d6",
+    "agent/Dockerfile.test": "9bcb460236508ba0d88747c7353bc1f0bfadff1e4dafc004a3a49fdeb1fb66ab",
+    "agent/src/lib.rs": "74fe550ec3a2a22134a176f49501d74acfd85b86871323a1e9e88cdaf4a52c87",
+    "agent/rules/default.yar": "5e5cc731f4a21f397fe7f971d7d315e1d2ac2bfbfc8ce1fdea155632ff5727c7",
+    "Cargo.toml": "7e6c1119a2851bbce736947af802b361b5b82368f39299a2a69b3fbe8511bed6",
+    "rust-toolchain.toml": "d4580150cd6aec323fffc3d1b193cbbf262855081a3e1fb330c18b7ba8a98dff"
+  },
+  "images": {
+    "appmon-agent:phase9": {
+      "image_id": "sha256:bd3d6034cbca02c7b6193a7ab9b04b4169006c1f936f7f972ff9acfa4349d270",
+      "architecture": "arm64",
+      "os": "linux",
+      "binary_sha256": "bcdb656f085e549ed98e2aaf0ba4b285ff99b1fea3ee0d7161394b1b992725d5",
+      "version": "appmon-agent 0.1.0"
+    },
+    "appmon-agent:phase9-release": {
+      "image_id": "sha256:423091df7e7a474acdb65429c2f2ac88eb9de12fa0f290842194864d58f14cb0",
+      "architecture": "arm64",
+      "os": "linux",
+      "binary_sha256": "a7eef933d1528080b803839caa63d03a41b4bb25d05abdbd1f21e901b03b7776",
+      "version": "appmon-agent 0.1.0"
+    }
+  }
+}

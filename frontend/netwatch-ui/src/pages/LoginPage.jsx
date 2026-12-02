@@ -51,23 +51,11 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-6 relative overflow-hidden" style={{ background: "#1C2434" }}>
-
-      {/* Background grid effect */}
-      <div className="absolute inset-0 opacity-[0.03]"
-        style={{
-          backgroundImage: `linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)`,
-          backgroundSize: "40px 40px"
-        }}
-      />
-
-      {/* Radial glow accents */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full blur-[120px]" style={{ background: "rgba(60,80,224,0.15)" }} />
-      <div className="absolute bottom-1/4 right-1/4 w-80 h-80 rounded-full blur-[120px]" style={{ background: "rgba(16,185,129,0.08)" }} />
+    <div className="min-h-screen w-full flex items-center justify-center p-6 relative overflow-hidden bg-nw-bg">
 
       {/* Login Card */}
       <div className="w-full max-w-[420px] relative z-10 [&_button:focus-visible]:outline-[#a5b4fc]">
-        <div className="rounded-md border p-10 shadow-nw-lg" style={{ background: "#24303F", borderColor: "#2E3A47" }}>
+        <div className="rounded-md border border-nw-border bg-nw-surface p-6 sm:p-10">
 
           {/* Logo & Branding */}
           <div className="flex flex-col items-center mb-8">
@@ -161,7 +149,7 @@ export function LoginPage() {
                   : "text-white hover:opacity-90 active:scale-[0.98]"
               )}
               style={loading || !username.trim() || !password
-                ? { background: "#24303F", border: "1px solid #2E3A47", color: "#98a2b3" }
+                ? { background: "var(--nw-surface)", border: "1px solid var(--nw-border)", color: "var(--nw-text-secondary)" }
                 : { background: "#3C50E0", boxShadow: "0 4px 20px rgba(60,80,224,0.35)" }
               }
             >
@@ -180,7 +168,7 @@ export function LoginPage() {
           </form>
 
           {/* Footer */}
-          <div className="mt-8 pt-6 border-t text-center space-y-3" style={{ borderColor: "#2E3A47" }}>
+          <div className="mt-8 pt-6 border-t border-nw-border text-center space-y-3">
             <div className="flex items-center justify-center gap-2">
               {backendOk === null ? (
                 <RefreshCw size={11} className="text-nw-text-secondary animate-spin" />
@@ -194,7 +182,7 @@ export function LoginPage() {
               </span>
             </div>
             <p className="text-[11px] text-nw-text-secondary">
-              Internal Use Only — Badan Nasional Penanggulangan Bencana
+              Internal Use Only · Badan Nasional Penanggulangan Bencana
             </p>
           </div>
         </div>

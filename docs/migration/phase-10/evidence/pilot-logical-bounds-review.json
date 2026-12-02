@@ -1,0 +1,14 @@
+{
+  "method": "Offline recalculation from preserved readonly DB exports. Original tail workers failed Python3.9 ISO parsing of variable fractional digits; parser now normalizes to six digits. No DB/test/runtime rerun.",
+  "primary_pilot_status": "FAIL_LOCAL_PILOT",
+  "run": "appmon-phase10-pilot-1795992359",
+  "reviewed_at": "2026-12-01T01:50:37.477420+00:00",
+  "status": "PASS_UNRECOVERED_INTERVAL_BOUND",
+  "rows": 17643,
+  "recovered_rows_excluded": 9,
+  "peak_logical_overlap_unrecovered_rows": 8,
+  "peak_manual_overlap_unrecovered_rows": 2,
+  "logical_cap": 8,
+  "manual_cap": 2,
+  "limitation": "Partial witness: recovered intervals span first claim through final finish and include inactive leasewait, so omitted. Separate semaphore/direct tests prove admission caps."
+}

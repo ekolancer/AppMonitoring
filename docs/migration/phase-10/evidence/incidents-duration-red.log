@@ -1,0 +1,52 @@
+
+running 14 tests
+test alert_delivery::tests::durable_sender_claim_retry_fencing_dead_letter_and_ambiguous_acceptance ... ok
+test alert_delivery::tests::sender_gate_independence_and_shutdown_preserve_lease ... ok
+test alert_jobs::tests::durable_alert_job_dispatch_delivery_leases_commands_and_owner_visibility ... ok
+test alerts::digest_tests::digest_clock_boundary_dedup_restart_and_expiry_aging ... ok
+test analytics::tests::timescale_historical_recent_partial_refresh_compression_and_retention_safety ... FAILED
+test backup::retention_tests::retention_never_selects_last_available_checkpoint ... ok
+test backup::serial_safety_tests::restored_unused_sequence_is_safe_only_when_next_value_exceeds_data ... ok
+test backup::tests::nullable_fence_claim_recovery_and_stale_ack_use_worker_helpers ... ok
+test incidents::tests::incident_pagination_filtering_and_open_duration_are_exact ... ok
+test monitoring::pipeline::login_add_check_history_and_reload_use_real_tls_transport ... ok
+test monitoring::pipeline::unresolved_dns_is_committed_as_down_without_any_dial ... ok
+test reports::tests::report_endpoints_use_persisted_values_auth_and_explicit_bounds ... ok
+test security_scanning::tests::durable_worker_resumes_expired_jobs_without_repeating_committed_items ... ok
+test webshield::database_tests::protocol_commit_replay_revoke_rules_and_triage ... ok
+
+failures:
+
+---- analytics::tests::timescale_historical_recent_partial_refresh_compression_and_retention_safety stdout ----
+
+thread 'analytics::tests::timescale_historical_recent_partial_refresh_compression_and_retention_safety' (60709170) panicked at backend/src/analytics.rs:1400:13:
+assertion failed: item.get("duration_secs").is_some()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    analytics::tests::timescale_historical_recent_partial_refresh_compression_and_retention_safety
+
+test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 57 filtered out; finished in 23.70s
+
+   Compiling ring v0.17.14
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling rustls v0.23.46
+   Compiling zstd-safe v8.4.0
+   Compiling zstd v0.14.5
+   Compiling compression-codecs v0.4.49
+   Compiling rustls-webpki v0.103.17
+   Compiling async-compression v0.4.54
+   Compiling tokio-rustls v0.26.6
+   Compiling sqlx-core v0.8.6
+   Compiling hyper-rustls v0.27.10
+   Compiling reqwest v0.12.28
+   Compiling appmon-agent v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/agent)
+   Compiling sqlx-postgres v0.8.6
+   Compiling sqlx-macros-core v0.8.6
+   Compiling sqlx-macros v0.8.6
+   Compiling sqlx v0.8.6
+   Compiling app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 24.10s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/cdebd9d580fe1679/out/app_mon_backend-cdebd9d580fe1679)
+error: test failed, to rerun pass `-p app-mon-backend --lib`

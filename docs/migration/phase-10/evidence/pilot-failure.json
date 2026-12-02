@@ -1,0 +1,10 @@
+{
+  "status": "FAILED_OR_INTERRUPTED",
+  "run": "appmon-phase10-pilot-1795927993",
+  "phase": "mixed",
+  "at": "2026-11-29T17:12:57.933721+00:00",
+  "exception_type": "timeout",
+  "message": "timed out",
+  "state_file": "/private/tmp/appmon-phase10-pilot-1795927993-state.json",
+  "production_accessed": false
+}

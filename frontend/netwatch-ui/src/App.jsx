@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Globe, CheckCircle2, WifiOff, ShieldAlert, Database, Bell, Menu, Settings, Users, LogOut, RefreshCw, Search, Lock, BarChart3, FileDown } from "lucide-react";
+import { Globe, CheckCircle2, WifiOff, ShieldAlert, Database, Bell, Menu, Settings, Users, LogOut, RefreshCw, Search, BarChart3, FileDown } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AuthProvider, useAuth, useRole } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
@@ -8,8 +8,14 @@ import { DetailPage } from "./pages/DetailPage";
 import { DomainManagementPage } from "./pages/DomainManagementPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { ReportsPage } from "./pages/ReportsPage";
+import { SecurityPage } from "./pages/SecurityPage";
+import { WebShieldPage } from "./pages/WebShieldPage";
 import { BackupPage } from "./pages/BackupPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
+import { HelpPage } from "./pages/HelpPage";
+import { CommandPalette } from "./components/CommandPalette";
+import { ThemeToggle } from "./components/ThemeToggle";
+import { ThemeProvider } from "./context/ThemeProvider";
 import { ConfigModal } from "./components/modals/ConfigModal";
 import { UserManageModal } from "./components/modals/UserManageModal";
 import { api } from "./lib/api";
@@ -187,8 +193,9 @@ function AppInner() {
       <button onClick={() => navigate("analytics")} className={cn("nw-nav-item w-full", page === "analytics" && "active")}><BarChart3 size={17} /><span>SLA & time-series</span></button>
       <button onClick={() => navigate("reports")} className={cn("nw-nav-item w-full", page === "reports" && "active")}><FileDown size={17} /><span>Laporan PDF</span></button>
       {isAdmin && <button onClick={() => navigate("backups")} className={cn("nw-nav-item w-full", page === "backups" && "active")}><Database size={17} /><span>Backup & pemulihan</span></button>}
-      <p className="text-xs text-nw-text-secondary pt-4">{text("Next migration phases", "Tahap migrasi berikutnya")}</p>
-      {[text("Security scan: Phase 8", "Security scan: Fase 8"), "WebShield: Phase 8"].map((label) => <button key={label} disabled className="nw-nav-item w-full opacity-60 cursor-not-allowed text-left" title={text("Not available in this pilot", "Belum tersedia pada pilot ini")}><Lock size={14} /><span className="text-xs whitespace-normal">{label}</span></button>)}
+      <button onClick={() => navigate("security")} className={cn("nw-nav-item w-full", page === "security" && "active")}><ShieldAlert size={17} /><span>Security scan</span></button>
+      <button onClick={() => navigate("webshield")} className={cn("nw-nav-item w-full", page === "webshield" && "active")}><ShieldAlert size={17} /><span>WebShield</span></button>
+      <button onClick={() => navigate("help")} className={cn("nw-nav-item w-full", page === "help" && "active")}>{text("Help", "Bantuan")}</button>
     </nav>
     <div className="border-t border-nw-border p-4 text-xs text-nw-text-secondary space-y-2"><p>{loadError ? text("Backend unavailable; data may be stale", "Backend tidak tersedia; data mungkin lama") : snapshot ? text("Connected to Rust backend", "Terhubung ke backend Rust") : text("Connecting…", "Menghubungkan…")}</p><p>{auth.username} · {auth.role}</p></div>
   </>;
@@ -199,8 +206,10 @@ function AppInner() {
     <div className="flex flex-col min-w-0 flex-1">
       <header className="min-h-[70px] border-b border-nw-border bg-nw-surface px-3 sm:px-6 flex flex-wrap items-center gap-3 py-3">
         <button onClick={() => setMobileNav(true)} className="lg:hidden nw-btn-ghost p-2" aria-label={text("Open navigation", "Buka navigasi")}><Menu size={20} /></button>
-        <label className="flex items-center gap-2 min-w-0 flex-1"><Search size={16} className="shrink-0" /><span className="sr-only">{text("Search domains", "Cari domain")}</span><input value={search} onChange={(event) => { setSearch(event.target.value); setPage("dashboard"); }} className="bg-transparent min-w-0 w-full outline-none text-sm" placeholder={text("Search domains…", "Cari domain…")} /></label>
+        <label className="flex items-center gap-2 min-w-0 flex-1 order-last basis-full sm:order-none sm:basis-auto"><Search size={16} className="shrink-0" /><span className="sr-only">{text("Search domains", "Cari domain")}</span><input value={search} onChange={(event) => { setSearch(event.target.value); setPage("dashboard"); }} className="bg-transparent min-w-0 min-h-10 w-full outline-none text-sm" placeholder={text("Search domains…", "Cari domain…")} /></label>
         <select aria-label="Language" value={lang} onChange={(event) => setLang(event.target.value)} className="bg-nw-bg border border-nw-border rounded-sm p-1 text-xs"><option value="EN">EN</option><option value="ID">ID</option></select>
+        <CommandPalette entries={entries} onNavigate={navigate} onOpenAdd={() => navigate("domain-management")} onOpenConfig={() => setShowConfig(true)} lang={lang} />
+        <ThemeToggle lang={lang} />
         {isAdmin && <><button onClick={() => setShowConfig(true)} className="nw-btn-ghost p-2" aria-label={text("Global configuration", "Konfigurasi global")}><Settings size={18} /></button><button onClick={() => setShowUsers(true)} className="nw-btn-ghost p-2" aria-label={text("User management", "Manajemen pengguna")}><Users size={18} /></button></>}
         <button onClick={logout} className="nw-btn-ghost p-2" aria-label={text("Sign out", "Keluar")}><LogOut size={18} /></button>
       </header>
@@ -212,9 +221,12 @@ function AppInner() {
         {loading && !snapshot ? <div role="status" className="p-8 text-sm">{text("Loading monitoring data…", "Memuat data monitoring…")}</div> : !snapshot ? <div className="p-8"><p>{text("Monitoring data could not be loaded.", "Data monitoring belum dapat dimuat.")}</p><button className="nw-btn-secondary mt-4" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div> :
           page === "domain-management" ? <DomainManagementPage lang={lang} entries={entries} onAdd={isAdmin ? addDomains : null} onRemove={isAdmin ? removeDomain : null} onRecheck={isAdmin ? check : null} /> :
           page === "incidents" ? <IncidentsPage lang={lang} onSelect={navigate} /> :
+          page === "security" ? <SecurityPage domains={snapshot.domains} username={auth.username} /> :
+          page === "webshield" ? <WebShieldPage domains={snapshot.domains} username={auth.username} /> :
           page === "analytics" ? <AnalyticsPage domains={snapshot.domains} /> :
           page === "reports" ? <ReportsPage domains={snapshot.domains} /> :
           page === "backups" && isAdmin ? <BackupPage username={auth.username} /> :
+          page === "help" ? <HelpPage lang={lang} /> :
           page === "dashboard" ? <DashboardPage entries={shownEntries} onSelect={navigate} onRecheck={isAdmin && !submitting ? check : null} onRemove={isAdmin ? (domain)=>removeDomain(domain).catch(()=>{}) : null} recheckAll={isAdmin && !submitting ? checkAll : null} onAddDomain={isAdmin ? () => navigate("domain-management") : null} filter={filter} search={search} schedStatus={loadError ? null : snapshot.status} config={settings} lang={lang} /> :
           current ? <DetailPage key={current.domain} entry={current} onBack={() => navigate("dashboard")} onRecheck={isAdmin && !submitting ? () => check(current.domain) : null} onRemove={isAdmin ? () => removeDomain(current.domain).catch(()=>{}) : null} config={settings} lang={lang} /> : <div className="p-8"><p>{text("Domain no longer available.", "Domain tidak lagi tersedia.")}</p><button className="nw-btn-secondary mt-4" onClick={() => navigate("dashboard")}>{text("Dashboard", "Dashboard")}</button></div>}
       </main>
@@ -225,6 +237,6 @@ function AppInner() {
 }
 function AuthGate() {
   const { auth, isAuth } = useAuth();
-  return isAuth ? <AppInner key={auth.username} /> : <LoginPage />;
+  return isAuth ? <AppInner key={auth.username} /> : <><div className="fixed right-4 top-4 z-30"><ThemeToggle /></div><LoginPage /></>;
 }
-export default function App() { return <AuthProvider><AuthGate /></AuthProvider>; }
+export default function App() { return <ThemeProvider><AuthProvider><AuthGate /></AuthProvider></ThemeProvider>; }

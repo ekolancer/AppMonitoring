@@ -1,0 +1,70 @@
+id,decision,legacy_path,expected_statuses,observed_statuses,core_fields,role_negative_checks,intentional_difference,runtime_proof,target_contract_source
+API-001,change,/alerts/test,[202],[202],job_id;status;status_url,2,Durable202 replaces synchronous legacy delivery; no Telegram credential configured,contract-fixture-results.json#API-001,backend/src/alert_commands.rs
+API-002,preserve,/alerts/state,[200],[200],consecutive_failures;domain;flapping;offline;status,1,,contract-fixture-results.json#API-002,backend/src/app.rs
+API-003,change,/alerts/outbox,[200],[200],counts;delivery_enabled;items,1,,contract-fixture-results.json#API-003,backend/src/app.rs
+API-004,change,/alerts/ssl-digest/trigger,[202],[202],job_id;status;status_url,2,Durable202 replaces synchronous legacy delivery; no Telegram credential configured,contract-fixture-results.json#API-004,backend/src/alert_commands.rs
+API-005,change,/alerts/state/{domain},[200],[200],reset,2,,contract-fixture-results.json#API-005,backend/src/app.rs
+API-006,change,/alerts/telegram-webhook,"[401, 200]","[401, 200]",code;detail;ignored;ok;request_id,0,"Missing webhook secret rejects request; authenticated positive follows | Configured authenticated webhook accepts ignored update200; no bot/chat credentials, sender remains disabled",contract-fixture-results.json#API-006,backend/src/alert_commands.rs
+API-007,change,/auth/login,[200],[200],access_token;role;token_type;username,0,,contract-fixture-results.json#API-007,backend/src/auth.rs
+API-008,preserve,/auth/me,[200],[200],created_at;is_active;role;username,1,,contract-fixture-results.json#API-008,backend/src/auth.rs
+API-009,preserve,/auth/users,[200],[200],created_at;is_active;role;username,2,,contract-fixture-results.json#API-009,backend/src/auth.rs
+API-010,change,/auth/users,[200],[200],created_at;is_active;role;username,2,,contract-fixture-results.json#API-010,backend/src/auth.rs
+API-011,change,/auth/users/{username},[200],[200],created_at;is_active;role;username,2,,contract-fixture-results.json#API-011,backend/src/auth.rs
+API-012,change,/auth/users/{username},[200],[200],deleted,2,,contract-fixture-results.json#API-012,backend/src/auth.rs
+API-013,preserve,/backup,[200],[200],backups;limit,2,,contract-fixture-results.json#API-013,backend/src/backup.rs
+API-014,preserve,/backup/status,[200],[200],deployment_enabled;max_upload_bytes;restore_mode,2,,contract-fixture-results.json#API-014,backend/src/backup.rs
+API-015,change,/backup,[202],[202],job_id;status;status_url,2,,contract-fixture-results.json#API-015,backend/src/backup.rs
+API-016,change,/backup/restore/{filename},[409],[409],code;detail;request_id,2,Deliberate safety change: HTTP restore forbidden; offline maintenance CLI into new DB; import-rollback-drill proves supported restore,contract-fixture-results.json#API-016,backend/src/backup.rs
+API-017,change,/backup/{filename},[200],[200],deleted,2,,contract-fixture-results.json#API-017,backend/src/backup.rs
+API-018,change,/backup/upload,[200],[200],file;restore_mode;validated,2,,contract-fixture-results.json#API-018,backend/src/backup.rs
+API-019,deprecate,/check/{domain},"[[200, 202]]",[200],,2,Committed result200 or bounded async202; both declared source contracts,contract-fixture-results.json#API-019,backend/src/app.rs
+API-020,adapter,/check/bulk,[202],[202],job_id;status;status_url,2,"Durable job acceptance, terminal result remains a separate resource",contract-fixture-results.json#API-020,backend/src/app.rs
+API-021,change,/config,[200],[200],revision;secret_status;settings,1,,contract-fixture-results.json#API-021,backend/src/configuration.rs
+API-022,preserve,/config/intervals,[200],[200],current_seconds;options,1,,contract-fixture-results.json#API-022,backend/src/configuration.rs
+API-023,adapter,/config,[200],[200],revision;settings,2,Legacy adapter writes canonical revisioned config; secrets remain redacted,contract-fixture-results.json#API-023,backend/src/configuration.rs
+API-024,change,/health,[200],[200],db;scheduler;status;system;timestamp,1,,contract-fixture-results.json#API-024,backend/src/app.rs
+API-025,preserve,/health/live,[200],[200],status,0,,contract-fixture-results.json#API-025,backend/src/app.rs
+API-026,change,/health/ready,[200],[200],status,0,,contract-fixture-results.json#API-026,backend/src/app.rs
+API-027,preserve,/history,[200],[200],has_more;limit;offset;results;total,1,History total is null without with_total=true; optional count avoids unbounded default scan,contract-fixture-results.json#API-027,backend/src/history.rs
+API-028,change,/history/stats,[200],[200],offline;online;total;uptime_pct,1,,contract-fixture-results.json#API-028,backend/src/history.rs
+API-029,change,/history/daily-summary,[200],[200],days;domain;year,1,,contract-fixture-results.json#API-029,backend/src/history.rs
+API-030,change,/monitor/status,[200],[200],active_domains;enabled;limits;pending_jobs;status_meaning,1,,contract-fixture-results.json#API-030,backend/src/app.rs
+API-031,preserve,/monitor/domains,[200],[200],domain;generation;in_use;is_active,1,,contract-fixture-results.json#API-031,backend/src/domains.rs
+API-032,preserve,/monitor/domains/{domain},[200],[200],domain;generation;in_use;is_active,1,,contract-fixture-results.json#API-032,backend/src/domains.rs
+API-033,change,/monitor/domains/{domain},[200],[200],domain;generation;in_use;is_active,2,,contract-fixture-results.json#API-033,backend/src/domains.rs
+API-034,change,/monitor/domains,[200],[200],added;total,2,,contract-fixture-results.json#API-034,backend/src/domains.rs
+API-035,change,/monitor/domains/{domain},[200],[200],purged_history;removed;total,2,,contract-fixture-results.json#API-035,backend/src/domains.rs
+API-036,preserve,/monitor/results,[200],[200],results;total,1,,contract-fixture-results.json#API-036,backend/src/history.rs
+API-037,preserve,/monitor/results/summary,[200],[200],results;total,1,,contract-fixture-results.json#API-037,backend/src/history.rs
+API-038,preserve,/monitor/results/{domain},[200],[200],checked_at;domain;http;ssl;stale,1,,contract-fixture-results.json#API-038,backend/src/history.rs
+API-039,adapter,/monitor/trigger,[202],[202],job_id;status;status_url,2,"Durable job acceptance, terminal result remains a separate resource",contract-fixture-results.json#API-039,backend/src/app.rs
+API-040,preserve,/report/pdf,[200],[200],,1,,contract-fixture-results.json#API-040,backend/src/app.rs
+API-041,preserve,/report/ssl-critical/pdf,[200],[200],,1,,contract-fixture-results.json#API-041,backend/src/app.rs
+API-042,adapter,/security/batch-status,[200],[200],completed;failed;running;status;total,1,,contract-fixture-results.json#API-042,backend/src/security_scanning.rs
+API-043,deprecate,/security/{domain},"[[200, 202]]",[202],,2,Bounded wait returns committed security DTO or durable job202,contract-fixture-results.json#API-043,backend/src/security_scanning.rs
+API-044,preserve,/security/{domain}/latest,[200],[200],completeness;domain;evidence,1,,contract-fixture-results.json#API-044,backend/src/security_scanning.rs
+API-045,adapter,/security/scan-all,[202],[202],job_id;status;status_url,2,"Durable job acceptance, terminal result remains a separate resource",contract-fixture-results.json#API-045,backend/src/security_scanning.rs
+API-046,adapter,/security/bulk-scan,[202],[202],job_id;status;status_url,2,"Durable job acceptance, terminal result remains a separate resource",contract-fixture-results.json#API-046,backend/src/security_scanning.rs
+API-047,change,/security/clear-batch,[200],[200],status,2,,contract-fixture-results.json#API-047,backend/src/security_scanning.rs
+API-048,change,/sla/{domain},[200],[200],completeness;coverage_pct;domain;quality_reasons;timezone;uptime_pct,1,,contract-fixture-results.json#API-048,backend/src/analytics.rs
+API-049,change,/sla,[200],[200],domains;period,1,,contract-fixture-results.json#API-049,backend/src/analytics.rs
+API-050,preserve,/sla/{domain}/incidents,[200],[200],domain;incidents;limit,1,"Bounded incidents response supplies limit, not design total; no fabricated total",contract-fixture-results.json#API-050,backend/src/analytics.rs
+API-051,change,/report/sla/pdf,[200],[200],,1,,contract-fixture-results.json#API-051,backend/src/analytics.rs
+API-052,preserve,/timeseries/{domain}/latency,[200],[200],anomaly_method;avg_ms;baseline_ms;domain;p95_ms;points;quality_reasons,1,,contract-fixture-results.json#API-052,backend/src/analytics.rs
+API-053,change,/timeseries/{domain}/uptime,[200],[200],domain;windows,1,,contract-fixture-results.json#API-053,backend/src/analytics.rs
+API-054,change,/timeseries/{domain}/aggregated,[200],[200],buckets;domain;eligibility_applied;quality_reasons;source,1,,contract-fixture-results.json#API-054,backend/src/analytics.rs
+API-055,adapter,/v1/webshield/agents/register,[201],[201],agent_id;api_key,2,Explicit201 matches canonical v2 registration; legacy design200 updated to actual deliberate REST created status,contract-fixture-results.json#API-055,backend/src/webshield.rs
+API-056,adapter,/v1/webshield/agents/heartbeat,[200],[200],received_at;status,1,,contract-fixture-results.json#API-056,backend/src/webshield.rs
+API-057,adapter,/v1/webshield/agents,[200],[200],id;name;status,1,,contract-fixture-results.json#API-057,backend/src/webshield.rs
+API-058,change,/v1/webshield/agents/{agent_id},[200],[200],deleted;revoked,2,,contract-fixture-results.json#API-058,backend/src/webshield.rs
+API-059,adapter,/v1/webshield/results,[201],[201],id;received_at;result_id;status,1,Committed creation201; v1 without event_id cannot promise dedup,contract-fixture-results.json#API-059,backend/src/webshield.rs
+API-060,adapter,/v1/webshield/results,[200],[200],file_path;filesystem_action_confirmed;id;metadata;risk_score,1,,contract-fixture-results.json#API-060,backend/src/webshield.rs
+API-061,adapter,/v1/webshield/results/{result_id},[200],[200],file_path;filesystem_action_confirmed;id;risk_level,1,,contract-fixture-results.json#API-061,backend/src/webshield.rs
+API-062,change,/v1/webshield/results/{result_id}/action,[200],[200],action;filesystem_action_confirmed;status,2,,contract-fixture-results.json#API-062,backend/src/webshield.rs
+API-063,adapter,/v1/webshield/rules,[200],[200],content;id;is_active;name,1,,contract-fixture-results.json#API-063,backend/src/webshield.rs
+API-064,change,/v1/webshield/rules,[200],[200],id;version,2,Actual rule mutation DTO id/deleted/version differs from design id/name; GET rule verifies persisted name/content,contract-fixture-results.json#API-064,backend/src/webshield.rs
+API-065,change,/v1/webshield/rules/{rule_id},[200],[200],id;version,2,Actual mutation returns id/version; persisted content separately verified,contract-fixture-results.json#API-065,backend/src/webshield.rs
+API-066,change,/v1/webshield/rules/{rule_id},[200],[200],deleted,2,,contract-fixture-results.json#API-066,backend/src/webshield.rs
+API-067,adapter,/v1/webshield/dashboard/stats,[200],[200],agents;filesystem_actions_available;risk_map;scans,1,,contract-fixture-results.json#API-067,backend/src/webshield.rs
+API-068,change,/v1/webshield/scan/blackbox,[202],[202],job_id;status;status_url,2,Durable job202; DNS failure is honest partial result,contract-fixture-results.json#API-068,backend/src/webshield.rs
+API-069,adapter,/v1/webshield/reports/generate,[200],[200],,1,,contract-fixture-results.json#API-069,backend/src/webshield.rs

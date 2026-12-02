@@ -1,0 +1,7 @@
+{
+  "status": "FAIL",
+  "passed": 0,
+  "exit_code": 101,
+  "compiler": "actual container YARA via stdin, no fixture simulator",
+  "production_accessed": false
+}

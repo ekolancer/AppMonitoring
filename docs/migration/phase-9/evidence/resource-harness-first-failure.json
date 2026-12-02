@@ -1,0 +1,10 @@
+{
+  "status": "DIAGNOSTIC_FIRST_RUN_FAILED",
+  "exit_code": 137,
+  "image": "appmon-agent:phase9",
+  "image_id": "sha256:70ac5a73d4f7bd2e5339a3f96dbad97ba0e12a6728dbf8b484474548fa878b33",
+  "limits": {"cpu_cores": 0.25, "memory_bytes": 268435456, "pids": 32, "nofile": 256},
+  "observed_runner_defect": "Report builder used binary.read_bytes() for SHA-256, allocating the entire 356817960-byte Linux debug binary inside the 256-MiB cgroup.",
+  "correction": "Stream binary SHA-256 using 1-MiB chunks; repeat the same binary and resource limits.",
+  "scope": "Exit137 alone does not identify an agent OOM. The discarded --rm container cannot be inspected for OOMKilled; compare corrected runner result before concluding agent budget failure."
+}

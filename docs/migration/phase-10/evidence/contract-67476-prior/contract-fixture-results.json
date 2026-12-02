@@ -1,0 +1,4640 @@
+{
+  "status": "PASS_CONTRACT_FIXTURES",
+  "operations": 69,
+  "checks": [
+    {
+      "id": "API-007",
+      "method": "POST",
+      "fixture_path": "/auth/login",
+      "expected_status": 200,
+      "schema": {
+        "access_token": "s",
+        "token_type": "s",
+        "username": "s",
+        "role": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": {
+        "username": "string",
+        "password": "string"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "token_type": "string",
+        "username": "string",
+        "role": "string",
+        "expires_in": "number"
+      },
+      "role_checks": [],
+      "status": "PASS"
+    },
+    {
+      "id": "API-008",
+      "method": "GET",
+      "fixture_path": "/auth/me",
+      "expected_status": 200,
+      "schema": {
+        "username": "s",
+        "role": "s",
+        "is_active": "b",
+        "created_at": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "username": "string",
+        "role": "string",
+        "is_active": "boolean",
+        "created_at": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-009",
+      "method": "GET",
+      "fixture_path": "/auth/users",
+      "expected_status": 200,
+      "schema": {
+        "username": "s",
+        "role": "s",
+        "is_active": "b",
+        "created_at": "s"
+      },
+      "kind": "array",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "type": "array",
+        "length": 5,
+        "first": {
+          "username": "string",
+          "role": "string",
+          "is_active": "boolean",
+          "created_at": "string"
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-010",
+      "method": "POST",
+      "fixture_path": "/auth/users",
+      "expected_status": 200,
+      "schema": {
+        "username": "s",
+        "role": "s",
+        "is_active": "b",
+        "created_at": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": {
+        "username": "string",
+        "password": "string",
+        "role": "string"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "username": "string",
+        "role": "string",
+        "is_active": "boolean",
+        "created_at": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-011",
+      "method": "PUT",
+      "fixture_path": "/auth/users/contract-reader",
+      "expected_status": 200,
+      "schema": {
+        "username": "s",
+        "role": "s",
+        "is_active": "b",
+        "created_at": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": {
+        "is_active": "boolean"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "username": "string",
+        "role": "string",
+        "is_active": "boolean",
+        "created_at": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-012",
+      "method": "DELETE",
+      "fixture_path": "/auth/users/contract-reader",
+      "expected_status": 200,
+      "schema": {
+        "deleted": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "deleted": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-002",
+      "method": "GET",
+      "fixture_path": "/alerts/state",
+      "expected_status": 200,
+      "schema": {
+        "domain": "s",
+        "status": "s?",
+        "consecutive_failures": "n",
+        "offline": "b",
+        "flapping": "b"
+      },
+      "kind": "array-empty",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "type": "array",
+        "length": 4,
+        "first": {
+          "consecutive_failures": "number",
+          "domain": "string",
+          "flapping": "boolean",
+          "generation": "number",
+          "last_alert_at": "null",
+          "last_applied_seq": "number",
+          "muted_until": "null",
+          "muted_until_resolved": "boolean",
+          "offline": "boolean",
+          "status": "string"
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-003",
+      "method": "GET",
+      "fixture_path": "/alerts/outbox",
+      "expected_status": 200,
+      "schema": {
+        "counts": "o",
+        "items": "a",
+        "delivery_enabled": "b"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "counts": {
+          "pending": "number"
+        },
+        "delivery_enabled": "boolean",
+        "held_import": "number",
+        "items": {
+          "type": "array",
+          "length": 4,
+          "first": {
+            "attempts": "number",
+            "created_at": "string",
+            "domain": "string",
+            "event_type": "string",
+            "id": "number",
+            "last_error_code": "null",
+            "next_attempt_at": "string",
+            "severity": "string",
+            "status": "string",
+            "terminal_reason": "null"
+          }
+        },
+        "limit": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-013",
+      "method": "GET",
+      "fixture_path": "/backup",
+      "expected_status": 200,
+      "schema": {
+        "backups": "a",
+        "limit": "n"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "backups": {
+          "type": "array",
+          "length": 2,
+          "first": {
+            "created_at": "string",
+            "file": "string",
+            "restore_mode": "string",
+            "schema_version": "number",
+            "sha256": "string",
+            "size_bytes": "number",
+            "status": "string"
+          }
+        },
+        "limit": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-014",
+      "method": "GET",
+      "fixture_path": "/backup/status",
+      "expected_status": 200,
+      "schema": {
+        "deployment_enabled": "b",
+        "restore_mode": "s",
+        "max_upload_bytes": "n"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "deployment_enabled": "boolean",
+        "directory_budget_bytes": "number",
+        "enabled": "boolean",
+        "interval_hours": "number",
+        "keep_days": "number",
+        "last_scheduled_at": "string",
+        "max_dump_bytes": "number",
+        "max_upload_bytes": "number",
+        "mode": "string",
+        "restore_mode": "string",
+        "time": "string",
+        "timezone": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-021",
+      "method": "GET",
+      "fixture_path": "/config",
+      "expected_status": 200,
+      "schema": {
+        "settings": "o",
+        "revision": "n",
+        "secret_status": "o"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "revision": "number",
+        "secret_status": {
+          "telegram_bot_token_configured": "boolean",
+          "telegram_chat_id_configured": "boolean",
+          "telegram_webhook_secret_configured": "boolean"
+        },
+        "settings": {
+          "alert_failure_threshold": "number",
+          "alerts_maintenance_until": "string",
+          "auto_backup_enabled": "boolean",
+          "auto_backup_interval_hours": "number",
+          "auto_backup_on_startup": "boolean",
+          "auto_backup_schedule_mode": "string",
+          "auto_backup_time": "string",
+          "auto_backup_timezone": "string",
+          "backup_keep_days": "number",
+          "bulk_max_concurrent": "number",
+          "flap_alert_enabled": "boolean",
+          "flap_cooldown_mins": "number",
+          "flap_threshold": "number",
+          "flap_window_mins": "number",
+          "grade_a_threshold": "number",
+          "grade_aes128_score": "number",
+          "grade_aes256_score": "number",
+          "grade_b_threshold": "number",
+          "grade_c_threshold": "number",
+          "grade_days14_score": "number",
+          "grade_days60_score": "number",
+          "grade_tls12_score": "number",
+          "grade_tls13_score": "number",
+          "history_retention_days": "number",
+          "latency_anomaly_consecutive": "number",
+          "latency_anomaly_method": "string",
+          "latency_anomaly_severity": "string",
+          "latency_baseline_window": "number",
+          "latency_mad_k": "number",
+          "latency_min_floor_ms": "number",
+          "latency_recovery_grace_mins": "number",
+          "latency_spike_multiplier": "number",
+          "network_policy": {
+            "private_target_allowlist": {
+              "type": "array",
+              "length": 0,
+              "first": null
+            }
+          },
+          "scheduler_concurrency_divisor": "number",
+          "scheduler_interval": "number",
+          "scheduler_interval_label": "string",
+          "scheduler_max_concurrent": "number",
+          "scheduler_min_concurrent": "number",
+          "security_path_scan_concurrent": "number",
+          "security_port_scan_concurrent": "number",
+          "security_scan_http_timeout": "number",
+          "security_scan_max_concurrent": "number",
+          "security_scan_port_timeout": "number",
+          "security_scan_ports": {
+            "type": "array",
+            "length": 15,
+            "first": {
+              "name": "string",
+              "port": "number",
+              "severity": "string"
+            }
+          },
+          "security_scan_severity": "string",
+          "security_scan_tls_timeout": "number",
+          "ssl_critical_days": "number",
+          "ssl_warn_days": "number",
+          "telegram_alerts_enabled": "boolean",
+          "telegram_command_allowlist": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          },
+          "telegram_digest_threshold": "number",
+          "timeout": "number"
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-022",
+      "method": "GET",
+      "fixture_path": "/config/intervals",
+      "expected_status": 200,
+      "schema": {
+        "options": "a",
+        "current_seconds": "n"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "current_label": "string",
+        "current_seconds": "number",
+        "options": {
+          "type": "array",
+          "length": 10,
+          "first": {
+            "active": "boolean",
+            "label": "string",
+            "seconds": "number"
+          }
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-023",
+      "method": "PUT",
+      "fixture_path": "/config",
+      "expected_status": 200,
+      "schema": {
+        "settings": "o",
+        "revision": "n"
+      },
+      "kind": "object",
+      "intentional_difference": "Legacy adapter writes canonical revisioned config; secrets remain redacted",
+      "request_body_shape": {
+        "config": {
+          "scheduler_interval": "number"
+        }
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "revision": "number",
+        "secret_status": {
+          "telegram_bot_token_configured": "boolean",
+          "telegram_chat_id_configured": "boolean",
+          "telegram_webhook_secret_configured": "boolean"
+        },
+        "settings": {
+          "alert_failure_threshold": "number",
+          "alerts_maintenance_until": "string",
+          "auto_backup_enabled": "boolean",
+          "auto_backup_interval_hours": "number",
+          "auto_backup_on_startup": "boolean",
+          "auto_backup_schedule_mode": "string",
+          "auto_backup_time": "string",
+          "auto_backup_timezone": "string",
+          "backup_keep_days": "number",
+          "bulk_max_concurrent": "number",
+          "flap_alert_enabled": "boolean",
+          "flap_cooldown_mins": "number",
+          "flap_threshold": "number",
+          "flap_window_mins": "number",
+          "grade_a_threshold": "number",
+          "grade_aes128_score": "number",
+          "grade_aes256_score": "number",
+          "grade_b_threshold": "number",
+          "grade_c_threshold": "number",
+          "grade_days14_score": "number",
+          "grade_days60_score": "number",
+          "grade_tls12_score": "number",
+          "grade_tls13_score": "number",
+          "history_retention_days": "number",
+          "latency_anomaly_consecutive": "number",
+          "latency_anomaly_method": "string",
+          "latency_anomaly_severity": "string",
+          "latency_baseline_window": "number",
+          "latency_mad_k": "number",
+          "latency_min_floor_ms": "number",
+          "latency_recovery_grace_mins": "number",
+          "latency_spike_multiplier": "number",
+          "network_policy": {
+            "private_target_allowlist": {
+              "type": "array",
+              "length": 0,
+              "first": null
+            }
+          },
+          "scheduler_concurrency_divisor": "number",
+          "scheduler_interval": "number",
+          "scheduler_interval_label": "string",
+          "scheduler_max_concurrent": "number",
+          "scheduler_min_concurrent": "number",
+          "security_path_scan_concurrent": "number",
+          "security_port_scan_concurrent": "number",
+          "security_scan_http_timeout": "number",
+          "security_scan_max_concurrent": "number",
+          "security_scan_port_timeout": "number",
+          "security_scan_ports": {
+            "type": "array",
+            "length": 15,
+            "first": {
+              "name": "string",
+              "port": "number",
+              "severity": "string"
+            }
+          },
+          "security_scan_severity": "string",
+          "security_scan_tls_timeout": "number",
+          "ssl_critical_days": "number",
+          "ssl_warn_days": "number",
+          "telegram_alerts_enabled": "boolean",
+          "telegram_command_allowlist": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          },
+          "telegram_digest_threshold": "number",
+          "timeout": "number"
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-001",
+      "method": "POST",
+      "fixture_path": "/alerts/test",
+      "expected_status": 202,
+      "schema": {
+        "job_id": "s",
+        "status": "s",
+        "status_url": "s"
+      },
+      "kind": "object",
+      "intentional_difference": "Durable202 replaces synchronous legacy delivery; no Telegram credential configured",
+      "request_body_shape": {},
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 202,
+      "response_shape": {
+        "job_id": "string",
+        "kind": "string",
+        "request_id": "string",
+        "status": "string",
+        "status_url": "string",
+        "submitted_at": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-004",
+      "method": "POST",
+      "fixture_path": "/alerts/ssl-digest/trigger",
+      "expected_status": 202,
+      "schema": {
+        "job_id": "s",
+        "status": "s",
+        "status_url": "s"
+      },
+      "kind": "object",
+      "intentional_difference": "Durable202 replaces synchronous legacy delivery; no Telegram credential configured",
+      "request_body_shape": {},
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 202,
+      "response_shape": {
+        "job_id": "string",
+        "kind": "string",
+        "request_id": "string",
+        "status": "string",
+        "status_url": "string",
+        "submitted_at": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-005",
+      "method": "DELETE",
+      "fixture_path": "/alerts/state/g10-contract.invalid",
+      "expected_status": 200,
+      "schema": {
+        "reset": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "reset": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-006",
+      "method": "POST",
+      "fixture_path": "/alerts/telegram-webhook",
+      "expected_status": 401,
+      "schema": {
+        "code": "s",
+        "detail": "s",
+        "request_id": "s"
+      },
+      "kind": "object",
+      "intentional_difference": "Missing webhook secret rejects request; authenticated positive follows",
+      "request_body_shape": {
+        "update_id": "number"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types",
+        "sanitized_error_envelope_request_id"
+      ],
+      "observed_status": 401,
+      "response_shape": {
+        "code": "string",
+        "detail": "string",
+        "request_id": "string"
+      },
+      "role_checks": [],
+      "status": "PASS"
+    },
+    {
+      "id": "API-006",
+      "method": "POST",
+      "fixture_path": "/alerts/telegram-webhook",
+      "expected_status": 200,
+      "schema": {
+        "ok": "b",
+        "ignored": "b"
+      },
+      "kind": "object",
+      "intentional_difference": "Configured authenticated webhook accepts ignored update200; no bot/chat credentials, sender remains disabled",
+      "request_body_shape": {
+        "update_id": "number"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "ignored": "boolean",
+        "ok": "boolean"
+      },
+      "role_checks": [],
+      "status": "PASS"
+    },
+    {
+      "id": "API-024",
+      "method": "GET",
+      "fixture_path": "/health",
+      "expected_status": 200,
+      "schema": {
+        "status": "s",
+        "timestamp": "s",
+        "db": "s",
+        "system": "o",
+        "scheduler": "o"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "backup": {
+          "last_backup": "null",
+          "last_error_present": "boolean"
+        },
+        "db": "string",
+        "scheduler": {
+          "oldest_due_at": "null",
+          "pending": "number",
+          "running": "number"
+        },
+        "status": "string",
+        "system": {
+          "scope": "string",
+          "storage_free": "number",
+          "storage_pct": "number",
+          "storage_total": "number",
+          "storage_used": "number"
+        },
+        "timestamp": "string",
+        "user_stats": {
+          "active_now": "null",
+          "active_now_supported": "boolean",
+          "total_users": "number"
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-025",
+      "method": "GET",
+      "fixture_path": "/health/live",
+      "expected_status": 200,
+      "schema": {
+        "status": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "status": "string"
+      },
+      "role_checks": [],
+      "status": "PASS"
+    },
+    {
+      "id": "API-026",
+      "method": "GET",
+      "fixture_path": "/health/ready",
+      "expected_status": 200,
+      "schema": {
+        "status": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "status": "string"
+      },
+      "role_checks": [],
+      "status": "PASS"
+    },
+    {
+      "id": "API-027",
+      "method": "GET",
+      "fixture_path": "/history",
+      "expected_status": 200,
+      "schema": {
+        "total": "n?",
+        "has_more": "b",
+        "results": "a",
+        "limit": "n",
+        "offset": "n"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "has_more": "boolean",
+        "limit": "number",
+        "offset": "number",
+        "results": {
+          "type": "array",
+          "length": 39,
+          "first": {
+            "checked_at": "string",
+            "domain": "string",
+            "error": "null",
+            "evidence": {
+              "approved_ip": "null",
+              "body_truncated": "boolean",
+              "encoded_bytes": "number",
+              "error_code": "string",
+              "failure_stage": "string",
+              "http_attempts": "number",
+              "policy_revision": "number",
+              "total_duration_ms": "number"
+            },
+            "history_id": "number",
+            "http": {
+              "content_type": "null",
+              "error": "string",
+              "final_url": "null",
+              "headers": {},
+              "http_version": "null",
+              "latency_ms": "null",
+              "note": "null",
+              "online": "boolean",
+              "reachable": "boolean",
+              "redirect_chain": {
+                "type": "array",
+                "length": 0,
+                "first": null
+              },
+              "redirect_count": "number",
+              "resolved_ip": "null",
+              "response_size_bytes": "number",
+              "server": "null",
+              "status_code": "null",
+              "status_text": "null"
+            },
+            "id": "number",
+            "job_id": "string",
+            "monitoring_paused": "boolean",
+            "observation_seq": "number",
+            "ssl": {
+              "cipher_bits": "null",
+              "cipher_suite": "null",
+              "days_remaining": "null",
+              "error": "null",
+              "expiry_date": "null",
+              "grade": "null",
+              "issued_date": "null",
+              "issuer": "null",
+              "issuer_detail": {},
+              "note": "null",
+              "san_domains": {
+                "type": "array",
+                "length": 0,
+                "first": null
+              },
+              "self_signed": "boolean",
+              "serial_number": "null",
+              "subject": "null",
+              "subject_detail": {},
+              "tls_version": "null",
+              "valid": "boolean",
+              "verified": "boolean",
+              "wildcard": "boolean"
+            }
+          }
+        },
+        "total": "null"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-028",
+      "method": "GET",
+      "fixture_path": "/history/stats",
+      "expected_status": 200,
+      "schema": {
+        "total": "n",
+        "online": "n",
+        "offline": "n",
+        "uptime_pct": "n?"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "avg_latency": "null",
+        "offline": "number",
+        "online": "number",
+        "total": "number",
+        "uptime_pct": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-029",
+      "method": "GET",
+      "fixture_path": "/history/daily-summary?domain=g10-contract.invalid",
+      "expected_status": 200,
+      "schema": {
+        "domain": "s",
+        "year": "n",
+        "days": "a"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "days": {
+          "type": "array",
+          "length": 1,
+          "first": {
+            "avg_latency_ms": "number",
+            "date": "string",
+            "offline": "number",
+            "online": "number",
+            "total": "number",
+            "uptime_pct": "number"
+          }
+        },
+        "domain": "string",
+        "year": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-030",
+      "method": "GET",
+      "fixture_path": "/monitor/status",
+      "expected_status": 200,
+      "schema": {
+        "enabled": "b",
+        "active_domains": "n",
+        "pending_jobs": "n",
+        "limits": "o",
+        "status_meaning": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "active_domains": "number",
+        "enabled": "boolean",
+        "interval": "number",
+        "interval_label": "string",
+        "limits": {
+          "manual": "number",
+          "monitoring": "number",
+          "queue": "number"
+        },
+        "next_due_at": "string",
+        "observed_at": "string",
+        "pending_jobs": "number",
+        "running_jobs": "number",
+        "status_meaning": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-031",
+      "method": "GET",
+      "fixture_path": "/monitor/domains",
+      "expected_status": 200,
+      "schema": {
+        "domain": "s",
+        "is_active": "b",
+        "in_use": "b",
+        "generation": "n"
+      },
+      "kind": "array",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "type": "array",
+        "length": 4,
+        "first": {
+          "added_at": "string",
+          "allow_http_fallback": "boolean",
+          "description": "null",
+          "domain": "string",
+          "domain_id": "string",
+          "environment": "null",
+          "generation": "number",
+          "health_policy": "string",
+          "in_use": "boolean",
+          "is_active": "boolean",
+          "is_public": "boolean",
+          "managed": "boolean",
+          "pic_contact": "null",
+          "pic_name": "null",
+          "public_label": "null",
+          "scan_interval_override": "null",
+          "schedule_revision": "number",
+          "service_type": "null",
+          "tags": "string",
+          "unit_owner": "null"
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-032",
+      "method": "GET",
+      "fixture_path": "/monitor/domains/g10-contract.invalid",
+      "expected_status": 200,
+      "schema": {
+        "domain": "s",
+        "is_active": "b",
+        "in_use": "b",
+        "generation": "n"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "added_at": "string",
+        "allow_http_fallback": "boolean",
+        "description": "null",
+        "domain": "string",
+        "domain_id": "string",
+        "environment": "null",
+        "generation": "number",
+        "health_policy": "string",
+        "in_use": "boolean",
+        "is_active": "boolean",
+        "is_public": "boolean",
+        "managed": "boolean",
+        "pic_contact": "null",
+        "pic_name": "null",
+        "public_label": "null",
+        "scan_interval_override": "null",
+        "schedule_revision": "number",
+        "service_type": "null",
+        "tags": "string",
+        "unit_owner": "null"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-033",
+      "method": "PUT",
+      "fixture_path": "/monitor/domains/g10-contract.invalid",
+      "expected_status": 200,
+      "schema": {
+        "domain": "s",
+        "is_active": "b",
+        "in_use": "b",
+        "generation": "n"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": {
+        "in_use": "boolean"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "added_at": "string",
+        "allow_http_fallback": "boolean",
+        "description": "null",
+        "domain": "string",
+        "domain_id": "string",
+        "environment": "null",
+        "generation": "number",
+        "health_policy": "string",
+        "in_use": "boolean",
+        "is_active": "boolean",
+        "is_public": "boolean",
+        "managed": "boolean",
+        "pic_contact": "null",
+        "pic_name": "null",
+        "public_label": "null",
+        "scan_interval_override": "null",
+        "schedule_revision": "number",
+        "service_type": "null",
+        "tags": "string",
+        "unit_owner": "null"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-034",
+      "method": "POST",
+      "fixture_path": "/monitor/domains",
+      "expected_status": 200,
+      "schema": {
+        "added": "a",
+        "total": "n"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": {
+        "domains": {
+          "type": "array",
+          "length": 1,
+          "first": "string"
+        }
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "added": {
+          "type": "array",
+          "length": 0,
+          "first": null
+        },
+        "total": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-035",
+      "method": "DELETE",
+      "fixture_path": "/monitor/domains/g10-remove.invalid",
+      "expected_status": 200,
+      "schema": {
+        "removed": "s",
+        "total": "n",
+        "purged_history": "n"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "purged_history": "number",
+        "removed": "string",
+        "total": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-020",
+      "method": "POST",
+      "fixture_path": "/check/bulk",
+      "expected_status": 202,
+      "schema": {
+        "job_id": "s",
+        "status": "s",
+        "status_url": "s"
+      },
+      "kind": "object",
+      "intentional_difference": "Durable job acceptance, terminal result remains a separate resource",
+      "request_body_shape": {
+        "domains": {
+          "type": "array",
+          "length": 1,
+          "first": "string"
+        }
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 202,
+      "response_shape": {
+        "job_id": "string",
+        "kind": "string",
+        "request_id": "string",
+        "status": "string",
+        "status_url": "string",
+        "submitted_at": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-039",
+      "method": "POST",
+      "fixture_path": "/monitor/trigger",
+      "expected_status": 202,
+      "schema": {
+        "job_id": "s",
+        "status": "s",
+        "status_url": "s"
+      },
+      "kind": "object",
+      "intentional_difference": "Durable job acceptance, terminal result remains a separate resource",
+      "request_body_shape": {},
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 202,
+      "response_shape": {
+        "job_id": "string",
+        "kind": "string",
+        "request_id": "string",
+        "status": "string",
+        "status_url": "string",
+        "submitted_at": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-045",
+      "method": "POST",
+      "fixture_path": "/security/scan-all",
+      "expected_status": 202,
+      "schema": {
+        "job_id": "s",
+        "status": "s",
+        "status_url": "s"
+      },
+      "kind": "object",
+      "intentional_difference": "Durable job acceptance, terminal result remains a separate resource",
+      "request_body_shape": {},
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 202,
+      "response_shape": {
+        "job_id": "string",
+        "status": "string",
+        "status_url": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-046",
+      "method": "POST",
+      "fixture_path": "/security/bulk-scan",
+      "expected_status": 202,
+      "schema": {
+        "job_id": "s",
+        "status": "s",
+        "status_url": "s"
+      },
+      "kind": "object",
+      "intentional_difference": "Durable job acceptance, terminal result remains a separate resource",
+      "request_body_shape": {
+        "domains": {
+          "type": "array",
+          "length": 1,
+          "first": "string"
+        }
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 202,
+      "response_shape": {
+        "job_id": "string",
+        "status": "string",
+        "status_url": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-019",
+      "method": "GET",
+      "fixture_path": "/check/g10-contract.invalid",
+      "expected_status": [
+        200,
+        202
+      ],
+      "schema": null,
+      "kind": "object",
+      "intentional_difference": "Committed result200 or bounded async202; both declared source contracts",
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "checked_at": "string",
+        "domain": "string",
+        "error": "null",
+        "evidence": {
+          "approved_ip": "null",
+          "body_truncated": "boolean",
+          "encoded_bytes": "number",
+          "error_code": "string",
+          "failure_stage": "string",
+          "http_attempts": "number",
+          "policy_revision": "number",
+          "total_duration_ms": "number"
+        },
+        "history_id": "number",
+        "http": {
+          "content_type": "null",
+          "error": "string",
+          "final_url": "null",
+          "headers": {},
+          "http_version": "null",
+          "latency_ms": "null",
+          "note": "null",
+          "online": "boolean",
+          "reachable": "boolean",
+          "redirect_chain": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          },
+          "redirect_count": "number",
+          "resolved_ip": "null",
+          "response_size_bytes": "number",
+          "server": "null",
+          "status_code": "null",
+          "status_text": "null"
+        },
+        "job_id": "string",
+        "monitoring_paused": "boolean",
+        "observation_seq": "number",
+        "ssl": {
+          "cipher_bits": "null",
+          "cipher_suite": "null",
+          "days_remaining": "null",
+          "error": "null",
+          "expiry_date": "null",
+          "grade": "null",
+          "issued_date": "null",
+          "issuer": "null",
+          "issuer_detail": {},
+          "note": "null",
+          "san_domains": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          },
+          "self_signed": "boolean",
+          "serial_number": "null",
+          "subject": "null",
+          "subject_detail": {},
+          "tls_version": "null",
+          "valid": "boolean",
+          "verified": "boolean",
+          "wildcard": "boolean"
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-036",
+      "method": "GET",
+      "fixture_path": "/monitor/results",
+      "expected_status": 200,
+      "schema": {
+        "total": "n",
+        "results": "a"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "results": {
+          "type": "array",
+          "length": 3,
+          "first": {
+            "checked_at": "string",
+            "domain": "string",
+            "error": "null",
+            "evidence": {
+              "approved_ip": "null",
+              "body_truncated": "boolean",
+              "encoded_bytes": "number",
+              "error_code": "string",
+              "failure_stage": "string",
+              "http_attempts": "number",
+              "policy_revision": "number",
+              "total_duration_ms": "number"
+            },
+            "history_id": "number",
+            "http": {
+              "content_type": "null",
+              "error": "string",
+              "final_url": "null",
+              "headers": {},
+              "http_version": "null",
+              "latency_ms": "null",
+              "note": "null",
+              "online": "boolean",
+              "reachable": "boolean",
+              "redirect_chain": {
+                "type": "array",
+                "length": 0,
+                "first": null
+              },
+              "redirect_count": "number",
+              "resolved_ip": "null",
+              "response_size_bytes": "number",
+              "server": "null",
+              "status_code": "null",
+              "status_text": "null"
+            },
+            "job_id": "string",
+            "monitoring_paused": "boolean",
+            "observation_seq": "number",
+            "ssl": {
+              "cipher_bits": "null",
+              "cipher_suite": "null",
+              "days_remaining": "null",
+              "error": "null",
+              "expiry_date": "null",
+              "grade": "null",
+              "issued_date": "null",
+              "issuer": "null",
+              "issuer_detail": {},
+              "note": "null",
+              "san_domains": {
+                "type": "array",
+                "length": 0,
+                "first": null
+              },
+              "self_signed": "boolean",
+              "serial_number": "null",
+              "subject": "null",
+              "subject_detail": {},
+              "tls_version": "null",
+              "valid": "boolean",
+              "verified": "boolean",
+              "wildcard": "boolean"
+            },
+            "stale": "boolean"
+          }
+        },
+        "total": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-037",
+      "method": "GET",
+      "fixture_path": "/monitor/results/summary",
+      "expected_status": 200,
+      "schema": {
+        "total": "n",
+        "results": "a"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "results": {
+          "type": "array",
+          "length": 3,
+          "first": {
+            "checked_at": "string",
+            "domain": "string",
+            "error": "null",
+            "http": {
+              "latency_ms": "null",
+              "online": "boolean",
+              "resolved_ip": "null",
+              "status_code": "null"
+            },
+            "monitoring_paused": "boolean",
+            "ssl": {
+              "days_remaining": "null",
+              "grade": "null",
+              "issuer": "null",
+              "valid": "boolean"
+            },
+            "stale": "boolean"
+          }
+        },
+        "total": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-038",
+      "method": "GET",
+      "fixture_path": "/monitor/results/g10-contract.invalid",
+      "expected_status": 200,
+      "schema": {
+        "domain": "s",
+        "checked_at": "s",
+        "http": "o",
+        "ssl": "o",
+        "stale": "b"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "checked_at": "string",
+        "domain": "string",
+        "error": "null",
+        "evidence": {
+          "approved_ip": "null",
+          "body_truncated": "boolean",
+          "encoded_bytes": "number",
+          "error_code": "string",
+          "failure_stage": "string",
+          "http_attempts": "number",
+          "policy_revision": "number",
+          "total_duration_ms": "number"
+        },
+        "history_id": "number",
+        "http": {
+          "content_type": "null",
+          "error": "string",
+          "final_url": "null",
+          "headers": {},
+          "http_version": "null",
+          "latency_ms": "null",
+          "note": "null",
+          "online": "boolean",
+          "reachable": "boolean",
+          "redirect_chain": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          },
+          "redirect_count": "number",
+          "resolved_ip": "null",
+          "response_size_bytes": "number",
+          "server": "null",
+          "status_code": "null",
+          "status_text": "null"
+        },
+        "job_id": "string",
+        "monitoring_paused": "boolean",
+        "observation_seq": "number",
+        "ssl": {
+          "cipher_bits": "null",
+          "cipher_suite": "null",
+          "days_remaining": "null",
+          "error": "null",
+          "expiry_date": "null",
+          "grade": "null",
+          "issued_date": "null",
+          "issuer": "null",
+          "issuer_detail": {},
+          "note": "null",
+          "san_domains": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          },
+          "self_signed": "boolean",
+          "serial_number": "null",
+          "subject": "null",
+          "subject_detail": {},
+          "tls_version": "null",
+          "valid": "boolean",
+          "verified": "boolean",
+          "wildcard": "boolean"
+        },
+        "stale": "boolean"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-040",
+      "method": "GET",
+      "fixture_path": "/report/pdf",
+      "expected_status": 200,
+      "schema": null,
+      "kind": "pdf",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "pdf_magic_size_content_type_disposition"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "pdf": "boolean",
+        "bytes": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-041",
+      "method": "GET",
+      "fixture_path": "/report/ssl-critical/pdf",
+      "expected_status": 200,
+      "schema": null,
+      "kind": "pdf",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "pdf_magic_size_content_type_disposition"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "pdf": "boolean",
+        "bytes": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-051",
+      "method": "GET",
+      "fixture_path": "/report/sla/pdf",
+      "expected_status": 200,
+      "schema": null,
+      "kind": "pdf",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "pdf_magic_size_content_type_disposition"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "pdf": "boolean",
+        "bytes": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-042",
+      "method": "GET",
+      "fixture_path": "/security/batch-status",
+      "expected_status": 200,
+      "schema": {
+        "running": "b",
+        "status": "s",
+        "total": "n",
+        "completed": "n",
+        "failed": "n"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "claim_count": "number",
+        "completed": "number",
+        "error_code": "null",
+        "failed": "number",
+        "job_id": "string",
+        "job_type": "string",
+        "recovery_count": "number",
+        "results": {
+          "type": "array",
+          "length": 1,
+          "first": {
+            "completeness": "string",
+            "domain": "string",
+            "evidence": {
+              "body_bytes_read": "number",
+              "path_assessment": "string",
+              "rate_limit_ms": "number",
+              "redirect_policy": "string",
+              "score_model": "string",
+              "target_authorization": "string"
+            },
+            "headers": {
+              "error_code": "string",
+              "grade": "null",
+              "headers": {},
+              "issues": {
+                "type": "array",
+                "length": 0,
+                "first": null
+              },
+              "score": "null"
+            },
+            "issues": {
+              "type": "array",
+              "length": 0,
+              "first": null
+            },
+            "overall_grade": "null",
+            "overall_score": "null",
+            "paths": {
+              "exposed": {
+                "type": "array",
+                "length": 0,
+                "first": null
+              },
+              "issues": {
+                "type": "array",
+                "length": 0,
+                "first": null
+              },
+              "results": {
+                "type": "array",
+                "length": 19,
+                "first": {
+                  "error_code": "string",
+                  "exposed": "null",
+                  "path": "string",
+                  "risk": "string",
+                  "status": "null"
+                }
+              },
+              "scanned": "number"
+            },
+            "ports": {
+              "issues": {
+                "type": "array",
+                "length": 0,
+                "first": null
+              },
+              "open": {
+                "type": "array",
+                "length": 0,
+                "first": null
+              },
+              "results": {
+                "type": "array",
+                "length": 15,
+                "first": {
+                  "error_code": "string",
+                  "open": "null",
+                  "port": "number",
+                  "risk": "string",
+                  "service": "string"
+                }
+              }
+            },
+            "scanned_at": "string",
+            "started_at": "string",
+            "summary": {
+              "total": "number"
+            },
+            "tls": {
+              "error": "string",
+              "valid": "null",
+              "verified": "boolean"
+            }
+          }
+        },
+        "running": "boolean",
+        "status": "string",
+        "total": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-043",
+      "method": "GET",
+      "fixture_path": "/security/g10-contract.invalid",
+      "expected_status": [
+        200,
+        202
+      ],
+      "schema": null,
+      "kind": "object",
+      "intentional_difference": "Bounded wait returns committed security DTO or durable job202",
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 202,
+      "response_shape": {
+        "job_id": "string",
+        "status": "string",
+        "status_url": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-044",
+      "method": "GET",
+      "fixture_path": "/security/g10-contract.invalid/latest",
+      "expected_status": 200,
+      "schema": {
+        "domain": "s",
+        "completeness": "s",
+        "evidence": "o"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "completeness": "string",
+        "domain": "string",
+        "evidence": {
+          "body_bytes_read": "number",
+          "path_assessment": "string",
+          "rate_limit_ms": "number",
+          "redirect_policy": "string",
+          "score_model": "string",
+          "target_authorization": "string"
+        },
+        "headers": {
+          "error_code": "string",
+          "grade": "null",
+          "headers": {},
+          "issues": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          },
+          "score": "null"
+        },
+        "issues": {
+          "type": "array",
+          "length": 0,
+          "first": null
+        },
+        "overall_grade": "null",
+        "overall_score": "null",
+        "paths": {
+          "exposed": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          },
+          "issues": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          },
+          "results": {
+            "type": "array",
+            "length": 19,
+            "first": {
+              "error_code": "string",
+              "exposed": "null",
+              "path": "string",
+              "risk": "string",
+              "status": "null"
+            }
+          },
+          "scanned": "number"
+        },
+        "ports": {
+          "issues": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          },
+          "open": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          },
+          "results": {
+            "type": "array",
+            "length": 15,
+            "first": {
+              "error_code": "string",
+              "open": "null",
+              "port": "number",
+              "risk": "string",
+              "service": "string"
+            }
+          }
+        },
+        "scanned_at": "string",
+        "started_at": "string",
+        "summary": {
+          "total": "number"
+        },
+        "tls": {
+          "error": "string",
+          "valid": "null",
+          "verified": "boolean"
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-047",
+      "method": "POST",
+      "fixture_path": "/security/clear-batch",
+      "expected_status": 200,
+      "schema": {
+        "status": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": {},
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "status": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-048",
+      "method": "GET",
+      "fixture_path": "/sla/g10-contract.invalid",
+      "expected_status": 200,
+      "schema": {
+        "domain": "s",
+        "timezone": "s",
+        "uptime_pct": "n?",
+        "coverage_pct": "n?",
+        "quality_reasons": "a",
+        "completeness": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "availability_time_pct": "number",
+        "avg_latency_ms": "null",
+        "completeness": "string",
+        "conflicting_timestamp_count": "number",
+        "coverage_pct": "number",
+        "domain": "string",
+        "downtime_secs": "number",
+        "duplicate_timestamp_count": "number",
+        "eligible_secs": "number",
+        "incident_count": "number",
+        "incident_metrics_complete": "boolean",
+        "incident_record_count": "number",
+        "incidents": {
+          "type": "array",
+          "length": 1,
+          "first": {
+            "domain": "string",
+            "duration_secs": "null",
+            "id": "string",
+            "overlap_secs": "number",
+            "resolved": "boolean",
+            "resolved_at": "null",
+            "source": "string",
+            "started_at": "string",
+            "trigger_reason": "string"
+          }
+        },
+        "known_down_secs": "number",
+        "known_up_secs": "number",
+        "method": {
+          "duration": "string",
+          "incident_identity": "string",
+          "lifecycle_history_complete": "boolean",
+          "mtbf": "string",
+          "mttr": "string",
+          "percentile": "string",
+          "raw_retention_boundary": "null",
+          "rounding_decimals": "number",
+          "timestamp_ties": "string",
+          "uptime": "string"
+        },
+        "mtbf_secs": "number",
+        "mttr_secs": "null",
+        "offline_checks": "number",
+        "online_checks": "number",
+        "open_incident_record_count": "number",
+        "open_incidents": "number",
+        "p50_latency_ms": "null",
+        "p95_latency_ms": "null",
+        "p99_latency_ms": "null",
+        "period_end": "string",
+        "period_start": "string",
+        "quality_reasons": {
+          "type": "array",
+          "length": 1,
+          "first": "string"
+        },
+        "raw_checks": "number",
+        "sample_identity_complete": "boolean",
+        "started_incident_count": "number",
+        "started_incident_record_count": "number",
+        "timezone": "string",
+        "total_checks": "number",
+        "unknown_checks": "number",
+        "unknown_secs": "number",
+        "uptime_pct": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-049",
+      "method": "GET",
+      "fixture_path": "/sla",
+      "expected_status": 200,
+      "schema": {
+        "period": "s",
+        "domains": "a"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "domains": {
+          "type": "array",
+          "length": 3,
+          "first": {
+            "availability_time_pct": "number",
+            "avg_latency_ms": "null",
+            "completeness": "string",
+            "conflicting_timestamp_count": "number",
+            "coverage_pct": "number",
+            "domain": "string",
+            "downtime_secs": "number",
+            "duplicate_timestamp_count": "number",
+            "eligible_secs": "number",
+            "incident_count": "number",
+            "incident_metrics_complete": "boolean",
+            "incident_record_count": "number",
+            "incidents": {
+              "type": "array",
+              "length": 1,
+              "first": {
+                "domain": "string",
+                "duration_secs": "null",
+                "id": "string",
+                "overlap_secs": "number",
+                "resolved": "boolean",
+                "resolved_at": "null",
+                "source": "string",
+                "started_at": "string",
+                "trigger_reason": "string"
+              }
+            },
+            "known_down_secs": "number",
+            "known_up_secs": "number",
+            "method": {
+              "duration": "string",
+              "incident_identity": "string",
+              "lifecycle_history_complete": "boolean",
+              "mtbf": "string",
+              "mttr": "string",
+              "percentile": "string",
+              "raw_retention_boundary": "null",
+              "rounding_decimals": "number",
+              "timestamp_ties": "string",
+              "uptime": "string"
+            },
+            "mtbf_secs": "number",
+            "mttr_secs": "null",
+            "offline_checks": "number",
+            "online_checks": "number",
+            "open_incident_record_count": "number",
+            "open_incidents": "number",
+            "p50_latency_ms": "null",
+            "p95_latency_ms": "null",
+            "p99_latency_ms": "null",
+            "period_end": "string",
+            "period_start": "string",
+            "quality_reasons": {
+              "type": "array",
+              "length": 1,
+              "first": "string"
+            },
+            "raw_checks": "number",
+            "sample_identity_complete": "boolean",
+            "started_incident_count": "number",
+            "started_incident_record_count": "number",
+            "timezone": "string",
+            "total_checks": "number",
+            "unknown_checks": "number",
+            "unknown_secs": "number",
+            "uptime_pct": "number"
+          }
+        },
+        "period": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-050",
+      "method": "GET",
+      "fixture_path": "/sla/g10-contract.invalid/incidents",
+      "expected_status": 200,
+      "schema": {
+        "domain": "s",
+        "limit": "n",
+        "incidents": "a"
+      },
+      "kind": "object",
+      "intentional_difference": "Bounded incidents response supplies limit, not design total; no fabricated total",
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "domain": "string",
+        "incidents": {
+          "type": "array",
+          "length": 1,
+          "first": {
+            "domain": "string",
+            "id": "string",
+            "resolved": "boolean",
+            "resolved_at": "null",
+            "source": "string",
+            "started_at": "string",
+            "trigger_reason": "string"
+          }
+        },
+        "limit": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-052",
+      "method": "GET",
+      "fixture_path": "/timeseries/g10-contract.invalid/latency",
+      "expected_status": 200,
+      "schema": {
+        "domain": "s",
+        "points": "a",
+        "avg_ms": "n?",
+        "p95_ms": "n?",
+        "baseline_ms": "n?",
+        "quality_reasons": "a",
+        "anomaly_method": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "anomalies": {
+          "type": "array",
+          "length": 0,
+          "first": null
+        },
+        "anomalies_truncated": "boolean",
+        "anomaly_method": "string",
+        "anomaly_semantics": "string",
+        "avg_ms": "null",
+        "baseline_ms": "null",
+        "conflicting_timestamp_count": "number",
+        "domain": "string",
+        "duplicate_timestamp_count": "number",
+        "p50_ms": "null",
+        "p95_ms": "null",
+        "p99_ms": "null",
+        "point_resolution": "string",
+        "points": {
+          "type": "array",
+          "length": 21,
+          "first": {
+            "latency_ms": "null",
+            "online": "boolean",
+            "samples": "number",
+            "ts": "string"
+          }
+        },
+        "quality_reasons": {
+          "type": "array",
+          "length": 0,
+          "first": null
+        },
+        "sample_identity_complete": "boolean",
+        "spike_count": "number",
+        "window": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-053",
+      "method": "GET",
+      "fixture_path": "/timeseries/g10-contract.invalid/uptime",
+      "expected_status": 200,
+      "schema": {
+        "domain": "s",
+        "windows": "a"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "domain": "string",
+        "windows": {
+          "type": "array",
+          "length": 5,
+          "first": {
+            "availability_time_pct": "number",
+            "conflicting_timestamp_count": "number",
+            "coverage_pct": "number",
+            "duplicate_timestamp_count": "number",
+            "from_ts": "string",
+            "known_down_secs": "number",
+            "known_up_secs": "number",
+            "online": "number",
+            "quality_reasons": {
+              "type": "array",
+              "length": 0,
+              "first": null
+            },
+            "sample_identity_complete": "boolean",
+            "to_ts": "string",
+            "total": "number",
+            "uptime_pct": "number",
+            "window": "string"
+          }
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-054",
+      "method": "GET",
+      "fixture_path": "/timeseries/g10-contract.invalid/aggregated",
+      "expected_status": 200,
+      "schema": {
+        "domain": "s",
+        "buckets": "a",
+        "source": "s",
+        "quality_reasons": "a",
+        "eligibility_applied": "b"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "bucket_minutes": "number",
+        "buckets": {
+          "type": "array",
+          "length": 1,
+          "first": {
+            "avg_ms": "null",
+            "bucket": "string",
+            "latency_count": "number",
+            "max_ms": "null",
+            "min_ms": "null",
+            "offline": "number",
+            "online": "number",
+            "total": "number",
+            "uptime_pct": "number"
+          }
+        },
+        "completeness": "string",
+        "domain": "string",
+        "eligibility_applied": "boolean",
+        "from_ts": "string",
+        "quality_reasons": {
+          "type": "array",
+          "length": 0,
+          "first": null
+        },
+        "raw_removed_before": "null",
+        "semantics": "string",
+        "source": "string",
+        "source_hint": "string",
+        "to_ts": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-055",
+      "method": "POST",
+      "fixture_path": "/v1/webshield/agents/register",
+      "expected_status": 201,
+      "schema": {
+        "agent_id": "s",
+        "api_key": "s"
+      },
+      "kind": "object",
+      "intentional_difference": "Explicit201 matches canonical v2 registration; legacy design200 updated to actual deliberate REST created status",
+      "request_body_shape": {
+        "name": "string"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 201,
+      "response_shape": {
+        "agent_id": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-056",
+      "method": "POST",
+      "fixture_path": "/v1/webshield/agents/heartbeat",
+      "expected_status": 200,
+      "schema": {
+        "status": "s",
+        "received_at": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": {
+        "version": "string"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "received_at": "string",
+        "status": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-057",
+      "method": "GET",
+      "fixture_path": "/v1/webshield/agents",
+      "expected_status": 200,
+      "schema": {
+        "id": "s",
+        "name": "s",
+        "status": "s"
+      },
+      "kind": "array",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "type": "array",
+        "length": 3,
+        "first": {
+          "config": {},
+          "hostname": "null",
+          "id": "string",
+          "ip": "null",
+          "key_revision": "number",
+          "last_heartbeat": "string",
+          "name": "string",
+          "status": "string",
+          "version": "string",
+          "watch_dirs": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          }
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-059",
+      "method": "POST",
+      "fixture_path": "/v1/webshield/results",
+      "expected_status": 201,
+      "schema": {
+        "id": "s",
+        "result_id": "s",
+        "status": "s",
+        "received_at": "s"
+      },
+      "kind": "object",
+      "intentional_difference": "Committed creation201; v1 without event_id cannot promise dedup",
+      "request_body_shape": {
+        "file_path": "string",
+        "file_hash": "string",
+        "file_size": "number",
+        "risk_score": "number",
+        "risk_level": "string"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 201,
+      "response_shape": {
+        "event_id": "null",
+        "id": "string",
+        "received_at": "string",
+        "result_id": "string",
+        "status": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-060",
+      "method": "GET",
+      "fixture_path": "/v1/webshield/results",
+      "expected_status": 200,
+      "schema": {
+        "id": "s",
+        "file_path": "s",
+        "risk_score": "n",
+        "metadata": "o",
+        "filesystem_action_confirmed": "b"
+      },
+      "kind": "array",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "type": "array",
+        "length": 3,
+        "first": {
+          "agent_id": "string",
+          "agent_name": "string",
+          "ast_findings": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          },
+          "entropy_score": "null",
+          "event_id": "null",
+          "event_type": "string",
+          "evidence_detail": "string",
+          "file_hash": "string",
+          "file_path": "string",
+          "file_size": "number",
+          "filesystem_action_confirmed": "boolean",
+          "id": "string",
+          "metadata": {},
+          "metadata_json": {},
+          "ml_confidence": "null",
+          "observed_at": "null",
+          "risk_level": "string",
+          "risk_score": "number",
+          "rule_version": "null",
+          "scanned_at": "string",
+          "server_hostname": "null",
+          "status": "string",
+          "threat_type": "null",
+          "yara_matches": {
+            "type": "array",
+            "length": 0,
+            "first": null
+          }
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-061",
+      "method": "GET",
+      "fixture_path": "/v1/webshield/results/82faf9da-62d4-4f95-8171-263112b0534f",
+      "expected_status": 200,
+      "schema": {
+        "id": "s",
+        "file_path": "s",
+        "risk_level": "s",
+        "filesystem_action_confirmed": "b"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "agent_id": "string",
+        "agent_name": "string",
+        "ast_findings": {
+          "type": "array",
+          "length": 0,
+          "first": null
+        },
+        "entropy_score": "null",
+        "event_id": "null",
+        "event_type": "string",
+        "evidence_detail": "string",
+        "file_hash": "string",
+        "file_path": "string",
+        "file_size": "number",
+        "filesystem_action_confirmed": "boolean",
+        "id": "string",
+        "metadata": {},
+        "metadata_json": {},
+        "ml_confidence": "null",
+        "observed_at": "null",
+        "risk_level": "string",
+        "risk_score": "number",
+        "rule_version": "null",
+        "scanned_at": "string",
+        "server_hostname": "null",
+        "status": "string",
+        "threat_type": "null",
+        "yara_matches": {
+          "type": "array",
+          "length": 0,
+          "first": null
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-062",
+      "method": "PATCH",
+      "fixture_path": "/v1/webshield/results/82faf9da-62d4-4f95-8171-263112b0534f/action",
+      "expected_status": 200,
+      "schema": {
+        "status": "s",
+        "action": "s",
+        "filesystem_action_confirmed": "b"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": {
+        "action": "string",
+        "reason": "string"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "action": "string",
+        "filesystem_action_confirmed": "boolean",
+        "status": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-064",
+      "method": "POST",
+      "fixture_path": "/v1/webshield/rules",
+      "expected_status": 200,
+      "schema": {
+        "id": "s",
+        "version": "n"
+      },
+      "kind": "object",
+      "intentional_difference": "Actual rule mutation DTO id/deleted/version differs from design id/name; GET rule verifies persisted name/content",
+      "request_body_shape": {
+        "name": "string",
+        "content": "string",
+        "is_active": "boolean"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "deleted": "string",
+        "id": "string",
+        "version": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-063",
+      "method": "GET",
+      "fixture_path": "/v1/webshield/rules",
+      "expected_status": 200,
+      "schema": {
+        "id": "s",
+        "name": "s",
+        "content": "s",
+        "is_active": "b"
+      },
+      "kind": "array",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "type": "array",
+        "length": 1,
+        "first": {
+          "category": "string",
+          "content": "string",
+          "created_at": "string",
+          "created_by": "string",
+          "id": "string",
+          "is_active": "boolean",
+          "name": "string",
+          "updated_at": "string",
+          "validation_status": "string",
+          "version": "number"
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-065",
+      "method": "PUT",
+      "fixture_path": "/v1/webshield/rules/e4257e91-a69d-4202-87fa-1c171341dfec",
+      "expected_status": 200,
+      "schema": {
+        "id": "s",
+        "version": "n"
+      },
+      "kind": "object",
+      "intentional_difference": "Actual mutation returns id/version; persisted content separately verified",
+      "request_body_shape": {
+        "content": "string",
+        "is_active": "boolean"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "deleted": "string",
+        "id": "string",
+        "version": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-066",
+      "method": "DELETE",
+      "fixture_path": "/v1/webshield/rules/e4257e91-a69d-4202-87fa-1c171341dfec",
+      "expected_status": 200,
+      "schema": {
+        "deleted": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "deleted": "string",
+        "id": "string",
+        "version": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-067",
+      "method": "GET",
+      "fixture_path": "/v1/webshield/dashboard/stats",
+      "expected_status": 200,
+      "schema": {
+        "agents": "o",
+        "scans": "o",
+        "filesystem_actions_available": "b",
+        "risk_map": "a"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "agents": {
+          "online": "number",
+          "total": "number"
+        },
+        "filesystem_actions_available": "boolean",
+        "last_scan_time": "string",
+        "risk_map": {
+          "type": "array",
+          "length": 3,
+          "first": {
+            "agent_id": "string",
+            "agent_name": "string",
+            "high_risks": "number"
+          }
+        },
+        "scans": {
+          "critical_alerts": "number",
+          "quarantined": "number",
+          "total": "number"
+        }
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-068",
+      "method": "POST",
+      "fixture_path": "/v1/webshield/scan/blackbox",
+      "expected_status": 202,
+      "schema": {
+        "job_id": "s",
+        "status": "s",
+        "status_url": "s"
+      },
+      "kind": "object",
+      "intentional_difference": "Durable job202; DNS failure is honest partial result",
+      "request_body_shape": {
+        "url": "string"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 202,
+      "response_shape": {
+        "job_id": "string",
+        "status": "string",
+        "status_url": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-069",
+      "method": "POST",
+      "fixture_path": "/v1/webshield/reports/generate",
+      "expected_status": 200,
+      "schema": null,
+      "kind": "pdf",
+      "intentional_difference": null,
+      "request_body_shape": {},
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "pdf_magic_size_content_type_disposition"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "pdf": "boolean",
+        "bytes": "number"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-058",
+      "method": "DELETE",
+      "fixture_path": "/v1/webshield/agents/51081588-5945-4165-8466-4e69e6bf705f",
+      "expected_status": 200,
+      "schema": {
+        "deleted": "s",
+        "revoked": "b"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "deleted": "string",
+        "revoked": "boolean"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-015",
+      "method": "POST",
+      "fixture_path": "/backup",
+      "expected_status": 202,
+      "schema": {
+        "job_id": "s",
+        "status": "s",
+        "status_url": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": {},
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 202,
+      "response_shape": {
+        "job_id": "string",
+        "kind": "string",
+        "request_id": "string",
+        "status": "string",
+        "status_url": "string",
+        "submitted_at": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-016",
+      "method": "POST",
+      "fixture_path": "/backup/restore/appmon-20261129T110646Z-928b21f9-4915-47d3-87d6-f6d60db571d3.dump",
+      "expected_status": 409,
+      "schema": {
+        "code": "s",
+        "detail": "s",
+        "request_id": "s"
+      },
+      "kind": "object",
+      "intentional_difference": "Deliberate safety change: HTTP restore forbidden; offline maintenance CLI into new DB; import-rollback-drill proves supported restore",
+      "request_body_shape": {},
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types",
+        "sanitized_error_envelope_request_id"
+      ],
+      "observed_status": 409,
+      "response_shape": {
+        "code": "string",
+        "detail": "string",
+        "request_id": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-018",
+      "method": "POST",
+      "fixture_path": "/backup/upload",
+      "expected_status": 200,
+      "schema": {
+        "file": "s",
+        "validated": "b",
+        "restore_mode": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": {
+        "manifest": {
+          "format": "string",
+          "filename": "string",
+          "size_bytes": "number",
+          "sha256": "string",
+          "created_at": "string",
+          "schema_version": "number",
+          "postgres_version": "string",
+          "timescale_version": "string",
+          "tables": {
+            "_sqlx_migrations": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "agents": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "alert_delivery_clock": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "alert_outbox": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "alert_state": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "alerts_webshield": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "analytics_storage_state": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "app_config": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "audit_events": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "backup_artifacts": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "backup_clock": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "backup_log": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "check_commit_ledger": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "check_history": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "config_state": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "file_baselines": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "foundation_metadata": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "incidents": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "jobs": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "monitor_domain_state": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "monitor_incidents": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "monitor_job_attempts": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "monitor_latest_results": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "monitor_lifecycle_events": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "monitor_schedules": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "monitored_domains": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "scan_jobs": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "scan_results": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "security_batch_views": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "security_job_items": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "security_scans": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "users": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "webshield_rate_limits": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "webshield_rule_manifest": {
+              "rows": "number",
+              "checksum": "string"
+            },
+            "yara_rules": {
+              "rows": "number",
+              "checksum": "string"
+            }
+          },
+          "sequence_values": {
+            "alert_outbox_id_seq": "number",
+            "audit_events_id_seq": "number",
+            "backup_log_id_seq": "null",
+            "check_history_id_seq": "number",
+            "incidents_id_seq": "null",
+            "monitor_lifecycle_events_id_seq": "number",
+            "security_scans_id_seq": "number"
+          }
+        },
+        "content_base64": "string"
+      },
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "file": "string",
+        "restore_mode": "string",
+        "validated": "boolean"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "API-017",
+      "method": "DELETE",
+      "fixture_path": "/backup/appmon-contract-c4dc1601-9525-4e10-b088-1e92377f36af.dump",
+      "expected_status": 200,
+      "schema": {
+        "deleted": "s"
+      },
+      "kind": "object",
+      "intentional_difference": null,
+      "request_body_shape": "null",
+      "assertions": [
+        "status",
+        "nosniff",
+        "request_id_header",
+        "json_content_type",
+        "declared_core_fields_types"
+      ],
+      "observed_status": 200,
+      "response_shape": {
+        "deleted": "string"
+      },
+      "role_checks": [
+        {
+          "principal": "anonymous",
+          "status": 401,
+          "error_schema": true
+        },
+        {
+          "principal": "user",
+          "status": 403,
+          "error_schema": true
+        }
+      ],
+      "status": "PASS"
+    }
+  ],
+  "findings": [],
+  "scope": "Explicit core DTO/status/header fixtures and request errors; not exhaustive combinations or byte-identical legacy output",
+  "production_accessed": false,
+  "live_telegram": false,
+  "project": "appmon-phase10-smoke-1795949946",
+  "runtime_images": {
+    "backend": "sha256:67476f0fbda734d5c41af135b11ee586c51df0b12b2550e64a6ce5b5c927a44f",
+    "frontend": "sha256:23394eb0883dfa73967ca116fea50abeab8d308bf568bd670007c741ed27b0c4"
+  },
+  "harness_sha256": "b29b192775fe3b87902b523c491e6c3e56f8173e0641eedd3209351e9545d131",
+  "traceability": [
+    {
+      "id": "API-001",
+      "decision": "change",
+      "legacy_path": "/alerts/test",
+      "design_success": "202 JobAccepted",
+      "runtime_proof": "contract-fixture-results.json#API-001",
+      "source": "backend/routers/alerts.py:18",
+      "target_contract_source": "backend/src/alert_commands.rs",
+      "intentional_difference": [
+        "Durable202 replaces synchronous legacy delivery; no Telegram credential configured"
+      ]
+    },
+    {
+      "id": "API-002",
+      "decision": "preserve",
+      "legacy_path": "/alerts/state",
+      "design_success": "200 states JSON",
+      "runtime_proof": "contract-fixture-results.json#API-002",
+      "source": "backend/routers/alerts.py:33",
+      "target_contract_source": "backend/src/app.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-003",
+      "decision": "change",
+      "legacy_path": "/alerts/outbox",
+      "design_success": "200 sanitized outbox counts/dead-letter summary",
+      "runtime_proof": "contract-fixture-results.json#API-003",
+      "source": "backend/routers/alerts.py:61",
+      "target_contract_source": "backend/src/app.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-004",
+      "decision": "change",
+      "legacy_path": "/alerts/ssl-digest/trigger",
+      "design_success": "202 JobAccepted",
+      "runtime_proof": "contract-fixture-results.json#API-004",
+      "source": "backend/routers/alerts.py:74",
+      "target_contract_source": "backend/src/alert_commands.rs",
+      "intentional_difference": [
+        "Durable202 replaces synchronous legacy delivery; no Telegram credential configured"
+      ]
+    },
+    {
+      "id": "API-005",
+      "decision": "change",
+      "legacy_path": "/alerts/state/{domain}",
+      "design_success": "200 reset JSON after commit",
+      "runtime_proof": "contract-fixture-results.json#API-005",
+      "source": "backend/routers/alerts.py:90",
+      "target_contract_source": "backend/src/app.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-006",
+      "decision": "change",
+      "legacy_path": "/alerts/telegram-webhook",
+      "design_success": "200 ok after update/command acceptance committed",
+      "runtime_proof": "contract-fixture-results.json#API-006",
+      "source": "backend/routers/alerts.py:104",
+      "target_contract_source": "backend/src/alert_commands.rs",
+      "intentional_difference": [
+        "Missing webhook secret rejects request; authenticated positive follows",
+        "Configured authenticated webhook accepts ignored update200; no bot/chat credentials, sender remains disabled"
+      ]
+    },
+    {
+      "id": "API-007",
+      "decision": "change",
+      "legacy_path": "/auth/login",
+      "design_success": "200 LoginResponse legacy fields",
+      "runtime_proof": "contract-fixture-results.json#API-007",
+      "source": "backend/routers/auth.py:14",
+      "target_contract_source": "backend/src/auth.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-008",
+      "decision": "preserve",
+      "legacy_path": "/auth/me",
+      "design_success": "200 UserPublic declared fields",
+      "runtime_proof": "contract-fixture-results.json#API-008",
+      "source": "backend/routers/auth.py:29",
+      "target_contract_source": "backend/src/auth.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-009",
+      "decision": "preserve",
+      "legacy_path": "/auth/users",
+      "design_success": "200 UserPublic[]",
+      "runtime_proof": "contract-fixture-results.json#API-009",
+      "source": "backend/routers/auth.py:39",
+      "target_contract_source": "backend/src/auth.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-010",
+      "decision": "change",
+      "legacy_path": "/auth/users",
+      "design_success": "200 UserPublic after commit",
+      "runtime_proof": "contract-fixture-results.json#API-010",
+      "source": "backend/routers/auth.py:47",
+      "target_contract_source": "backend/src/auth.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-011",
+      "decision": "change",
+      "legacy_path": "/auth/users/{username}",
+      "design_success": "200 UserPublic after commit",
+      "runtime_proof": "contract-fixture-results.json#API-011",
+      "source": "backend/routers/auth.py:60",
+      "target_contract_source": "backend/src/auth.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-012",
+      "decision": "change",
+      "legacy_path": "/auth/users/{username}",
+      "design_success": "200 deleted JSON after commit",
+      "runtime_proof": "contract-fixture-results.json#API-012",
+      "source": "backend/routers/auth.py:77",
+      "target_contract_source": "backend/src/auth.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-013",
+      "decision": "preserve",
+      "legacy_path": "/backup",
+      "design_success": "200 backups list JSON",
+      "runtime_proof": "contract-fixture-results.json#API-013",
+      "source": "backend/routers/backup.py:12",
+      "target_contract_source": "backend/src/backup.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-014",
+      "decision": "preserve",
+      "legacy_path": "/backup/status",
+      "design_success": "200 backup status JSON",
+      "runtime_proof": "contract-fixture-results.json#API-014",
+      "source": "backend/routers/backup.py:21",
+      "target_contract_source": "backend/src/backup.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-015",
+      "decision": "change",
+      "legacy_path": "/backup",
+      "design_success": "202 JobAccepted",
+      "runtime_proof": "contract-fixture-results.json#API-015",
+      "source": "backend/routers/backup.py:30",
+      "target_contract_source": "backend/src/backup.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-016",
+      "decision": "change",
+      "legacy_path": "/backup/restore/{filename}",
+      "design_success": "202 JobAccepted only after gate and manifest checks",
+      "runtime_proof": "contract-fixture-results.json#API-016",
+      "source": "backend/routers/backup.py:45",
+      "target_contract_source": "backend/src/backup.rs",
+      "intentional_difference": [
+        "Deliberate safety change: HTTP restore forbidden; offline maintenance CLI into new DB; import-rollback-drill proves supported restore"
+      ]
+    },
+    {
+      "id": "API-017",
+      "decision": "change",
+      "legacy_path": "/backup/{filename}",
+      "design_success": "200 deletion status after registry/filesystem outcome confirmed",
+      "runtime_proof": "contract-fixture-results.json#API-017",
+      "source": "backend/routers/backup.py:57",
+      "target_contract_source": "backend/src/backup.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-018",
+      "decision": "change",
+      "legacy_path": "/backup/upload",
+      "design_success": "200 validated backup metadata after store",
+      "runtime_proof": "contract-fixture-results.json#API-018",
+      "source": "backend/routers/backup.py:70",
+      "target_contract_source": "backend/src/backup.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-019",
+      "decision": "deprecate",
+      "legacy_path": "/check/{domain}",
+      "design_success": "200 legacy DomainCheckResult if committed within total wait 20s; else202 JobAccepted",
+      "runtime_proof": "contract-fixture-results.json#API-019",
+      "source": "backend/routers/check.py:14",
+      "target_contract_source": "backend/src/app.rs",
+      "intentional_difference": [
+        "Committed result200 or bounded async202; both declared source contracts"
+      ]
+    },
+    {
+      "id": "API-020",
+      "decision": "adapter",
+      "legacy_path": "/check/bulk",
+      "design_success": "202 aggregate JobAccepted",
+      "runtime_proof": "contract-fixture-results.json#API-020",
+      "source": "backend/routers/check.py:42",
+      "target_contract_source": "backend/src/app.rs",
+      "intentional_difference": [
+        "Durable job acceptance, terminal result remains a separate resource"
+      ]
+    },
+    {
+      "id": "API-021",
+      "decision": "change",
+      "legacy_path": "/config",
+      "design_success": "200 sanitized settings; admin-only secret status booleans",
+      "runtime_proof": "contract-fixture-results.json#API-021",
+      "source": "backend/routers/config.py:15",
+      "target_contract_source": "backend/src/configuration.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-022",
+      "decision": "preserve",
+      "legacy_path": "/config/intervals",
+      "design_success": "200 interval options/current JSON",
+      "runtime_proof": "contract-fixture-results.json#API-022",
+      "source": "backend/routers/config.py:20",
+      "target_contract_source": "backend/src/configuration.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-023",
+      "decision": "adapter",
+      "legacy_path": "/config",
+      "design_success": "200 sanitized config/revision after commit+apply;503 pending apply explicit",
+      "runtime_proof": "contract-fixture-results.json#API-023",
+      "source": "backend/routers/config.py:33",
+      "target_contract_source": "backend/src/configuration.rs",
+      "intentional_difference": [
+        "Legacy adapter writes canonical revisioned config; secrets remain redacted"
+      ]
+    },
+    {
+      "id": "API-024",
+      "decision": "change",
+      "legacy_path": "/health",
+      "design_success": "200 sanitized health summary",
+      "runtime_proof": "contract-fixture-results.json#API-024",
+      "source": "backend/routers/health.py:15",
+      "target_contract_source": "backend/src/app.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-025",
+      "decision": "preserve",
+      "legacy_path": "/health/live",
+      "design_success": "200 status alive",
+      "runtime_proof": "contract-fixture-results.json#API-025",
+      "source": "backend/routers/health.py:45",
+      "target_contract_source": "backend/src/app.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-026",
+      "decision": "change",
+      "legacy_path": "/health/ready",
+      "design_success": "200 status ready or503 safe NOT_READY error",
+      "runtime_proof": "contract-fixture-results.json#API-026",
+      "source": "backend/routers/health.py:50",
+      "target_contract_source": "backend/src/app.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-027",
+      "decision": "preserve",
+      "legacy_path": "/history",
+      "design_success": "200 history envelope with bounded pagination",
+      "runtime_proof": "contract-fixture-results.json#API-027",
+      "source": "backend/routers/history.py:14",
+      "target_contract_source": "backend/src/history.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-028",
+      "decision": "change",
+      "legacy_path": "/history/stats",
+      "design_success": "200 stats; uptime_pct null when no known samples",
+      "runtime_proof": "contract-fixture-results.json#API-028",
+      "source": "backend/routers/history.py:42",
+      "target_contract_source": "backend/src/history.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-029",
+      "decision": "change",
+      "legacy_path": "/history/daily-summary",
+      "design_success": "200 daily summary; bounded year; explicit coverage fields",
+      "runtime_proof": "contract-fixture-results.json#API-029",
+      "source": "backend/routers/history.py:68",
+      "target_contract_source": "backend/src/history.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-030",
+      "decision": "change",
+      "legacy_path": "/monitor/status",
+      "design_success": "200 scheduler summary from durable state",
+      "runtime_proof": "contract-fixture-results.json#API-030",
+      "source": "backend/routers/monitor.py:41",
+      "target_contract_source": "backend/src/app.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-031",
+      "decision": "preserve",
+      "legacy_path": "/monitor/domains",
+      "design_success": "200 DomainMeta[] bounded to configured domain limit",
+      "runtime_proof": "contract-fixture-results.json#API-031",
+      "source": "backend/routers/monitor.py:50",
+      "target_contract_source": "backend/src/domains.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-032",
+      "decision": "preserve",
+      "legacy_path": "/monitor/domains/{domain}",
+      "design_success": "200 DomainMeta or404",
+      "runtime_proof": "contract-fixture-results.json#API-032",
+      "source": "backend/routers/monitor.py:61",
+      "target_contract_source": "backend/src/domains.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-033",
+      "decision": "change",
+      "legacy_path": "/monitor/domains/{domain}",
+      "design_success": "200 DomainMeta after commit",
+      "runtime_proof": "contract-fixture-results.json#API-033",
+      "source": "backend/routers/monitor.py:75",
+      "target_contract_source": "backend/src/domains.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-034",
+      "decision": "change",
+      "legacy_path": "/monitor/domains",
+      "design_success": "200 added/total plus optional committed immediate-check job_ids",
+      "runtime_proof": "contract-fixture-results.json#API-034",
+      "source": "backend/routers/monitor.py:132",
+      "target_contract_source": "backend/src/domains.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-035",
+      "decision": "change",
+      "legacy_path": "/monitor/domains/{domain}",
+      "design_success": "200 removed when committed; purge_data=true returns202 JobAccepted",
+      "runtime_proof": "contract-fixture-results.json#API-035",
+      "source": "backend/routers/monitor.py:163",
+      "target_contract_source": "backend/src/domains.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-036",
+      "decision": "preserve",
+      "legacy_path": "/monitor/results",
+      "design_success": "200 latest result view from committed data",
+      "runtime_proof": "contract-fixture-results.json#API-036",
+      "source": "backend/routers/monitor.py:187",
+      "target_contract_source": "backend/src/history.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-037",
+      "decision": "preserve",
+      "legacy_path": "/monitor/results/summary",
+      "design_success": "200 compact latest results summary",
+      "runtime_proof": "contract-fixture-results.json#API-037",
+      "source": "backend/routers/monitor.py:203",
+      "target_contract_source": "backend/src/history.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-038",
+      "decision": "preserve",
+      "legacy_path": "/monitor/results/{domain}",
+      "design_success": "200 legacy DomainCheckResult or404",
+      "runtime_proof": "contract-fixture-results.json#API-038",
+      "source": "backend/routers/monitor.py:226",
+      "target_contract_source": "backend/src/history.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-039",
+      "decision": "adapter",
+      "legacy_path": "/monitor/trigger",
+      "design_success": "202 aggregate JobAccepted",
+      "runtime_proof": "contract-fixture-results.json#API-039",
+      "source": "backend/routers/monitor.py:234",
+      "target_contract_source": "backend/src/app.rs",
+      "intentional_difference": [
+        "Durable job acceptance, terminal result remains a separate resource"
+      ]
+    },
+    {
+      "id": "API-040",
+      "decision": "preserve",
+      "legacy_path": "/report/pdf",
+      "design_success": "200 application/pdf with Content-Disposition",
+      "runtime_proof": "contract-fixture-results.json#API-040",
+      "source": "backend/routers/report.py:24",
+      "target_contract_source": "backend/src/app.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-041",
+      "decision": "preserve",
+      "legacy_path": "/report/ssl-critical/pdf",
+      "design_success": "200 application/pdf with Content-Disposition",
+      "runtime_proof": "contract-fixture-results.json#API-041",
+      "source": "backend/routers/report.py:150",
+      "target_contract_source": "backend/src/app.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-042",
+      "decision": "adapter",
+      "legacy_path": "/security/batch-status",
+      "design_success": "200 sanitized latest authorized batch summary",
+      "runtime_proof": "contract-fixture-results.json#API-042",
+      "source": "backend/routers/security.py:16",
+      "target_contract_source": "backend/src/security_scanning.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-043",
+      "decision": "deprecate",
+      "legacy_path": "/security/{domain}",
+      "design_success": "200 committed legacy security result within total wait 20s or202 JobAccepted",
+      "runtime_proof": "contract-fixture-results.json#API-043",
+      "source": "backend/routers/security.py:21",
+      "target_contract_source": "backend/src/security_scanning.rs",
+      "intentional_difference": [
+        "Bounded wait returns committed security DTO or durable job202"
+      ]
+    },
+    {
+      "id": "API-044",
+      "decision": "preserve",
+      "legacy_path": "/security/{domain}/latest",
+      "design_success": "200 committed latest security result or404",
+      "runtime_proof": "contract-fixture-results.json#API-044",
+      "source": "backend/routers/security.py:36",
+      "target_contract_source": "backend/src/security_scanning.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-045",
+      "decision": "adapter",
+      "legacy_path": "/security/scan-all",
+      "design_success": "202 aggregate JobAccepted",
+      "runtime_proof": "contract-fixture-results.json#API-045",
+      "source": "backend/routers/security.py:52",
+      "target_contract_source": "backend/src/security_scanning.rs",
+      "intentional_difference": [
+        "Durable job acceptance, terminal result remains a separate resource"
+      ]
+    },
+    {
+      "id": "API-046",
+      "decision": "adapter",
+      "legacy_path": "/security/bulk-scan",
+      "design_success": "202 aggregate JobAccepted",
+      "runtime_proof": "contract-fixture-results.json#API-046",
+      "source": "backend/routers/security.py:59",
+      "target_contract_source": "backend/src/security_scanning.rs",
+      "intentional_difference": [
+        "Durable job acceptance, terminal result remains a separate resource"
+      ]
+    },
+    {
+      "id": "API-047",
+      "decision": "change",
+      "legacy_path": "/security/clear-batch",
+      "design_success": "200 view reset only if target job terminal;409 if running",
+      "runtime_proof": "contract-fixture-results.json#API-047",
+      "source": "backend/routers/security.py:64",
+      "target_contract_source": "backend/src/security_scanning.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-048",
+      "decision": "change",
+      "legacy_path": "/sla/{domain}",
+      "design_success": "200 SLAReport plus explicit coverage; uptime_pct null if unknown",
+      "runtime_proof": "contract-fixture-results.json#API-048",
+      "source": "backend/routers/sla.py:21",
+      "target_contract_source": "backend/src/analytics.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-049",
+      "decision": "change",
+      "legacy_path": "/sla",
+      "design_success": "200 period/domains envelope; unknownmetrics nullable",
+      "runtime_proof": "contract-fixture-results.json#API-049",
+      "source": "backend/routers/sla.py:44",
+      "target_contract_source": "backend/src/analytics.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-050",
+      "decision": "preserve",
+      "legacy_path": "/sla/{domain}/incidents",
+      "design_success": "200 domain/total/incidents JSON; boundedlimit",
+      "runtime_proof": "contract-fixture-results.json#API-050",
+      "source": "backend/routers/sla.py:77",
+      "target_contract_source": "backend/src/analytics.rs",
+      "intentional_difference": [
+        "Bounded incidents response supplies limit, not design total; no fabricated total"
+      ]
+    },
+    {
+      "id": "API-051",
+      "decision": "change",
+      "legacy_path": "/report/sla/pdf",
+      "design_success": "200 application/pdf with Content-Disposition",
+      "runtime_proof": "contract-fixture-results.json#API-051",
+      "source": "backend/routers/sla.py:107",
+      "target_contract_source": "backend/src/analytics.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-052",
+      "decision": "preserve",
+      "legacy_path": "/timeseries/{domain}/latency",
+      "design_success": "200 LatencyTrend; absentmetrics nullable",
+      "runtime_proof": "contract-fixture-results.json#API-052",
+      "source": "backend/routers/timeseries.py:11",
+      "target_contract_source": "backend/src/analytics.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-053",
+      "decision": "change",
+      "legacy_path": "/timeseries/{domain}/uptime",
+      "design_success": "200 DomainTimeSeries plus coverage/unknown states",
+      "runtime_proof": "contract-fixture-results.json#API-053",
+      "source": "backend/routers/timeseries.py:26",
+      "target_contract_source": "backend/src/analytics.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-054",
+      "decision": "change",
+      "legacy_path": "/timeseries/{domain}/aggregated",
+      "design_success": "200 domain/buckets bounded; null for unknowngaps",
+      "runtime_proof": "contract-fixture-results.json#API-054",
+      "source": "backend/routers/timeseries.py:37",
+      "target_contract_source": "backend/src/analytics.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-055",
+      "decision": "adapter",
+      "legacy_path": "/v1/webshield/agents/register",
+      "design_success": "200 legacy agent_id/api_key once after commit",
+      "runtime_proof": "contract-fixture-results.json#API-055",
+      "source": "backend/webshield.py:93",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": [
+        "Explicit201 matches canonical v2 registration; legacy design200 updated to actual deliberate REST created status"
+      ]
+    },
+    {
+      "id": "API-056",
+      "decision": "adapter",
+      "legacy_path": "/v1/webshield/agents/heartbeat",
+      "design_success": "200 status ok after commit",
+      "runtime_proof": "contract-fixture-results.json#API-056",
+      "source": "backend/webshield.py:113",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-057",
+      "decision": "adapter",
+      "legacy_path": "/v1/webshield/agents",
+      "design_success": "200 registry without keys; bounded list",
+      "runtime_proof": "contract-fixture-results.json#API-057",
+      "source": "backend/webshield.py:127",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-058",
+      "decision": "change",
+      "legacy_path": "/v1/webshield/agents/{agent_id}",
+      "design_success": "200 revoked/deleted state after commit",
+      "runtime_proof": "contract-fixture-results.json#API-058",
+      "source": "backend/webshield.py:160",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-059",
+      "decision": "adapter",
+      "legacy_path": "/v1/webshield/results",
+      "design_success": "200 legacy id after commit; replay dedup not guaranteed without event_id",
+      "runtime_proof": "contract-fixture-results.json#API-059",
+      "source": "backend/webshield.py:172",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": [
+        "Committed creation201; v1 without event_id cannot promise dedup"
+      ]
+    },
+    {
+      "id": "API-060",
+      "decision": "adapter",
+      "legacy_path": "/v1/webshield/results",
+      "design_success": "200 bounded findings list; currentfilterspreserved",
+      "runtime_proof": "contract-fixture-results.json#API-060",
+      "source": "backend/webshield.py:222",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-061",
+      "decision": "adapter",
+      "legacy_path": "/v1/webshield/results/{result_id}",
+      "design_success": "200 findingdetail or404",
+      "runtime_proof": "contract-fixture-results.json#API-061",
+      "source": "backend/webshield.py:250",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-062",
+      "decision": "change",
+      "legacy_path": "/v1/webshield/results/{result_id}/action",
+      "design_success": "200 triage status after commit;409 quarantine unavailable",
+      "runtime_proof": "contract-fixture-results.json#API-062",
+      "source": "backend/webshield.py:277",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-063",
+      "decision": "adapter",
+      "legacy_path": "/v1/webshield/rules",
+      "design_success": "200 rule metadata/content list bounded",
+      "runtime_proof": "contract-fixture-results.json#API-063",
+      "source": "backend/webshield.py:289",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-064",
+      "decision": "change",
+      "legacy_path": "/v1/webshield/rules",
+      "design_success": "200 rule ID/name after compile validation+commit",
+      "runtime_proof": "contract-fixture-results.json#API-064",
+      "source": "backend/webshield.py:305",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": [
+        "Actual rule mutation DTO id/deleted/version differs from design id/name; GET rule verifies persisted name/content"
+      ]
+    },
+    {
+      "id": "API-065",
+      "decision": "change",
+      "legacy_path": "/v1/webshield/rules/{rule_id}",
+      "design_success": "200 id/version after validation+commit",
+      "runtime_proof": "contract-fixture-results.json#API-065",
+      "source": "backend/webshield.py:323",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": [
+        "Actual mutation returns id/version; persisted content separately verified"
+      ]
+    },
+    {
+      "id": "API-066",
+      "decision": "change",
+      "legacy_path": "/v1/webshield/rules/{rule_id}",
+      "design_success": "200 deleted after commit/publicationvalidation",
+      "runtime_proof": "contract-fixture-results.json#API-066",
+      "source": "backend/webshield.py:342",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-067",
+      "decision": "adapter",
+      "legacy_path": "/v1/webshield/dashboard/stats",
+      "design_success": "200 committed statistics JSON",
+      "runtime_proof": "contract-fixture-results.json#API-067",
+      "source": "backend/webshield.py:354",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": []
+    },
+    {
+      "id": "API-068",
+      "decision": "change",
+      "legacy_path": "/v1/webshield/scan/blackbox",
+      "design_success": "202 JobAccepted",
+      "runtime_proof": "contract-fixture-results.json#API-068",
+      "source": "backend/webshield.py:433",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": [
+        "Durable job202; DNS failure is honest partial result"
+      ]
+    },
+    {
+      "id": "API-069",
+      "decision": "adapter",
+      "legacy_path": "/v1/webshield/reports/generate",
+      "design_success": "200 PDF plus Content-Disposition",
+      "runtime_proof": "contract-fixture-results.json#API-069",
+      "source": "backend/webshield.py:492",
+      "target_contract_source": "backend/src/webshield.rs",
+      "intentional_difference": []
+    }
+  ]
+}

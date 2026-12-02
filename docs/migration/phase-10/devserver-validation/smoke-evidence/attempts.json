@@ -1,0 +1,21 @@
+{
+  "scope": "Short orchestration attempts, not G10 acceptance; originals retained",
+  "attempts": [
+    {
+      "run_id": "appmon-dev-smoke-20261201032445-ff9bad",
+      "status": "FAIL",
+      "phase": "finished",
+      "failure": "RuntimeError: command failed: docker run --rm",
+      "evidence": "appmon-dev-smoke-20261201032445-ff9bad.tar.gz",
+      "sha256": "730633d5b0b219ff5a4a7712a65f5f1c28ea2df6e7601c8ae62f48d1b9fc885c"
+    },
+    {
+      "run_id": "appmon-dev-smoke-20261201032553-92f0ab",
+      "status": "FAIL",
+      "phase": "finished",
+      "failure": "one or more workload controllers failed; audit results remain mandatory",
+      "evidence": "appmon-dev-smoke-20261201032553-92f0ab.tar.gz",
+      "sha256": "97ccdd91b7a50dc4f565e57ca4460a42cabd80f6c84aede02b38da6569c70128"
+    }
+  ]
+}

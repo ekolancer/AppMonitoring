@@ -1,0 +1,59 @@
+{
+  "command": [
+    "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "docs/migration/phase-10/devserver-validation/verify_bundle.py",
+    "/Users/yodhi/Project Odin/App-Mon-Rust/artifacts/devserver-validation/smoke-final-20261201-evidence.tar.gz",
+    "--expected-manifest-sha256",
+    "7dec40c00906d2a7c29f422ae1be63549342b8d260f90326fdec62475b4f1da1",
+    "--expected-run-id",
+    "appmon-dev-portable-20261201040022-78fd3e",
+    "--expected-source-sha256",
+    "6c96fc2c4c9aec5d5076475ba898272bdaeeecf39f0ebc9fddfbcddfd4282c23",
+    "--expected-backend-image",
+    "sha256:605d61f29fef406461b353c88831be80f79d3025254ad24c0590a889f7d96313",
+    "--expected-pilot-backend-image",
+    "sha256:a16267d0d13c38c0602942c1a8f8d6131d7d0f9d7a176f58b939f2ec50578f2e",
+    "--expected-agent-image",
+    "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d"
+  ],
+  "exit_code": 2,
+  "result": {
+    "status": "PENDING",
+    "scope": "offline_devserver_evidence_review",
+    "authenticity": "not authenticated; trusted pins establish expected identity, not truth of host measurements",
+    "production_gate_passed": false,
+    "bundle_manifest_sha256": "7dec40c00906d2a7c29f422ae1be63549342b8d260f90326fdec62475b4f1da1",
+    "run_id": "appmon-dev-portable-20261201040022-78fd3e",
+    "source_manifest_sha256": "6c96fc2c4c9aec5d5076475ba898272bdaeeecf39f0ebc9fddfbcddfd4282c23",
+    "images": {
+      "backend": "sha256:605d61f29fef406461b353c88831be80f79d3025254ad24c0590a889f7d96313",
+      "pilot_backend": "sha256:a16267d0d13c38c0602942c1a8f8d6131d7d0f9d7a176f58b939f2ec50578f2e",
+      "agent": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+      "fixture": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+      "database": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e"
+    },
+    "failures": [],
+    "pending": [
+      "status: pending",
+      "smoke mode cannot satisfy G10",
+      "smoke analysis cannot satisfy G10",
+      "analysis criterion not passed: normal",
+      "analysis criterion not passed: mixed",
+      "analysis criterion not passed: agent50",
+      "agent50: pending",
+      "cleanup: pending",
+      "host_profile: pending",
+      "mixed: pending",
+      "normal: pending",
+      "ops: pending",
+      "raw_failures: pending",
+      "normal: duration incomplete",
+      "normal: mandatory checks failed or missing",
+      "mixed: duration incomplete",
+      "mixed: mandatory checks failed or missing",
+      "host_profile: native target profile not established",
+      "ops: operator acceptance incomplete"
+    ],
+    "files_verified": 39
+  }
+}

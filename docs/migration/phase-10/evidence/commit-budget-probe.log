@@ -1,0 +1,15 @@
+
+running 4 tests
+test delayed_commit_ack_uses_durable_receipt_and_deduplicates ... PHASE10_AMBIGUOUS_COMMIT timeout=true durable_completed=true replay_same=true history=1
+ok
+test exhausted_pool_fails_bounded_and_recovers ... PHASE10_POOL_EXHAUSTION bounded_seconds=2.002505042 recovered=true
+ok
+test pool_wait_and_locks_share_one_budget ... PHASE10_POOL_PLUS_LOCKS seconds=5.001756666
+ok
+test total_commit_budget_includes_sequential_lock_waits ... PHASE10_COMMIT_PROBE elapsed_seconds=5.001444 result_ok=false
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.03s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.29s
+     Running tests/phase10_commit_budget.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/0f6a3920e7750695/out/phase10_commit_budget-0f6a3920e7750695)

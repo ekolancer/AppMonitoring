@@ -1,0 +1,5 @@
+Using Python 3.12.13 environment at: /private/tmp/netwatch-phase0-venv
+Resolved 1 package in 268ms
+Prepared 1 package in 102ms
+Installed 1 package in 14ms
+ + greenlet==3.5.6

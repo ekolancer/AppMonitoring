@@ -46,3 +46,23 @@ export interface SlaReport {
   duplicate_timestamp_count:number; conflicting_timestamp_count:number; quality_reasons:string[];
 }
 export interface BackupArtifact { file:string; size_bytes:number; sha256:string; created_at:string; schema_version:number; restore_mode:'offline-new-database-only' }
+
+export interface SecurityScanResult {
+  domain:string; scanned_at?:string; overall_score:number|null; overall_grade:string|null;
+  completeness:'complete'|'partial'; tls:Record<string,unknown>; headers:Record<string,unknown>;
+  paths:Record<string,unknown>; ports:Record<string,unknown>; issues:unknown[]; evidence:Record<string,unknown>;
+}
+export interface SecurityJob {
+  job_id:string; job_type:'security'; status:JobStatus; total:number; completed:number; failed:number;
+  error_code:string|null; results:SecurityScanResult[];
+}
+export interface WebShieldAgent {
+  id:string; name:string; status:'pending'|'online'|'offline'|'revoked';
+  last_heartbeat:string|null; watch_dirs:string[]; version:string|null;
+}
+export type WebShieldTriageAction='fp'|'whitelist'|'acknowledge';
+export interface WebShieldCredential {agent_id:string; api_key:string}
+export interface WebShieldRule {
+  id:string; name:string; content:string; category:string; version:number;
+  is_active:boolean; validation_status:string;
+}

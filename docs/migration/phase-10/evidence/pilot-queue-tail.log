@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/yodhi/Project Odin/App-Mon-Rust/docs/migration/phase-10/evidence/pilot-queue-tail.py", line 18, in <module>
+    a=max(begin,datetime.datetime.fromisoformat(r['submitted_at']));b=min(finish,datetime.datetime.fromisoformat(r['terminal_at']))
+ValueError: Invalid isoformat string: '2026-11-29T22:46:27.7898+00:00'

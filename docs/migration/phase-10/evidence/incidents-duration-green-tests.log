@@ -1,0 +1,99 @@
+
+running 1 test
+test analytics::tests::timescale_historical_recent_partial_refresh_compression_and_retention_safety ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 70 filtered out; finished in 0.89s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.51s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/cdebd9d580fe1679/out/app_mon_backend-cdebd9d580fe1679)
+     Running unittests src/main.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/65bb2ce94e1c6627/out/app_mon_backend-65bb2ce94e1c6627)
+     Running tests/alerts_phase5.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/692d8f4b15272c14/out/alerts_phase5-692d8f4b15272c14)
+     Running tests/api_boundary_phase3.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/bd4630001aaf7176/out/api_boundary_phase3-bd4630001aaf7176)
+     Running tests/auth_phase3.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/50acca53bdbb6348/out/auth_phase3-50acca53bdbb6348)
+     Running tests/config_domains.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/f721dd720c06871e/out/config_domains-f721dd720c06871e)
+     Running tests/foundation.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/f27c08138a4772ce/out/foundation-f27c08138a4772ce)
+     Running tests/history.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/2ca82b0f23aa32a9/out/history-2ca82b0f23aa32a9)
+     Running tests/import_stream.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/2b8064b803e05e32/out/import_stream-2b8064b803e05e32)
+     Running tests/importer.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/eda6c8ead4431e8a/out/importer-eda6c8ead4431e8a)
+     Running tests/migration_shadow.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/8c7226b077c3bdd7/out/migration_shadow-8c7226b077c3bdd7)
+     Running tests/monitoring.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/c0c41aae3ab6486a/out/monitoring-c0c41aae3ab6486a)
+     Running tests/phase10_commit_budget.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/50f7b2664edf245d/out/phase10_commit_budget-50f7b2664edf245d)
+     Running tests/security_settings.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/26a2e0a042f49f29/out/security_settings-26a2e0a042f49f29)
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/appmon-agent/177037f4cad37cd9/out/appmon_agent-177037f4cad37cd9)
+     Running unittests src/main.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/appmon-agent/ca5b90160d51a662/out/appmon_agent-ca5b90160d51a662)

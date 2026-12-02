@@ -1,0 +1,11 @@
+{
+  "at": "2026-11-29T22:45:59.352751+00:00",
+  "runner_sha256": "54fba030803226db8e341c09fc686bc9a2d5f0ee3bd69dd268552a7322ace67e",
+  "snapshot": "pilot-load-release-launch-snapshot.py",
+  "production_image": "sha256:63320f6f85e807c24120a0c82ef16da7caadf407086c45a7a9020705155eca6f",
+  "runtime_image": "sha256:0632f5a7ac76e58b3e2e46415df8b60c9a89e5947776c260aac7423497a4f0f0",
+  "source_binding": "pilot-release-build-source.json",
+  "gate_authorization": "rootGOafterallfinalsource/tests/contracts/import/storagebrowsergatesPASS",
+  "awake_assertion": "caffeinate-isprocesslifetime",
+  "native_ubuntu": false
+}

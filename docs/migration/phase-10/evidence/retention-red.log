@@ -1,0 +1,24 @@
+
+running 1 test
+test backup::retention_tests::retention_never_selects_last_available_checkpoint ... FAILED
+
+failures:
+
+---- backup::retention_tests::retention_never_selects_last_available_checkpoint stdout ----
+
+thread 'backup::retention_tests::retention_never_selects_last_available_checkpoint' (60671288) panicked at backend/src/backup.rs:1301:9:
+assertion `left == right` failed
+  left: ["older.dump", "last.dump"]
+ right: ["older.dump"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    backup::retention_tests::retention_never_selects_last_available_checkpoint
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.12s
+
+   Compiling app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.37s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/17c4e66f0bafb22c/out/app_mon_backend-17c4e66f0bafb22c)
+error: test failed, to rerun pass `-p app-mon-backend --lib`

@@ -1,0 +1,242 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "API-003",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$.dead_letter",
+            "items": 1
+          },
+          {
+            "path": "$.recent",
+            "items": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": "API-002",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$.states",
+            "items": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": "API-013",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$.backups",
+            "items": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "API-014",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": []
+      }
+    },
+    {
+      "id": "API-013/014",
+      "status": "PASS",
+      "assertions": [
+        "actual file exists,false while moved,true after restore",
+        "actual running worker",
+        "safe latest error marker; raw nested error absent"
+      ]
+    },
+    {
+      "id": "API-050",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$.incidents",
+            "items": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": "API-050",
+      "status": "PASS",
+      "assertions": [
+        "legacy stored17 differs from elapsed40 preserved",
+        "runtime closed30 whole seconds",
+        "both open durations null",
+        "total is returned count after limit"
+      ]
+    },
+    {
+      "id": "API-027",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$.results",
+            "items": 14
+          }
+        ]
+      }
+    },
+    {
+      "id": "API-029",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$.days",
+            "items": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "API-036",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$.results",
+            "items": 4
+          },
+          {
+            "path": "$.results[1].http.redirect_chain",
+            "items": 0
+          },
+          {
+            "path": "$.results[1].ssl.san_domains",
+            "items": 0
+          },
+          {
+            "path": "$.results[2].http.redirect_chain",
+            "items": 0
+          },
+          {
+            "path": "$.results[2].ssl.san_domains",
+            "items": 0
+          },
+          {
+            "path": "$.results[3].http.redirect_chain",
+            "items": 0
+          },
+          {
+            "path": "$.results[3].ssl.san_domains",
+            "items": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "API-037",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$.results",
+            "items": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": "API-052",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$.points",
+            "items": 6
+          },
+          {
+            "path": "$.anomalies",
+            "items": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "API-053",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$.windows",
+            "items": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "API-054",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$.buckets",
+            "items": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "API-057",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$",
+            "items": 2
+          },
+          {
+            "path": "$[0].watch_dirs",
+            "items": 0
+          },
+          {
+            "path": "$[1].watch_dirs",
+            "items": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "API-060",
+      "status": "PASS",
+      "coverage": {
+        "disposition": "Preserve stable legacy fields; additive current fields permitted",
+        "arrays_validated": [
+          {
+            "path": "$",
+            "items": 2
+          }
+        ]
+      }
+    }
+  ],
+  "scope": "Nonempty real API/DB fixtures, all stable nested item keys/types; no production access or live Telegram"
+}

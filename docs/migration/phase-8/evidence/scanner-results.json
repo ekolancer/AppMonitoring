@@ -1,0 +1,47 @@
+{
+  "status": "PASS_LOCAL_SCANNER",
+  "local_date": "2026-11-28",
+  "unit_filter": "cargo test --offline -p app-mon-backend security_ --lib",
+  "unit_passed": 4,
+  "unit_ignored_db_test": 1,
+  "database_filter": "cargo test --offline -p app-mon-backend durable_worker_resumes --lib -- --ignored --nocapture",
+  "database_passed": 1,
+  "database_fixture": "owned PG16/Timescale container; unique schema security_phase8_UUID in phase3_phase8_scanner; schema removed by successful test",
+  "database_checks": [
+    "durable admission",
+    "idempotent replay",
+    "different payload conflict",
+    "expired running lease reclaimed",
+    "lease fence 7 to 8",
+    "committed item preserved",
+    "recovery count increment",
+    "stale token rejected",
+    "terminal ack rejected",
+    "expired ack rejected",
+    "foreign owner rejected",
+    "live current ack accepted",
+    "auth revision revocation fails job"
+  ],
+  "network_checks": [
+    "verified local TLS certificate fixture",
+    "19 sensitive paths",
+    "security body read zero",
+    "blackbox raw body omitted",
+    "identity body cap65536 with truncation",
+    "redirect not followed"
+  ],
+  "clippy_all_targets_warnings_denied": "PASS",
+  "cargo_fmt": "PASS",
+  "source_sha256": {
+    "backend/src/security_scanning.rs": "6dabbf19a21244c56cfd77b5621bde126bd8ef6ae6a8cc02f9946b8974e62da2",
+    "backend/src/network.rs": "6c8e0db1f51c892746a65dd527a42f7b654c09dbfeff6a25ed35c5ab05869253",
+    "backend/migrations/0010_security_scanning.sql": "213ea13e82fece87388f0b210cddf33406c4494692cca92a1e3705425692a14d"
+  },
+  "limitations": [
+    "No production or real external scan",
+    "No live Telegram delivery",
+    "HTTP status and keyword score are heuristic evidence",
+    "Compressed blackbox content not decoded and explicitly partial",
+    "Resource capacity not a production benchmark"
+  ]
+}

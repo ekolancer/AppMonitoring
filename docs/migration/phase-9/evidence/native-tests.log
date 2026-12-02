@@ -1,0 +1,203 @@
+   Compiling app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+   Compiling appmon-agent v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/agent)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.84s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/5711520d1ed80ad2/out/app_mon_backend-5711520d1ed80ad2)
+
+running 63 tests
+test alert_delivery::tests::durable_sender_claim_retry_fencing_dead_letter_and_ambiguous_acceptance ... ignored, requires isolated phase3_ PostgreSQL database
+test alert_delivery::tests::sender_gate_independence_and_shutdown_preserve_lease ... ignored, requires isolated phase3_ PostgreSQL database
+test alert_jobs::tests::durable_alert_job_dispatch_delivery_leases_commands_and_owner_visibility ... ignored, requires isolated phase3_ PostgreSQL database
+test alerts::digest_tests::digest_clock_boundary_dedup_restart_and_expiry_aging ... ignored, requires isolated phase3_ PostgreSQL database
+test analytics::tests::continuous_percentile_and_query_bounds ... ok
+test analytics::tests::month_half_open_jakarta_leap_year_and_future_validation ... ok
+test analytics::tests::anomaly_uses_prior_samples_configured_method_and_floor ... ok
+test analytics::tests::timescale_historical_recent_partial_refresh_compression_and_retention_safety ... ignored, requires isolated phase3_ PostgreSQL database
+test alert_delivery::tests::live_provider_is_hard_disabled_in_unit_tests ... ok
+test analytics::tests::metadata_event_preserves_hold_but_pause_and_generation_clip_it ... ok
+test analytics::tests::no_data_unknown_and_expired_lifecycle_never_invent_uptime ... ok
+test analytics::tests::duplicate_timestamps_are_diagnosed_without_reweighting_or_summing_duration ... ok
+test analytics::tests::independent_synthetic_oracle_clips_pause_unknown_and_overlap ... ok
+test alert_delivery::tests::provider_errors_and_retry_budgets ... ok
+test auth::tests::signing_configuration_has_no_weak_fallback ... ok
+test auth::tests::abandoned_login_reservation_is_released ... ok
+test analytics::tests::import_boundary_identity_fixtures_do_not_guess_episode_counts ... ok
+test backup::tests::nullable_fence_claim_recovery_and_stale_ack_use_worker_helpers ... ignored, requires isolated phase3_ PostgreSQL database
+test backup::tests::daily_wib_boundary_and_interval_do_not_fire_early_or_duplicate ... ok
+test canonical::tests::protocol_bytes_are_sorted_recursively ... ok
+test backup::tests::names_and_connection_options_never_become_shell_arguments ... ok
+test alert_commands::tests::secret_and_command_admission ... ok
+test backup::tests::changed_artifact_and_symlink_are_rejected_before_restore ... ok
+test domains::tests::partial_domain_metadata_keeps_false_and_accepts_nullable_clear ... ok
+test domains::tests::canonical_domains_support_idna_and_private_identity_without_network_access ... ok
+test history::latency_tests::robust_latency_policy ... ok
+test configuration::tests::encrypted_secret_authenticates_name_key_and_ciphertext ... ok
+test configuration::tests::validates_every_default_and_resource_caps ... ok
+test incidents::tests::bounded_filters_reject_conflicts_and_preserve_unknown ... ok
+test history::tests::imported_rows_retain_metadata_without_inventing_tls_verification ... ok
+test incidents::tests::incident_pagination_filtering_and_open_duration_are_exact ... ignored, requires isolated phase3_ PostgreSQL database
+test monitoring::pipeline::login_add_check_history_and_reload_use_real_tls_transport ... ignored, requires isolated phase3_ PostgreSQL database
+test monitoring::pipeline::unresolved_dns_is_committed_as_down_without_any_dial ... ignored, requires isolated phase3_ PostgreSQL database
+test monitoring::tests::dns_failure_is_an_observation_while_policy_denial_rejects_admission ... ok
+test auth::tests::jwt_validates_signature_algorithm_issuer_audience_time_and_key_rotation ... ok
+test monitoring::tests::normalization_hash_and_tree ... ok
+test network::tests::address_policy_denies_mixed_mapped_metadata_and_special_use ... ok
+test alert_delivery::tests::local_http_sink_checks_payload_caps_and_redirect_refusal ... ok
+test network::tests::informational_headers_share_cap_and_bound_private_dns_binding ... ok
+test network::tests::tls_invalid_is_diagnostic_without_unverified_http ... ok
+test reports::tests::renderer_escapes_literals_has_correct_xref_and_repeats_page_headers ... ok
+test reports::tests::renderer_rejects_oversize_instead_of_silent_truncation ... ok
+test reports::tests::report_endpoints_use_persisted_values_auth_and_explicit_bounds ... ignored, requires isolated phase3_ PostgreSQL database
+test reports::tests::write_visual_fixture_when_requested ... ok
+test security_scanning::tests::durable_worker_resumes_expired_jobs_without_repeating_committed_items ... ignored, requires isolated phase3_ PostgreSQL database
+test security_scanning::tests::heuristic_preserves_evidence ... ok
+test security_scanning::tests::target_normalization_and_bounds ... ok
+test network::tests::security_content_cap_and_redirect_nonfollowing ... ok
+test webshield::corpus_tests::blackbox_corpus_records_false_positive_and_negative_limits ... ok
+test network::tests::http_fallback_is_explicit_and_tls_port_observation_independent ... ok
+test webshield::database_tests::protocol_commit_replay_revoke_rules_and_triage ... ignored, requires isolated phase3_ PostgreSQL database and real yarac
+test webshield::tests::canonical_manifest_checksum ... ok
+test webshield::corpus_tests::compile_rejects_include_before_process ... ok
+test webshield::tests::event_validation_and_legacy_evidence ... ok
+test webshield::tests::path_and_hash_limits ... ok
+test auth::tests::rate_limits_are_bounded_and_expire_without_permanent_user_lock ... ok
+test network::tests::compressed_bomb_rebinding_and_permit_cancellation_are_bounded ... ok
+test backup::tests::subprocess_timeout_and_cancel_kill_child_without_waiting_for_completion ... ok
+test network::tests::verified_http_ttfb_body_cap_redirect_and_deadline ... ok
+test network::tests::transient_retry_revalidates_and_respects_absolute_deadline ... ok
+test auth::tests::argon2_is_explicit_and_hash_workers_are_bounded ... ok
+test security_scanning::tests::verified_fixture_scan_and_blackbox_are_bounded ... ok
+test auth::tests::python_bcrypt_fixture_is_verified_and_new_hashes_stay_rollback_compatible ... ok
+
+test result: ok. 51 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 5.08s
+
+     Running unittests src/main.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/b816cb61f1fffed8/out/app_mon_backend-b816cb61f1fffed8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/alerts_phase5.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/7097a3bfd112acf2/out/alerts_phase5-7097a3bfd112acf2)
+
+running 3 tests
+test alert_inspection_retry_permissions_hold_redaction_and_atomic_audit ... ignored, requires isolated phase3_ PostgreSQL database
+test alert_timeline_mad_sustained_cooldown_debounce_recovery_and_atomic_rollback ... ignored, requires isolated phase3_ PostgreSQL database
+test durable_alert_commands_webhook_auth_roles_replay_and_atomic_admission ... ignored, requires isolated phase3_ PostgreSQL database
+
+test result: ok. 0 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/api_boundary_phase3.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/a3e02ce387849127/out/api_boundary_phase3-a3e02ce387849127)
+
+running 2 tests
+test extractor_failures_and_body_limit_never_echo_request_secrets ... ok
+test all_implemented_protected_actions_reject_anonymous_and_attach_server_request_id ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/auth_phase3.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/cf3517c91f3b88a2/out/auth_phase3-cf3517c91f3b88a2)
+
+running 1 test
+test auth_role_matrix_revocation_recreation_and_last_admin_transactions ... ignored, requires isolated PostgreSQL TEST_DATABASE_URL phase3_ database
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/config_domains.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/5ee898d23d145e58/out/config_domains-5ee898d23d145e58)
+
+running 1 test
+test configuration_domain_permissions_revisions_encryption_and_lifecycle ... ignored, requires isolated phase3_ PostgreSQL database
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/foundation.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/97000afafdaa22be/out/foundation-97000afafdaa22be)
+
+running 5 tests
+test migration_and_schema_readiness ... ignored, requires isolated PostgreSQL TEST_DATABASE_URL
+test invalid_config_is_rejected_without_echoing_secret ... ok
+test unsupported_method_uses_safe_error_envelope ... ok
+test metrics_are_separate_and_requests_do_not_reflect_untrusted_ids ... ok
+test liveness_and_readiness_are_independent_without_database ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.02s
+
+     Running tests/history.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/533c7b40f3e743fa/out/history-533c7b40f3e743fa)
+
+running 1 test
+test history_commit_reload_parity_pagination_stale_and_rollback ... ignored, requires isolated phase3_ PostgreSQL database
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/importer.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/92c59c6addd561a7/out/importer-92c59c6addd561a7)
+
+running 10 tests
+test import_preserves_ids_timezones_uuid_and_rolls_back_failures ... ignored, requires fresh isolated PostgreSQL TEST_IMPORT_DATABASE_URL with phase3_ database name
+test imported_bcrypt_cost_must_be_supported_by_runtime_verifier ... ok
+test dry_run_validates_all_tables_without_database_or_secret_echo ... ok
+test importer_does_not_accept_usernames_that_cannot_authenticate ... ok
+test timestamps_require_column_mapping_and_reject_dst_ambiguity ... ok
+test null_types_uuid_and_capture_order_are_validated ... ok
+test malformed_credentials_and_unknown_config_never_echo_values ... ok
+test composite_history_ids_and_canonical_domain_collisions_are_distinct ... ok
+test schema_drift_and_missing_foreign_keys_fail_before_any_writes ... ok
+test unsupported_roles_are_disabled_and_unreviewed_statuses_are_rejected ... ok
+
+test result: ok. 9 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/monitoring.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/f4a93dcb2b3474af/out/monitoring-f4a93dcb2b3474af)
+
+running 1 test
+test durable_admission_tree_capacity_permissions_and_replay ... ignored, requires isolated phase3_ PostgreSQL database
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/security_settings.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/5c1ca480dda6ac99/out/security_settings-5c1ca480dda6ac99)
+
+running 1 test
+test server_requires_separate_valid_keys_and_gates_argon2_activation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/appmon-agent/177037f4cad37cd9/out/appmon_agent-177037f4cad37cd9)
+
+running 22 tests
+test engine::tests::ast_does_not_match_comment_or_string_and_parse_errors_unknown ... ok
+test config::tests::config_and_credential_limits_are_enforced ... ok
+test hub::tests::manifest_exact_bytes_and_order ... ok
+test hub::tests::oversized_and_wrong_identity_receipts_do_not_ack ... ok
+test hub::tests::receipt_requires_exact_identity_and_commit_status ... ok
+test hub::tests::transport_does_not_allow_insecure_remote_or_secret_urls ... ok
+test runtime::tests::baseline_ignores_event_delivery_identity ... ok
+test runtime::tests::full_callback_requests_reconciliation ... ok
+test hub::tests::real_http_commit_duplicate_redirect_and_revoke ... ok
+test runtime::tests::state_alias_rejected_before_permission_change ... ok
+test spool::tests::durable_reopen_same_payload_and_exact_ack ... ok
+test spool::tests::abrupt_process_exit_keeps_event ... ok
+test engine::tests::scanner_ast_entropy_fim_and_unknown ... ok
+test engine::tests::limits_exclusions_and_directory_symlinks ... ok
+test engine::tests::invalid_rules_preserve_known_good ... ok
+test engine::tests::symlinks_and_changed_during_scan ... ok
+test spool::tests::full_rejects_new_retains_old_and_recovers ... ok
+test spool::tests::incomplete_write_cleaned_corruption_and_symlinks_retained ... ok
+test engine::tests::baseline_yara_rules_compile_and_match_corpus ... ok
+test engine::tests::directory_watch_inventory_is_bounded ... ok
+test engine::tests::actual_yara_timeout_is_unknown_without_content_ack ... ok
+test engine::tests::capped_evidence_preserves_highest_scoring_severity ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.12s
+
+     Running unittests src/main.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/appmon-agent/ca5b90160d51a662/out/appmon_agent-ca5b90160d51a662)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests app_mon_backend
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests appmon_agent
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

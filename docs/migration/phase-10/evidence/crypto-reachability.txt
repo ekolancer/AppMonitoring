@@ -1,0 +1,13 @@
+crypto-bigint v0.5.5
+└── elliptic-curve v0.13.8
+    ├── ecdsa v0.16.9
+    │   ├── p256 v0.13.2
+    │   │   └── jsonwebtoken v10.4.0
+    │   │       └── app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+    │   └── p384 v0.13.1
+    │       └── jsonwebtoken v10.4.0 (*)
+    ├── p256 v0.13.2 (*)
+    ├── p384 v0.13.1 (*)
+    └── primeorder v0.13.6
+        ├── p256 v0.13.2 (*)
+        └── p384 v0.13.1 (*)

@@ -1,0 +1,29 @@
+{
+  "status": "PASS",
+  "source_legacy_unchanged": true,
+  "post_import_write_preserved": true,
+  "snapshot_counts_and_checksums_match": true,
+  "sequences_verified": true,
+  "restore_audited": true,
+  "existing_restore_target_refused": true,
+  "timescale_raw_hourly_daily": {
+    "raw": 570671,
+    "hourly": 570671,
+    "daily": 570671
+  },
+  "restore_report": {
+    "active_database_untouched": true,
+    "pending_jobs_cancelled": true,
+    "pending_outbox_held": true,
+    "restore_audited": true,
+    "restored_database": "appmon_restore_phase10_1795991977",
+    "schema_version": 11,
+    "sequences_verified": true,
+    "table_counts_and_checksums_match": true,
+    "verified_tables": 35
+  },
+  "backup_seconds_and_restore_seconds_total": 12.15,
+  "legacy_return_after_rust_writes": "unsupported; fix-forward into new Rust DB tested instead",
+  "production_accessed": false,
+  "sender_or_scheduler_started": false
+}

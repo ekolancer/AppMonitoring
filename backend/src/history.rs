@@ -8,6 +8,7 @@ use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
+use std::{future::Future, time::Duration};
 use uuid::Uuid;
 
 #[derive(Clone, Copy)]
@@ -15,6 +16,21 @@ pub struct JobFence {
     pub job_id: Uuid,
     pub owner: Uuid,
     pub token: i64,
+}
+
+async fn within_commit_budget(
+    work: impl Future<Output = Result<Value, ApiError>>,
+) -> Result<Value, ApiError> {
+    // Cancellation rolls back an unfinished transaction; an in-flight COMMIT remains receipt-authoritative.
+    tokio::time::timeout(Duration::from_secs(5), work)
+        .await
+        .map_err(|_| {
+            ApiError::new(
+                axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                "COMMIT_DEADLINE_EXCEEDED",
+                "Commit deadline exceeded; inspect the durable job before retrying",
+            )
+        })?
 }
 
 /// All producers use the same transaction; no successful result escapes before commit.
@@ -26,7 +42,7 @@ pub async fn commit(
     config_revision: i64,
     result: Value,
 ) -> Result<Value, ApiError> {
-    commit_inner(
+    within_commit_budget(commit_inner(
         pool,
         domain,
         domain_id,
@@ -34,7 +50,7 @@ pub async fn commit(
         config_revision,
         result,
         None,
-    )
+    ))
     .await
 }
 pub async fn commit_job(
@@ -46,7 +62,7 @@ pub async fn commit_job(
     result: Value,
     fence: JobFence,
 ) -> Result<Value, ApiError> {
-    commit_inner(
+    within_commit_budget(commit_inner(
         pool,
         domain,
         domain_id,
@@ -54,7 +70,7 @@ pub async fn commit_job(
         config_revision,
         result,
         Some(fence),
-    )
+    ))
     .await
 }
 async fn commit_inner(

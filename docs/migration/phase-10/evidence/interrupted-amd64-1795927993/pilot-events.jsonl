@@ -1,0 +1,238 @@
+{"at":"2026-11-29T04:53:13.883538+00:00","phase":"setup","event":"fixture_mode","value":"normal"}
+{"at":"2026-11-29T04:53:24.461407+00:00","phase":"setup","event":"seed_start","rows":2160000}
+{"at":"2026-11-29T04:53:46.442124+00:00","phase":"setup","event":"seed_complete","seconds":21.980812958,"rows":2160000,"first":"2026-10-30T04:54:24.552059+00:00","last":"2026-11-29T04:53:24.552059+00:00","parent_relation_bytes":65536,"history_total_bytes":647462912,"db_bytes":660050403}
+{"at": "2026-11-29T04:56:16.858704+00:00", "phase": "setup", "event": "runtime_image_gate_released", "image": "sha256:6f2364c32ffd41f2d3381af0912d6f6fe910956597ddc1ced3161eff29b66c58", "reason": "Rootconfirmedheavybuilds/import/agentpreflightfinished; beginquiettimedwindow"}
+{"at":"2026-11-29T04:56:18.795260+00:00","phase":"setup","event":"preflight_parent_sampler_ok"}
+{"at":"2026-11-29T04:56:18.797600+00:00","phase":"warmup","event":"phase_start","duration_seconds":120}
+{"at":"2026-11-29T04:58:18.801878+00:00","phase":"warmup","event":"phase_end","elapsed_monotonic_seconds":120.00509216599997}
+{"at":"2026-11-29T04:58:19.001733+00:00","phase":"normal","event":"phase_start","duration_seconds":3600}
+{"at": "2026-11-29T05:02:57.290478+00:00", "phase": "normal", "event": "source_scope_note", "detail": "RootaddedproductionmainCLImaintenanceguard only; cfg(test) pilot entrypoint/network/worker/commit paths unchanged. No CPUbuildduringnormal."}
+{"at":"2026-11-29T05:58:19.015522+00:00","phase":"normal","event":"phase_end","elapsed_monotonic_seconds":3600.005102834}
+{"at":"2026-11-29T05:58:19.355403+00:00","phase":"normal","event":"fixture_mode","value":"mixed"}
+{"at":"2026-11-29T05:58:19.355518+00:00","phase":"mixed","event":"phase_start","duration_seconds":21600}
+{"at": "2026-11-29T05:58:26.285710+00:00", "phase": "mixed", "event": "external_frontend_build_start", "owner": "nginx-amd64-runtime-verification", "platform": "linux/amd64", "target_image": "app-mon-rust-frontend:phase10-amd64", "reason": "Nginx1.30.8runtimeonlyupgrade; normalwindowfinished; appsourcefrozen"}
+{"at": "2026-11-29T05:58:50.497314+00:00", "phase": "mixed", "event": "external_frontend_build_end", "owner": "nginx-amd64-runtime-verification", "exit_code": 0, "target_image": "app-mon-rust-frontend:phase10-amd64"}
+{"at": "2026-11-29T05:58:50.838846+00:00", "phase": "mixed", "event": "external_frontend_ui_start", "owner": "nginx-amd64-runtime-verification", "image_id": "sha256:2638531df89154d62fbe8d460dd94f574440c1e2bb85014203d8cc964ef98d23", "sidecar": "appmon-phase10-nginx-d68298ad6f", "limits": {"cpu_cores": 0.25, "memory_bytes": 134217728}, "reason": "readonlybrowserandproxychecks; singletemporaryreaderonly"}
+{"at": "2026-11-29T05:59:51.349530+00:00", "phase": "mixed", "event": "external_frontend_ui_end", "owner": "nginx-amd64-runtime-verification", "sidecar": "appmon-phase10-nginx-d68298ad6f", "reader_removed": false, "result": "FAIL"}
+{"at": "2026-11-29T06:03:22.661274+00:00", "phase": "mixed", "event": "external_frontend_runtime_diagnostic", "owner": "nginx-amd64-runtime-verification", "detail": "Nginxconfig/listener/internalproxyPASS; pilotinternalnetworkalonehasnohostportbinding. Matchbackenddualnetworkbridge+internalforloopbacksidecar. Noappsourcechange."}
+{"at": "2026-11-29T06:03:22.758101+00:00", "phase": "mixed", "event": "external_frontend_build_start", "owner": "nginx-amd64-runtime-verification", "platform": "linux/amd64", "target_image": "app-mon-rust-frontend:phase10-amd64", "reason": "Nginx1.30.8runtimeonlyupgrade; normalwindowfinished; appsourcefrozen"}
+{"at": "2026-11-29T06:03:23.533844+00:00", "phase": "mixed", "event": "external_frontend_build_end", "owner": "nginx-amd64-runtime-verification", "exit_code": 0, "target_image": "app-mon-rust-frontend:phase10-amd64"}
+{"at": "2026-11-29T06:03:23.895937+00:00", "phase": "mixed", "event": "external_frontend_ui_start", "owner": "nginx-amd64-runtime-verification", "image_id": "sha256:2638531df89154d62fbe8d460dd94f574440c1e2bb85014203d8cc964ef98d23", "sidecar": "appmon-phase10-nginx-1c0df9bf44", "limits": {"cpu_cores": 0.25, "memory_bytes": 134217728}, "reason": "readonlybrowserandproxychecks; singletemporaryreaderonly"}
+{"at": "2026-11-29T06:03:30.571488+00:00", "phase": "mixed", "event": "external_frontend_ui_end", "owner": "nginx-amd64-runtime-verification", "sidecar": "appmon-phase10-nginx-1c0df9bf44", "reader_removed": true, "result": "PASS_NGINX_AMD64_RUNTIME"}
+{"at":"2026-11-29T06:03:30.675735+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T06:03:30.686815+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T06:03:30.697078+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T06:05:56.260113+00:00", "phase": "mixed", "event": "external_frontend_build_start", "owner": "nginx-amd64-runtime-verification", "platform": "linux/amd64", "target_image": "app-mon-rust-frontend:phase10-amd64", "reason": "Nginx1.30.8runtimeonlyupgrade; normalwindowfinished; appsourcefrozen"}
+{"at": "2026-11-29T06:05:56.758191+00:00", "phase": "mixed", "event": "external_frontend_build_end", "owner": "nginx-amd64-runtime-verification", "exit_code": 0, "target_image": "app-mon-rust-frontend:phase10-amd64"}
+{"at": "2026-11-29T06:05:57.232594+00:00", "phase": "mixed", "event": "external_frontend_ui_start", "owner": "nginx-amd64-runtime-verification", "image_id": "sha256:2638531df89154d62fbe8d460dd94f574440c1e2bb85014203d8cc964ef98d23", "sidecar": "appmon-phase10-nginx-edb5e6e3d2", "limits": {"cpu_cores": 0.25, "memory_bytes": 134217728}, "reason": "readonlybrowserandproxychecks; singletemporaryreaderonly"}
+{"at": "2026-11-29T06:06:04.929446+00:00", "phase": "mixed", "event": "external_frontend_ui_end", "owner": "nginx-amd64-runtime-verification", "sidecar": "appmon-phase10-nginx-edb5e6e3d2", "reader_removed": true, "result": "PASS_NGINX_AMD64_RUNTIME"}
+{"at": "2026-11-29T06:07:07.886162+00:00", "phase": "mixed", "event": "external_frontend_build_start", "owner": "nginx-amd64-runtime-verification", "platform": "linux/amd64", "target_image": "app-mon-rust-frontend:phase10-amd64", "reason": "Nginx1.30.8runtimeonlyupgrade; normalwindowfinished; appsourcefrozen"}
+{"at": "2026-11-29T06:07:12.715944+00:00", "phase": "mixed", "event": "external_frontend_build_end", "owner": "nginx-amd64-runtime-verification", "exit_code": 0, "target_image": "app-mon-rust-frontend:phase10-amd64"}
+{"at": "2026-11-29T06:07:13.017262+00:00", "phase": "mixed", "event": "external_frontend_ui_start", "owner": "nginx-amd64-runtime-verification", "image_id": "sha256:62de7252c3dbdca4c9ac8f53c3139dbf620d475109054081047120ebb47e0eaf", "sidecar": "appmon-phase10-nginx-8dfe228541", "limits": {"cpu_cores": 0.25, "memory_bytes": 134217728}, "reason": "readonlybrowserandproxychecks; singletemporaryreaderonly"}
+{"at": "2026-11-29T06:07:20.867252+00:00", "phase": "mixed", "event": "external_frontend_ui_end", "owner": "nginx-amd64-runtime-verification", "sidecar": "appmon-phase10-nginx-8dfe228541", "reader_removed": true, "result": "PASS_NGINX_AMD64_RUNTIME"}
+{"at": "2026-11-29T06:07:32.716507+00:00", "phase": "mixed", "event": "external_frontend_color_fix_scope", "owner": "nginx-amd64-runtime-verification", "detail": "Newbuildincludes4StatCardstatusforegroundtokens, notruntime-only; previousnormal50recordUIreplaySecured1.74contrastfailed. NoAPI/settings/domainmutation.", "source_sha256": "856da1b08654f3e7c09493f95a60c2f3a1ed6e1441cc5ae056d09865a21658e4"}
+{"at":"2026-11-29T06:08:25.958340+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T06:08:25.986217+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T06:08:26.037108+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T06:10:54.427658+00:00", "phase": "mixed", "event": "external_frontend_build_start", "owner": "nginx-amd64-runtime-verification", "platform": "linux/amd64", "target_image": "app-mon-rust-frontend:phase10-amd64", "reason": "Nginx1.30.8plusconfirmedStatCardthemeforegroundfix"}
+{"at": "2026-11-29T06:11:01.170501+00:00", "phase": "mixed", "event": "external_frontend_build_end", "owner": "nginx-amd64-runtime-verification", "exit_code": 0, "target_image": "app-mon-rust-frontend:phase10-amd64"}
+{"at": "2026-11-29T06:11:01.667598+00:00", "phase": "mixed", "event": "external_frontend_ui_start", "owner": "nginx-amd64-runtime-verification", "image_id": "sha256:3417f342f7faf67c8feb067a38d5b1faa46b2e43794c3a9704fdabec2377fc8b", "sidecar": "appmon-phase10-nginx-b16606dab6", "limits": {"cpu_cores": 0.25, "memory_bytes": 134217728}, "reason": "readonlybrowserandproxychecks; singletemporaryreaderonly"}
+{"at": "2026-11-29T06:11:09.455278+00:00", "phase": "mixed", "event": "external_frontend_ui_end", "owner": "nginx-amd64-runtime-verification", "sidecar": "appmon-phase10-nginx-b16606dab6", "reader_removed": true, "result": "PASS_NGINX_AMD64_RUNTIME"}
+{"at":"2026-11-29T06:13:21.171543+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T06:13:21.198371+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T06:13:21.224839+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T06:14:12.150414+00:00", "phase": "mixed", "event": "external_frontend_final_display_scope", "owner": "nginx-amd64-runtime-verification", "image_id": "sha256:3417f342f7faf67c8feb067a38d5b1faa46b2e43794c3a9704fdabec2377fc8b", "detail": "Finalfrontendincludesconfirmedstatusforegroundandnumericdisplayfixes:Secured6.994contrast,latency1decimal,actualavailabilitytext/status; API/worker/domain/settingsunchanged; all6UI03+14axePASS; sidecar/temporaryreader/snapshotcleaned."}
+{"at":"2026-11-29T06:18:32.617409+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T06:18:32.626222+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T06:18:32.632681+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T06:23:06.275213+00:00", "phase": "mixed", "event": "external_metadata_tests_start", "owner": "webshield-metadata-focused-verification", "source_sha256": "d4fceb8658fd4f2fad623a76f18b15bed3f57df2aed5f069ba16ee934506a770"}
+{"at": "2026-11-29T06:23:19.956348+00:00", "phase": "mixed", "event": "external_metadata_tests_end", "owner": "webshield-metadata-focused-verification", "elapsed_seconds": 13.681, "fixture_removed": true}
+{"at":"2026-11-29T06:23:27.337797+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T06:23:27.442267+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T06:23:27.458165+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T06:24:08.144632+00:00", "phase": "mixed", "event": "external_hardening_images_build_start", "owner": "phase10_load", "reason": "Normalfinished; typedV1registryprivacyunit+PGPASSED; buildimmutablelocalcandidatesforplannedL4upgrade"}
+{"at": "2026-11-29T06:25:19.192628+00:00", "phase": "mixed", "event": "external_metadata_volume_cleanup", "owner": "webshield-metadata-focused-verification", "scope": "Only three explicitly attributed, detached test PostgreSQL anonymous volumes removed; no pilot container/volume mutation"}
+{"at": "2026-11-29T06:25:59.319303+00:00", "phase": "mixed", "event": "external_hardening_images_build_end", "owner": "phase10_load", "production_image": "sha256:67476f0fbda734d5c41af135b11ee586c51df0b12b2550e64a6ce5b5c927a44f", "pilot_image": "sha256:e04659d9d35c591fc1666e963a9c2f3115a51113f96659c6a505eba470bd7ad0", "maintenanceguard": "PASS"}
+{"at": "2026-11-29T06:26:21.717285+00:00", "phase": "mixed", "event": "controlled_upgrade_start", "old_image": "sha256:6f2364c32ffd41f2d3381af0912d6f6fe910956597ddc1ced3161eff29b66c58", "new_image": "sha256:e04659d9d35c591fc1666e963a9c2f3115a51113f96659c6a505eba470bd7ad0", "private_ip": "192.168.107.4"}
+{"at": "2026-11-29T06:27:02.719705+00:00", "phase": "mixed", "event": "controlled_upgrade_end", "status": "PASS", "run": "appmon-phase10-pilot-1795927993", "old_image": "sha256:6f2364c32ffd41f2d3381af0912d6f6fe910956597ddc1ced3161eff29b66c58", "new_image": "sha256:e04659d9d35c591fc1666e963a9c2f3115a51113f96659c6a505eba470bd7ad0", "same_private_ip": true, "same_environment": true, "same_resource_caps": true, "same_ports": true, "duration_seconds": 41.001994166, "scope": "L4 controlled upgrade duringmixed; normalwindow remains bound toprevious immutabletestimage; v1privacyfilter changed, validv2/monitoring unchanged", "production_accessed": false}
+{"at":"2026-11-29T06:28:23.230807+00:00","phase":"mixed","event":"backend_sigkill_start","running":4}
+{"at":"2026-11-29T06:28:24.526889+00:00","phase":"mixed","event":"backend_sigkill_end"}
+{"at":"2026-11-29T06:33:35.395629+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T06:33:35.421787+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T06:33:35.448727+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T06:38:29.756561+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T06:38:29.769103+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T06:38:29.786301+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T06:43:24.304113+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T06:43:24.315465+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T06:43:24.334828+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T06:48:19.563452+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T06:48:19.576183+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T06:48:19.589718+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T06:53:33.638419+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T06:53:33.651668+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T06:53:33.674968+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T06:58:28.687794+00:00","phase":"mixed","event":"db_stop_start"}
+{"at":"2026-11-29T06:59:15.178440+00:00","phase":"mixed","event":"db_stop_end"}
+{"at":"2026-11-29T07:03:35.181058+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T07:03:35.373367+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T07:03:35.392877+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T07:08:29.914912+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T07:08:29.933415+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T07:08:29.948908+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T07:13:24.203809+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T07:13:24.214705+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T07:13:24.223884+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T07:18:35.671828+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T07:18:35.688151+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T07:18:35.703336+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T07:23:30.529429+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T07:23:30.545916+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T07:23:30.568385+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T07:28:25.005503+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T07:28:25.020865+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T07:28:25.043623+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T07:33:19.836726+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T07:33:19.851175+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T07:33:19.869115+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T07:38:32.082715+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T07:38:32.105723+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T07:38:32.131501+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T07:43:27.624072+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T07:43:27.641397+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T07:43:27.653584+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T07:48:22.915091+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T07:48:22.930947+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T07:48:22.948305+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T07:53:19.596208+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T07:53:19.613972+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T07:53:19.639697+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T07:58:31.914268+00:00","phase":"mixed","event":"fixture_mode","value":"all_slow"}
+{"at":"2026-11-29T08:03:27.053318+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T08:03:27.081492+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T08:03:27.105492+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T08:08:22.387831+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T08:08:22.881702+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T08:08:22.978772+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T08:13:36.017793+00:00","phase":"mixed","event":"fixture_mode","value":"mixed"}
+{"at":"2026-11-29T08:18:31.607741+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T08:18:31.619439+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T08:18:31.636091+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T08:23:27.267703+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T08:23:27.278442+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T08:23:27.304951+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T08:28:23.542671+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T08:28:23.569498+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T08:28:23.587356+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T08:33:19.605989+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T08:33:19.632907+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T08:33:19.655524+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T08:38:32.671038+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T08:38:32.680997+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T08:38:32.704292+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T08:43:28.667681+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T08:43:28.683609+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T08:43:28.701970+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T10:37:26.030532+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T10:37:26.039188+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T10:37:26.056300+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T10:42:21.802933+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T10:42:21.811385+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T10:42:21.830205+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T10:46:52.395033+00:00", "event": "final_release_integration_start", "scope": "isolatednamespace; finalhardenedbackend67476f/frontend3417; no pilotmutation"}
+{"at":"2026-11-29T10:47:34.957577+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T10:47:34.967198+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T10:47:34.983415+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T10:48:20.128360+00:00", "phase": "mixed", "event": "external_final_regression_start", "owner": "final-source-regression", "source_files": 79}
+{"at": "2026-11-29T10:48:31.962634+00:00", "phase": "mixed", "event": "external_final_regression_end", "owner": "final-source-regression", "elapsed_seconds": 11.851, "cleanup": "PASS", "checks": {"final-fmt": true, "final-clippy": false}}
+{"at": "2026-11-29T10:48:36.275844+00:00", "event": "final_release_integration_end", "status": "PASS", "checks": 10, "scope": "isolatednamespace; productionhardenedbackend67476f, agent1c434; cleanupcompleted"}
+{"timestamp": "2026-11-29T10:49:04.514139+00:00", "event": "external_final_browser_regression_start", "owner": "phase10_delta", "scope": "isolated disposable Compose; final AMD64 frontend/backend; no pilot mutations"}
+{"at": "2026-11-29T10:49:18.561649+00:00", "phase": "mixed", "event": "external_final_regression_start", "owner": "final-source-regression", "source_files": 79}
+{"at": "2026-11-29T10:49:37.007227+00:00", "phase": "mixed", "event": "host_suspend_review_and_idle_guard", "monotonic_clock_excludes_host_sleep": true, "observed_utc_minus_monotonic_gap_seconds": 6538.9, "clock_review": "pilot-clock-gap-review.json", "guard": "caffeinate-i-w53594 automaticallyendswithcontroller", "scope": "AdditionalunplannedL4fault; finalreportmustnotclaim6huninterruptedwallclock"}
+{"at": "2026-11-29T10:50:54.481673+00:00", "phase": "mixed", "event": "external_final_regression_end", "owner": "final-source-regression", "elapsed_seconds": 95.94, "cleanup": "PASS", "checks": {"final-fmt": true, "final-clippy": true, "final-workspace-tests": true, "final-postgres-tests": true, "source_stable": true}}
+{"timestamp": "2026-11-29T10:51:23.588604+00:00", "event": "external_final_browser_regression_end", "owner": "phase10_delta", "result": "PASS10workflows11axeUI03PASS6workflows14axe", "isolated_fixture_cleaned": true}
+{"at":"2026-11-29T10:52:30.088098+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at": "2026-11-29T10:52:30.101367+00:00", "phase": "mixed", "event": "physical_socket_witness_start", "seconds": 60, "scope": "Existingauxiliarybatch; noextraadmission"}
+{"at":"2026-11-29T10:52:30.103444+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T10:52:30.127553+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T10:53:30.799200+00:00", "phase": "mixed", "event": "physical_socket_witness_end", "status": "PASS_SAMPLED_PHYSICAL_BOUND", "peak": 5, "samples": 47}
+{"at":"2026-11-29T10:57:25.446187+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T10:57:25.642650+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T10:57:25.671533+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"timestamp": "2026-11-29T10:59:06.391066+00:00", "event": "external_contract69_start", "owner": "phase10_delta", "scope": "disposable final AMD64 Compose fixtures"}
+{"at": "2026-11-29T11:01:36.189787+00:00", "phase": "mixed", "event": "external_isolated_commit_probe_start", "scope": "OwnseparatePGcontainer; testonlysource; no pilotDBfault"}
+{"at":"2026-11-29T11:02:21.648051+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T11:02:21.669544+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T11:02:21.713594+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T11:07:29.758757+00:00", "phase": "mixed", "event": "migration_shadow_start", "owner": "migration-shadow-replay"}
+{"at": "2026-11-29T11:07:34.280192+00:00", "phase": "mixed", "event": "migration_shadow_end", "owner": "migration-shadow-replay", "elapsed_seconds": 4.521}
+{"at":"2026-11-29T11:07:35.328604+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T11:07:35.337102+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T11:07:35.366449+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T11:08:13.436277+00:00", "monotonic": 0.954518916, "event": "old_service_running", "pid": 42517, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:08:27.771354+00:00", "phase": "mixed", "event": "migration_shadow_start", "owner": "migration-shadow-replay"}
+{"at": "2026-11-29T11:08:36.246182+00:00", "phase": "mixed", "event": "migration_shadow_end", "owner": "migration-shadow-replay", "elapsed_seconds": 8.475}
+{"at": "2026-11-29T11:08:58.474595+00:00", "event": "storage_reproduction_and_source_tests_review", "actual_tmpfs_probe_start": "2026-11-29T11:02:05.021858+00:00", "actual_tmpfs_probe_end": "2026-11-29T11:02:18.275462+00:00", "red_reproduced": true, "storage_unit_tests": 2, "retention_pg_red_then_green": true, "scope": "isolated fixtures; no pilotmutation; actualnewruntimeverificationpending"}
+{"at": "2026-11-29T11:09:07.601420+00:00", "monotonic": 1.064580791, "event": "old_service_running", "pid": 42928, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:09:07.780084+00:00", "monotonic": 1.243107, "event": "old_service_frozen", "legacy_writers": 0, "rust_writers": 0, "legacy_exit": -15, "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:09:07.781688+00:00", "monotonic": 1.2447125, "event": "freeze_snapshot_verified", "rows": 1, "old_db_sha256": "3a7173aadfaf9aded45937d7936f8af8216f3c49a99829d3cf01e5c4d54be306", "checkpoint_sha256": "eb19953d68f9d84bfa0b62ccdb532cf4c1656ab0b905553582344e4c20884ad6", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:09:08.396381+00:00", "monotonic": 1.859403375, "event": "new_verification_failed_before_writer", "legacy_writers": 0, "rust_writers": 0, "exit_code": 1, "code": "SNAPSHOT_INVALID", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:09:08.894584+00:00", "monotonic": 2.357611625, "event": "old_proxy_scheduler_restored", "pid": 42950, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"timestamp": "2026-11-29T11:10:05.067610+00:00", "event": "external_contract69_end", "owner": "phase10_delta", "status": "PASS_LOCAL_CORE_CONTRACT69", "isolated_fixture_cleaned": true}
+{"at": "2026-11-29T11:10:27.743840+00:00", "monotonic": 1.636873958, "event": "old_service_running", "pid": 43461, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:10:27.968651+00:00", "monotonic": 1.861524208, "event": "old_service_frozen", "legacy_writers": 0, "rust_writers": 0, "legacy_exit": -15, "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:10:27.970525+00:00", "monotonic": 1.863395208, "event": "freeze_snapshot_verified", "rows": 1, "old_db_sha256": "6582b0bcc29a9e28ed745ee3b19f35efb740a227192e65daad0d1d767d6c38d0", "checkpoint_sha256": "e57bfc13ed029a18e90cc2c1a638dda255b594d1d7fee7840e12ae2de434ca77", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:10:28.797693+00:00", "monotonic": 2.69056675, "event": "new_verification_failed_before_writer", "legacy_writers": 0, "rust_writers": 0, "exit_code": 1, "code": "SNAPSHOT_INVALID", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:10:29.773447+00:00", "monotonic": 3.666317875, "event": "old_proxy_scheduler_restored", "pid": 43518, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:12:24.505861+00:00", "monotonic": 1.693248, "event": "old_service_running", "pid": 44407, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:12:24.637136+00:00", "monotonic": 1.824385, "event": "old_service_frozen", "legacy_writers": 0, "rust_writers": 0, "legacy_exit": -15, "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:12:24.638536+00:00", "monotonic": 1.825781625, "event": "freeze_snapshot_verified", "rows": 1, "old_db_sha256": "494f07dbe7e052e19425dc7331e4187a5497d196d5aa1b09df33ce54f216de8e", "checkpoint_sha256": "8e5f9ccbd0ad61f963be6b54e64d95ea58ef92bcadaa099fca858036bdfa327d", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at":"2026-11-29T11:12:31.547307+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T11:12:31.555983+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T11:12:31.573428+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T11:12:33.583375+00:00", "phase": "mixed", "event": "external_final_images_build_start", "owner": "phase10_load", "reason": "ConfirmedcommitdeadlineP1+storageheadroom/retentionP1+additivelegacycontractfixes; normalwindowalreadyfinished"}
+{"at": "2026-11-29T11:13:05.720714+00:00", "monotonic": 1.462378875, "event": "old_service_running", "pid": 44748, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:13:05.900812+00:00", "monotonic": 1.642312875, "event": "old_service_frozen", "legacy_writers": 0, "rust_writers": 0, "legacy_exit": -15, "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:13:05.903132+00:00", "monotonic": 1.644629083, "event": "freeze_snapshot_verified", "rows": 1, "old_db_sha256": "d1c2dc691bf8defc94a867f432fb642d70d1fbbfa061ed239b0b509d16c616c0", "checkpoint_sha256": "e5bbeb15117e3ee11e96af7664a4da14dbf23126e6ad52c8d83a781b131290cf", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:14:36.741894+00:00", "phase": "mixed", "event": "external_final_images_build_end", "owner": "phase10_load", "images": {"app-mon-rust-backend:phase10-final-amd64": {"id": "sha256:5daa9f1b81510377d1ac56556ff00b43331d7c0e73a57d18f9254efc4d85f9cd", "architecture": "amd64"}, "app-mon-rust-backend:phase10-pilot-final-amd64": {"id": "sha256:3ea0673970a334b1f2764714a277b0fa57fed51c140ce6037faae574f867abb1", "architecture": "amd64"}}, "isolated_linux_network_limits": "PASS"}
+{"at":"2026-11-29T11:17:29.147953+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T11:17:29.156744+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T11:17:29.172220+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T11:18:33.103242+00:00", "monotonic": 5.09711725, "event": "old_service_running", "pid": 47658, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:18:33.298134+00:00", "monotonic": 5.290927333, "event": "old_service_frozen", "legacy_writers": 0, "rust_writers": 0, "legacy_exit": -15, "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:18:34.886753+00:00", "monotonic": 6.880205333, "event": "freeze_snapshot_verified", "rows": 1, "checkpoint_sha256": "38486eb50398ea231dcf265039a4000ab78e81fe85e956577c4ef83c20ff5e08", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:21:16.979270+00:00", "monotonic": 4.791035666, "event": "old_service_running", "pid": 48900, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:21:17.106257+00:00", "monotonic": 4.917871458, "event": "old_service_frozen", "legacy_writers": 0, "rust_writers": 0, "legacy_exit": -15, "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:21:17.863473+00:00", "monotonic": 5.675103916, "event": "freeze_snapshot_verified", "rows": 1, "checkpoint_sha256": "026e8d25c1282f96d2b744929034b49fbdd521a5f27d849220055121eb7ca40c", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:22:18.784447+00:00", "monotonic": 5.346329916, "event": "old_service_running", "pid": 49709, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:22:18.961456+00:00", "monotonic": 5.523091875, "event": "old_service_frozen", "legacy_writers": 0, "rust_writers": 0, "legacy_exit": -15, "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:22:19.794382+00:00", "monotonic": 6.35602525, "event": "freeze_snapshot_verified", "rows": 1, "checkpoint_sha256": "6c37db365abcbb941791df46159a390200dabd82f73f95cb148e77de6b4cbaae", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:22:21.756454+00:00", "monotonic": 8.3181015, "event": "new_verification_failed_before_writer", "legacy_writers": 0, "rust_writers": 0, "exit_code": 1, "code": "SNAPSHOT_INVALID", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:22:23.105381+00:00", "monotonic": 9.667022291, "event": "old_proxy_scheduler_restored", "pid": 49787, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at":"2026-11-29T11:22:25.068968+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T11:22:25.083473+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T11:22:25.108069+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T11:22:29.629817+00:00", "phase": "mixed", "event": "migration_shadow_start", "owner": "migration-shadow-replay"}
+{"at": "2026-11-29T11:22:49.718782+00:00", "phase": "mixed", "event": "migration_shadow_end", "owner": "migration-shadow-replay", "elapsed_seconds": 20.089}
+{"at": "2026-11-29T11:24:28.928703+00:00", "monotonic": 5.026540041, "event": "old_service_running", "pid": 51217, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:24:29.068419+00:00", "monotonic": 5.166103208, "event": "old_service_frozen", "legacy_writers": 0, "rust_writers": 0, "legacy_exit": -15, "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:24:29.798306+00:00", "monotonic": 5.896005833, "event": "freeze_snapshot_verified", "rows": 1, "checkpoint_sha256": "84ac8a99cb3590093e4bc6fe416ac2816fe64091c3bceed6b596f039642972ad", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:24:31.311320+00:00", "monotonic": 7.409022916, "event": "new_verification_failed_before_writer", "legacy_writers": 0, "rust_writers": 0, "exit_code": 1, "code": "SNAPSHOT_INVALID", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at": "2026-11-29T11:24:32.107195+00:00", "monotonic": 8.204890041, "event": "old_proxy_scheduler_restored", "pid": 51305, "legacy_writers": 1, "rust_writers": 0, "sender_owner": "legacy-inline-disabled-config", "phase": "mixed", "owner": "before-writer-rollback-disposable"}
+{"at":"2026-11-29T11:27:24.862349+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T11:27:24.875228+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T11:27:24.900379+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"timestamp": "2026-11-29T11:31:14.919846+00:00", "event": "external_release_frontend_build_start", "owner": "phase10_delta", "scope": "AMD64 frontend alert envelope adapter only; no layout change"}
+{"at": "2026-11-29T11:31:22.111376+00:00", "phase": "mixed", "event": "external_final_regression_start", "owner": "final-source-regression", "source_files": 82}
+{"at": "2026-11-29T11:31:22.837956+00:00", "phase": "mixed", "event": "external_final_regression_end", "owner": "final-source-regression", "elapsed_seconds": 0.776, "cleanup": "PASS", "checks": {"final-fmt": false}}
+{"at": "2026-11-29T11:31:42.900835+00:00", "phase": "mixed", "event": "external_final_regression_start", "owner": "final-source-regression", "source_files": 82}
+{"timestamp": "2026-11-29T11:31:45.367518+00:00", "event": "external_release_frontend_build_end", "owner": "phase10_delta", "image": "sha256:1be3c1c2fbf74cc7bf912b61ab8ed661bae6a9e8e3aad4bcaebc3c474cb22218"}
+{"at":"2026-11-29T11:32:23.809995+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T11:32:23.822322+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T11:32:23.839709+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at": "2026-11-29T11:33:12.410353+00:00", "phase": "mixed", "event": "external_final_regression_end", "owner": "final-source-regression", "elapsed_seconds": 89.59, "cleanup": "PASS", "checks": {"final-fmt": true, "final-clippy": true, "final-workspace-tests": true, "final-postgres-tests": false}}
+{"at":"2026-11-29T11:37:19.096204+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at":"2026-11-29T11:37:19.107506+00:00","phase":"mixed","event":"security_admission","status":202}
+{"at":"2026-11-29T11:37:19.128641+00:00","phase":"mixed","event":"manual_admission","status":202}
+{"at":"2026-11-29T17:12:25.081021+00:00","phase":"mixed","event":"auxiliary_jobs"}
+{"at": "2026-11-29T22:33:11.420874+00:00", "phase": "mixed", "event": "external_final_regression_start", "owner": "final-source-regression", "source_files": 82}

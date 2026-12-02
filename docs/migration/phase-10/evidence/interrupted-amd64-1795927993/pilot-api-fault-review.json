@@ -1,0 +1,1357 @@
+{
+  "scope": "Allnon200including0transporterrors retained. Classificationbuffer10sbefore/120srecovery; unclassifiedremainvisible.",
+  "fault_windows": [
+    {
+      "kind": "controlled_upgrade_start",
+      "start": "2026-11-29T06:26:21.717285+00:00",
+      "end": "2026-11-29T06:27:02.719705+00:00"
+    },
+    {
+      "kind": "backend_sigkill_start",
+      "start": "2026-11-29T06:28:23.230807+00:00",
+      "end": "2026-11-29T06:28:24.526889+00:00"
+    },
+    {
+      "kind": "db_stop_start",
+      "start": "2026-11-29T06:58:28.687794+00:00",
+      "end": "2026-11-29T06:59:15.178440+00:00"
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-29T08:44:03.353855+00:00",
+      "end": "2026-11-29T09:01:33.636808+00:00",
+      "utc_seconds": 1050.282953,
+      "active_monotonic_seconds": 17.53614291700069
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-29T09:01:33.636808+00:00",
+      "end": "2026-11-29T10:30:24.139203+00:00",
+      "utc_seconds": 5330.502395,
+      "active_monotonic_seconds": 18.114775500000178
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-29T10:30:41.990926+00:00",
+      "end": "2026-11-29T10:34:13.611041+00:00",
+      "utc_seconds": 211.620115,
+      "active_monotonic_seconds": 17.89188470800036
+    }
+  ],
+  "non200": [
+    {
+      "at": "2026-11-29T06:27:01.933331+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 0.000619,
+      "classified_faults": [
+        "controlled_upgrade_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:27:02.021808+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 0.000368,
+      "classified_faults": [
+        "controlled_upgrade_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:27:02.033984+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 0.000528,
+      "classified_faults": [
+        "controlled_upgrade_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:27:02.040465+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 0.00031,
+      "classified_faults": [
+        "controlled_upgrade_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:28:24.085135+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 0.00066,
+      "classified_faults": [
+        "controlled_upgrade_start",
+        "backend_sigkill_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:28:24.159202+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 0.000702,
+      "classified_faults": [
+        "controlled_upgrade_start",
+        "backend_sigkill_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:28:24.170473+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "seconds": 0.000513,
+      "classified_faults": [
+        "controlled_upgrade_start",
+        "backend_sigkill_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:28:24.187488+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "seconds": 0.000813,
+      "classified_faults": [
+        "controlled_upgrade_start",
+        "backend_sigkill_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:31.081903+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.007901,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:31.088061+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004853,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:31.129592+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.006086,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:31.138785+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.003468,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:31.872040+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.013271,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:33.145102+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.008913,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:33.147040+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004573,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:33.192030+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006119,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:33.201655+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004628,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:33.939096+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.00594,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:35.206804+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.003542,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:35.206956+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.007609,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:35.256564+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.009598,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:35.260706+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.003559,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:35.997592+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006634,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:37.262984+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005395,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:37.268523+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.00718,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:37.314769+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005551,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:37.325470+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.004342,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:38.064750+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.008741,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:39.328541+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.00541,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:39.333319+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.006435,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:39.372335+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006465,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:39.389735+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.008367,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:40.123180+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006669,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:41.394321+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005805,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:41.394424+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005436,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:41.429513+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.0045,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:41.452827+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005706,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:42.181420+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006815,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:43.460940+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006175,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:43.461086+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005947,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:43.495481+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.007271,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:43.510643+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006486,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:44.239067+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005818,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:45.520575+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.008289,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:45.520654+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004322,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:45.555279+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.003819,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:45.577169+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006839,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:46.300534+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.007255,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:47.580366+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.00361,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:47.580472+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.003957,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:47.614322+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004472,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:47.635937+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004911,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:48.360724+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006548,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:49.640401+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006808,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:49.641701+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.00442,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:49.678881+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.006195,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:49.696341+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.003445,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:50.423643+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.009653,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:51.702453+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005928,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:51.702608+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005656,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:51.737819+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005746,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:51.759722+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004485,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:52.486059+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006833,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:53.761683+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006861,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:53.765433+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.00421,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:53.801891+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006544,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:53.815322+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004105,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:54.541693+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004195,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:55.828018+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006768,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:55.828501+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.00453,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:55.865337+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.008542,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:55.876062+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.008704,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:56.599353+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.003474,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:57.893581+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005456,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:57.893721+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005873,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:57.928281+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006827,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:57.941746+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005021,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:58.668156+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.014814,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:59.950282+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.004903,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:59.955084+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.003121,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:59.991703+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004373,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:58:59.999643+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005928,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:00.733874+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.007713,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:02.007497+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005911,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:02.015368+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004617,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:02.057761+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005587,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:02.060357+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.002966,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:02.798972+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.006538,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:04.067751+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.003258,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:04.079080+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.003671,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:04.117561+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.00344,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:04.121892+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.002585,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:04.863928+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006332,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:06.129148+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005132,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:06.136717+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005024,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:06.177005+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005098,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:06.184691+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.002491,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:06.919566+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004157,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:08.187070+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005183,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:08.202436+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.007923,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:08.235506+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.006639,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:08.246251+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.003634,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:08.980957+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.004963,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:10.252479+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.006626,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:10.267303+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.006233,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:10.291154+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.003939,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:10.309464+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.005021,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:11.048104+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.006671,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:12.320625+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.009214,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:12.326980+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.005157,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:12.354145+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.004713,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:12.378772+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.008967,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:13.111274+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.00599,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:14.387126+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.003162,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:14.387216+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.006273,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:14.413383+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.005284,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:14.436854+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.004428,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T06:59:15.168647+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.003463,
+      "classified_faults": [
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-11-29T10:34:03.151579+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.557672,
+      "classified_faults": [
+        "observed_host_clock_or_suspend_gap"
+      ]
+    }
+  ],
+  "unclassified_non200": 0
+}

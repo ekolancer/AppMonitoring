@@ -23,7 +23,7 @@ export class NotMigratedError extends ApiError {
 }
 
 function abortError() { return new DOMException("Request dibatalkan", "AbortError"); }
-async function request(path, { method = "GET", body, signal, headers = {}, auth = true, timeoutMs = 15000, expectedStatus, responseType = "json", token: explicitToken } = {}) {
+export async function apiRequest(path, { method = "GET", body, signal, headers = {}, auth = true, timeoutMs = 15000, expectedStatus, responseType = "json", token: explicitToken } = {}) {
   if (signal?.aborted) throw abortError();
   const bearer = auth ? (explicitToken ?? token) : null;
   const controller = new AbortController();
@@ -82,7 +82,7 @@ function query(values) {
 }
 function idempotencyKey() { return globalThis.crypto.randomUUID(); }
 async function submit(path, body, options = {}) {
-  const result = await request(path, { method: "POST", body, signal: options.signal, expectedStatus: 202, headers: { "Idempotency-Key": options.idempotencyKey || idempotencyKey() } });
+  const result = await apiRequest(path, { method: "POST", body, signal: options.signal, expectedStatus: 202, headers: { "Idempotency-Key": options.idempotencyKey || idempotencyKey() } });
   if (!result?.job_id || !["pending", "running", "completed", "failed", "cancelled"].includes(result.status)) {
     throw new ApiError("Respons pekerjaan tidak valid.", { code: "INVALID_JOB_RESPONSE" });
   }
@@ -118,61 +118,71 @@ async function waitForJob(id, { signal, timeoutMs = 30000, pollIntervalMs = 1000
 const unavailable = (feature) => async () => { throw new NotMigratedError(feature); };
 
 export const api = {
-  login: (username, password, options = {}) => request("/auth/login", { ...options, method: "POST", body: { username, password }, auth: false }),
-  me: (options) => request("/auth/me", options),
-  listUsers: (options) => request("/auth/users", options),
-  createUser: (body, options = {}) => request("/auth/users", { ...options, method: "POST", body }),
-  updateUser: (name, body, options = {}) => request(`/auth/users/${enc(name)}`, { ...options, method: "PUT", body }),
-  deleteUser: (name, options = {}) => request(`/auth/users/${enc(name)}`, { ...options, method: "DELETE" }),
-  health: (options = {}) => request("/health/ready", { ...options, auth: false }),
-  getDomains: (options) => request("/monitor/domains", options),
-  getDomainDetail: (domain, options) => request(`/monitor/domains/${enc(domain)}`, options),
-  updateDomainMeta: (domain, body, options = {}) => request(`/monitor/domains/${enc(domain)}`, { ...options, method: "PUT", body }),
-  getResults: (options) => request("/monitor/results/summary", options),
-  getResultDetail: (domain, options) => request(`/monitor/results/${enc(domain)}`, options),
-  addDomains: (domains, options = {}) => request("/monitor/domains", { ...options, method: "POST", body: { domains } }),
-  removeDomain: (domain, purgeData = false, options = {}) => request(`/monitor/domains/${enc(domain)}${query({ purge_data: purgeData })}`, { ...options, method: "DELETE" }),
+  login: (username, password, options = {}) => apiRequest("/auth/login", { ...options, method: "POST", body: { username, password }, auth: false }),
+  me: (options) => apiRequest("/auth/me", options),
+  listUsers: (options) => apiRequest("/auth/users", options),
+  createUser: (body, options = {}) => apiRequest("/auth/users", { ...options, method: "POST", body }),
+  updateUser: (name, body, options = {}) => apiRequest(`/auth/users/${enc(name)}`, { ...options, method: "PUT", body }),
+  deleteUser: (name, options = {}) => apiRequest(`/auth/users/${enc(name)}`, { ...options, method: "DELETE" }),
+  health: (options = {}) => apiRequest("/health/ready", { ...options, auth: false }),
+  getDomains: (options) => apiRequest("/monitor/domains", options),
+  getDomainDetail: (domain, options) => apiRequest(`/monitor/domains/${enc(domain)}`, options),
+  updateDomainMeta: (domain, body, options = {}) => apiRequest(`/monitor/domains/${enc(domain)}`, { ...options, method: "PUT", body }),
+  getResults: (options) => apiRequest("/monitor/results/summary", options),
+  getResultDetail: (domain, options) => apiRequest(`/monitor/results/${enc(domain)}`, options),
+  addDomains: (domains, options = {}) => apiRequest("/monitor/domains", { ...options, method: "POST", body: { domains } }),
+  removeDomain: (domain, purgeData = false, options = {}) => apiRequest(`/monitor/domains/${enc(domain)}${query({ purge_data: purgeData })}`, { ...options, method: "DELETE" }),
   submitMonitoring: (domains, options = {}) => submit("/jobs/monitoring", { domains, ...(options.timeout_seconds !== undefined ? { timeout_seconds: options.timeout_seconds } : {}), ...(options.tls_port !== undefined ? { tls_port: options.tls_port } : {}), ...(options.override_pause !== undefined ? { override_pause: options.override_pause } : {}) }, options),
   checkOne: (domain, options) => api.submitMonitoring([domain], options),
   triggerNow: (options) => submit("/monitor/trigger", {}, options),
-  getStatus: (options) => request("/monitor/status", options),
-  getJob: (id, options) => request(`/jobs/${enc(id)}`, options),
+  getStatus: (options) => apiRequest("/monitor/status", options),
+  getJob: (id, options) => apiRequest(`/jobs/${enc(id)}`, options),
   waitForJob,
-  getConfig: (options) => request("/config", options),
-  getIntervals: (options) => request("/config/intervals", options),
+  getConfig: (options) => apiRequest("/config", options),
+  getIntervals: (options) => apiRequest("/config/intervals", options),
   /** @param {Partial<ConfigEnvelope> & {secrets?: object}} patch */
   saveConfig: async (patch, revision = patch?.revision, options = {}) => {
     if (!Number.isSafeInteger(revision) || revision < 1) throw new ApiError("Muat ulang konfigurasi sebelum menyimpan.", { status: 428, code: "CONFIG_REVISION_REQUIRED" });
     if (!patch || (!patch.settings && !patch.secrets)) throw new ApiError("Perubahan konfigurasi tidak valid.", { status: 422, code: "VALIDATION_FAILED" });
-    return request("/config", { ...options, method: "PATCH", headers: { "If-Match": `"${revision}"` }, body: { ...(patch.settings ? { settings: patch.settings } : {}), ...(patch.secrets ? { secrets: patch.secrets } : {}) } });
+    return apiRequest("/config", { ...options, method: "PATCH", headers: { "If-Match": `"${revision}"` }, body: { ...(patch.settings ? { settings: patch.settings } : {}), ...(patch.secrets ? { secrets: patch.secrets } : {}) } });
   },
-  getHistory: (domain, limit = 100, options = {}) => request(`/history${query({ domain, limit, offset: options.offset, with_total: options.with_total ?? true, job_id: options.job_id })}`, options),
-  getStats: (domain, options) => request(`/history/stats${query({ domain })}`, options),
-  getDailySummary: (domain, year, options) => request(`/history/daily-summary${query({ domain, year })}`, options),
-  getIncidents: (domain, options = {}) => request(`/incidents${query({ domain, limit: options.limit ?? 100, offset: options.offset ?? 0, resolved: options.resolved, status: options.status })}`, options),
-  getAlertState: (domain, options) => request(`/alerts/state${query({ domain })}`, options),
-  getOutbox: (options) => request("/alerts/outbox", options),
-  retryAlert: (id, options = {}) => request(`/alerts/outbox/${enc(id)}/retry`, { ...options, method: "POST", body: {} }),
-  resetAlert: (domain, options = {}) => request(`/alerts/state/${enc(domain)}`, { ...options, method: "DELETE" }),
+  getHistory: (domain, limit = 100, options = {}) => apiRequest(`/history${query({ domain, limit, offset: options.offset, with_total: options.with_total ?? true, job_id: options.job_id })}`, options),
+  getStats: (domain, options) => apiRequest(`/history/stats${query({ domain })}`, options),
+  getDailySummary: (domain, year, options) => apiRequest(`/history/daily-summary${query({ domain, year })}`, options),
+  getIncidents: (domain, options = {}) => apiRequest(`/incidents${query({ domain, limit: options.limit ?? 100, offset: options.offset ?? 0, resolved: options.resolved, status: options.status })}`, options),
+  getAlertState: async (domain, options) => {
+    const response = await apiRequest(`/alerts/state${query({ domain })}`, options);
+    const states = Array.isArray(response) ? response : response?.states;
+    if (!Array.isArray(states)) throw new ApiError("Response state alert tidak valid.", { code: "INVALID_RESPONSE" });
+    return states;
+  },
+  getOutbox: (options) => apiRequest("/alerts/outbox", options),
+  retryAlert: (id, options = {}) => apiRequest(`/alerts/outbox/${enc(id)}/retry`, { ...options, method: "POST", body: {} }),
+  resetAlert: (domain, options = {}) => apiRequest(`/alerts/state/${enc(domain)}`, { ...options, method: "DELETE" }),
   testTelegram: async (body = {}, options = {}) => {
     if (!body || Object.keys(body).length) throw new ApiError("Tes Telegram memakai credential tersimpan; simpan konfigurasi terlebih dahulu.", { status: 422, code: "VALIDATION_FAILED" });
     return submit("/alerts/test", {}, options);
   },
   triggerSslDigest: (options) => submit("/alerts/ssl-digest/trigger", {}, options),
-  getSLA: (domain, year, month, options = {}) => request(`/sla/${enc(domain)}${query({ year, month })}`, options),
-  getAllSLA: (year, month, options = {}) => request(`/sla${query({ year, month })}`, options),
-  exportSlaPdf: (year, month, domain, options = {}) => request(`/report/sla/pdf${query({ year, month, domain })}`, { ...options, responseType: "pdf", timeoutMs: 30000 }),
+  getSLA: (domain, year, month, options = {}) => apiRequest(`/sla/${enc(domain)}${query({ year, month })}`, options),
+  getAllSLA: (year, month, options = {}) => apiRequest(`/sla${query({ year, month })}`, options),
+  exportSlaPdf: (year, month, domain, options = {}) => apiRequest(`/report/sla/pdf${query({ year, month, domain })}`, { ...options, responseType: "pdf", timeoutMs: 30000 }),
   exportIncidentsPdf: unavailable("PDF incident"),
-  getLatencyTrend: (domain, options = {}) => request(`/timeseries/${enc(domain)}/latency${query({ start: options.start, end: options.end, bucket_minutes: options.bucket_minutes, hours: options.hours })}`, options),
-  getUptimeWindows: (domain, options = {}) => request(`/timeseries/${enc(domain)}/uptime${query({ start: options.start, end: options.end })}`, options),
-  getAggregated: (domain, options = {}) => request(`/timeseries/${enc(domain)}/aggregated${query({ start: options.start, end: options.end, bucket_minutes: options.bucket_minutes, hours: options.hours, source: options.source })}`, options),
-  securityScan: unavailable("Security scan"), securityLatest: unavailable("Security scan"), securityScanAll: unavailable("Security scan"), securityBatchStatus: unavailable("Security scan"), securityBulkScan: unavailable("Security scan"), securityClearBatch: unavailable("Security scan"),
-  listBackups: (options) => request("/backup", options),
-  backupStatus: (options) => request("/backup/status", options),
+  getLatencyTrend: (domain, options = {}) => apiRequest(`/timeseries/${enc(domain)}/latency${query({ start: options.start, end: options.end, bucket_minutes: options.bucket_minutes, hours: options.hours })}`, options),
+  getUptimeWindows: (domain, options = {}) => apiRequest(`/timeseries/${enc(domain)}/uptime${query({ start: options.start, end: options.end })}`, options),
+  getAggregated: (domain, options = {}) => apiRequest(`/timeseries/${enc(domain)}/aggregated${query({ start: options.start, end: options.end, bucket_minutes: options.bucket_minutes, hours: options.hours, source: options.source })}`, options),
+  securityScan: (domain, options) => submit("/jobs/security", { domains: [domain] }, options),
+  securityLatest: (domain, options) => apiRequest(`/security/${enc(domain)}/latest`, options),
+  securityScanAll: (options) => submit("/security/scan-all", {}, options),
+  securityBatchStatus: (options) => apiRequest("/security/batch-status", options),
+  securityBulkScan: (domains, options) => submit("/security/bulk-scan", { domains }, options),
+  securityClearBatch: (options = {}) => apiRequest("/security/clear-batch", { ...options, method: "POST", body: {} }),
+  listBackups: (options) => apiRequest("/backup", options),
+  backupStatus: (options) => apiRequest("/backup/status", options),
   createBackup: (options = {}) => submit("/backup", {}, options),
-  restoreBackup: (filename, options = {}) => request(`/backup/restore/${enc(filename)}`, { ...options, method: "POST", body: {} }),
-  deleteBackup: (filename, options = {}) => request(`/backup/${enc(filename)}`, { ...options, method: "DELETE" }),
-  uploadBackup: (body, options = {}) => request("/backup/upload", { ...options, method: "POST", body, timeoutMs: 30000 }),
-  exportPdf: (domain, options = {}) => request(`/report/pdf${query({ domain, limit: options.limit ?? 100 })}`, { ...options, responseType: "pdf", timeoutMs: 30000 }),
-  exportSslCriticalPdf: (options = {}) => request("/report/ssl-critical/pdf", { ...options, responseType: "pdf", timeoutMs: 30000 }),
+  restoreBackup: (filename, options = {}) => apiRequest(`/backup/restore/${enc(filename)}`, { ...options, method: "POST", body: {} }),
+  deleteBackup: (filename, options = {}) => apiRequest(`/backup/${enc(filename)}`, { ...options, method: "DELETE" }),
+  uploadBackup: (body, options = {}) => apiRequest("/backup/upload", { ...options, method: "POST", body, timeoutMs: 30000 }),
+  exportPdf: (domain, options = {}) => apiRequest(`/report/pdf${query({ domain, limit: options.limit ?? 100 })}`, { ...options, responseType: "pdf", timeoutMs: 30000 }),
+  exportSslCriticalPdf: (options = {}) => apiRequest("/report/ssl-critical/pdf", { ...options, responseType: "pdf", timeoutMs: 30000 }),
 };

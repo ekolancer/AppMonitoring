@@ -1,0 +1,161 @@
+
+running 62 tests
+test alert_delivery::tests::durable_sender_claim_retry_fencing_dead_letter_and_ambiguous_acceptance ... ignored, requires isolated phase3_ PostgreSQL database
+test alert_delivery::tests::sender_gate_independence_and_shutdown_preserve_lease ... ignored, requires isolated phase3_ PostgreSQL database
+test alert_jobs::tests::durable_alert_job_dispatch_delivery_leases_commands_and_owner_visibility ... ignored, requires isolated phase3_ PostgreSQL database
+test alerts::digest_tests::digest_clock_boundary_dedup_restart_and_expiry_aging ... ignored, requires isolated phase3_ PostgreSQL database
+test analytics::tests::continuous_percentile_and_query_bounds ... ok
+test analytics::tests::month_half_open_jakarta_leap_year_and_future_validation ... ok
+test analytics::tests::anomaly_uses_prior_samples_configured_method_and_floor ... ok
+test analytics::tests::timescale_historical_recent_partial_refresh_compression_and_retention_safety ... ignored, requires isolated phase3_ PostgreSQL database
+test analytics::tests::metadata_event_preserves_hold_but_pause_and_generation_clip_it ... ok
+test analytics::tests::no_data_unknown_and_expired_lifecycle_never_invent_uptime ... ok
+test analytics::tests::duplicate_timestamps_are_diagnosed_without_reweighting_or_summing_duration ... ok
+test analytics::tests::independent_synthetic_oracle_clips_pause_unknown_and_overlap ... ok
+test alert_delivery::tests::live_provider_is_hard_disabled_in_unit_tests ... ok
+test alert_delivery::tests::provider_errors_and_retry_budgets ... ok
+test auth::tests::signing_configuration_has_no_weak_fallback ... ok
+test auth::tests::abandoned_login_reservation_is_released ... ok
+test analytics::tests::import_boundary_identity_fixtures_do_not_guess_episode_counts ... ok
+test backup::tests::nullable_fence_claim_recovery_and_stale_ack_use_worker_helpers ... ignored, requires isolated phase3_ PostgreSQL database
+test alert_commands::tests::secret_and_command_admission ... ok
+test backup::tests::daily_wib_boundary_and_interval_do_not_fire_early_or_duplicate ... ok
+test backup::tests::names_and_connection_options_never_become_shell_arguments ... ok
+test backup::tests::changed_artifact_and_symlink_are_rejected_before_restore ... ok
+test configuration::tests::encrypted_secret_authenticates_name_key_and_ciphertext ... ok
+test auth::tests::jwt_validates_signature_algorithm_issuer_audience_time_and_key_rotation ... ok
+test domains::tests::canonical_domains_support_idna_and_private_identity_without_network_access ... ok
+test domains::tests::partial_domain_metadata_keeps_false_and_accepts_nullable_clear ... ok
+test incidents::tests::incident_pagination_filtering_and_open_duration_are_exact ... ignored, requires isolated phase3_ PostgreSQL database
+test monitoring::pipeline::login_add_check_history_and_reload_use_real_tls_transport ... ignored, requires isolated phase3_ PostgreSQL database
+test monitoring::pipeline::unresolved_dns_is_committed_as_down_without_any_dial ... ignored, requires isolated phase3_ PostgreSQL database
+test configuration::tests::validates_every_default_and_resource_caps ... ok
+test history::latency_tests::robust_latency_policy ... ok
+test monitoring::tests::dns_failure_is_an_observation_while_policy_denial_rejects_admission ... ok
+test incidents::tests::bounded_filters_reject_conflicts_and_preserve_unknown ... ok
+test history::tests::imported_rows_retain_metadata_without_inventing_tls_verification ... ok
+test network::tests::address_policy_denies_mixed_mapped_metadata_and_special_use ... ok
+test monitoring::tests::normalization_hash_and_tree ... ok
+test alert_delivery::tests::local_http_sink_checks_payload_caps_and_redirect_refusal ... ok
+test network::tests::informational_headers_share_cap_and_bound_private_dns_binding ... ok
+test network::tests::security_content_cap_and_redirect_nonfollowing ... ok
+test network::tests::tls_invalid_is_diagnostic_without_unverified_http ... ok
+test reports::tests::renderer_rejects_oversize_instead_of_silent_truncation ... ok
+test reports::tests::report_endpoints_use_persisted_values_auth_and_explicit_bounds ... ignored, requires isolated phase3_ PostgreSQL database
+test reports::tests::write_visual_fixture_when_requested ... ok
+test security_scanning::tests::durable_worker_resumes_expired_jobs_without_repeating_committed_items ... ignored, requires isolated phase3_ PostgreSQL database
+test security_scanning::tests::heuristic_preserves_evidence ... ok
+test security_scanning::tests::target_normalization_and_bounds ... ok
+test reports::tests::renderer_escapes_literals_has_correct_xref_and_repeats_page_headers ... ok
+test webshield::corpus_tests::blackbox_corpus_records_false_positive_and_negative_limits ... ok
+test webshield::corpus_tests::compile_rejects_include_before_process ... ok
+test webshield::database_tests::protocol_commit_replay_revoke_rules_and_triage ... ignored, requires isolated phase3_ PostgreSQL database and real yarac
+test webshield::tests::canonical_manifest_checksum ... ok
+test webshield::tests::event_validation_and_legacy_evidence ... ok
+test webshield::tests::path_and_hash_limits ... ok
+test network::tests::http_fallback_is_explicit_and_tls_port_observation_independent ... ok
+test auth::tests::rate_limits_are_bounded_and_expire_without_permanent_user_lock ... ok
+test network::tests::compressed_bomb_rebinding_and_permit_cancellation_are_bounded ... ok
+test backup::tests::subprocess_timeout_and_cancel_kill_child_without_waiting_for_completion ... ok
+test network::tests::verified_http_ttfb_body_cap_redirect_and_deadline ... ok
+test auth::tests::argon2_is_explicit_and_hash_workers_are_bounded ... ok
+test network::tests::transient_retry_revalidates_and_respects_absolute_deadline ... ok
+test auth::tests::python_bcrypt_fixture_is_verified_and_new_hashes_stay_rollback_compatible ... ok
+test security_scanning::tests::verified_fixture_scan_and_blackbox_are_bounded ... ok
+
+test result: ok. 50 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 4.14s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 3 tests
+test alert_inspection_retry_permissions_hold_redaction_and_atomic_audit ... ignored, requires isolated phase3_ PostgreSQL database
+test alert_timeline_mad_sustained_cooldown_debounce_recovery_and_atomic_rollback ... ignored, requires isolated phase3_ PostgreSQL database
+test durable_alert_commands_webhook_auth_roles_replay_and_atomic_admission ... ignored, requires isolated phase3_ PostgreSQL database
+
+test result: ok. 0 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 2 tests
+test extractor_failures_and_body_limit_never_echo_request_secrets ... ok
+test all_implemented_protected_actions_reject_anonymous_and_attach_server_request_id ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+running 1 test
+test auth_role_matrix_revocation_recreation_and_last_admin_transactions ... ignored, requires isolated PostgreSQL TEST_DATABASE_URL phase3_ database
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test configuration_domain_permissions_revisions_encryption_and_lifecycle ... ignored, requires isolated phase3_ PostgreSQL database
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 5 tests
+test migration_and_schema_readiness ... ignored, requires isolated PostgreSQL TEST_DATABASE_URL
+test invalid_config_is_rejected_without_echoing_secret ... ok
+test unsupported_method_uses_safe_error_envelope ... ok
+test metrics_are_separate_and_requests_do_not_reflect_untrusted_ids ... ok
+test liveness_and_readiness_are_independent_without_database ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.01s
+
+
+running 1 test
+test history_commit_reload_parity_pagination_stale_and_rollback ... ignored, requires isolated phase3_ PostgreSQL database
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 10 tests
+test import_preserves_ids_timezones_uuid_and_rolls_back_failures ... ignored, requires fresh isolated PostgreSQL TEST_IMPORT_DATABASE_URL with phase3_ database name
+test imported_bcrypt_cost_must_be_supported_by_runtime_verifier ... ok
+test importer_does_not_accept_usernames_that_cannot_authenticate ... ok
+test dry_run_validates_all_tables_without_database_or_secret_echo ... ok
+test schema_drift_and_missing_foreign_keys_fail_before_any_writes ... ok
+test null_types_uuid_and_capture_order_are_validated ... ok
+test timestamps_require_column_mapping_and_reject_dst_ambiguity ... ok
+test malformed_credentials_and_unknown_config_never_echo_values ... ok
+test composite_history_ids_and_canonical_domain_collisions_are_distinct ... ok
+test unsupported_roles_are_disabled_and_unreviewed_statuses_are_rejected ... ok
+
+test result: ok. 9 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 1 test
+test durable_admission_tree_capacity_permissions_and_replay ... ignored, requires isolated phase3_ PostgreSQL database
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test server_requires_separate_valid_keys_and_gates_argon2_activation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.28s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/e9518f32b3310516/out/app_mon_backend-e9518f32b3310516)
+     Running unittests src/main.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/acfb900f79bb405f/out/app_mon_backend-acfb900f79bb405f)
+     Running tests/alerts_phase5.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/96062643b430a823/out/alerts_phase5-96062643b430a823)
+     Running tests/api_boundary_phase3.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/b4971a79d8569f40/out/api_boundary_phase3-b4971a79d8569f40)
+     Running tests/auth_phase3.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/0a56dcfc18544258/out/auth_phase3-0a56dcfc18544258)
+     Running tests/config_domains.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/d219f1696598b744/out/config_domains-d219f1696598b744)
+     Running tests/foundation.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/4d2ee1157ab9d4bd/out/foundation-4d2ee1157ab9d4bd)
+     Running tests/history.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/13189f9645ed8757/out/history-13189f9645ed8757)
+     Running tests/importer.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/49e2c296f471a1ac/out/importer-49e2c296f471a1ac)
+     Running tests/monitoring.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/9db6974df2f2662d/out/monitoring-9db6974df2f2662d)
+     Running tests/security_settings.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/417cfc2f294cb2d1/out/security_settings-417cfc2f294cb2d1)
+   Doc-tests app_mon_backend

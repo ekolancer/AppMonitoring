@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "built_image": "sha256:23394eb0883dfa73967ca116fea50abeab8d308bf568bd670007c741ed27b0c4",
+  "running_image": "sha256:23394eb0883dfa73967ca116fea50abeab8d308bf568bd670007c741ed27b0c4",
+  "same_image": true,
+  "platform": "linux/amd64",
+  "evidence": "browser-final-image-proof.json",
+  "proof_scope": "Observed in final isolated Compose before cleanup; production deployment not performed",
+  "production_accessed": false
+}

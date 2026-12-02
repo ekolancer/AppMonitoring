@@ -1,0 +1,26 @@
+{
+  "status": "SNAPSHOT_BEFORE_FINAL_UI_COPY_BUILD",
+  "at": "2026-11-29T10:50:19.412133+00:00",
+  "images": [
+    {
+      "tag": "app-mon-rust-backend:phase10-amd64",
+      "image_id": "sha256:67476f0fbda734d5c41af135b11ee586c51df0b12b2550e64a6ce5b5c927a44f",
+      "architecture": "amd64",
+      "os": "linux"
+    },
+    {
+      "tag": "app-mon-rust-frontend:phase10-amd64",
+      "image_id": "sha256:23394eb0883dfa73967ca116fea50abeab8d308bf568bd670007c741ed27b0c4",
+      "architecture": "amd64",
+      "os": "linux"
+    },
+    {
+      "tag": "appmon-agent:phase10-release-amd64",
+      "image_id": "sha256:1c43410dbf1a76935b0d2e6d8cabe814e447279f7ca33fc764e6775024dd730d",
+      "architecture": "amd64",
+      "os": "linux"
+    }
+  ],
+  "production_accessed": false,
+  "note": "Frontend copy-only rebuild pending; final manifest will supersede this snapshot. Backend runtime unchanged since hardened build; duplicate cfg(test) import removal does not change production behavior."
+}

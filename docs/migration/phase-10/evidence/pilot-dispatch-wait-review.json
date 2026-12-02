@@ -1,0 +1,28 @@
+{
+  "method": "Offline recalculation from preserved readonly DB exports. Original tail workers failed Python3.9 ISO parsing of variable fractional digits; parser now normalizes to six digits. No DB/test/runtime rerun.",
+  "primary_pilot_status": "FAIL_LOCAL_PILOT",
+  "run": "appmon-phase10-pilot-1795992359",
+  "reviewed_at": "2026-12-01T01:50:37.477420+00:00",
+  "status": "CAPTURED_PER_CLASS_DISPATCH_WAIT",
+  "classes": {
+    "monitoring:scheduled": {
+      "count": 17509,
+      "p95_seconds": 1.38609,
+      "max_seconds": 25351.946882,
+      "above120": 4
+    },
+    "security:manual": {
+      "count": 67,
+      "p95_seconds": 0.501268,
+      "max_seconds": 0.780223,
+      "above120": 0
+    },
+    "monitoring:manual": {
+      "count": 134,
+      "p95_seconds": 0.426244,
+      "max_seconds": 55.747849,
+      "above120": 0
+    }
+  },
+  "limitation": "Scheduler/dispatchwait, not network semaphore wait; recovered rows may retain first claim and are not per-attempt observations."
+}

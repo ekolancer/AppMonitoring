@@ -1,0 +1,19 @@
+{
+  "status": "PASS_LINUX_PHYSICAL_CLASS_LIMITS",
+  "images": {
+    "app-mon-rust-backend:phase10-final-amd64": {
+      "id": "sha256:5daa9f1b81510377d1ac56556ff00b43331d7c0e73a57d18f9254efc4d85f9cd",
+      "architecture": "amd64"
+    },
+    "app-mon-rust-backend:phase10-pilot-final-amd64": {
+      "id": "sha256:3ea0673970a334b1f2764714a277b0fa57fed51c140ce6037faae574f867abb1",
+      "architecture": "amd64"
+    }
+  },
+  "low_priority_shared_cap": 4,
+  "monitor_reserved_when_low_saturated": 12,
+  "global_process_owned_tcp_fds": 16,
+  "late_low_blocked_at_least_seconds": 0.3,
+  "cancellation_restores_all": true,
+  "scope": "ActualLinuxAMD64testbinaryactualTLS+Linux/procFD16checks; cfg(test)fixturemapsapprovedtestIPstoloopback, networknonepreventsoutsideegress; separatefromcontinuouspilot"
+}

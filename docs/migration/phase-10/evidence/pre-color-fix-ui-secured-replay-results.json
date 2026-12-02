@@ -1,0 +1,35 @@
+{
+  "status": "FAIL_UI_COLOR",
+  "source": "Actual50normal-windowpersistedpilotresults replayed only as browser response for this component branch; notliveAPIparity",
+  "normal_window": {
+    "start": "2026-11-29T04:58:19.001733+00:00",
+    "end": "2026-11-29T05:58:19.015522+00:00"
+  },
+  "records": 50,
+  "secured_badge_visible": true,
+  "computed_colors": {
+    "text": "rgb(52, 211, 153)",
+    "background": "rgba(16, 185, 129, 0.1)",
+    "cardBackground": "rgb(255, 255, 255)"
+  },
+  "violations": [
+    {
+      "id": "color-contrast",
+      "nodes": [
+        {
+          "target": [
+            ".bg-emerald-500\\/10"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 1.74 (foreground color: #34d399, background color: #e7f8f2, font size: 6.8pt (9px), font weight: bold). Expected contrast ratio of 4.5:1"
+        }
+      ]
+    }
+  ],
+  "incomplete": [
+    {
+      "id": "color-contrast"
+    }
+  ],
+  "backend_mutated": false,
+  "production_accessed": false
+}

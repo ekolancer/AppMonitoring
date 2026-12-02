@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "runtime_image": "sha256:67476f0fbda734d5c41af135b11ee586c51df0b12b2550e64a6ce5b5c927a44f",
+  "maintenance_server_start_exit": 1,
+  "expected_error": "MAINTENANCE_REQUIRES_OFFLINE_COMMAND",
+  "scope": "Actualproductionentrypoint; noDB/noegress; offlinecommandsuntouched"
+}

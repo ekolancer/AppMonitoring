@@ -1,0 +1,9 @@
+services:
+  backend:
+    image: app-mon-rust-backend:phase10-amd64
+  migrate:
+    image: app-mon-rust-backend:phase10-amd64
+  bootstrap:
+    image: app-mon-rust-backend:phase10-amd64
+  frontend:
+    image: app-mon-rust-frontend:phase10-amd64

@@ -1,0 +1,25 @@
+{
+  "status": "PASS_STATIC_AND_BINARY_CONFIG",
+  "example_fields": [
+    "allow_insecure_loopback",
+    "credential_file",
+    "debounce_ms",
+    "exclusions",
+    "heartbeat_secs",
+    "hub_url",
+    "max_file_bytes",
+    "max_files",
+    "queue_capacity",
+    "reconcile_secs",
+    "rules_sync_secs",
+    "scan_delay_ms",
+    "scan_timeout_secs",
+    "spool_max_bytes",
+    "spool_max_items",
+    "state_dir",
+    "watch_roots"
+  ],
+  "systemd_runtime": "not exercised by this check",
+  "binary_exit_code": 0,
+  "binary_output": "config valid"
+}

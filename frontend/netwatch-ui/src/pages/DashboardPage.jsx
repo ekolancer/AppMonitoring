@@ -74,7 +74,7 @@ export function DashboardPage({
     return () => cancelAnimationFrame(frameId);
   }, [uptime]);
 
-  const uptimeDisplay = uptime === null ? "—" : `${animatedUptime.toFixed(2)}%`;
+  const uptimeDisplay = uptime === null ? "—" : `${uptime.toFixed(2)}%`;
   const avgLat = useMemo(() => {
     let sum = 0;
     let count = 0;
@@ -354,7 +354,7 @@ export function DashboardPage({
                     <path
                       d="M 15 105 A 85 85 0 0 1 185 105"
                       fill="none"
-                      stroke={uptime === null ? "#8A99AF" : animatedUptime >= 95 ? "#10b981" : animatedUptime >= 80 ? "#f59e0b" : "#ef4444"}
+                      stroke={uptime === null ? "#8A99AF" : uptime >= 95 ? "#10b981" : uptime >= 80 ? "#f59e0b" : "#ef4444"}
                       strokeWidth="8"
                       strokeLinecap="round"
                       strokeDasharray={`${(animatedUptime / 100) * (Math.PI * 85)} ${Math.PI * 85}`}
@@ -365,8 +365,8 @@ export function DashboardPage({
                     <span className="text-4xl font-bold text-[#DEE4EE] tracking-tight">{uptimeDisplay}</span>
                     <span className={cn(
                       "text-[10px] font-extrabold px-3 py-1 rounded-full mt-2 tracking-wider border leading-none",
-                      animatedUptime === 100 ? "bg-nw-success/15 text-nw-success-ink border-nw-success/20"
-                        : animatedUptime >= 90 ? "bg-nw-warning/15 text-nw-warning border-nw-warning/20"
+                      uptime === 100 ? "bg-nw-success/15 text-nw-success-ink border-nw-success/20"
+                        : uptime >= 90 ? "bg-nw-warning/15 text-nw-warning border-nw-warning/20"
                           : "bg-nw-danger/15 text-nw-danger-ink border-nw-danger/20"
                     )}>
                       {uptime === null ? "Belum ada observasi" : "Hasil tersimpan"}
@@ -376,7 +376,7 @@ export function DashboardPage({
               </div>
 
               <p className="text-xs text-[#8A99AF] text-center max-w-[260px] mx-auto leading-relaxed mt-2 mb-6">
-                {`${unknown} domain belum memiliki hasil terkini. SLA berbasis waktu tersedia pada Fase 7.`}
+                {`${unknown} domain belum memiliki hasil terkini. SLA berbasis waktu tersedia di menu SLA & time-series.`}
               </p>
 
               <div className="border-t border-[#2E3A47] pt-4 grid grid-cols-3 text-center">

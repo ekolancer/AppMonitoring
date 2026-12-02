@@ -1,0 +1,171 @@
+{
+  "status": "COMPLETE_PROFILE_REVIEW",
+  "run": "appmon-phase10-pilot-1795992359",
+  "mixed_start": "2026-11-29T23:48:29.489813+00:00",
+  "mixed_end": "2026-11-30T14:27:47.057871+00:00",
+  "mixed_active_monotonic_seconds": 21600.001823874998,
+  "mixed_utc_wall_seconds": 52757.568058,
+  "clock_gaps": [
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-29T23:55:59.561367+00:00",
+      "end": "2026-11-29T23:57:57.925612+00:00",
+      "utc_seconds": 118.364245,
+      "active_monotonic_seconds": 19.2705619999997
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-29T23:57:57.925612+00:00",
+      "end": "2026-11-30T00:03:11.510933+00:00",
+      "utc_seconds": 313.585321,
+      "active_monotonic_seconds": 17.566681624999546
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-30T00:03:11.510933+00:00",
+      "end": "2026-11-30T01:04:43.315493+00:00",
+      "utc_seconds": 3691.80456,
+      "active_monotonic_seconds": 18.39689220800028
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-30T01:04:43.315493+00:00",
+      "end": "2026-11-30T01:36:43.783106+00:00",
+      "utc_seconds": 1920.467613,
+      "active_monotonic_seconds": 17.70891779199974
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-30T01:36:43.783106+00:00",
+      "end": "2026-11-30T01:38:01.044004+00:00",
+      "utc_seconds": 77.260898,
+      "active_monotonic_seconds": 18.326167375000296
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-30T07:15:56.603147+00:00",
+      "end": "2026-11-30T07:23:38.833984+00:00",
+      "utc_seconds": 462.230837,
+      "active_monotonic_seconds": 17.962598750000325
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-30T07:23:38.833984+00:00",
+      "end": "2026-11-30T07:29:10.418924+00:00",
+      "utc_seconds": 331.58494,
+      "active_monotonic_seconds": 18.65685941600168
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-30T07:29:10.418924+00:00",
+      "end": "2026-11-30T07:46:58.151816+00:00",
+      "utc_seconds": 1067.732892,
+      "active_monotonic_seconds": 18.091999459000363
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-30T07:46:58.151816+00:00",
+      "end": "2026-11-30T08:57:47.153721+00:00",
+      "utc_seconds": 4249.001905,
+      "active_monotonic_seconds": 17.83307699999932
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-30T08:57:47.153721+00:00",
+      "end": "2026-11-30T14:19:36.177576+00:00",
+      "utc_seconds": 19309.023855,
+      "active_monotonic_seconds": 219.746964416001
+    }
+  ],
+  "allslow": {
+    "start": "2026-11-30T03:29:07.238217+00:00",
+    "end": "2026-11-30T03:44:11.748050+00:00",
+    "samples": 52,
+    "queue_age_seconds": {
+      "count": 52,
+      "min": 0,
+      "max": 60.138683,
+      "p95": 58.569109,
+      "mean": 48.07736442307692
+    },
+    "coalesced_before": 4994,
+    "coalesced_after": 5363,
+    "recovered_to_bounded_mixed_backlog_at": "2026-11-30T03:44:46.513651+00:00",
+    "recovery_seconds": 34.765601,
+    "scope": "All50streameddeadline profile expecteddegraded. Returnto35fast10slow5timeoutmixed, notallfast; all50fastverifiedseparatelyduringfinaldrain."
+  },
+  "process_epochs": [
+    {
+      "epoch": 1,
+      "start": "2026-11-29T22:46:28.618789+00:00",
+      "end": "2026-11-30T01:58:46.568512+00:00",
+      "active_monotonic_seconds": 5507.704458708,
+      "samples": 319,
+      "rss_bytes": {
+        "count": 319,
+        "min": 21159936,
+        "max": 33288192,
+        "p95": 27607040,
+        "mean": 23201824.10031348
+      },
+      "first_quarter_rss_mean_bytes": 22906076.35443038,
+      "last_quarter_rss_mean_bytes": 25415680,
+      "rss_delta_bytes": 2509603.645569619,
+      "tasks": {
+        "count": 319,
+        "min": 5,
+        "max": 7,
+        "p95": 7,
+        "mean": 6.664576802507837
+      },
+      "queue_age_seconds": {
+        "count": 319,
+        "min": 0,
+        "max": 7.496197,
+        "p95": 0,
+        "mean": 0.024340228840125395
+      },
+      "interpretation": "Useful>=30min epochtrend; restartsseparate. Reportdelta/nopresumeduniversalflatthreshold."
+    },
+    {
+      "epoch": 2,
+      "start": "2026-11-30T01:59:05.269687+00:00",
+      "end": "2026-11-30T14:30:12.181496+00:00",
+      "active_monotonic_seconds": 19939.576848541998,
+      "samples": 1129,
+      "rss_bytes": {
+        "count": 1128,
+        "min": 23244800,
+        "max": 33120256,
+        "p95": 25169920,
+        "mean": 24613804.482269503
+      },
+      "first_quarter_rss_mean_bytes": 24336659.971631207,
+      "last_quarter_rss_mean_bytes": 24698880,
+      "rss_delta_bytes": 362220.0283687934,
+      "tasks": {
+        "count": 1128,
+        "min": 4,
+        "max": 7,
+        "p95": 7,
+        "mean": 6.0638297872340425
+      },
+      "queue_age_seconds": {
+        "count": 1129,
+        "min": 0,
+        "max": 60.138683,
+        "p95": 0.712859,
+        "mean": 2.2992956359610273
+      },
+      "interpretation": "Useful>=30min epochtrend; restartsseparate. Reportdelta/nopresumeduniversalflatthreshold."
+    }
+  ],
+  "app_pool_peak": 10.0,
+  "network_permit_gauge_peak": 8.0,
+  "fixture_accepted_handler_peak": 16,
+  "sampled_commit_orphan_peak": 0,
+  "sampled_duplicate_history_peak": 0,
+  "non200_count": 245,
+  "unclassified_non200": 0,
+  "limits_note": "Permitgauge\u2260physicalFD; fixtureaccepted-handlercountmayinclude server-sidehalfclosed handlers afterclientfdclosed andisnotclientcap. SeeLinux16FDsaturationisolatedtest and60sphysicalwitness. pgactivityincludesobserver+Timescalebeyondapp10pool. Wholeprofileincludesimage/processupgrades, not6hfinalimagealone."
+}

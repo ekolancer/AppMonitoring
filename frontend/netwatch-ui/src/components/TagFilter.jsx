@@ -25,14 +25,14 @@ export function TagFilterBar({ entries, activeTag, onTagChange }) {
           <button
             key={tag}
             onClick={() => onTagChange(tag === "All" ? null : tag)}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all"
+            className="flex items-center gap-1.5 px-3 py-1 rounded-sm text-xs font-semibold"
             style={
               active
-                ? { background: "linear-gradient(180deg, #A5F3E0, #2EE5B5)", color: "#08201D", boxShadow: "0 2px 8px rgba(46,229,181,0.30)" }
+                ? { background: "var(--nw-primary)", color: "#fff" }
                 : {
-                    background: "rgba(255,255,255,0.05)",
-                    color: "#B0B3B8",
-                    border: "1.5px solid rgba(255,255,255,0.08)",
+                    background: "var(--nw-surface)",
+                    color: "var(--nw-text-secondary)",
+                    border: "1.5px solid var(--nw-border)",
                   }
             }
           >

@@ -1,0 +1,109 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "expected": 401,
+      "observed": 401,
+      "code": "INVALID_TOKEN",
+      "error_envelope": true
+    },
+    {
+      "method": "POST",
+      "path": "/auth/users",
+      "expected": 422,
+      "observed": 422,
+      "code": "VALIDATION_FAILED",
+      "error_envelope": true
+    },
+    {
+      "method": "PUT",
+      "path": "/auth/users/missing",
+      "expected": 404,
+      "observed": 404,
+      "code": "NOT_FOUND",
+      "error_envelope": true
+    },
+    {
+      "method": "POST",
+      "path": "/monitor/domains",
+      "expected": 422,
+      "observed": 422,
+      "code": "VALIDATION_FAILED",
+      "error_envelope": true
+    },
+    {
+      "method": "PUT",
+      "path": "/monitor/domains/g10-contract.invalid",
+      "expected": 422,
+      "observed": 422,
+      "code": "VALIDATION_FAILED",
+      "error_envelope": true
+    },
+    {
+      "method": "GET",
+      "path": "/history?limit=0",
+      "expected": 422,
+      "observed": 422,
+      "code": "VALIDATION_FAILED",
+      "error_envelope": true
+    },
+    {
+      "method": "GET",
+      "path": "/sla/g10-contract.invalid?month=13",
+      "expected": 422,
+      "observed": 422,
+      "code": "VALIDATION_FAILED",
+      "error_envelope": true
+    },
+    {
+      "method": "GET",
+      "path": "/timeseries/g10-contract.invalid/aggregated?source=invalid",
+      "expected": 422,
+      "observed": 422,
+      "code": "VALIDATION_FAILED",
+      "error_envelope": true
+    },
+    {
+      "method": "POST",
+      "path": "/v1/webshield/rules",
+      "expected": 422,
+      "observed": 422,
+      "code": "RULE_COMPILE_FAILED",
+      "error_envelope": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/webshield/results/46e103e3-f5df-4e5e-9b36-0b669a5e004d/action",
+      "expected": 409,
+      "observed": 409,
+      "code": "ACTION_NOT_AVAILABLE",
+      "error_envelope": true
+    },
+    {
+      "method": "GET",
+      "path": "/v1/webshield/results/987da31e-0242-42d3-a77e-a65fbcc23a47",
+      "expected": 404,
+      "observed": 404,
+      "code": "NOT_FOUND",
+      "error_envelope": true
+    },
+    {
+      "method": "POST",
+      "path": "/backup/upload",
+      "expected": 422,
+      "observed": 422,
+      "code": "VALIDATION_FAILED",
+      "error_envelope": true
+    },
+    {
+      "method": "GET",
+      "path": "/monitor/domains/missing.invalid",
+      "expected": 404,
+      "observed": 404,
+      "code": "NOT_FOUND",
+      "error_envelope": true
+    }
+  ]
+}

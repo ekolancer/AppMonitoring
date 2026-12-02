@@ -1,0 +1,99 @@
+{
+  "status": "PASS",
+  "image_identities": [
+    "sha256:70ac5a73d4f7bd2e5339a3f96dbad97ba0e12a6728dbf8b484474548fa878b33 arm64",
+    "sha256:fd7f0a56a772a67f5f8a2995a063b5ea8099e8b24414ee4e7f3f63fd04c93dc9 arm64"
+  ],
+  "systemd_version": "systemd 252 (252.39-1~deb12u2)\n+PAM +AUDIT +SELINUX +APPARMOR +IMA +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +IPTC +KMOD +LIBCRYPTSETUP +LIBFDISK +PCRE2 -PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD -BPF_FRAMEWORK -XKBCOMMON +UTMP +SYSVINIT default-hierarchy=unified",
+  "unit_verify": {
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": "",
+    "scope": "offline systemd-analyze verify; systemd not booted"
+  },
+  "resource_scope": "Linux container .25CPU/256MiB, no network, read-only filesystem, tmpfs128MiB, PIDs32, FD256",
+  "commands": [
+    [
+      "docker",
+      "build",
+      "-f",
+      "agent/Dockerfile.verify",
+      "-t",
+      "appmon-agent-verify:phase9",
+      "."
+    ],
+    [
+      "docker",
+      "image",
+      "inspect",
+      "appmon-agent:phase9",
+      "appmon-agent-verify:phase9",
+      "--format",
+      "{{.Id}} {{.Architecture}}"
+    ],
+    [
+      "docker",
+      "run",
+      "--rm",
+      "--network",
+      "none",
+      "appmon-agent-verify:phase9",
+      "systemd-analyze",
+      "--version"
+    ],
+    [
+      "docker",
+      "run",
+      "--rm",
+      "--network",
+      "none",
+      "--read-only",
+      "--tmpfs",
+      "/tmp:rw,nosuid,noexec,size=32m",
+      "appmon-agent-verify:phase9",
+      "systemd-analyze",
+      "verify",
+      "/work/agent/deploy/appmon-agent.service"
+    ],
+    [
+      "docker",
+      "run",
+      "--rm",
+      "--network",
+      "none",
+      "--read-only",
+      "--tmpfs",
+      "/tmp:rw,nosuid,noexec,size=32m",
+      "appmon-agent-verify:phase9",
+      "python3",
+      "/work/docs/migration/phase-9/evidence/packaging-check.py",
+      "--binary",
+      "/usr/local/bin/appmon-agent"
+    ],
+    [
+      "docker",
+      "run",
+      "--rm",
+      "--network",
+      "none",
+      "--cpus",
+      ".25",
+      "--memory",
+      "256m",
+      "--memory-swap",
+      "256m",
+      "--pids-limit",
+      "32",
+      "--ulimit",
+      "nofile=256:256",
+      "--read-only",
+      "--tmpfs",
+      "/tmp:rw,nosuid,noexec,size=128m",
+      "appmon-agent-verify:phase9",
+      "python3",
+      "/work/docs/migration/phase-9/evidence/resource-check.py",
+      "--binary",
+      "/usr/local/bin/appmon-agent"
+    ]
+  ]
+}

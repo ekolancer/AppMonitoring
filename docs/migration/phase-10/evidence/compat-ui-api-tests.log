@@ -1,0 +1,26 @@
+
+> netwatch-ui@2.4.0 test
+> node --test src/lib/api.test.js
+
+✔ canonical config envelope, PATCH revision and write-only secret operations (39.315875ms)
+✔ typed 403 and config conflict retain request IDs without logging out (0.347875ms)
+✔ only current authenticated token 401 emits unauthorized; bad login and stale token do not (1.0555ms)
+✔ manual checks submit canonical durable jobs and never pretend 202 is a result (2.572417ms)
+✔ job polling progresses to committed completion, preserves pending and rejects terminal failure (22.522167ms)
+✔ request timeout and caller abort release pending fetch/poll without a false result (9.285084ms)
+✔ same-origin read contracts preserve null data and encode filters (0.846ms)
+✔ unmigrated features reject locally and configured Telegram tests cannot carry credentials (0.228958ms)
+✔ phase7 reads encode period and PDF failures retain canonical errors (1.579833ms)
+✔ report month follows Jakarta at UTC month and leap-year boundaries (60.197958ms)
+✔ phase8 scanner acceptance persists a job instead of returning fabricated scan evidence (0.928709ms)
+✔ WebShield shares current session auth, PATCHes audited triage and encodes bounded filters (0.55625ms)
+✔ WebShield credential lifecycle and PDF use canonical bounded/error-aware requests (0.760042ms)
+✔ alert state envelope keeps legacy fields and adapts the active reader (0.292ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 233.429292

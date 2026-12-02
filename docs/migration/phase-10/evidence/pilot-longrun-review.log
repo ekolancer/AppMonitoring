@@ -1,0 +1,56 @@
+{
+  "status": "IN_PROGRESS_PROFILE_REVIEW",
+  "run": "appmon-phase10-pilot-1795927993",
+  "mixed_start": "2026-11-29T05:58:19.355518+00:00",
+  "mixed_end": null,
+  "mixed_active_monotonic_seconds": 13259.284794583002,
+  "mixed_utc_wall_seconds": 19798.16166,
+  "clock_gaps": [
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-29T08:44:03.353855+00:00",
+      "end": "2026-11-29T09:01:33.636808+00:00",
+      "utc_seconds": 1050.282953,
+      "active_monotonic_seconds": 17.53614291700069
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-29T09:01:33.636808+00:00",
+      "end": "2026-11-29T10:30:24.139203+00:00",
+      "utc_seconds": 5330.502395,
+      "active_monotonic_seconds": 18.114775500000178
+    },
+    {
+      "kind": "observed_host_clock_or_suspend_gap",
+      "start": "2026-11-29T10:30:41.990926+00:00",
+      "end": "2026-11-29T10:34:13.611041+00:00",
+      "utc_seconds": 211.620115,
+      "active_monotonic_seconds": 17.89188470800036
+    }
+  ],
+  "allslow": {
+    "start": "2026-11-29T07:58:31.914268+00:00",
+    "end": "2026-11-29T08:13:36.017793+00:00",
+    "samples": 52,
+    "queue_age_seconds": {
+      "count": 52,
+      "min": 0,
+      "max": 59.639444,
+      "p95": 59.206781,
+      "mean": 47.03808836538462
+    },
+    "coalesced_before": 5,
+    "coalesced_after": 375,
+    "recovered_to_bounded_mixed_backlog_at": "2026-11-29T08:13:53.301258+00:00",
+    "recovery_seconds": 17.283465,
+    "scope": "All50streameddeadline profile expecteddegraded. Returnto35fast10slow5timeoutmixed, notallfast; all50fastverifiedseparatelyduringfinaldrain."
+  },
+  "app_pool_peak": 10.0,
+  "network_permit_gauge_peak": 8.0,
+  "fixture_accepted_handler_peak": 19,
+  "sampled_commit_orphan_peak": 0,
+  "sampled_duplicate_history_peak": 0,
+  "non200_count": 119,
+  "unclassified_non200": 0,
+  "limits_note": "Permitgauge\u2260physicalFD. SeeLinux16FDsaturationisolatedtest and60sphysicalwitness. pgactivityincludesobserver+Timescalebeyondapp10pool. Wholeprofileincludesimage/processupgrades, not6hfinalimagealone."
+}

@@ -1,0 +1,76 @@
+{
+  "status": "MEASURED",
+  "engine": "YARA4.2.3",
+  "rules": "original default.yar 3 rules",
+  "cases": [
+    {
+      "name": "clean_home",
+      "label": "clean",
+      "sha256": "89479882a32df814a3480988bcaed882e786bb594d0e3f6759a50cd02f7dd61f",
+      "expected_signal": false,
+      "observed_signal": false,
+      "matches": [],
+      "classification": "true_negative"
+    },
+    {
+      "name": "shell_signature",
+      "label": "malicious_signature",
+      "sha256": "9b92394b3af927c8412b98802e1997cf2f2f8b62de16291578cc3908f3405a1f",
+      "expected_signal": true,
+      "observed_signal": true,
+      "matches": [
+        "IndoXploit_Webshell"
+      ],
+      "classification": "true_positive"
+    },
+    {
+      "name": "obfuscation_signature",
+      "label": "malicious_signature",
+      "sha256": "0d9ef9f482faec9b8ad4065a5411a5accf26496ea0ae9c932295c08e3aa5bb1f",
+      "expected_signal": true,
+      "observed_signal": true,
+      "matches": [
+        "IndoXploit_Webshell"
+      ],
+      "classification": "true_positive"
+    },
+    {
+      "name": "gambling_signature",
+      "label": "malicious_signature",
+      "sha256": "4a18d68ecd7acffdd9f63afcb9c26b9b85a946701061adfd9e3e4ebf07e80255",
+      "expected_signal": true,
+      "observed_signal": true,
+      "matches": [
+        "Judi_Online_Injection"
+      ],
+      "classification": "true_positive"
+    },
+    {
+      "name": "clean_security_article",
+      "label": "clean",
+      "sha256": "0f131506d60ed8afd9add74bfc5c121dcd8175cdbc69d73f198738092ea3c85d",
+      "expected_signal": false,
+      "observed_signal": true,
+      "matches": [
+        "IndoXploit_Webshell"
+      ],
+      "classification": "false_positive"
+    },
+    {
+      "name": "novel_unrecognized",
+      "label": "malicious_signature",
+      "sha256": "d2ed9350764e40fd4cae22e4e7c6a4c76fcb2f41d7b67393c557f625c5dbad34",
+      "expected_signal": true,
+      "observed_signal": false,
+      "matches": [],
+      "classification": "false_negative"
+    }
+  ],
+  "counts": {
+    "true_positive": 3,
+    "false_positive": 1,
+    "true_negative": 1,
+    "false_negative": 1
+  },
+  "limit": "Synthetic corpus only, intentionally includes keyword article false positive and unknown signature false negative; no production accuracy claim, no PHP executed."
+}

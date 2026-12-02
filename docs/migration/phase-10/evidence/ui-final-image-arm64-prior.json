@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "built_image": "sha256:b70f50885c8b726fee186a43c307fc59ba6dccb9074c7f9506c7311eca844874",
+  "running_image": "sha256:b70f50885c8b726fee186a43c307fc59ba6dccb9074c7f9506c7311eca844874",
+  "same_image": true,
+  "production_accessed": false
+}

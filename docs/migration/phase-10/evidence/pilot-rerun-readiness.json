@@ -1,0 +1,20 @@
+{
+  "at": "2026-11-29T22:36:13.189556+00:00",
+  "status": "WAITING_ROOT_RELEASE_GATES",
+  "prior_run": "FAILED_INCOMPLETE_MIXED",
+  "archived": "interrupted-amd64-1795927993",
+  "new_required_profile": {
+    "warmup_seconds": 120,
+    "normal_seconds": 3600,
+    "mixed_seconds": 21600,
+    "drain_seconds": 120,
+    "domains": 50,
+    "normal_interval_seconds": 60,
+    "separate_agent_hosts": 50
+  },
+  "runtime_image": "app-mon-rust-backend:phase10-pilot-release-amd64",
+  "no_shortened_test": true,
+  "continuity_gap_over120s": "FinalPASSinvalidated;fullrequestedtimersstillrun",
+  "native_ubuntu_available": false,
+  "production_accessed": false
+}

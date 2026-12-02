@@ -14,13 +14,55 @@ use std::{collections::BTreeSet, sync::Arc, time::Duration};
 use tokio::sync::{Notify, Semaphore};
 use uuid::Uuid;
 
+fn watchdog_cancellation_cause(renewal: bool, outcome: Result<bool, ()>) -> Option<u8> {
+    match (renewal, outcome) {
+        (_, Ok(true)) => None,
+        (true, Ok(false)) => Some(1),
+        (true, Err(())) => Some(2),
+        (false, Ok(false)) => Some(3),
+        (false, Err(())) => Some(4),
+    }
+}
+fn cancellation_cause_name(cause: u8) -> &'static str {
+    match cause {
+        1 => "LEASE_LOST",
+        2 => "LEASE_RENEW_STORAGE",
+        3 => "CONFIG_OR_LIFECYCLE_CHANGED",
+        4 => "VALIDITY_STORAGE",
+        _ => "SHUTDOWN_OR_PARENT_CANCELLED",
+    }
+}
+
 pub struct MonitoringService {
     wake: Notify,
+    commit_success: crate::observation_metrics::Durations,
+    commit_failure: crate::observation_metrics::Durations,
+    logical_duration: crate::observation_metrics::Durations,
     slots: Arc<Semaphore>,
     manual_slots: Arc<Semaphore>,
-    checker: crate::network::NetworkChecker,
+    pub(crate) checker: crate::network::NetworkChecker,
 }
 impl MonitoringService {
+    #[cfg(test)]
+    pub(crate) fn with_checker(checker: crate::network::NetworkChecker) -> Self {
+        Self {
+            checker,
+            ..Self::new()
+        }
+    }
+    pub fn metric_text(&self) -> String {
+        let mut s = String::from("# TYPE app_mon_monitor_commit_seconds histogram\n");
+        s += &self
+            .commit_success
+            .encode("app_mon_monitor_commit_seconds", "success");
+        s += &self
+            .commit_failure
+            .encode("app_mon_monitor_commit_seconds", "failure");
+        s + "# TYPE app_mon_monitor_logical_seconds histogram\n"
+            + &self
+                .logical_duration
+                .encode("app_mon_monitor_logical_seconds", "all")
+    }
     pub fn active_probes(&self) -> usize {
         self.checker.active_probes()
     }
@@ -34,6 +76,9 @@ impl MonitoringService {
     pub fn new() -> Self {
         Self {
             wake: Notify::new(),
+            commit_success: Default::default(),
+            commit_failure: Default::default(),
+            logical_duration: Default::default(),
             slots: Arc::new(Semaphore::new(8)),
             manual_slots: Arc::new(Semaphore::new(2)),
             checker: crate::network::NetworkChecker::new(),
@@ -88,7 +133,7 @@ fn key(headers: &HeaderMap, required: bool) -> Result<String, ApiError> {
     }
 }
 fn payload_hash(input: &Submit) -> String {
-    format!("{:x}",Sha256::digest(serde_json::to_vec(&json!({"domains":input.domains,"timeout":input.timeout_seconds,"port":input.tls_port,"override_pause":input.override_pause})).expect("serializable")))
+    format!("{:x}",Sha256::digest(crate::canonical::bytes(&json!({"domains":input.domains,"timeout":input.timeout_seconds,"port":input.tls_port,"override_pause":input.override_pause})).expect("serializable")))
 }
 fn accepted(id: Uuid, status: &str, time: Value, request_id: &str) -> Value {
     json!({"job_id":id,"kind":"monitoring","status":status,"submitted_at":time,"status_url":format!("/api/jobs/{id}"),"request_id":request_id})
@@ -361,6 +406,9 @@ async fn get_job(
     if let Some(job) = crate::backup::job_status(&state.pool, &principal, id, &request_id).await? {
         return Ok(Json(job));
     }
+    if let Some(job) = crate::security_scanning::get_job(&state, &principal, id).await? {
+        return Ok(Json(job));
+    }
     Ok(Json(
         job_view(&state.pool, id, &principal, &request_id).await?,
     ))
@@ -597,7 +645,7 @@ async fn enqueue_due(state: &AppState) -> Result<(), ApiError> {
 async fn reclaim_expired(state: &AppState) -> Result<(), ApiError> {
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     queue_guard(&mut tx).await?;
-    let rows=sqlx::query("SELECT j.job_id,j.domain_id,j.generation,j.recovery_count,j.lease_token,d.generation AS current_generation FROM jobs j JOIN monitored_domains d USING(domain_id) JOIN monitor_domain_state s USING(domain_id) WHERE j.status='running' AND j.lease_until<clock_timestamp() AND j.network_not_after+interval '5 seconds'<clock_timestamp() ORDER BY j.lease_until FOR UPDATE OF d,s,j SKIP LOCKED LIMIT 50").fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT j.job_id,j.domain_id,j.generation,j.recovery_count,j.lease_token,d.generation AS current_generation FROM jobs j JOIN monitored_domains d USING(domain_id) JOIN monitor_domain_state s USING(domain_id) WHERE j.job_type='monitoring' AND j.status='running' AND j.lease_until<clock_timestamp() AND j.network_not_after+interval '5 seconds'<clock_timestamp() ORDER BY j.lease_until FOR UPDATE OF d,s,j SKIP LOCKED LIMIT 50").fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
     for row in rows {
         let id: Uuid = row.get("job_id");
         let did: Uuid = row.get("domain_id");
@@ -633,7 +681,7 @@ async fn claim(state: &AppState) -> Result<Option<Value>, ApiError> {
     }
     let allow_manual = active.get::<i64, _>("manual") < 2;
 
-    let row=sqlx::query("SELECT j.job_id,j.domain,j.domain_id,j.generation,j.schedule_revision,j.timeout_seconds,j.tls_port,j.override_pause,j.source_kind,d.generation AS current_generation,d.is_active,d.in_use,d.retired_at IS NOT NULL AS retired,st.lease_fence_counter,st.last_allocated_seq,st.last_allocated_observed_at FROM jobs j JOIN monitored_domains d ON d.domain_id=j.domain_id JOIN monitor_domain_state st ON st.domain_id=d.domain_id WHERE j.status='pending' AND j.not_before<=clock_timestamp() AND ($1 OR j.source_kind<>'manual') AND st.active_job_id IS NULL AND j.generation=d.generation AND d.is_active AND d.retired_at IS NULL AND ((j.source_kind='scheduled' AND d.in_use) OR (j.source_kind='manual' AND (d.in_use OR j.override_pause))) ORDER BY j.submitted_at,j.job_id FOR UPDATE OF d,st,j SKIP LOCKED LIMIT 1").bind(allow_manual).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let row=sqlx::query("SELECT j.job_id,j.domain,j.domain_id,j.generation,j.schedule_revision,j.timeout_seconds,j.tls_port,j.override_pause,j.source_kind,d.generation AS current_generation,d.is_active,d.in_use,d.retired_at IS NOT NULL AS retired,st.lease_fence_counter,st.last_allocated_seq,st.last_allocated_observed_at FROM jobs j JOIN monitored_domains d ON d.domain_id=j.domain_id JOIN monitor_domain_state st ON st.domain_id=d.domain_id WHERE j.job_type='monitoring' AND j.status='pending' AND j.not_before<=clock_timestamp() AND ($1 OR j.source_kind<>'manual') AND st.active_job_id IS NULL AND j.generation=d.generation AND d.is_active AND d.retired_at IS NULL AND ((j.source_kind='scheduled' AND d.in_use) OR (j.source_kind='manual' AND (d.in_use OR j.override_pause))) ORDER BY j.submitted_at,j.job_id FOR UPDATE OF d,st,j SKIP LOCKED LIMIT 1").bind(allow_manual).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
     let Some(row) = row else {
         tx.commit().await.map_err(|_| ApiError::storage())?;
         return Ok(None);
@@ -773,12 +821,14 @@ async fn execute(state: &AppState, job: Value) {
     let Some(id) = job["job_id"].as_str().and_then(|s| Uuid::parse_str(s).ok()) else {
         return;
     };
+    let started = std::time::Instant::now();
     let result = execute_inner(state, &job, id).await;
     if let Err(e) = result
         && !state.cancel.is_cancelled()
     {
         finish(&state.pool, &job, id, e.code).await;
     }
+    state.monitoring.logical_duration.record(started.elapsed());
 }
 async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), ApiError> {
     let host = job["domain"].as_str().ok_or_else(ApiError::storage)?;
@@ -830,6 +880,8 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), Ap
     }
     let cancel = state.cancel.child_token();
     let watchdog_cancel = cancel.clone();
+    let cancellation_cause = Arc::new(std::sync::atomic::AtomicU8::new(0));
+    let watchdog_cause = cancellation_cause.clone();
     let watch_state = state.clone();
     let watchdog = tokio::spawn(async move {
         let mut heartbeat = tokio::time::interval(Duration::from_secs(10));
@@ -837,10 +889,11 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), Ap
         loop {
             tokio::select! {_=watchdog_cancel.cancelled()=>break,_=tokio::time::sleep(Duration::from_secs(1))=>{},_=heartbeat.tick()=>{
                 let renewed=renew_lease(&watch_state.pool,id,domain_id,generation,lease_owner,lease_token).await;
-                if !matches!(renewed,Ok(true)){watchdog_cancel.cancel();break;}
+                if let Some(cause)=watchdog_cancellation_cause(true,renewed.map_err(|_|())){watchdog_cause.store(cause,std::sync::atomic::Ordering::Release);watchdog_cancel.cancel();break;}
             }}
-            let valid=sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM monitored_domains d CROSS JOIN config_state c JOIN jobs j ON j.domain_id=d.domain_id JOIN monitor_domain_state s ON s.domain_id=d.domain_id WHERE d.domain_id=$1 AND d.generation=$2 AND d.is_active AND d.retired_at IS NULL AND c.revision=$3 AND j.job_id=$4 AND j.status='running' AND j.lease_owner=$5 AND j.lease_token=$6 AND s.active_job_id=$4 AND s.active_lease_owner=$5 AND s.active_lease_token=$6 AND j.lease_until>clock_timestamp())").bind(domain_id).bind(generation).bind(revision).bind(id).bind(lease_owner).bind(lease_token).fetch_one(&watch_state.pool).await.unwrap_or(false);
-            if !valid {
+            let valid=sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM monitored_domains d CROSS JOIN config_state c JOIN jobs j ON j.domain_id=d.domain_id JOIN monitor_domain_state s ON s.domain_id=d.domain_id WHERE d.domain_id=$1 AND d.generation=$2 AND d.is_active AND d.retired_at IS NULL AND c.revision=$3 AND j.job_id=$4 AND j.status='running' AND j.lease_owner=$5 AND j.lease_token=$6 AND s.active_job_id=$4 AND s.active_lease_owner=$5 AND s.active_lease_token=$6 AND j.lease_until>clock_timestamp())").bind(domain_id).bind(generation).bind(revision).bind(id).bind(lease_owner).bind(lease_token).fetch_one(&watch_state.pool).await;
+            if let Some(cause) = watchdog_cancellation_cause(false, valid.map_err(|_| ())) {
+                watchdog_cause.store(cause, std::sync::atomic::Ordering::Release);
                 watchdog_cancel.cancel();
                 break;
             }
@@ -862,6 +915,7 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), Ap
     cancel.cancel();
     let _ = watchdog.await;
     if cancelled {
+        tracing::warn!(job_id = %id, cancellation_cause = cancellation_cause_name(cancellation_cause.load(std::sync::atomic::Ordering::Acquire)), "Monitoring check cancelled");
         return Err(ApiError::conflict(
             "CHECK_CANCELLED",
             "Check cancelled after lifecycle or policy change",
@@ -875,7 +929,8 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), Ap
         ));
     }
     network["evidence"]["policy_revision"] = json!(revision);
-    crate::history::commit_job(
+    let commit_started = std::time::Instant::now();
+    let committed = crate::history::commit_job(
         &state.pool,
         host,
         domain_id,
@@ -888,11 +943,49 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), Ap
             token: lease_token,
         },
     )
-    .await?;
+    .await;
+    if committed.is_ok() {
+        state
+            .monitoring
+            .commit_success
+            .record(commit_started.elapsed());
+    } else {
+        state
+            .monitoring
+            .commit_failure
+            .record(commit_started.elapsed());
+    }
+    committed?;
     Ok(())
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn watchdog_diagnostics_distinguish_storage_from_lifecycle_without_changing_cancellation() {
+        use super::{cancellation_cause_name, watchdog_cancellation_cause};
+        for renewal in [true, false] {
+            assert_eq!(watchdog_cancellation_cause(renewal, Ok(true)), None);
+            assert!(watchdog_cancellation_cause(renewal, Ok(false)).is_some());
+            assert!(watchdog_cancellation_cause(renewal, Err(())).is_some());
+        }
+        assert_eq!(
+            cancellation_cause_name(watchdog_cancellation_cause(true, Err(())).unwrap()),
+            "LEASE_RENEW_STORAGE"
+        );
+        assert_eq!(
+            cancellation_cause_name(watchdog_cancellation_cause(false, Err(())).unwrap()),
+            "VALIDITY_STORAGE"
+        );
+        assert_eq!(
+            cancellation_cause_name(watchdog_cancellation_cause(true, Ok(false)).unwrap()),
+            "LEASE_LOST"
+        );
+        assert_eq!(
+            cancellation_cause_name(watchdog_cancellation_cause(false, Ok(false)).unwrap()),
+            "CONFIG_OR_LIFECYCLE_CHANGED"
+        );
+    }
+
     use super::*;
     #[test]
     fn dns_failure_is_an_observation_while_policy_denial_rejects_admission() {
@@ -1051,6 +1144,9 @@ mod pipeline {
         };
         state.monitoring = Arc::new(MonitoringService {
             wake: Notify::new(),
+            commit_success: Default::default(),
+            commit_failure: Default::default(),
+            logical_duration: Default::default(),
             slots: Arc::new(Semaphore::new(8)),
             manual_slots: Arc::new(Semaphore::new(2)),
             checker,
@@ -1096,7 +1192,7 @@ mod pipeline {
         )
         .await;
         assert_eq!(alert_status, StatusCode::OK, "{alert_states}");
-        assert_eq!(alert_states.as_array().unwrap().len(), 1);
+        assert_eq!(alert_states["states"].as_array().unwrap().len(), 1);
         let (outbox_status, outbox_view) =
             call(&router, "GET", "/alerts/outbox", Some(token), Value::Null).await;
         assert_eq!(outbox_status, StatusCode::OK, "{outbox_view}");
@@ -1168,6 +1264,23 @@ mod pipeline {
                 .unwrap();
         let owner_id: Uuid = sqlx::query_scalar("SELECT user_id FROM users WHERE username='owner'")
             .fetch_one(&pool)
+            .await
+            .unwrap();
+        let foreign_job = Uuid::new_v4();
+        sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,timeout_seconds,tls_port,status) VALUES($1,'standalone','security','manual',$2,'owner','foreign-worker-fixture','fixture.example',$3,$4,20,443,'pending')").bind(foreign_job).bind(owner_id).bind(domain_id).bind(generation).execute(&pool).await.unwrap();
+        assert!(
+            claim(&state).await.unwrap().is_none(),
+            "Monitoring must not claim a security job"
+        );
+        let foreign_status: String = sqlx::query_scalar("SELECT status FROM jobs WHERE job_id=$1")
+            .bind(foreign_job)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(foreign_status, "pending");
+        sqlx::query("DELETE FROM jobs WHERE job_id=$1")
+            .bind(foreign_job)
+            .execute(&pool)
             .await
             .unwrap();
         let stale_job = Uuid::new_v4();

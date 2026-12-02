@@ -1,0 +1,10 @@
+{
+  "status": "PASS_FOCUSED_GUARD",
+  "at": "2026-11-29T22:37:32.159570+00:00",
+  "checks": {
+    "FAIL_LOCAL_PILOT": true,
+    "FAILED_OR_INTERRUPTED": true,
+    "running_accepted": true
+  },
+  "scope": "Failure status accepted as fatal even with stale mixed phase; actual workload acceptance still requires full run"
+}

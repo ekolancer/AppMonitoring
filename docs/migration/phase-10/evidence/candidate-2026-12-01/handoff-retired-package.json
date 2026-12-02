@@ -1,0 +1,6 @@
+{
+  "status": "RETIRED_PRE_UID_PACKAGE",
+  "archive": "/Users/yodhi/Project Odin/App-Mon-Rust/artifacts/devserver-validation/appmon-g10-devserver-handoff-20261201.tar.gz",
+  "sha256": "5d5cc835cec9ee16192f3a2e0961ac9cd6e2ea66bf5ebe49aebfb8ecb576bec9",
+  "reason": "superseded by verified final package including Linux fixture UID correction"
+}

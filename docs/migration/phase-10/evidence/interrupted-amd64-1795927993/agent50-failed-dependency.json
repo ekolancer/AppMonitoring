@@ -1,0 +1,865 @@
+{
+  "status": "FAILED_DEPENDENCY",
+  "domain_pilot_run": "appmon-phase10-pilot-1795927993",
+  "reason": "DomainHubpilotfailed; remainingagentchurnisnotvalidcombinedsoak",
+  "captured_at": "2026-11-29T22:33:50.783290+00:00",
+  "actual": {
+    "elapsed_seconds": 14959.687,
+    "nodes": [
+      {
+        "node": 0,
+        "pid": 11,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18919424,
+        "peak_rss_bytes": 35639296,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 1,
+        "pid": 15,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19009536,
+        "peak_rss_bytes": 35528704,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 2,
+        "pid": 19,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19030016,
+        "peak_rss_bytes": 35586048,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 3,
+        "pid": 25,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19034112,
+        "peak_rss_bytes": 35565568,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 4,
+        "pid": 31,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18972672,
+        "peak_rss_bytes": 35602432,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 5,
+        "pid": 37,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18956288,
+        "peak_rss_bytes": 35561472,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 6,
+        "pid": 41,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18796544,
+        "peak_rss_bytes": 35516416,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 7,
+        "pid": 47,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19099648,
+        "peak_rss_bytes": 35635200,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 8,
+        "pid": 52,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18989056,
+        "peak_rss_bytes": 35557376,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 9,
+        "pid": 56,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18927616,
+        "peak_rss_bytes": 35516416,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 10,
+        "pid": 61,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19193856,
+        "peak_rss_bytes": 35729408,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 11,
+        "pid": 66,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19013632,
+        "peak_rss_bytes": 35528704,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 12,
+        "pid": 70,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18817024,
+        "peak_rss_bytes": 35520512,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 13,
+        "pid": 76,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19161088,
+        "peak_rss_bytes": 35696640,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 14,
+        "pid": 81,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19050496,
+        "peak_rss_bytes": 35569664,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 15,
+        "pid": 86,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19009536,
+        "peak_rss_bytes": 35545088,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 16,
+        "pid": 92,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19009536,
+        "peak_rss_bytes": 35528704,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 17,
+        "pid": 96,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19046400,
+        "peak_rss_bytes": 35561472,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 18,
+        "pid": 102,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18935808,
+        "peak_rss_bytes": 35540992,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 19,
+        "pid": 105,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19214336,
+        "peak_rss_bytes": 35729408,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 20,
+        "pid": 109,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19079168,
+        "peak_rss_bytes": 35598336,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 21,
+        "pid": 114,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18927616,
+        "peak_rss_bytes": 35520512,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 22,
+        "pid": 117,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19177472,
+        "peak_rss_bytes": 35893248,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 23,
+        "pid": 123,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18866176,
+        "peak_rss_bytes": 35553280,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 24,
+        "pid": 130,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19017728,
+        "peak_rss_bytes": 35520512,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 25,
+        "pid": 135,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19046400,
+        "peak_rss_bytes": 35721216,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 26,
+        "pid": 137,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18763776,
+        "peak_rss_bytes": 35524608,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 27,
+        "pid": 142,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19017728,
+        "peak_rss_bytes": 35586048,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 28,
+        "pid": 149,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18784256,
+        "peak_rss_bytes": 35528704,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 29,
+        "pid": 152,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18976768,
+        "peak_rss_bytes": 35545088,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 30,
+        "pid": 160,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18939904,
+        "peak_rss_bytes": 35508224,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 31,
+        "pid": 165,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19038208,
+        "peak_rss_bytes": 35545088,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4843
+      },
+      {
+        "node": 32,
+        "pid": 167,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19005440,
+        "peak_rss_bytes": 35553280,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 33,
+        "pid": 174,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18800640,
+        "peak_rss_bytes": 35520512,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 34,
+        "pid": 181,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18984960,
+        "peak_rss_bytes": 35553280,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 35,
+        "pid": 183,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18870272,
+        "peak_rss_bytes": 35590144,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 36,
+        "pid": 187,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19132416,
+        "peak_rss_bytes": 35700736,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 37,
+        "pid": 193,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18984960,
+        "peak_rss_bytes": 35557376,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 38,
+        "pid": 199,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18821120,
+        "peak_rss_bytes": 35557376,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 39,
+        "pid": 201,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18690048,
+        "peak_rss_bytes": 35512320,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 40,
+        "pid": 208,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18927616,
+        "peak_rss_bytes": 35532800,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 41,
+        "pid": 211,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18948096,
+        "peak_rss_bytes": 35553280,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 42,
+        "pid": 216,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18776064,
+        "peak_rss_bytes": 35512320,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 43,
+        "pid": 224,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18903040,
+        "peak_rss_bytes": 35512320,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 44,
+        "pid": 230,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18919424,
+        "peak_rss_bytes": 35520512,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 45,
+        "pid": 235,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18886656,
+        "peak_rss_bytes": 35610624,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 46,
+        "pid": 240,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19009536,
+        "peak_rss_bytes": 35495936,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 47,
+        "pid": 246,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18980864,
+        "peak_rss_bytes": 35495936,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 48,
+        "pid": 250,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 18792448,
+        "peak_rss_bytes": 35491840,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      },
+      {
+        "node": 49,
+        "pid": 257,
+        "alive": true,
+        "exit_code": null,
+        "rss_bytes": 19042304,
+        "peak_rss_bytes": 35545088,
+        "pending": 134,
+        "spool_bytes": 105860,
+        "degraded": [
+          "delivery_failed",
+          "heartbeat_failed",
+          "rules_failed"
+        ],
+        "initial_complete": true,
+        "scan_count": 4842
+      }
+    ],
+    "churn_rounds": 2473,
+    "files_per_node": 10,
+    "changes_per_minute_per_node": 10,
+    "stopped": false
+  }
+}

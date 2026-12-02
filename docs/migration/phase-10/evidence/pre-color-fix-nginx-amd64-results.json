@@ -1,0 +1,47 @@
+{
+  "status": "PASS_NGINX_AMD64_RUNTIME",
+  "pilot_run": "appmon-phase10-pilot-1795927993",
+  "image_id": "sha256:2638531df89154d62fbe8d460dd94f574440c1e2bb85014203d8cc964ef98d23",
+  "built_equals_running": true,
+  "platform": "linux/amd64",
+  "nginx_version": "1.30.8",
+  "alpine": "3.24.4",
+  "smoke": [
+    {
+      "path": "/api/health",
+      "status": 200,
+      "request_id_present": true,
+      "nosniff": true,
+      "frame_options": "SAMEORIGIN",
+      "cache_control": "no-store"
+    },
+    {
+      "path": "/api/v1/webshield/dashboard/stats",
+      "status": 200,
+      "request_id_present": true,
+      "nosniff": true,
+      "frame_options": "SAMEORIGIN",
+      "cache_control": "no-store"
+    }
+  ],
+  "anonymous_health": 401,
+  "ui_checks": 6,
+  "axe_audits": 14,
+  "axe_violations": 0,
+  "js_errors": [],
+  "all_static_assets_identical": true,
+  "app_source_changed": false,
+  "sidecar_limits": {
+    "cpu_cores": 0.25,
+    "memory_bytes": 134217728,
+    "readonly": true,
+    "user": "101:101",
+    "cap_drop": [
+      "ALL"
+    ],
+    "no_new_privileges": true
+  },
+  "scope": "newAMD64NginxsidecaronexistingmixedpilotHub; notnativeUbuntu; domain/scheduler/settingsnotmodified",
+  "production_accessed": false,
+  "secured_replay_status": "FAIL_UI_COLOR"
+}

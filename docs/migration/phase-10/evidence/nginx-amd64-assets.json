@@ -1,0 +1,27 @@
+{
+  "new_files": {
+    "50x.html": "876766b4e80133fd490603e073d3567425b88794828a9292104244c9e40875ed",
+    "Logo_BNPB.png": "30f551cf3014de9d4e8f728485646597acac566bad64bf5c3d6a0d45568dafd2",
+    "NetwatchLogo.png": "e1b33fe32b71b235d4354de70741b992be40f086c34e3425a6680198469f20fc",
+    "assets/index-DgRPEEaZ.css": "8c1b3d01fb369865d559bc8e39e08e1992425d57ed1dae5a1e6628ba69901f55",
+    "assets/index-Drzv_Swb.js": "c236276b2f9810dc66940bfec93435b1b37b8b6166356f585c378e9e3f5b64a3",
+    "index.html": "2a78a41097008aa172e432128af4d84ca32f5ce5644fadd3f20e84f77a158f80",
+    "logo.png": "cfa42dd73b2dcb78de7784442246f3280d87c43cbc2b4fa7b9a1ec81a7663b89",
+    "vite.svg": "f7651e629805ccf1f300da6376c15379275dbe62a8fb7b9f229dd0427fd2a17d",
+    "vite_bak.svg": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+  },
+  "earlier_image": "sha256:b70f50885c8b726fee186a43c307fc59ba6dccb9074c7f9506c7311eca844874",
+  "earlier_files": {
+    "50x.html": "876766b4e80133fd490603e073d3567425b88794828a9292104244c9e40875ed",
+    "Logo_BNPB.png": "30f551cf3014de9d4e8f728485646597acac566bad64bf5c3d6a0d45568dafd2",
+    "NetwatchLogo.png": "e1b33fe32b71b235d4354de70741b992be40f086c34e3425a6680198469f20fc",
+    "assets/index-B4FZRzhs.js": "21a6caffdb005a680bfed4ead62424163f01a41b757a7cfe56e31b6c0c0ad295",
+    "assets/index-Dz7zt3XH.css": "0a9c9023c545164c8fc7155efd6cc75df9de6dde95f2dbc1e59e5fe7d7197a5c",
+    "index.html": "ea0bc2ae049dc9444f8b9ba06235f80a18abb271d720d7dd3ed9cc671e1cd9c2",
+    "logo.png": "cfa42dd73b2dcb78de7784442246f3280d87c43cbc2b4fa7b9a1ec81a7663b89",
+    "vite.svg": "f7651e629805ccf1f300da6376c15379275dbe62a8fb7b9f229dd0427fd2a17d",
+    "vite_bak.svg": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+  },
+  "all_static_assets_identical": false,
+  "comparison_status": "DIFFERENT"
+}

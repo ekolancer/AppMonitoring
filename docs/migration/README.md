@@ -3,12 +3,16 @@
 > **Document Type:** Documentation Index
 > **Status:** Draft
 > **Owner:** Pengembang NetWatch
-> **Last Updated:** 2026-11-28
+> **Last Updated:** 2026-12-01
 > **Related Documents:** [Portal proyek](../../README.md), [Assessment awal](../../Optimization_Report.md)
 
 | Dokumen | Isi |
 |---|---|
-| [Hasil Fase 7](phase-7/README.md) | SLA/time-series, PDF dan backup/restore; G7 lulus lokal; Fase8 menunggu konfirmasi |
+| [Review G10](phase-10/g10-review.md) | Keputusan 1 Desember 2026, bukti lulus/gagal, blocker dan penahanan Fase 11 |
+| [Hasil Fase 10](phase-10/README.md) | Rehearsal dan regresi lokal lulus; run mixed/agent gagal, G10 belum lulus; lihat review akhir |
+| [Hasil Fase 9](phase-9/README.md) | Agent Rust Linux, spool/ack/recovery, YARA-X dan paket; G9 lulus lokal; Fase10 sedang diverifikasi |
+| [Hasil Fase 8](phase-8/README.md) | Security scanning dan WebShield backend; G8 lulus lokal; Fase9 selesai lokal |
+| [Hasil Fase 7](phase-7/README.md) | SLA/time-series, PDF dan backup/restore; G7 lulus lokal; Fase8 selesai lokal |
 | [Hasil Fase 6](phase-6/README.md) | Frontend pilot Rust, kontrak API, aksesibilitas dan bukti G6 lokal; Fase7 selesai |
 | [Hasil Fase 5](phase-5/README.md) | Scheduler/incident/alert lengkap; sender bersyarat dan buktiG5 lokal; Fase6 selesai lokal |
 | [Hasil Fase 4](phase-4/README.md) | HTTP/TLS dengan IP tervalidasi, histori lengkap dan fondasi job manual; bukti G4 |

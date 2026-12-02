@@ -1,0 +1,176 @@
+{
+  "status": "FAIL_LOCAL_PILOT",
+  "run": "appmon-phase10-pilot-1795992359",
+  "scope": "cfg(test) server with production handlers/worker/storage, trusted fixture-onlyCA; synthetic Docker LinuxAMD64 on local ARM64 host using emulation, not native Ubuntu24 production host",
+  "normal": {
+    "started_at": "2026-11-29T22:48:28.796073+00:00",
+    "finished_at": "2026-11-29T23:48:29.147455+00:00",
+    "scheduled_jobs": 3001,
+    "completed": 3001,
+    "failed": 0,
+    "start_lag_p95_seconds": 1.060426,
+    "start_lag_max_seconds": 1.838133,
+    "freshness_p95_seconds": 1.155404,
+    "freshness_max_seconds": 1.972525,
+    "freshness_over60": 0,
+    "slot_mean_seconds": 0.08076178473842052,
+    "slot_p95_seconds": 0.183198,
+    "api_samples": 8979,
+    "api_non200": 0,
+    "api_p95_seconds": 0.205358,
+    "api_p99_seconds": 0.410117,
+    "percentile_method": "nearest rank; API reads only; expired-token retry includes refresh latency"
+  },
+  "mixed": {
+    "started_at": "2026-11-29T23:48:29.489809+00:00",
+    "finished_at": "2026-11-30T14:27:47.057251+00:00",
+    "scheduled_jobs": 17578,
+    "completed": 17508,
+    "failed": 2,
+    "start_lag_p95_seconds": 1.38609,
+    "start_lag_max_seconds": 25351.946882,
+    "freshness_p95_seconds": 20.937534,
+    "freshness_max_seconds": 25371.963035,
+    "freshness_over60": 332,
+    "slot_mean_seconds": 3.2058366824100513,
+    "slot_p95_seconds": 20.02912,
+    "api_samples": 53437,
+    "api_non200": 245,
+    "api_p95_seconds": 0.196973,
+    "api_p99_seconds": 0.470186,
+    "percentile_method": "nearest rank; API reads only; expired-token retry includes refresh latency"
+  },
+  "continuity_gaps": [
+    {
+      "phase": "mixed",
+      "at": "2026-11-29T23:57:57.757913+00:00",
+      "wall_seconds": 118.1965811252594,
+      "monotonic_seconds": 19.102806457999577
+    },
+    {
+      "phase": "mixed",
+      "at": "2026-11-30T00:03:11.510577+00:00",
+      "wall_seconds": 313.75265979766846,
+      "monotonic_seconds": 17.734136332999697
+    },
+    {
+      "phase": "mixed",
+      "at": "2026-11-30T01:04:43.159026+00:00",
+      "wall_seconds": 3691.648451089859,
+      "monotonic_seconds": 18.24076475000038
+    },
+    {
+      "phase": "mixed",
+      "at": "2026-11-30T01:36:43.782285+00:00",
+      "wall_seconds": 1920.623253107071,
+      "monotonic_seconds": 17.864570042000196
+    },
+    {
+      "phase": "mixed",
+      "at": "2026-11-30T01:38:01.043582+00:00",
+      "wall_seconds": 77.261305809021,
+      "monotonic_seconds": 18.326577625000027
+    },
+    {
+      "phase": "mixed",
+      "at": "2026-11-30T07:23:38.639281+00:00",
+      "wall_seconds": 462.03615713119507,
+      "monotonic_seconds": 17.76791695800057
+    },
+    {
+      "phase": "mixed",
+      "at": "2026-11-30T07:29:10.418436+00:00",
+      "wall_seconds": 331.77913904190063,
+      "monotonic_seconds": 18.851078458999837
+    },
+    {
+      "phase": "mixed",
+      "at": "2026-11-30T07:46:58.151120+00:00",
+      "wall_seconds": 1067.7326908111572,
+      "monotonic_seconds": 18.091793333001988
+    },
+    {
+      "phase": "mixed",
+      "at": "2026-11-30T08:57:47.152347+00:00",
+      "wall_seconds": 4249.00110912323,
+      "monotonic_seconds": 17.832277541998337
+    },
+    {
+      "phase": "mixed",
+      "at": "2026-11-30T14:19:34.486426+00:00",
+      "wall_seconds": 19307.334182977676,
+      "monotonic_seconds": 218.05770812500123
+    }
+  ],
+  "auxiliary_transport_failures": [],
+  "checks": {
+    "continuous_profile_zero_gaps": false,
+    "normal_duration": true,
+    "mixed_duration": true,
+    "normal50domains": true,
+    "normal_terminal": true,
+    "normal_failed_zero": true,
+    "normal_api_errors_zero": true,
+    "mixed_terminal": false,
+    "normal_start_lag_p95": true,
+    "normal_start_lag_max": true,
+    "normal_freshness_p95": true,
+    "normal_freshness_max": true,
+    "normal_api_p95": true,
+    "normal_api_p99": true,
+    "db_sample_coverage": true,
+    "normal_cpu_mean": true,
+    "backend_rss": true,
+    "target_socket_cap": true,
+    "no_commit_orphan": true,
+    "no_duplicate_history": true,
+    "auxiliary_unclassified_failures_zero": true,
+    "auxiliary_each_class_accepted_ratio": true,
+    "auxiliary_durable_terminal": true,
+    "auxiliary_unclassified_runtime_failures_zero": true,
+    "mixed_unclassified_api_errors_zero": false
+  },
+  "seed": {
+    "rows": 2160000,
+    "first": "2026-10-30T22:47:09.317086+00:00",
+    "last": "2026-11-29T22:46:09.317086+00:00",
+    "parent_relation_bytes": 65536,
+    "history_total_bytes": 647921664,
+    "db_bytes": 660509155
+  },
+  "backend_peak_rss_bytes": 33288192,
+  "normal_total_cpu_mean_percent_of_four_cores": 7.454700956937799,
+  "active_probe_sample_peak": 8.0,
+  "duration_seconds": {
+    "warmup": 120,
+    "normal": 3600,
+    "mixed": 21600
+  },
+  "platform_requested": "linux/amd64",
+  "runtime_image": "sha256:0632f5a7ac76e58b3e2e46415df8b60c9a89e5947776c260aac7423497a4f0f0",
+  "production_tools_image": "sha256:63320f6f85e807c24120a0c82ef16da7caadf407086c45a7a9020705155eca6f",
+  "fixture_image": {
+    "id": "sha256:84180f17e3e2a13f5b88f15c8bb83777b3412d3afbd09fadffe7418ea268cc0b",
+    "architecture": "amd64",
+    "scope": "Pythonnetworkfixtureonly;notagentworkload"
+  },
+  "db_image": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e",
+  "source_commit": "011e43ef2e23e9941c3d03d7d3ff8c12d27c6b97\n",
+  "fixture_sha256": "cffeeceda27473b345976319ad4000e61516923bb1aaffe333dd7973782d8e1b",
+  "fixture_ca_sha256": "d9d8f86dbfda35879a0153b5540cbdccbbb42cbd5a407ae1e2a128d7fe7f2df1",
+  "fixture_leaf_sha256": "88e01593f44386fbcca4518f463c5a625ab31249c0662a0bf99242ca2bd710ca",
+  "production_accessed": false,
+  "live_telegram": false,
+  "limits": {
+    "aggregate_cpu_cores": 3.75,
+    "db_memory_mib": 3072,
+    "backend_memory_mib": 1536,
+    "fixture_memory_mib": 256
+  },
+  "limitations": [
+    "Target architecture AMD64 supplied; synthetic50agent/10files/10changes-per-minute baseline supplied; nativeUbuntu24host/network not exercised",
+    "Sender is deliberately disabled; outbox age is measured but30s healthy-sender SLO notapplicable",
+    "Agent separate-host spool verified by separate F9/F10agentrunner, not included in Hub CPUbudget",
+    "User target updated to Ubuntu24.04LTS4vCPU8GB200GB and50agents; this Hub fixture uses3.75CPU/4864MiB aggregate container ceilings within4CPU8GBtarget. Disk capacity is not a locallyallocated target partition"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "archived_at": "2026-11-29T10:49:04.513751+00:00",
+  "purpose": "Preserve preceding browser/Compose proof before final AMD64 rerun",
+  "files": [
+    "browser-results.json",
+    "compose-commands.json",
+    "compose-results.json",
+    "phase10-1024.png",
+    "phase10-1440.png",
+    "phase10-320.png",
+    "phase10-768.png",
+    "webshield-report.pdf"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-01",
+  "status": "CANDIDATE_IMAGES_LOCAL_VERIFIED",
+  "images": {
+    "backend": {
+      "tag_or_reference": "app-mon-rust-backend:g10-candidate-amd64",
+      "id": "sha256:605d61f29fef406461b353c88831be80f79d3025254ad24c0590a889f7d96313",
+      "os": "linux",
+      "architecture": "amd64"
+    },
+    "pilot_backend": {
+      "tag_or_reference": "app-mon-rust-backend:g10-candidate-traced-pilot-amd64",
+      "id": "sha256:a16267d0d13c38c0602942c1a8f8d6131d7d0f9d7a176f58b939f2ec50578f2e",
+      "os": "linux",
+      "architecture": "amd64"
+    },
+    "production_agent": {
+      "tag_or_reference": "appmon-agent:g10-candidate-amd64",
+      "id": "sha256:e712a69d794ea303dc02222bbc6e457001a79c673718ab9fe0d3a5822465eff5",
+      "os": "linux",
+      "architecture": "amd64"
+    },
+    "verification_agent": {
+      "tag_or_reference": "appmon-agent-verify:g10-candidate-offline-amd64",
+      "id": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+      "os": "linux",
+      "architecture": "amd64"
+    },
+    "database": {
+      "tag_or_reference": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e",
+      "id": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e",
+      "os": "linux",
+      "architecture": "amd64"
+    }
+  },
+  "agent_binary_sha256": "820428bd76a8f78c11cac5ae11632baae4dd48c096593aa24f14287902bca020",
+  "agent_paths_compared": [
+    "production:/usr/local/bin/appmon-agent",
+    "verification:/usr/local/bin/appmon-agent",
+    "verification:/opt/appmon-agent/current/appmon-agent",
+    "candidate install archive/appmon-agent"
+  ],
+  "verification_tools_base_image": "sha256:84180f17e3e2a13f5b88f15c8bb83777b3412d3afbd09fadffe7418ea268cc0b",
+  "verification_tools_scope": "cached Python/systemd verification-only layer; no production agent behavior added",
+  "production_custom_fixture_ca": false,
+  "pilot_custom_fixture_ca": "cfg(test) only",
+  "production_accessed": false,
+  "g10_passed": false,
+  "previous_untraced_pilot_image_id": "sha256:d11b81be4e59cb99c5cb49406bc23cfe0d3f0d527623d055602afbb3c2425410"
+}

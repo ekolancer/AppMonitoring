@@ -1,0 +1,61 @@
+[
+  {
+    "args": [
+      "-c",
+      "/etc/nginx/nginx.conf",
+      "-g",
+      "daemon off;"
+    ],
+    "path": "nginx",
+    "ports": {
+      "80/tcp": null,
+      "8080/tcp": null
+    },
+    "state": {
+      "Status": "running",
+      "Running": true,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 472931,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-11-29T06:02:10.516202815Z",
+      "FinishedAt": "0001-01-01T00:00:00Z"
+    }
+  },
+  {
+    "args": [
+      "ps"
+    ],
+    "exit": 0,
+    "stdout": "PID   USER     TIME  COMMAND\n    1 nginx     0:00 nginx -c /etc/nginx/nginx.conf -g daemon off;\n    6 nginx     0:00 nginx -c /etc/nginx/nginx.conf -g daemon off;\n    7 nginx     0:00 ps\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "cat",
+      "/proc/net/tcp"
+    ],
+    "exit": 0,
+    "stdout": "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode                                                     \n   0: 0B00007F:8F19 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1361671 1 0000000016c0f121 100 0 0 10 0                   \n   1: 00000000:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000   101        0 1362727 1 00000000b728afe7 100 0 0 10 0                   \n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "wget",
+      "-qO-",
+      "http://127.0.0.1:8080/api/health/ready"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":\"ready\"}",
+    "stderr": ""
+  },
+  {
+    "host_error": "<urlopen error [Errno 61] Connection refused>"
+  },
+  {
+    "logs": "127.0.0.1 \"GET /api/health/ready\" 200\n"
+  }
+]

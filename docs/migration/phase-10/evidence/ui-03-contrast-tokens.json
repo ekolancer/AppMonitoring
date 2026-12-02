@@ -1,0 +1,55 @@
+{
+  "status": "PASS",
+  "method": "antislop-human contrast-check.py WCAG formula; explicit NW text/surface token pairs, not automatic SVG compositing certification",
+  "pairs": [
+    {
+      "name": "dark-primary",
+      "text": "#dee4ee",
+      "background": "#24303f",
+      "ratio": 10.473,
+      "normal_text_pass": true
+    },
+    {
+      "name": "dark-secondary",
+      "text": "#a3adbc",
+      "background": "#24303f",
+      "ratio": 5.9,
+      "normal_text_pass": true
+    },
+    {
+      "name": "light-primary",
+      "text": "#0f172a",
+      "background": "#ffffff",
+      "ratio": 17.853,
+      "normal_text_pass": true
+    },
+    {
+      "name": "light-secondary",
+      "text": "#475569",
+      "background": "#f1f5f9",
+      "ratio": 6.917,
+      "normal_text_pass": true
+    },
+    {
+      "name": "primary-button",
+      "text": "#ffffff",
+      "background": "#3c50e0",
+      "ratio": 6.148,
+      "normal_text_pass": true
+    },
+    {
+      "name": "light-success",
+      "text": "#065f46",
+      "background": "#ffffff",
+      "ratio": 7.684,
+      "normal_text_pass": true
+    },
+    {
+      "name": "dark-success",
+      "text": "#6ee7b7",
+      "background": "#24303f",
+      "ratio": 8.778,
+      "normal_text_pass": true
+    }
+  ]
+}

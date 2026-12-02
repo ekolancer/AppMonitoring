@@ -123,9 +123,9 @@ async fn alert_inspection_retry_permissions_hold_redaction_and_atomic_audit() {
         Some(&admin_token),
     )
     .await;
-    assert_eq!(states[0]["domain"], "down.example");
-    assert_eq!(states[0]["consecutive_failures"], 3);
-    assert_eq!(states[0]["offline"], true);
+    assert_eq!(states["states"][0]["domain"], "down.example");
+    assert_eq!(states["states"][0]["consecutive_failures"], 3);
+    assert_eq!(states["states"][0]["offline"], true);
     let (_, outbox) = request(&router, "GET", "/alerts/outbox", Some(&admin_token)).await;
     assert_eq!(outbox["delivery_enabled"], false);
     assert_eq!(outbox["held_import"], 1);

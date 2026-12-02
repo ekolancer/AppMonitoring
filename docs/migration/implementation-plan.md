@@ -1,9 +1,9 @@
 # Rencana Implementasi NetWatch Rust
 
 > **Document Type:** Implementation Plan / dasar Technical Design Specification (TDS)
-> **Status:** Fase0–7 selesai berdasarkan verifikasi lokal; Fase8 menunggu konfirmasi pengguna
-> **Owner:** Pengembang NetWatch; penanggung jawab operasional TBD
-> **Last Updated:** 2026-11-27
+> **Status:** Fase0–9 selesai; Fase10 belum lolos G10, Fase11 belum dimulai
+> **Owner:** Pengembang NetWatch; keputusan perpindahan/rollback oleh pengguna (anggaran 18+6 jam)
+> **Last Updated:** 2026-12-01
 > **Related Documents:** [Indeks](README.md), [Assessment awal](../../Optimization_Report.md), [Arsitektur lama](../../../NetWatch/ARCHITECTURE.md)
 > **Baseline:** branch `master`, commit `8d7cb4a`; working tree bersih sebelum penambahan dokumentasi ini.
 
@@ -21,11 +21,16 @@ Sesuai instruksi pengguna, setelah setiap fase selesai, hasil dan keterbatasanny
 | 5 — Scheduler/incident/alert | Selesai pada2026-11-27; sender bersyarat disetujui, G5 diverifikasi lokalARM64 | [Laporan G5](phase-5/README.md) |
 | 6 — Frontend pilot | Selesai pada 2026-11-27; G6 diverifikasi lokal ARM64 | [Laporan G6](phase-6/README.md) |
 | 7 — SLA/time-series/report/backup | Selesai lokal pada2026-11-28; G7 diverifikasi | [Laporan G7](phase-7/README.md) |
-| 8–11 | Belum dimulai | Menunggu gerbang dan konfirmasi per fase |
+| 8 — Security/WebShield backend | Selesai lokal pada2026-11-28; G8 diverifikasi | [Laporan G8](phase-8/README.md) |
+| 9 — WebShield Agent Rust | Selesai lokal pada2026-11-29; G9 LinuxARM64 diverifikasi | [Laporan G9](phase-9/README.md) |
+| 10 — Rehearsal dan pilot | Perbaikan dan regresi kandidat lulus lokal; G10 BELUM LULUS (profil penuh dev server/OPS terbuka) | [Laporan Fase10](phase-10/README.md) |
+| 11 | Belum dimulai | Menunggu G10 dan konfirmasi pengguna |
+
+> **Pembaruan pengguna Fase10 (2026-11-29):** server deployment Ubuntu24.04LTS AMD64/x86_64,4vCPU/8GBRAM/200GBstorage; minimum50domain dan50hostagent,10file/host serta10perubahanfile/menit/host. Backup lokal terpilih; timestamp naive dikonfirmasi WIB/Asia-Jakarta. Allowlist private kosong sampai admin memasukkan inventory nyata. Ini menggantikan envelope kapasitas awal di paragraf berikut; [keputusan pengguna](phase-10/evidence/operator-decisions.json).
 
 Kebutuhan dari pengguna: **50 domain, interval 60 detik, server 2 vCPU/4 GB RAM/100 GB storage, downtime maksimal 24 jam**. Pengguna menerima reset/restore database karena memiliki backup. Timestamp backup, delta sesudah backup dan batas kehilangan data kuantitatif dilengkapi sebelum cutover; tidak menjanjikan RPO nol. Target internal/private dikonfirmasi dan memakai allowlist admin dengan CIDR/port aktual menyusul. Source agent Python tersedia di `git@github.com:ekolancer/NetWatch-Agent.git`, commit baseline `f5fb569`. Lihat [profil operasional](phase-0/operational-profile.md) dan [baseline agent](phase-0/agent-baseline.md).
 
-Pernyataan analisis/test belum dilakukan di bawah adalah konteks ketika rencana awal ditulis; hasil pelaksanaan terbaru berada pada checkpoint dan bukti Fase 0. Schema/data produksi, benchmark, browser/PDF dan runtime agent tetap belum diverifikasi. Dokumentasi baseline dan desain Fase1 juga disalin ke folder proyek tujuan; fondasi Rust dan repositori Git mandiri telah dibuat pada Fase 2. CI hosted/AMD64 belum dijalankan; bukti G2 tersedia pada laporan fase.
+Pernyataan analisis/test belum dilakukan di bawah adalah konteks ketika rencana awal ditulis; hasil pelaksanaan terbaru berada pada checkpoint dan bukti Fase 0. Schema/data produksi dan benchmark kapasitas produksi belum diverifikasi; browser/PDF lokal serta runtime agent Linux lokal sudah memiliki bukti pada fase terkait. Dokumentasi baseline dan desain Fase1 juga disalin ke folder proyek tujuan; fondasi Rust dan repositori Git mandiri telah dibuat pada Fase 2. CI hosted/AMD64 belum dijalankan; bukti G2 tersedia pada laporan fase.
 
 ## 1. Tujuan dan batas pekerjaan
 
@@ -298,6 +303,8 @@ Checkpoint G7: analitik oracle/qualityflags, raw/CAGG termasuk rawterhapus, PDF 
 
 **Gerbang G9:** heartbeat, event offline→online, reboot, watcher overflow, duplikasi, symlink dan file berubah saat scan diuji; resource berada dalam budget fase 1; revoke credential berlaku; tidak ada klaim karantina sukses tanpa ack agent.
 
+Checkpoint G9: agent detection-only, watcher bounded, spool/ack/recovery, YARA-X/PHP AST dan paket systemd selesai serta diuji lokal LinuxARM64. Reboot host nyata, workload produksi dan AMD64 tetap untuk pilot. [Laporan G9 dan bukti](phase-9/README.md).
+
 ### Fase 10 — Rehearsal migrasi, hardening dan pilot penuh (5–8 hari + observasi)
 
 **Dependensi:** seluruh fitur wajib pada parity matrix sudah lulus. **Prioritas:** P1 untuk rilis.
@@ -309,6 +316,8 @@ Checkpoint G7: analitik oracle/qualityflags, raw/CAGG termasuk rawterhapus, PDF 
 - Ukur CPU/RSS, connection count, p95 API, scheduler lag, queue age, commit failures, outbox age, missed deadline dan agent spool usage.
 - Replay fixture/snapshot dengan scheduler/send off; shadow live hanya untuk subset target dan rate yang disetujui agar tidak menggandakan beban/alert.
 - Lengkapi runbook deploy, incident, schema migration, credential rotation, backup/restore dan rollback.
+
+**Pelaksanaan uji panjang:** sesuai arahan pengguna1Desember2026, soak dan50agent dijalankan mandiri di dev server; chat tidak perlu aktif. Gunakan [paket validasi dev server](phase-10/devserver-validation/README.md), serahkan arsip bukti untuk review. Uji singkat integrasi tidak menggantikan durasi penerimaan.
 
 **Gerbang G10:** seluruh test wajib lulus; tidak ada P0/P1 terbuka untuk scope rilis; selisih data/perilaku dijelaskan; resource sesuai budget; operator dapat menjalankan rollback drill.
 
@@ -401,7 +410,7 @@ Tidak ada P0 yang dinyatakan terkonfirmasi dari pemeriksaan statis terbatas ini.
 
 ## 11. Kapasitas, observability dan target awal
 
-Angka final ditetapkan pada fase 1 dari kebutuhan aktual. Proposal yang bisa diuji: tidak ada kehilangan acknowledged/committed record dalam crash test; nol duplicate logical result untuk key sama; semua job accepted memiliki status; seluruh unauthorized request ditolak. Target throughput/p95/RSS dan batas scheduler lag masih TBD, bukan janji performa.
+Angka final ditetapkan pada fase 1 dari kebutuhan aktual. Proposal yang bisa diuji: tidak ada kehilangan acknowledged/committed record dalam crash test; nol duplicate logical result untuk key sama; semua job accepted memiliki status; seluruh unauthorized request ditolak. Profil dan batas penerimaan Fase10 kini tercatat pada phase-10/pilot-load.md serta paket devserver-validation; hasil aktual tetap dinilai terhadap batas tersebut.
 
 Metrics wajib: check_total per outcome, check_duration, scheduler_due_lag, queue_depth/oldest_age, lease_recovery_total, commit_failures, incident_transition_total, outbox_pending_age, alert_send_failure, DB pool wait, active network request, blocked target, body_limit_hit, dan agent spool depth. Domain/URL tidak dijadikan label metrik tanpa batas karena cardinality; detail masuk log yang disanitasi.
 
@@ -419,7 +428,7 @@ Liveness berarti proses hidup; readiness mensyaratkan DB/schema siap. Ketika per
 
 Exporter delta untuk tabel yang berubah harus dibuat dan diuji sebelum cutover bila RPO menuntut tidak kehilangan mutasi baru. Record yang tidak kompatibel (job baru, format config, hash Argon2id) memerlukan strategi khusus: adapter, mapping, atau pembatasan rollback. Python lama tidak diasumsikan dapat membaca hash Argon2id; opsi awal adalah menunda rehash produksi sampai jendela rollback berakhir atau menyediakan verifier kompatibel yang diuji. Jangan mengubah hash kembali tanpa plaintext password.
 
-Downtime maksimal adalah 24 jam sesuai pengguna. RPO final, target waktu pemulihan dalam batas tersebut, siapa yang memutus rollback dan lama masa rollback masih TBD. Ini parameter operasional yang harus terisi sebelum G10, bukan blocker untuk analisis dan implementasi lokal.
+Downtime maksimal24jam. Pengguna menjadi pengambil keputusan dan menyetujui18jam percobaan serta6jam cadangan pemulihan. Migrasi berbasis backup/reset diterima; backup18Juni2026 terpilih dengan waktu lama WIB/Asia-Jakarta. Ini bukan RPO nol maupun hasil ukur RTO native. Setelah write Rust, jalur teruji adalah restore Rust/fix-forward; belum ada exporter delta balik ke Python. Bukti server/operator tetap diperlukan sebelum G10 penuh.
 
 ## 13. Estimasi dan milestone
 
@@ -440,12 +449,12 @@ Jalur utama: baseline → TDS → fondasi → auth/data/domain → network/check
 
 | Pertanyaan | Default perencanaan | Batas keputusan |
 |---|---|---|
-| Jumlah domain, interval minimum, volume data | 50 domain,60detik; volume historis TBD | Sebelum G1 untuk sizing sementara; snapshot sebelum importer |
+| Jumlah domain, interval minimum, volume data | 50 domain/60detik; backup terpilih570.670baris histori; profil30hari2.160.000baris | Sebelum G1 untuk sizing sementara; snapshot sebelum importer |
 | Target internal dan CIDR yang diizinkan | Internal dikonfirmasi; allowlist admin wajib, nilai aktual TBD | Sebelum uji target nyata |
-| Linux/arsitektur agent dan source existing | Python source eksternal sudah diperiksa; OS/arsitektur deployment TBD | Sebelum fase 9 |
+| Linux/arsitektur agent dan source existing | Python source eksternal sudah diperiksa; target Ubuntu24.04 AMD64,4vCPU/8GB/200GB | Sebelum fase 9 |
 | SLA saat pause/no-data | Harus dijelaskan, jangan hitung sebagai uptime diam-diam | Sebelum fase 7 |
-| Downtime, RPO/RTO, rollback window | Planned maintenance maksimal24jam; RPO/recovery budget/rollback window TBD | Sebelum G10 |
+| Downtime, RPO/RTO, rollback window | Pengguna pemilik keputusan;18jam percobaan+6jam pemulihan; backup/reset diterima, bukan RPO nol; RTO native belum diukur | Sebelum G10 |
 | Fitur produksi yang wajib pada rilis pertama | Semua existing punya keputusan parity eksplisit | Sebelum G1 dan cek ulang G10 |
-| Pemilik review dan operasi | TBD | Sebelum pilot bersama dan cutover |
+| Pemilik review dan operasi | Pengguna pemilik keputusan; pelaksana pemulihan key dan drill server perlu dicatat | Sebelum pilot bersama dan cutover |
 
-Fase0–7 selesai berdasarkan verifikasi lokal terisolasi. Scheduler durable, lease/fencing/recovery, incident, MAD/digest SSL, sender bersyarat dan webhook telah diimplementasikan. Bukti G5 mencakup 41 tes workspace, 15 tes PostgreSQL, 14 pemeriksaan proses, lint, build dan Compose. G6 menambahkan UI pilot, 42 tes workspace, 16 tes PostgreSQL, 8 tes kontrak API, 17 alur browser dan 12 audit axe tanpa violation (pemeriksaan manual incomplete tetap dicatat). G7 menambahkan SLA/coverage, Timescale, PDF dan backup/restore dengan57tes Rust,19tes PostgreSQL,10tes frontend,18alur browser serta cleanrestore/audit terverifikasi. Pekerjaan berikutnya Fase8 setelah konfirmasi pengguna. Telegram nyata, database/target produksi, hostedCI/AMD64 dan benchmark kapasitas produksi belum dijalankan; backup aktual serta cutover tetap mengikuti gerbang Fase10–11.
+Fase0–9 selesai berdasarkan verifikasi lokal terisolasi. Scheduler durable, lease/fencing/recovery, incident, MAD/digest SSL, sender bersyarat dan webhook telah diimplementasikan. Bukti G5 mencakup 41 tes workspace, 15 tes PostgreSQL, 14 pemeriksaan proses, lint, build dan Compose. G6 menambahkan UI pilot, 42 tes workspace, 16 tes PostgreSQL, 8 tes kontrak API, 17 alur browser dan 12 audit axe tanpa violation (pemeriksaan manual incomplete tetap dicatat). G7 menambahkan SLA/coverage, Timescale, PDF dan backup/restore dengan57tes Rust,19tes PostgreSQL,10tes frontend,18alur browser serta cleanrestore/audit terverifikasi. G8 menambahkan scanner/security jobs dan WebShield backend/protocol,66tes Rust,21tes PostgreSQL,13tes frontend,10alur browser dan11audit axe tanpa violation; actualprocessrestart serta PDF terverifikasi lokal. G9 menambahkan agent Rust Linux,89tes workspace normal,23tes agent Linux,21tes PostgreSQL dan10skenario integrasi release; resource1.000file+200perubahan lulus pada0,25CPU/256MiB. Fase10 sedang dituntaskan: rehearsal backup terpilih serta regresi kandidat105Rust+30PostgreSQL lulus lokal; pengujian penuh berpindah ke dev server sesuai arahan pengguna. Image LinuxAMD64 telah dibangun/diuji lokal melalui emulasi. Telegram nyata, database/target produksi, hostedCI, penerimaan native Ubuntu dan cutover belum dijalankan. Fase11 menunggu G10 dan konfirmasi pengguna.

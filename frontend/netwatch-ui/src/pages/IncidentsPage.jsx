@@ -48,7 +48,7 @@ export function IncidentsPage({ lang = "ID", onSelect }) {
   const incidents = data?.incidents || [];
   return <ScrollArea className="h-full custom-scrollbar"><div className="p-4 sm:p-6 space-y-6 text-nw-text">
     <div className="flex flex-wrap justify-between gap-4 items-start">
-      <div><h1 className="text-xl font-semibold">{lang === "ID" ? "Insiden dan alert" : "Incidents and alerts"}</h1><p className="text-sm text-nw-text-secondary mt-1">Transisi monitoring tersimpan. Perhitungan SLA tersedia pada Fase 7.</p></div>
+      <div><h1 className="text-xl font-semibold">{lang === "ID" ? "Insiden dan alert" : "Incidents and alerts"}</h1><p className="text-sm text-nw-text-secondary mt-1">Transisi monitoring tersimpan. Perhitungan SLA tersedia di menu SLA & time-series.</p></div>
       <button className="nw-btn-secondary flex items-center gap-2" onClick={refresh}><RefreshCw size={14} />Muat ulang</button>
     </div>
     <div className="nw-card p-4 flex flex-wrap items-end gap-4">

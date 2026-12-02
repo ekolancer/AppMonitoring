@@ -1,0 +1,121 @@
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.00kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 117B done
+#4 DONE 0.0s
+
+#5 [build 1/6] FROM docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#5 DONE 0.0s
+
+#6 [stage-1 1/2] FROM docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#6 DONE 0.0s
+
+#7 [build 2/6] WORKDIR /build
+#7 CACHED
+
+#8 [build 3/6] COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+#8 CACHED
+
+#9 [internal] load build context
+#9 transferring context: 132.75kB 0.0s done
+#9 DONE 0.1s
+
+#10 [build 3/6] COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+#10 CACHED
+
+#11 [build 4/6] COPY backend ./backend
+#11 DONE 0.5s
+
+#12 [build 5/6] COPY agent ./agent
+#12 DONE 0.2s
+
+#13 [build 6/6] RUN --mount=type=cache,id=appmon-backend-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-backend-phase9-target,target=/build/target cargo build --locked --release -p app-mon-backend && cp /build/target/release/app-mon-backend /usr/local/bin/app-mon-backend
+#13 0.605 info: syncing channel updates for 1.100.0-x86_64-unknown-linux-gnu
+#13 1.232 info: latest update on 2026-11-12 for version 1.100.0 (0ef1bc386 2026-11-09)
+#13 1.255 info: downloading 2 components
+#13 3.548    Compiling app-mon-backend v0.1.0 (/build/backend)
+#13 ...
+
+#6 [stage-1 1/2] FROM docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#6 CACHED
+
+#13 [build 6/6] RUN --mount=type=cache,id=appmon-backend-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-backend-phase9-target,target=/build/target cargo build --locked --release -p app-mon-backend && cp /build/target/release/app-mon-backend /usr/local/bin/app-mon-backend
+#13 47.19     Finished `release` profile [optimized] target(s) in 44.46s
+#13 DONE 47.3s
+
+#14 [stage-1 2/4] COPY --from=build /usr/local/bin/app-mon-backend /usr/local/bin/app-mon-backend
+#14 DONE 0.0s
+
+#15 [stage-1 3/4] RUN apt-get update && apt-get install -y --no-install-recommends yara && rm -rf /var/lib/apt/lists/*
+#15 0.273 Get:1 http://apt.postgresql.org/pub/repos/apt bookworm-pgdg InRelease [189 kB]
+#15 0.409 Get:2 http://deb.debian.org/debian bookworm InRelease [151 kB]
+#15 0.459 Get:3 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+#15 0.483 Get:4 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+#15 0.760 Get:5 http://apt.postgresql.org/pub/repos/apt bookworm-pgdg/16 amd64 Packages [7,389 B]
+#15 0.810 Get:6 http://apt.postgresql.org/pub/repos/apt bookworm-pgdg/main amd64 Packages [1,276 kB]
+#15 1.114 Get:7 http://deb.debian.org/debian bookworm/main amd64 Packages [8,790 kB]
+#15 1.856 Get:8 http://deb.debian.org/debian bookworm-updates/main amd64 Packages [6,924 B]
+#15 1.856 Get:9 http://deb.debian.org/debian-security bookworm-security/main amd64 Packages [383 kB]
+#15 2.551 Fetched 10.9 MB in 2s (4,625 kB/s)
+#15 2.551 Reading package lists...
+#15 2.959 Reading package lists...
+#15 3.324 Building dependency tree...
+#15 3.437 Reading state information...
+#15 3.634 The following additional packages will be installed:
+#15 3.634   libjansson4 libmagic-mgc libmagic1 libyara9
+#15 3.635 Suggested packages:
+#15 3.635   file
+#15 3.681 The following NEW packages will be installed:
+#15 3.681   libjansson4 libmagic-mgc libmagic1 libyara9 yara
+#15 3.765 0 upgraded, 5 newly installed, 0 to remove and 6 not upgraded.
+#15 3.765 Need to get 629 kB of archives.
+#15 3.765 After this operation, 9,194 kB of additional disk space will be used.
+#15 3.765 Get:1 http://deb.debian.org/debian bookworm/main amd64 libjansson4 amd64 2.14-2 [40.8 kB]
+#15 3.797 Get:2 http://deb.debian.org/debian bookworm/main amd64 libmagic-mgc amd64 1:5.44-3 [305 kB]
+#15 3.852 Get:3 http://deb.debian.org/debian bookworm/main amd64 libmagic1 amd64 1:5.44-3 [104 kB]
+#15 3.872 Get:4 http://deb.debian.org/debian bookworm/main amd64 libyara9 amd64 4.2.3-4 [156 kB]
+#15 3.876 Get:5 http://deb.debian.org/debian bookworm/main amd64 yara amd64 4.2.3-4 [23.6 kB]
+#15 4.019 debconf: delaying package configuration, since apt-utils is not installed
+#15 4.059 Fetched 629 kB in 0s (3,357 kB/s)
+#15 4.123 Selecting previously unselected package libjansson4:amd64.
+#15 4.123 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 12972 files and directories currently installed.)
+#15 4.129 Preparing to unpack .../libjansson4_2.14-2_amd64.deb ...
+#15 4.143 Unpacking libjansson4:amd64 (2.14-2) ...
+#15 4.225 Selecting previously unselected package libmagic-mgc.
+#15 4.226 Preparing to unpack .../libmagic-mgc_1%3a5.44-3_amd64.deb ...
+#15 4.228 Unpacking libmagic-mgc (1:5.44-3) ...
+#15 4.325 Selecting previously unselected package libmagic1:amd64.
+#15 4.326 Preparing to unpack .../libmagic1_1%3a5.44-3_amd64.deb ...
+#15 4.328 Unpacking libmagic1:amd64 (1:5.44-3) ...
+#15 4.418 Selecting previously unselected package libyara9:amd64.
+#15 4.419 Preparing to unpack .../libyara9_4.2.3-4_amd64.deb ...
+#15 4.421 Unpacking libyara9:amd64 (4.2.3-4) ...
+#15 4.503 Selecting previously unselected package yara.
+#15 4.504 Preparing to unpack .../yara_4.2.3-4_amd64.deb ...
+#15 4.507 Unpacking yara (4.2.3-4) ...
+#15 4.575 Setting up libmagic-mgc (1:5.44-3) ...
+#15 4.585 Setting up libmagic1:amd64 (1:5.44-3) ...
+#15 4.601 Setting up libjansson4:amd64 (2.14-2) ...
+#15 4.608 Setting up libyara9:amd64 (4.2.3-4) ...
+#15 4.615 Setting up yara (4.2.3-4) ...
+#15 4.621 Processing triggers for libc-bin (2.36-9+deb12u14) ...
+#15 DONE 4.7s
+
+#16 [stage-1 4/4] RUN mkdir -p /var/lib/appmon/backups && chown 65532:65532 /var/lib/appmon/backups
+#16 DONE 0.2s
+
+#17 exporting to image
+#17 exporting layers 0.1s done
+#17 writing image sha256:9a48027782fab2fae8ecb924d5b9d429b71e1a54ef9450e6b73e818ae4d12510 done
+#17 naming to docker.io/library/app-mon-rust-backend:phase10-import-amd64 done
+#17 DONE 0.1s

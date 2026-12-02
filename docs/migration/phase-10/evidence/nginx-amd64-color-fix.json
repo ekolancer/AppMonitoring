@@ -1,0 +1,17 @@
+{
+  "date": "2026-11-29T06:07:05.644990+00:00",
+  "cause": "Securednormal50domainUIreplaycontrast1.74<4.5onlighttheme",
+  "source": "frontend/netwatch-ui/src/components/ui/StatCard.jsx",
+  "source_sha256": "856da1b08654f3e7c09493f95a60c2f3a1ed6e1441cc5ae056d09865a21658e4",
+  "scope": "4statusforegroundclassestokensonly; noAPI/navigation/statechanges",
+  "prior_runtime_image": "sha256:2638531df89154d62fbe8d460dd94f574440c1e2bb85014203d8cc964ef98d23",
+  "authorization": "Parentdelegationapprovedminimalfixwhenactualcontrastfailureconfirmed",
+  "additional_verified_display_fixes": {
+    "cause": "50recordnormalreplayscreenshotshowedrawfloatinglatencyclippedandanimatedpercentage60.61whileactual50of50online",
+    "scope": "Client display only: latency1decimal; availabilitytext/statusclassusesactualvalue; arc animationretained",
+    "source_sha256": {
+      "frontend/netwatch-ui/src/components/MonitorRow.jsx": "d846191eb11e30d0c66268258fecb4321ed7de8ac680504940b51d67ad999a27",
+      "frontend/netwatch-ui/src/pages/DashboardPage.jsx": "11354d3cfc1d6271d5b15ccf840c333c2e594d844049ce76365c55b99cccbd3b"
+    }
+  }
+}

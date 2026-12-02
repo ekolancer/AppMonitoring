@@ -1,0 +1,68 @@
+{
+  "status": "PASS",
+  "checks": {
+    "security_empty_and_authorized_job": true,
+    "service_error_visible_and_recoverable": true,
+    "agent_registration_key_once_and_heartbeat": true,
+    "event_dedup_evidence_and_triage": true,
+    "rules_compile_and_invalid_rollback": true,
+    "webshield_pdf_download": true,
+    "blackbox_durable_acceptance": true,
+    "responsive_scroll_and_keyboard": true,
+    "rotate_and_revoke_immediate": true,
+    "user_readonly_and_trigger_forbidden": true
+  },
+  "audits": {
+    "alerts-envelope": {
+      "violations": [],
+      "incomplete": []
+    },
+    "security": {
+      "violations": [],
+      "incomplete": []
+    },
+    "webshield-overview": {
+      "violations": [],
+      "incomplete": []
+    },
+    "webshield-agents": {
+      "violations": [],
+      "incomplete": []
+    },
+    "webshield-findings": {
+      "violations": [],
+      "incomplete": []
+    },
+    "webshield-rules": {
+      "violations": [],
+      "incomplete": []
+    },
+    "webshield-report": {
+      "violations": [],
+      "incomplete": []
+    },
+    "webshield-blackbox": {
+      "violations": [],
+      "incomplete": []
+    },
+    "webshield-320": {
+      "violations": [],
+      "incomplete": []
+    },
+    "webshield-768": {
+      "violations": [],
+      "incomplete": []
+    },
+    "webshield-1024": {
+      "violations": [],
+      "incomplete": []
+    },
+    "webshield-1440": {
+      "violations": [],
+      "incomplete": []
+    }
+  },
+  "javascript_errors": [],
+  "production_accessed": false,
+  "external_fonts_stubbed": true
+}

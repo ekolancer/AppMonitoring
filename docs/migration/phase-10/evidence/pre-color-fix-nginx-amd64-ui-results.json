@@ -1,0 +1,196 @@
+{
+  "status": "PASS",
+  "checks": [
+    "dark_login_and_theme_toggle",
+    "light_dashboard_and_help",
+    "keyboard_palette_and_focus_restore",
+    "domain_navigation_and_admin_action",
+    "dark_mode_help_and_mobile",
+    "user_palette_has_no_admin_actions"
+  ],
+  "audits": [
+    {
+      "name": "dark-login",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "light-login",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "light-dashboard",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            {
+              "target": [
+                ".text-4xl"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+            },
+            {
+              "target": [
+                ".py-1"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "light-help",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "light-command-palette",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "aria-hidden-focus",
+          "nodes": [
+            {
+              "target": [
+                "span[data-radix-focus-guard=\"\"][data-aria-hidden=\"true\"]:nth-child(1)"
+              ],
+              "summary": "Fix all of the following:\n  Check that focusable elements are not tabbable in the current state"
+            },
+            {
+              "target": [
+                "#root"
+              ],
+              "summary": "Fix all of the following:\n  Check that focusable elements are not tabbable in the current state"
+            },
+            {
+              "target": [
+                "span[data-radix-focus-guard=\"\"][data-aria-hidden=\"true\"]:nth-child(6)"
+              ],
+              "summary": "Fix all of the following:\n  Check that focusable elements are not tabbable in the current state"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "light-config",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "aria-hidden-focus",
+          "nodes": [
+            {
+              "target": [
+                "span[data-radix-focus-guard=\"\"][data-aria-hidden=\"true\"][aria-hidden=\"true\"]:nth-child(1)"
+              ],
+              "summary": "Fix all of the following:\n  Check that focusable elements are not tabbable in the current state"
+            },
+            {
+              "target": [
+                "#root"
+              ],
+              "summary": "Fix all of the following:\n  Check that focusable elements are not tabbable in the current state"
+            },
+            {
+              "target": [
+                "span[data-radix-focus-guard=\"\"][data-aria-hidden=\"true\"][aria-hidden=\"true\"]:nth-child(6)"
+              ],
+              "summary": "Fix all of the following:\n  Check that focusable elements are not tabbable in the current state"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "dark-help",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "dark-command-palette",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "aria-hidden-focus",
+          "nodes": [
+            {
+              "target": [
+                "span[data-radix-focus-guard=\"\"][data-aria-hidden=\"true\"]:nth-child(1)"
+              ],
+              "summary": "Fix all of the following:\n  Check that focusable elements are not tabbable in the current state"
+            },
+            {
+              "target": [
+                "#root"
+              ],
+              "summary": "Fix all of the following:\n  Check that focusable elements are not tabbable in the current state"
+            },
+            {
+              "target": [
+                "span[data-radix-focus-guard=\"\"][data-aria-hidden=\"true\"]:nth-child(6)"
+              ],
+              "summary": "Fix all of the following:\n  Check that focusable elements are not tabbable in the current state"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "dark-help-320",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "dark-help-768",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "dark-help-1024",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "dark-help-1440",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "light-help-mobile",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "name": "user-dark-dashboard",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            {
+              "target": [
+                ".text-4xl"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+            },
+            {
+              "target": [
+                ".py-1"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because element contains an image node"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "javascript_errors": [],
+  "backend": "actual isolated Rust fixture",
+  "frontend_url": "http://127.0.0.1:3223",
+  "external_fonts_stubbed": true,
+  "production_accessed": false
+}

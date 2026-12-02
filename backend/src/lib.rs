@@ -24,3 +24,16 @@ pub mod monitor_status;
 pub mod analytics;
 pub mod backup;
 pub mod reports;
+
+pub mod security_scanning;
+pub mod webshield;
+
+mod canonical;
+
+mod observation_metrics;
+#[cfg(test)]
+mod pilot_test;
+
+pub mod system_health;
+
+pub mod storage_capacity;

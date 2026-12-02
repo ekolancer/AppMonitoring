@@ -1,0 +1,83 @@
+{
+  "status": "PENDING_OR_FAILED_METRICS",
+  "checks": {
+    "normal_commit_p95_upper_le250ms": true,
+    "commit_observations_sufficient": true,
+    "normal_commit_failures_zero": false,
+    "commit_absolute_le5s": true,
+    "backend_memory_within_budget": true,
+    "normal_cpu_mean_le70pct": true
+  },
+  "normal": {
+    "samples": 208,
+    "cpu_mean_percent_of_host_budget": 3.6991947115384614,
+    "cpu_p95_percent_of_host_budget": 6.1925,
+    "backend_rss_peak_bytes": 14958592,
+    "backend_rss_first_quarter_mean_bytes": 13364775.384615384,
+    "backend_rss_last_quarter_mean_bytes": 13182976,
+    "backend_rss_delta_bytes": -181799.38461538404,
+    "db_connections_max": 9,
+    "oldest_queue_age_peak_seconds": 0.139902,
+    "commit_success": {
+      "count": 2987.0,
+      "mean_seconds": 0.04042437060595916,
+      "p95_upper_bucket_seconds": 0.25,
+      "above5_seconds": 0.0,
+      "method": "counter deltas with reset handling; phase boundary resolution equals polling interval; p95 is upper histogram bucket, not exact quantile"
+    },
+    "commit_failure": {
+      "count": 1.0,
+      "mean_seconds": 2.008507,
+      "p95_upper_bucket_seconds": 2.5,
+      "above5_seconds": 0.0,
+      "method": "counter deltas with reset handling; phase boundary resolution equals polling interval; p95 is upper histogram bucket, not exact quantile"
+    },
+    "logical_duration": {
+      "count": 2988.0,
+      "mean_seconds": 0.06815144511378848,
+      "p95_upper_bucket_seconds": 0.25,
+      "above5_seconds": 0.0,
+      "method": "counter deltas with reset handling; phase boundary resolution equals polling interval; p95 is upper histogram bucket, not exact quantile"
+    }
+  },
+  "mixed": {
+    "samples": 153,
+    "cpu_mean_percent_of_host_budget": 3.672156862745098,
+    "cpu_p95_percent_of_host_budget": 5.51,
+    "backend_rss_peak_bytes": 17354752,
+    "backend_rss_first_quarter_mean_bytes": 14386445.47368421,
+    "backend_rss_last_quarter_mean_bytes": 14974005.894736841,
+    "backend_rss_delta_bytes": 587560.421052631,
+    "db_connections_max": 7,
+    "oldest_queue_age_peak_seconds": 0,
+    "commit_success": {
+      "count": 2178.0,
+      "mean_seconds": 0.024863006887052327,
+      "p95_upper_bucket_seconds": 0.1,
+      "above5_seconds": 0.0,
+      "method": "counter deltas with reset handling; phase boundary resolution equals polling interval; p95 is upper histogram bucket, not exact quantile"
+    },
+    "commit_failure": {
+      "count": 0.0,
+      "mean_seconds": null,
+      "p95_upper_bucket_seconds": null,
+      "above5_seconds": 0.0,
+      "method": "counter deltas with reset handling; phase boundary resolution equals polling interval; p95 is upper histogram bucket, not exact quantile"
+    },
+    "logical_duration": {
+      "count": 2178.0,
+      "mean_seconds": 2.8054536634527096,
+      "p95_upper_bucket_seconds": null,
+      "above5_seconds": 213.0,
+      "method": "counter deltas with reset handling; phase boundary resolution equals polling interval; p95 is upper histogram bucket, not exact quantile"
+    }
+  },
+  "host_cpu_budget_cores": 4.0,
+  "backend_memory_budget_mib": 1536,
+  "limitations": [
+    "RSS plateau comparison is reported, not a mathematical proof of no eventual leak",
+    "Fault windows intentionally permit commit failures and temporary backlog; refer event timestamps",
+    "Sender disabled; pending outbox age is measured without healthy-sender delivery SLO claim",
+    "Final G10 also requires completed normal+mixed durations, API/job final results and operator inputs"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "archive": "/Users/yodhi/Project Odin/App-Mon-Rust/agent/dist/appmon-agent-0.1.0-linux-arm64.tar.gz",
+  "sha256": "4f8edfa593706122a9e546d9184cb1ed6c70d0c34a2e8172575d9cd8118a1661",
+  "image_id": "sha256:423091df7e7a474acdb65429c2f2ac88eb9de12fa0f290842194864d58f14cb0",
+  "architecture": "arm64",
+  "binary_sha256": "a7eef933d1528080b803839caa63d03a41b4bb25d05abdbd1f21e901b03b7776",
+  "files": [
+    "INSTALL.md",
+    "SHA256SUMS",
+    "appmon-agent",
+    "appmon-agent.service",
+    "config.example.json",
+    "release.json"
+  ]
+}

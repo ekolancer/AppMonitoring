@@ -1,0 +1,51 @@
+{
+  "status": "PASS_LOCAL_G9",
+  "date": "2026-11-29",
+  "scope": "Linux ARM64 local, detection-only; production acceptance deferred to F10-11",
+  "native_workspace_tests": 89,
+  "linux_agent_tests": 23,
+  "postgres_tests": 21,
+  "real_hub_integration_scenarios": 10,
+  "clippy_workspace_all_targets": "PASS -D warnings",
+  "fmt": "PASS",
+  "release_agent_image": {
+    "image_id": "sha256:423091df7e7a474acdb65429c2f2ac88eb9de12fa0f290842194864d58f14cb0",
+    "architecture": "arm64",
+    "os": "linux",
+    "binary_sha256": "a7eef933d1528080b803839caa63d03a41b4bb25d05abdbd1f21e901b03b7776",
+    "version": "appmon-agent 0.1.0"
+  },
+  "backend_image": "sha256:8a2eaf0abbf6c37688853a6d8c94f8d1c476266795db8f43edb89163b31498aa",
+  "resource_peak_rss_bytes": 18186240,
+  "resource_limits": {
+    "cpu_cores": 0.25,
+    "memory_bytes": 268435456,
+    "pids": 32,
+    "nofile": 256
+  },
+  "workload": {
+    "files": 1000,
+    "bytes_per_file": 2048,
+    "changed_files": 200
+  },
+  "systemd": "offline unit verification PASS; not booted/installed",
+  "process_reboot": "SIGKILL/start with persistent volume PASS; physical host reboot not performed",
+  "quarantine": "unsupported, actual API409, no filesystem success claim",
+  "cleanup": "PASS",
+  "production_accessed": false,
+  "live_telegram": false,
+  "hosted_ci_executed": false,
+  "amd64_tested": false,
+  "next_phase": "F10 awaiting user confirmation",
+  "evidence": [
+    "native-tests.log",
+    "linux-tests.log",
+    "postgres-results.json",
+    "integration-results.json",
+    "resource-linux-results.json",
+    "linux-package-results.json",
+    "release-package.json",
+    "package-validation.json",
+    "cleanup-results.json"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "run": "appmon-phase10-pilot-1795992359",
+  "status": "PASS_OWNED_CLEANUP",
+  "at": "2026-11-30T14:30:59.435490+00:00",
+  "probe_errors": [],
+  "remaining_owned": {
+    "containers": [],
+    "networks": [],
+    "volumes": []
+  },
+  "credential_state_present": false,
+  "probe_mode": "readonly;daemonerrorsneverinterpretedasabsence",
+  "production_accessed": false
+}

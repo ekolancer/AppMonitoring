@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "rendered_pages": 1,
+  "fixture_rows": 4,
+  "path_score_triage_literals_match": true,
+  "visual_review": "APP-MON letterhead/scope/disclaimer/table/footer readable, no clipping or overlap",
+  "renderer": "shared phase7 bounded PDF; Poppler PNG",
+  "production_accessed": false
+}

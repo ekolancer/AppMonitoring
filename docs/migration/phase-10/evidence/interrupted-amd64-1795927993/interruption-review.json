@@ -1,0 +1,14 @@
+{
+  "status": "FAILED_INCOMPLETE_MIXED",
+  "run": "appmon-phase10-pilot-1795927993",
+  "normal": "PASS historical initial candidate only",
+  "mixed_sampled_active_seconds": 14044.006970790999,
+  "required_mixed_seconds": 21600,
+  "last_sample_at": "2026-11-29T14:56:41.742560+00:00",
+  "failure_at": "2026-11-29T17:12:57.933721+00:00",
+  "direct_failure": "Uncaught8s socket timeout during auxiliary POST /jobs/security",
+  "preceding_observation": "last sampleDB unavailable; repeatedlargehost/VM suspendgaps; cannotattributeapplicationrootcausefromtimeoutalone",
+  "final_database_salvage": "notpossible: controllerfinallyalreadyremovedownedDBcontainer/volume; rawtimeseries preserved",
+  "production_accessed": false,
+  "archived_at": "2026-11-29T22:33:45.756791+00:00"
+}

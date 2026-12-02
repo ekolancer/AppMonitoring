@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "http_status": 200,
+  "envelope_states_array": true,
+  "nonempty_state_count": 5,
+  "rendered_state_row": true,
+  "adapter_error_absent": true,
+  "production_accessed": false
+}

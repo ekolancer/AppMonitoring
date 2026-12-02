@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "job_id": "db7fc19f-cd1b-412c-8550-6cba80f60235",
+  "actual_process_sigkill_and_start": true,
+  "first_committed_item_sha256": "4eeca29a2f915c56acb8c484ee1772e19f67bac2f5920c205e2d33b1a6b9f0ea",
+  "first_item_preserved": true,
+  "final_completed": 2,
+  "recovery_count": 1,
+  "fixture_lease_expiry_accelerated_after_restart": true,
+  "production_accessed": false,
+  "commands": [
+    {
+      "command": [
+        "docker",
+        "kill",
+        "--signal",
+        "KILL",
+        "appmon-phase8-smoke-1795835410-backend-1"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "start",
+        "appmon-phase8-smoke-1795835410-backend-1"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "appmon-phase8-smoke-1795835410-db-1",
+        "psql",
+        "-U",
+        "appmon",
+        "-d",
+        "appmon",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-c",
+        "UPDATE jobs SET lease_until=clock_timestamp()-interval '1 second' WHERE job_id='db7fc19f-cd1b-412c-8550-6cba80f60235' AND status='running'"
+      ],
+      "exit": 0
+    }
+  ]
+}

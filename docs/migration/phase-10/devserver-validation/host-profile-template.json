@@ -1,0 +1,17 @@
+{
+  "run_id": null,
+  "source_manifest_sha256": null,
+  "images": {"backend": null, "agent": null},
+  "status": "PENDING",
+  "evidence_files": ["public/host-observations.json"],
+  "host_os": null,
+  "host_architecture": null,
+  "runtime_architecture": null,
+  "emulated": null,
+  "cpu_count": null,
+  "memory_bytes": null,
+  "disk_bytes": null,
+  "minimum_free_fraction": null,
+  "disk_io_measured": false,
+  "actual_data_mount_verified": false
+}

@@ -1,0 +1,39 @@
+{
+  "operations": 69,
+  "operation_fixtures": 70,
+  "role_negatives": 96,
+  "request_negatives": 13,
+  "persistence_groups": 5,
+  "nested_fixture_groups": 16,
+  "images": {
+    "backend": {
+      "image": "sha256:63320f6f85e807c24120a0c82ef16da7caadf407086c45a7a9020705155eca6f",
+      "architecture": "amd64",
+      "running_matches_expected": true
+    },
+    "frontend": {
+      "image": "sha256:1be3c1c2fbf74cc7bf912b61ab8ed661bae6a9e8e3aad4bcaebc3c474cb22218",
+      "architecture": "amd64",
+      "running_matches_expected": true
+    }
+  },
+  "harness_sha256": {
+    "contract-fixture-check.py": "7b7e59f0042639f38d49ffe90aa66f798ed5415bddce941cc0d899dd0d8be063",
+    "contract-persistence-check.py": "bfefebd05e2b57baccc33c5d6ee3697ec010612ebc455ef2cb6703717b9d8e92",
+    "contract-nested-check.py": "cd5f1a098826af56dd3421b1df43e312d40a8c083829809d6315aeddfce4df74",
+    "contract_fields.py": "07e5614241f2b622c6e0196702460e868f8729c00091e6b4c41b73d4226928a3",
+    "contract-field-spec.json": "2af604c21082a9ef72e60ca88567bd3b69c9dfb1da6bb8f6dbc2a45e871167e4",
+    "browser-check.mjs": "2bf6d7cf86aad50d47a818c0ac8798c4e0a08634b60f170cfc1839c28b60e10d",
+    "ui-03-check.mjs": "417c3d83d6391a30d80d3cf847eed8fa834c011c73ea028e0e1f1ca096851ba3",
+    "ui03-final-isolated.py": "c34d4e9ed66c9ea4f116e7e186a7abcfad937c7eb64c90bf0503bbd4ae744c75"
+  },
+  "status": "PASS_LOCAL_STABLE_CONTRACT69",
+  "restored_legacy_fields": [
+    "API002 states envelope and all legacy keys",
+    "API003 safe dead_letter/recent/failed_total/sent_at",
+    "API013 actual exists and sanitized error",
+    "API014 schedule/history/actual worker liveness",
+    "API050 total and storedlegacy/runtime duration",
+    "API064 create name exact input"
+  ]
+}

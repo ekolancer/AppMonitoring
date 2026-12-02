@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "container_removed": "appmon-phase10-import-1795991920",
+  "private_snapshot_stream_keys_and_backup_removed": true,
+  "production_accessed": false,
+  "container_absence_verified": true,
+  "no_dangling_volumes_created_since_fixture_start": true,
+  "cleanup_command": "docker rm -fv -v owned-fixture-only"
+}

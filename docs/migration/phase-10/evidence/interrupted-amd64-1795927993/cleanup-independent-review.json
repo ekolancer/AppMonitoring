@@ -1,0 +1,24 @@
+{
+  "at": "2026-11-29T22:34:57.868827+00:00",
+  "pilotcontainers_absent": true,
+  "oldagentcontainers_removed": true,
+  "oldagentcredential_volume_removed": true,
+  "owned_pilot_volumes": [
+    {
+      "volume": "af9b815f54adf1411f7441ca8d1d62fe0aab450217bd7eff7f0e2e3e37eda134",
+      "unattached": true,
+      "removed": true
+    },
+    {
+      "volume": "7801aad5cd7ce057b610ac1abbcb72f49c0c6f48d9baba0274fdfb53e8e631f4",
+      "unattached": true,
+      "removed": true
+    },
+    {
+      "volume": "981d5593212463521cf5ba72fa846145918cef5ac383c4eaaac861ea561a7c6d",
+      "unattached": true,
+      "removed": true
+    }
+  ],
+  "global_prune_used": false
+}

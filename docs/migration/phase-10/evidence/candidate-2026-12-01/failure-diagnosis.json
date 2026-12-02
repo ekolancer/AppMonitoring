@@ -1,0 +1,48 @@
+{
+  "recorded_at": "2026-12-01T03:20:35.585706+00:00",
+  "scope": "software_diagnostics_and_portable_acceptance; no new local long soak",
+  "old_run": "appmon-phase10-pilot-1795992359",
+  "old_status_unchanged": "FAIL_LOCAL_PILOT",
+  "old_unclassified_api_errors": 134,
+  "api_503": {
+    "observed": "Four early503responses took approximately2.02seconds; laterfailure inventory preserved in pilot-workload-audit.json",
+    "source": "backend/src/database.rs pool.acquire_timeout(settings.db_timeout); config.rs56 sets2seconds",
+    "conclusion": "Consistent with DB/pool backpressure, not proof: historic API reader omitted typederrorcode andrequestID. Cannot attribute allerrors tohostsleep."
+  },
+  "check_cancelled": {
+    "observed_failed_jobs": [
+      "7def8c63-e7e3-4542-9fc4-f78ebb1d20a6",
+      "5520b478-ee1f-4146-ab5e-867e9b1d001c"
+    ],
+    "old_behavior": "Lease renew false/error, validity false/DBerror orparent cancellation allfailedclosed with CHECK_CANCELLED. Correlation with clockgap is not causalproof.",
+    "fix": "Preserve cancellation/fencing/commitbehavior; emit safejobUUID +staticcause tracing, no databaseerror text orsecrets",
+    "causes": [
+      "LEASE_LOST",
+      "LEASE_RENEW_STORAGE",
+      "CONFIG_OR_LIFECYCLE_CHANGED",
+      "VALIDITY_STORAGE",
+      "SHUTDOWN_OR_PARENT_CANCELLED"
+    ],
+    "test": "watchdog-diagnostics-test.log",
+    "status": "LOCAL_DIAGNOSTICS_REGRESSION_PASS"
+  },
+  "acceptance": {
+    "coalesced": "Terminal only iferrorCOALESCED,claim_count0,started_atnull; othercancelled/pendingfail",
+    "hostgap": "Never excuses unclassifiedAPI/taskfailure",
+    "python39_iso": "Fractional1\u20136digits normalized; offlineparserregressionPASS",
+    "agent_collection": "Expected/actual500hashes, minimum eventcount andhealth independentlyevaluated beforecleanup, evenhealthFAIL; partialmarkers onearlyfailure",
+    "tests": "audit-unit-tests.log",
+    "status": "LOCAL_FAST_REGRESSIONS_PASS_SMOKE_INTEGRATION_PENDING",
+    "fast_regression_count": 10
+  },
+  "runtime_source_binding": {
+    "backend/src/monitoring.rs": "9a46e8fe00f84e8ae81d2820f45946c65928f5d08112735e8f28efe04f278b03"
+  },
+  "pending": [
+    "NativeDEVSERVER60minnormal +6hcontinuousmixed50domain/50agent proof",
+    "Independentverification ofall500hashes/recoveredhealth onnewcandidate",
+    "Instrumentedclassification ofanynewAPI/taskfailure; oldfailure remainsunwaived"
+  ],
+  "production_accessed": false,
+  "phase11_started": false
+}

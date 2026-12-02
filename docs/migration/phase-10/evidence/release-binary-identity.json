@@ -1,0 +1,20 @@
+{
+  "status": "PASS_BINARY_AND_PACKAGE_IDENTITY",
+  "at": "2026-11-29T10:53:45.806477+00:00",
+  "images": {
+    "app-mon-rust-backend:phase10-amd64": {
+      "id": "sha256:67476f0fbda734d5c41af135b11ee586c51df0b12b2550e64a6ce5b5c927a44f",
+      "architecture": "amd64",
+      "binary_sha256": "4798e84f7f566864c95fe1eb62a4807b79711a02f5d37859ac002536b0780dc0"
+    },
+    "appmon-agent:phase10-release-amd64": {
+      "id": "sha256:1c43410dbf1a76935b0d2e6d8cabe814e447279f7ca33fc764e6775024dd730d",
+      "architecture": "amd64",
+      "binary_sha256": "748fc1475f2342090ca4c12341ff0f7916b9f87a43f22d349c17d644e859edda"
+    }
+  },
+  "archive_sha256": "039b20bff68fccdfbccb9a1cde47a679d101dd91751760c15d563e6917b4534f",
+  "package_binary_matches_runtime": true,
+  "network": "none",
+  "production_accessed": false
+}

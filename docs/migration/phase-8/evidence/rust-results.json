@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "normal_passed": 66,
+  "database_passed": 21,
+  "databases": [
+    "phase3_phase8_final_1795835356",
+    "phase3_phase8_import_1795835356"
+  ],
+  "platform": "local macOS ARM64; PostgreSQL16/Timescale2.17.2 disposable",
+  "production_accessed": false
+}

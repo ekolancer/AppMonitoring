@@ -1,0 +1,3353 @@
+{
+  "scope": "All serialized stable fields from baseline OpenAPI/model defaults plus actual literal/list/helper return source; approved semantic changes explicit; runtime fixtures test every nonempty item",
+  "review_completed": true,
+  "compatibility_fixes": [
+    "API002 states/legacykeys",
+    "API003 safe legacy aliases",
+    "API013 exists/error",
+    "API014 schedule/liveness/status aliases",
+    "API050 total/duration",
+    "API064 create name"
+  ],
+  "intentional_semantics": [
+    "F1 durable async requests and canonical encrypted config",
+    "F6 schedule eligibility and sanitized health",
+    "F7 no-data nullable metrics, incident source identity strings, unknown time-series state",
+    "F8 safe agent ack/revoke/triage/rule publication; no fabricated ML or quarantine"
+  ],
+  "operations": {
+    "API-001": {
+      "legacy_source": "backend/routers/alerts.py:18",
+      "design_decision": "change",
+      "disposition": "F1 async durable JobAccepted",
+      "preserved_schema": {}
+    },
+    "API-002": {
+      "legacy_source": "backend/routers/alerts.py:33",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "states": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "domain": {
+                  "type": "string"
+                },
+                "last_alert_at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "last_status": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "alerted_offline": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "offline_since": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "last_escalation_at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "last_escalation_step": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "last_days_remain": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "last_ssl_grade": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ssl_warn_last_date": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ssl_crit_last_date": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ssl_exp_last_date": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API-003": {
+      "legacy_source": "backend/routers/alerts.py:61",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "type": "object",
+            "properties": {
+              "pending": {
+                "type": "integer"
+              },
+              "sent": {
+                "type": "integer"
+              },
+              "failed": {
+                "type": "integer"
+              }
+            }
+          },
+          "failed_total": {
+            "type": "integer"
+          },
+          "dead_letter": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "domain": {
+                  "type": "string"
+                },
+                "severity": {
+                  "type": "string"
+                },
+                "event_type": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "attempts": {
+                  "type": "integer"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "sent_at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "domain": {
+                  "type": "string"
+                },
+                "severity": {
+                  "type": "string"
+                },
+                "event_type": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "attempts": {
+                  "type": "integer"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "sent_at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API-004": {
+      "legacy_source": "backend/routers/alerts.py:74",
+      "design_decision": "change",
+      "disposition": "F1 async durable JobAccepted",
+      "preserved_schema": {}
+    },
+    "API-005": {
+      "legacy_source": "backend/routers/alerts.py:90",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "reset": {}
+        }
+      }
+    },
+    "API-006": {
+      "legacy_source": "backend/routers/alerts.py:104",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "API-007": {
+      "legacy_source": "backend/routers/auth.py:14",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "API-008": {
+      "legacy_source": "backend/routers/auth.py:29",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "API-009": {
+      "legacy_source": "backend/routers/auth.py:39",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "username": {
+              "type": "string"
+            },
+            "role": {
+              "type": "string"
+            },
+            "is_active": {
+              "type": "boolean"
+            },
+            "created_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "API-010": {
+      "legacy_source": "backend/routers/auth.py:47",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "API-011": {
+      "legacy_source": "backend/routers/auth.py:60",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "API-012": {
+      "legacy_source": "backend/routers/auth.py:77",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "deleted": {}
+        }
+      }
+    },
+    "API-013": {
+      "legacy_source": "backend/routers/backup.py:12",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "backups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "size_bytes": {
+                  "type": "integer"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "exists": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API-014": {
+      "legacy_source": "backend/routers/backup.py:21",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "schedule_mode": {
+            "type": "string"
+          },
+          "interval_hours": {
+            "type": "integer"
+          },
+          "time": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "next_run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "on_startup": {
+            "type": "boolean"
+          },
+          "keep_days": {
+            "type": "integer"
+          },
+          "last_backup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "API-015": {
+      "legacy_source": "backend/routers/backup.py:30",
+      "design_decision": "change",
+      "disposition": "F1 async backup job",
+      "preserved_schema": {}
+    },
+    "API-016": {
+      "legacy_source": "backend/routers/backup.py:45",
+      "design_decision": "change",
+      "disposition": "F7 offline-only maintenance safety boundary",
+      "preserved_schema": {}
+    },
+    "API-017": {
+      "legacy_source": "backend/routers/backup.py:57",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {}
+    },
+    "API-018": {
+      "legacy_source": "backend/routers/backup.py:70",
+      "design_decision": "change",
+      "disposition": "F7 validated manifest upload replaces unsafe legacy upload",
+      "preserved_schema": {}
+    },
+    "API-019": {
+      "legacy_source": "backend/routers/check.py:14",
+      "design_decision": "deprecate",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "http": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "online": {
+                    "type": "boolean"
+                  },
+                  "status_code": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status_text": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "latency_ms": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resolved_ip": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "http_version": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "server": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "content_type": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "response_size_bytes": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "redirect_count": {
+                    "type": "integer"
+                  },
+                  "redirect_chain": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "final_url": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "headers": {
+                    "type": "object"
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "error": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ssl": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "valid": {
+                    "type": "boolean"
+                  },
+                  "subject": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "issuer": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "issuer_detail": {
+                    "type": "object"
+                  },
+                  "subject_detail": {
+                    "type": "object"
+                  },
+                  "expiry_date": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "issued_date": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "days_remaining": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tls_version": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "cipher_suite": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "cipher_bits": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "san_domains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "wildcard": {
+                    "type": "boolean"
+                  },
+                  "grade": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "serial_number": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "self_signed": {
+                    "type": "boolean"
+                  },
+                  "verified": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "error": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monitoring_paused": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "API-020": {
+      "legacy_source": "backend/routers/check.py:42",
+      "design_decision": "adapter",
+      "disposition": "F1 aggregate durable job adapter",
+      "preserved_schema": {}
+    },
+    "API-021": {
+      "legacy_source": "backend/routers/config.py:15",
+      "design_decision": "change",
+      "disposition": "F1 canonical settings and write-only encrypted secrets",
+      "preserved_schema": {}
+    },
+    "API-022": {
+      "legacy_source": "backend/routers/config.py:20",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {}
+          },
+          "current_label": {},
+          "current_seconds": {}
+        }
+      }
+    },
+    "API-023": {
+      "legacy_source": "backend/routers/config.py:33",
+      "design_decision": "adapter",
+      "disposition": "F1 canonical revisioned configuration envelope",
+      "preserved_schema": {}
+    },
+    "API-024": {
+      "legacy_source": "backend/routers/health.py:15",
+      "design_decision": "change",
+      "disposition": "F1 sanitized health; raw backup error omitted and active_now unsupported",
+      "preserved_schema": {}
+    },
+    "API-025": {
+      "legacy_source": "backend/routers/health.py:45",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "API-026": {
+      "legacy_source": "backend/routers/health.py:50",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "API-027": {
+      "legacy_source": "backend/routers/history.py:14",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "domain": {
+                  "type": "string"
+                },
+                "checked_at": {
+                  "type": "string"
+                },
+                "http": {
+                  "type": "object",
+                  "properties": {
+                    "online": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "latency_ms": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "ssl": {
+                  "type": "object",
+                  "properties": {
+                    "valid": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "grade": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "days_remaining": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API-028": {
+      "legacy_source": "backend/routers/history.py:42",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "total": {},
+              "online": {},
+              "offline": {},
+              "avg_latency": {},
+              "uptime_pct": {}
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "online": {
+                "type": "integer"
+              },
+              "offline": {
+                "type": "integer"
+              },
+              "avg_latency": {
+                "type": "null"
+              },
+              "uptime_pct": {
+                "type": "null"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "API-029": {
+      "legacy_source": "backend/routers/history.py:68",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "online": {
+                  "type": "integer"
+                },
+                "offline": {
+                  "type": "integer"
+                },
+                "uptime_pct": {
+                  "type": "number"
+                },
+                "avg_latency_ms": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API-030": {
+      "legacy_source": "backend/routers/monitor.py:41",
+      "design_decision": "change",
+      "disposition": "F6 durable schedule_eligibility, not fictional loop activity",
+      "preserved_schema": {}
+    },
+    "API-031": {
+      "legacy_source": "backend/routers/monitor.py:50",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "domain": {
+              "type": "string"
+            },
+            "added_at": {
+              "type": "string"
+            },
+            "tags": {
+              "type": "string"
+            },
+            "unit_owner": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pic_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pic_contact": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "environment": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "is_public": {
+              "type": "boolean"
+            },
+            "is_active": {
+              "type": "boolean"
+            },
+            "in_use": {
+              "type": "boolean"
+            },
+            "scan_interval_override": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "public_label": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "service_type": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "API-032": {
+      "legacy_source": "backend/routers/monitor.py:61",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "added_at": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "string"
+          },
+          "unit_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pic_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pic_contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_public": {
+            "type": "boolean"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "in_use": {
+            "type": "boolean"
+          },
+          "scan_interval_override": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "public_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "service_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "API-033": {
+      "legacy_source": "backend/routers/monitor.py:75",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "added_at": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "string"
+          },
+          "unit_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pic_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pic_contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_public": {
+            "type": "boolean"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "in_use": {
+            "type": "boolean"
+          },
+          "scan_interval_override": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "public_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "service_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "API-034": {
+      "legacy_source": "backend/routers/monitor.py:132",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "added": {},
+          "total": {}
+        }
+      }
+    },
+    "API-035": {
+      "legacy_source": "backend/routers/monitor.py:163",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "removed": {},
+          "total": {},
+          "purged_history": {}
+        }
+      }
+    },
+    "API-036": {
+      "legacy_source": "backend/routers/monitor.py:187",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "domain": {
+                  "type": "string"
+                },
+                "checked_at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "http": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "online": {
+                          "type": "boolean"
+                        },
+                        "status_code": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "status_text": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "latency_ms": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "resolved_ip": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "http_version": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "server": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "content_type": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "response_size_bytes": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "redirect_count": {
+                          "type": "integer"
+                        },
+                        "redirect_chain": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "final_url": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "headers": {
+                          "type": "object"
+                        },
+                        "note": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "error": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ssl": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "valid": {
+                          "type": "boolean"
+                        },
+                        "subject": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "issuer": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "issuer_detail": {
+                          "type": "object"
+                        },
+                        "subject_detail": {
+                          "type": "object"
+                        },
+                        "expiry_date": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "issued_date": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "days_remaining": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "tls_version": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "cipher_suite": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "cipher_bits": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "san_domains": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "wildcard": {
+                          "type": "boolean"
+                        },
+                        "grade": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "serial_number": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "self_signed": {
+                          "type": "boolean"
+                        },
+                        "verified": {
+                          "type": "boolean"
+                        },
+                        "note": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "error": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "monitoring_paused": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API-037": {
+      "legacy_source": "backend/routers/monitor.py:203",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "domain": {
+                  "type": "string"
+                },
+                "checked_at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "monitoring_paused": {
+                  "type": "boolean"
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "http": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "online": {
+                          "type": "boolean"
+                        },
+                        "status_code": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "latency_ms": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "resolved_ip": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ssl": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "valid": {
+                          "type": "boolean"
+                        },
+                        "grade": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "days_remaining": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "issuer": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API-038": {
+      "legacy_source": "backend/routers/monitor.py:226",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "http": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "online": {
+                    "type": "boolean"
+                  },
+                  "status_code": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status_text": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "latency_ms": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resolved_ip": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "http_version": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "server": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "content_type": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "response_size_bytes": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "redirect_count": {
+                    "type": "integer"
+                  },
+                  "redirect_chain": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "final_url": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "headers": {
+                    "type": "object"
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "error": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ssl": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "valid": {
+                    "type": "boolean"
+                  },
+                  "subject": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "issuer": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "issuer_detail": {
+                    "type": "object"
+                  },
+                  "subject_detail": {
+                    "type": "object"
+                  },
+                  "expiry_date": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "issued_date": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "days_remaining": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tls_version": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "cipher_suite": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "cipher_bits": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "san_domains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "wildcard": {
+                    "type": "boolean"
+                  },
+                  "grade": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "serial_number": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "self_signed": {
+                    "type": "boolean"
+                  },
+                  "verified": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "error": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monitoring_paused": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "API-039": {
+      "legacy_source": "backend/routers/monitor.py:234",
+      "design_decision": "adapter",
+      "disposition": "F1 aggregate durable job adapter",
+      "preserved_schema": {}
+    },
+    "API-040": {
+      "legacy_source": "backend/routers/report.py:24",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {}
+    },
+    "API-041": {
+      "legacy_source": "backend/routers/report.py:150",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {}
+    },
+    "API-042": {
+      "legacy_source": "backend/routers/security.py:16",
+      "design_decision": "adapter",
+      "disposition": "F8 persisted authorized batch progress replaces mutable global",
+      "preserved_schema": {}
+    },
+    "API-043": {
+      "legacy_source": "backend/routers/security.py:21",
+      "design_decision": "deprecate",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {}
+    },
+    "API-044": {
+      "legacy_source": "backend/routers/security.py:36",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {}
+    },
+    "API-045": {
+      "legacy_source": "backend/routers/security.py:52",
+      "design_decision": "adapter",
+      "disposition": "F1 durable security job",
+      "preserved_schema": {}
+    },
+    "API-046": {
+      "legacy_source": "backend/routers/security.py:59",
+      "design_decision": "adapter",
+      "disposition": "F1 durable security job",
+      "preserved_schema": {}
+    },
+    "API-047": {
+      "legacy_source": "backend/routers/security.py:64",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "API-048": {
+      "legacy_source": "backend/routers/sla.py:21",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "period_start": {
+            "type": "string"
+          },
+          "period_end": {
+            "type": "string"
+          },
+          "total_checks": {
+            "type": "integer"
+          },
+          "online_checks": {
+            "type": "integer"
+          },
+          "offline_checks": {
+            "type": "integer"
+          },
+          "uptime_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "downtime_secs": {
+            "type": "number"
+          },
+          "mttr_secs": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mtbf_secs": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "incident_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open_incidents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "avg_latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "p95_latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "incidents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "domain": {
+                  "type": "string"
+                },
+                "started_at": {
+                  "type": "string"
+                },
+                "resolved_at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "duration_secs": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "trigger_reason": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "resolved": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API-049": {
+      "legacy_source": "backend/routers/sla.py:44",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "domains": {
+                "type": "array",
+                "items": {}
+              },
+              "period": {
+                "type": "null"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "period": {},
+              "domains": {}
+            }
+          }
+        ]
+      }
+    },
+    "API-050": {
+      "legacy_source": "backend/routers/sla.py:77",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "incidents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "domain": {
+                  "type": "string"
+                },
+                "started_at": {
+                  "type": "string"
+                },
+                "resolved_at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "duration_secs": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "trigger_reason": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "resolved": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API-051": {
+      "legacy_source": "backend/routers/sla.py:107",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {}
+    },
+    "API-052": {
+      "legacy_source": "backend/routers/timeseries.py:11",
+      "design_decision": "preserve",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "window": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ts": {
+                  "type": "string"
+                },
+                "latency_ms": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "online": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "avg_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "p99_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spike_count": {
+            "type": "integer"
+          },
+          "baseline_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "anomalies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "API-053": {
+      "legacy_source": "backend/routers/timeseries.py:26",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "window": {
+                  "type": "string"
+                },
+                "from_ts": {
+                  "type": "string"
+                },
+                "to_ts": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "online": {
+                  "type": "integer"
+                },
+                "uptime_pct": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API-054": {
+      "legacy_source": "backend/routers/timeseries.py:37",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "bucket": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "online": {
+                  "type": "integer"
+                },
+                "offline": {
+                  "type": "integer"
+                },
+                "uptime_pct": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "avg_ms": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "min_ms": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "max_ms": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API-055": {
+      "legacy_source": "backend/webshield.py:93",
+      "design_decision": "adapter",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "api_key": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "API-056": {
+      "legacy_source": "backend/webshield.py:113",
+      "design_decision": "adapter",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "API-057": {
+      "legacy_source": "backend/webshield.py:127",
+      "design_decision": "adapter",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "hostname": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ip": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "type": "string"
+            },
+            "last_heartbeat": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "watch_dirs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "config": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "API-058": {
+      "legacy_source": "backend/webshield.py:160",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "deleted": {}
+        }
+      }
+    },
+    "API-059": {
+      "legacy_source": "backend/webshield.py:172",
+      "design_decision": "adapter",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "id": {}
+        }
+      }
+    },
+    "API-060": {
+      "legacy_source": "backend/webshield.py:222",
+      "design_decision": "adapter",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "agent_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "agent_name": {
+              "type": "string"
+            },
+            "server_hostname": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "file_path": {
+              "type": "string"
+            },
+            "risk_score": {
+              "type": "integer"
+            },
+            "risk_level": {
+              "type": "string"
+            },
+            "threat_type": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "scanned_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "API-061": {
+      "legacy_source": "backend/webshield.py:250",
+      "design_decision": "adapter",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agent_name": {
+            "type": "string"
+          },
+          "server_hostname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file_path": {
+            "type": "string"
+          },
+          "risk_score": {
+            "type": "integer"
+          },
+          "risk_level": {
+            "type": "string"
+          },
+          "threat_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scanned_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "yara_matches": {
+            "type": "array"
+          },
+          "ast_findings": {
+            "type": "array"
+          },
+          "entropy_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metadata": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "API-062": {
+      "legacy_source": "backend/webshield.py:277",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "action": {}
+        }
+      }
+    },
+    "API-063": {
+      "legacy_source": "backend/webshield.py:289",
+      "design_decision": "adapter",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "category": {
+              "type": "string"
+            },
+            "is_active": {
+              "type": "boolean"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "updated_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "content": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "API-064": {
+      "legacy_source": "backend/webshield.py:305",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "id": {},
+          "name": {}
+        }
+      }
+    },
+    "API-065": {
+      "legacy_source": "backend/webshield.py:323",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "id": {},
+          "version": {}
+        }
+      }
+    },
+    "API-066": {
+      "legacy_source": "backend/webshield.py:342",
+      "design_decision": "change",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "deleted": {}
+        }
+      }
+    },
+    "API-067": {
+      "legacy_source": "backend/webshield.py:354",
+      "design_decision": "adapter",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {
+        "type": "object",
+        "properties": {
+          "agents": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "online": {
+                "type": "integer"
+              }
+            }
+          },
+          "scans": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "critical_alerts": {
+                "type": "integer"
+              },
+              "quarantined": {
+                "type": "integer"
+              }
+            }
+          },
+          "last_scan_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "risk_map": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "agent_id": {
+                  "type": "string"
+                },
+                "agent_name": {
+                  "type": "string"
+                },
+                "high_risks": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API-068": {
+      "legacy_source": "backend/webshield.py:433",
+      "design_decision": "change",
+      "disposition": "F8 durable authorized blackbox replaces inline heuristic response",
+      "preserved_schema": {}
+    },
+    "API-069": {
+      "legacy_source": "backend/webshield.py:492",
+      "design_decision": "adapter",
+      "disposition": "Preserve stable legacy fields; additive current fields permitted",
+      "preserved_schema": {}
+    }
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "run": "appmon-phase10-pilot-1795992359",
+  "pid": 63908,
+  "status": "READY_FOR_HUMAN_REVIEW",
+  "started_at": "2026-11-29T23:56:07.445968+00:00",
+  "production_accessed": false,
+  "phase11_started": false,
+  "controller_exit_observed_at": "2026-11-30T14:30:20.638280+00:00",
+  "controller_status": "FAIL_LOCAL_PILOT",
+  "analyzers": {
+    "pilot-evaluate.py": {
+      "returncode": 0
+    },
+    "pilot-longrun-review.py": {
+      "returncode": 0
+    }
+  },
+  "source_matches_release_manifest": {
+    "Cargo.lock": true,
+    "Cargo.toml": true,
+    "Dockerfile": true,
+    "backend/migrations/0001_foundation.sql": true,
+    "backend/migrations/0002_legacy_baseline.sql": true,
+    "backend/migrations/0003_monitoring_results.sql": true,
+    "backend/migrations/0004_manual_jobs.sql": true,
+    "backend/migrations/0005_scheduler_incidents_outbox.sql": true,
+    "backend/migrations/0006_phase5_query_guards.sql": true,
+    "backend/migrations/0007_alert_delivery_jobs.sql": true,
+    "backend/migrations/0008_analytics.sql": true,
+    "backend/migrations/0009_backup_artifacts.sql": true,
+    "backend/migrations/0010_security_scanning.sql": true,
+    "backend/migrations/0011_webshield.sql": true,
+    "backend/src/alert_commands.rs": true,
+    "backend/src/alert_delivery.rs": true,
+    "backend/src/alert_jobs.rs": true,
+    "backend/src/alerts.rs": true,
+    "backend/src/analytics.rs": true,
+    "backend/src/app.rs": true,
+    "backend/src/audit.rs": true,
+    "backend/src/auth.rs": true,
+    "backend/src/backup.rs": true,
+    "backend/src/canonical.rs": true,
+    "backend/src/config.rs": true,
+    "backend/src/configuration.rs": true,
+    "backend/src/database.rs": true,
+    "backend/src/domains.rs": true,
+    "backend/src/error.rs": true,
+    "backend/src/history.rs": true,
+    "backend/src/importer.rs": true,
+    "backend/src/incidents.rs": true,
+    "backend/src/lib.rs": true,
+    "backend/src/main.rs": true,
+    "backend/src/monitor_status.rs": true,
+    "backend/src/monitoring.rs": true,
+    "backend/src/network.rs": true,
+    "backend/src/observation_metrics.rs": true,
+    "backend/src/pilot_test.rs": true,
+    "backend/src/reports.rs": true,
+    "backend/src/security_scanning.rs": true,
+    "backend/src/storage_capacity.rs": true,
+    "backend/src/system_health.rs": true,
+    "backend/src/webshield.rs": true,
+    "docs/migration/phase-10/evidence/Dockerfile.pilot": true
+  },
+  "release_image_binding": {
+    "app-mon-rust-backend:phase10-release-amd64": "sha256:63320f6f85e807c24120a0c82ef16da7caadf407086c45a7a9020705155eca6f",
+    "app-mon-rust-backend:phase10-pilot-release-amd64": "sha256:0632f5a7ac76e58b3e2e46415df8b60c9a89e5947776c260aac7423497a4f0f0"
+  },
+  "runner_snapshot_matches_launch": true,
+  "evidence": {
+    "pilot-results.json": {
+      "exists": true,
+      "status": "FAIL_LOCAL_PILOT",
+      "same_run": true,
+      "run": "appmon-phase10-pilot-1795992359",
+      "domain_pilot_run": null
+    },
+    "pilot-metrics-evaluation.json": {
+      "exists": true,
+      "status": "PASS_SAMPLED_METRICS",
+      "same_run": false,
+      "run": null,
+      "domain_pilot_run": null
+    },
+    "pilot-workload-audit.json": {
+      "exists": true,
+      "status": null,
+      "same_run": true,
+      "run": "appmon-phase10-pilot-1795992359",
+      "domain_pilot_run": null
+    },
+    "pilot-longrun-review.json": {
+      "exists": true,
+      "status": "COMPLETE_PROFILE_REVIEW",
+      "same_run": true,
+      "run": "appmon-phase10-pilot-1795992359",
+      "domain_pilot_run": null
+    },
+    "pilot-logical-bounds-review.json": {
+      "exists": false,
+      "status": null,
+      "same_run": false,
+      "run": null,
+      "domain_pilot_run": null
+    },
+    "pilot-queue-bounds-review.json": {
+      "exists": false,
+      "status": null,
+      "same_run": false,
+      "run": null,
+      "domain_pilot_run": null
+    },
+    "pilot-dispatch-wait-review.json": {
+      "exists": false,
+      "status": null,
+      "same_run": false,
+      "run": null,
+      "domain_pilot_run": null
+    },
+    "pilot-drain-recovery-results.json": {
+      "exists": true,
+      "status": "PASS_FINAL_FAST_RECOVERY",
+      "same_run": true,
+      "run": "appmon-phase10-pilot-1795992359",
+      "domain_pilot_run": null
+    },
+    "pilot-cleanup.json": {
+      "exists": true,
+      "status": null,
+      "same_run": true,
+      "run": "appmon-phase10-pilot-1795992359",
+      "domain_pilot_run": null
+    },
+    "agent50-results.json": {
+      "exists": true,
+      "status": "FAILED_LOCAL_AGENT50",
+      "same_run": false,
+      "run": "appmon-phase10-agent50-1795992394",
+      "domain_pilot_run": null
+    },
+    "agent50-cleanup.json": {
+      "exists": true,
+      "status": null,
+      "same_run": false,
+      "run": "appmon-phase10-agent50-1795992394",
+      "domain_pilot_run": null
+    }
+  },
+  "owned_volume_cleanup": [
+    {
+      "volume": "21c22c1429b83f729e4586e10b64b182a9c4481ddc7cf3ac9a031d38b2aee61c",
+      "attached": false,
+      "existed_after_runner": false
+    },
+    {
+      "volume": "eecf93a00c8cb2d62da8a337a8a1318f74b4b23031daeb21e1d6e2d8d5de4b02",
+      "attached": false,
+      "existed_after_runner": false
+    },
+    {
+      "volume": "5c0217585295854fc84387b3d913315a75ab49072f5c373c84a9889daf44d2af",
+      "attached": false,
+      "existed_after_runner": false
+    }
+  ],
+  "remaining_owned_pilot_containers": [],
+  "owned_network_still_present": false,
+  "credential_state_still_present": false,
+  "finished_at": "2026-11-30T14:30:21.527801+00:00",
+  "g10_automatically_approved": false
+}

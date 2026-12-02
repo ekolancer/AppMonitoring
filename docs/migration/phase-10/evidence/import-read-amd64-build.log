@@ -1,0 +1,55 @@
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.import-read
+#1 transferring dockerfile: 815B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/app-mon-rust-backend:phase10-release-amd64
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 117B done
+#4 DONE 0.0s
+
+#5 [build 1/6] FROM docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#5 DONE 0.0s
+
+#6 [stage-1 1/2] FROM docker.io/library/app-mon-rust-backend:phase10-release-amd64
+#6 CACHED
+
+#7 [internal] load build context
+#7 transferring context: 10.10kB done
+#7 DONE 0.0s
+
+#8 [build 2/6] WORKDIR /build
+#8 CACHED
+
+#9 [build 3/6] COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+#9 CACHED
+
+#10 [build 4/6] COPY backend ./backend
+#10 DONE 0.1s
+
+#11 [build 5/6] COPY agent ./agent
+#11 DONE 0.0s
+
+#12 [build 6/6] RUN --mount=type=cache,id=appmon-backend-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-backend-phase9-target,target=/build/target cargo build --locked --release --example import_rehearsal_read -p app-mon-backend && cp target/release/examples/import_rehearsal_read /usr/local/bin/import-rehearsal-read
+#12 0.591 info: syncing channel updates for 1.100.0-x86_64-unknown-linux-gnu
+#12 0.910 info: latest update on 2026-11-12 for version 1.100.0 (0ef1bc386 2026-11-09)
+#12 0.921 info: downloading 2 components
+#12 2.831    Compiling app-mon-backend v0.1.0 (/build/backend)
+#12 10.57     Finished `release` profile [optimized] target(s) in 8.19s
+#12 DONE 10.7s
+
+#13 [stage-1 2/2] COPY --from=build /usr/local/bin/import-rehearsal-read /usr/local/bin/import-rehearsal-read
+#13 DONE 0.0s
+
+#14 exporting to image
+#14 exporting layers 0.0s done
+#14 writing image sha256:990934f86f9e91449f99ab4aef45639255984ab31217307794f03fb7a3499c53
+#14 writing image sha256:990934f86f9e91449f99ab4aef45639255984ab31217307794f03fb7a3499c53 done
+#14 naming to docker.io/library/app-mon-rust-import-read:phase10-release-amd64 done
+#14 DONE 0.1s

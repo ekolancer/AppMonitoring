@@ -1,0 +1,570 @@
+{
+  "scope": "Final F9 source/config/tests/documentation/evidence; dist archive bound separately by release-package.json; prior phase evidence unchanged",
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "bytes": 2297,
+      "sha256": "3161ab77f52ca2a007b96306711d9c7fec89b5da3d478711e02741e709236170"
+    },
+    {
+      "path": "Cargo.lock",
+      "bytes": 117593,
+      "sha256": "aa915eab3a69815327903858402b62025017a5583109cf77515ff29403718f96"
+    },
+    {
+      "path": "Cargo.toml",
+      "bytes": 58,
+      "sha256": "7e6c1119a2851bbce736947af802b361b5b82368f39299a2a69b3fbe8511bed6"
+    },
+    {
+      "path": "Dockerfile",
+      "bytes": 964,
+      "sha256": "f2144e5edbc6104437e19661028ab2427dae4ed7ecc0e56ae3594fc865dc5c91"
+    },
+    {
+      "path": "README.md",
+      "bytes": 2159,
+      "sha256": "14f657b5e1aea4dda345bc127801536c4dee3d542d3900c32b9851f832b574c0"
+    },
+    {
+      "path": "agent/Cargo.toml",
+      "bytes": 642,
+      "sha256": "302a43cd1bca30513f0ffdf606781951c36a1c04f5491cfc6d18ac6ba709f369"
+    },
+    {
+      "path": "agent/Dockerfile",
+      "bytes": 691,
+      "sha256": "8f51e18e18165cc627169c39af1ebc23c355b1712947c4d4b2886341623aa4d6"
+    },
+    {
+      "path": "agent/Dockerfile.test",
+      "bytes": 718,
+      "sha256": "9bcb460236508ba0d88747c7353bc1f0bfadff1e4dafc004a3a49fdeb1fb66ab"
+    },
+    {
+      "path": "agent/Dockerfile.verify",
+      "bytes": 684,
+      "sha256": "4c1bae6f5a1cbc20833fff7e04972039fafcc23258e5a2b9f2e3bc34d89ffe75"
+    },
+    {
+      "path": "agent/Dockerfile.verify.dockerignore",
+      "bytes": 228,
+      "sha256": "ddf245857ecb87498c8ae42c0685dbc0a6d6248d2840c23b13353a40a17659e8"
+    },
+    {
+      "path": "agent/deploy/appmon-agent.service",
+      "bytes": 977,
+      "sha256": "2fb9eede2eef5e999fcfca5aa1d1b3a38a76d3f5c0c9bff495dc19fe386ba4e4"
+    },
+    {
+      "path": "agent/deploy/config.example.json",
+      "bytes": 564,
+      "sha256": "95cbbf7c69ae93586f7697c9dc8a858935f73ecf15af66053dfc334699890256"
+    },
+    {
+      "path": "agent/rules/default.yar",
+      "bytes": 1147,
+      "sha256": "5e5cc731f4a21f397fe7f971d7d315e1d2ac2bfbfc8ce1fdea155632ff5727c7"
+    },
+    {
+      "path": "agent/scripts/package-linux.py",
+      "bytes": 2475,
+      "sha256": "0e729a7ca4ccc26f518e7ade8cd4354995c719b6c9e866921095a18233f5171a"
+    },
+    {
+      "path": "agent/src/config.rs",
+      "bytes": 6756,
+      "sha256": "d90d812d80e45cebb28a9afe980a8e5e66786379af787fe1e60b9e7ca202756b"
+    },
+    {
+      "path": "agent/src/engine.rs",
+      "bytes": 30116,
+      "sha256": "039d76fba193b72e642b640fe002f88b44b4c329fa21a4db1bd22b1d76939ceb"
+    },
+    {
+      "path": "agent/src/hub.rs",
+      "bytes": 16666,
+      "sha256": "d514c1869a63dfa4a22da12f387982d6424b46a3bb545d248deb35d5a602906a"
+    },
+    {
+      "path": "agent/src/lib.rs",
+      "bytes": 92,
+      "sha256": "74fe550ec3a2a22134a176f49501d74acfd85b86871323a1e9e88cdaf4a52c87"
+    },
+    {
+      "path": "agent/src/main.rs",
+      "bytes": 1933,
+      "sha256": "af8c54ef0317677c6336410021336b3c62ab03ab17531ee65252040b0bc867e5"
+    },
+    {
+      "path": "agent/src/runtime.rs",
+      "bytes": 21058,
+      "sha256": "7c4019d50504955be51c963d732531b454650c2fc3849903b3bf83eb6dd41211"
+    },
+    {
+      "path": "agent/src/spool.rs",
+      "bytes": 15057,
+      "sha256": "996e2096dd3c1b0d7ea201fe42e0614575c31babbed3f6775ec12aac8193b6fb"
+    },
+    {
+      "path": "agent/src/state.rs",
+      "bytes": 2037,
+      "sha256": "144313ea87c163666ab4b1bd9231fec73934a9f81ae80a19cd18bfa9a1eb6b0f"
+    },
+    {
+      "path": "backend/migrations/0001_foundation.sql",
+      "bytes": 310,
+      "sha256": "3e85d01367d0001a57ce5f8bf3135e4c0d5d01bab86179631ea8d32c864592c6"
+    },
+    {
+      "path": "backend/migrations/0002_legacy_baseline.sql",
+      "bytes": 9674,
+      "sha256": "64c2292c778101245853b1419c323176b565d5d27ebc33e63dc1c55ebf2627e9"
+    },
+    {
+      "path": "backend/migrations/0003_monitoring_results.sql",
+      "bytes": 1148,
+      "sha256": "1c00beca8c6ad2061d2a9b49794a2565e4118829d316b390ae675403745c7d96"
+    },
+    {
+      "path": "backend/migrations/0004_manual_jobs.sql",
+      "bytes": 1870,
+      "sha256": "ed315f7889fe59525d64719ccd32cbddb46495fa39bd722e74bc771164e4184c"
+    },
+    {
+      "path": "backend/migrations/0005_scheduler_incidents_outbox.sql",
+      "bytes": 5148,
+      "sha256": "c94f4f1a9bca2ba670d6b484fa0fc8465929b2bddae1d8894845b754d21f0c4c"
+    },
+    {
+      "path": "backend/migrations/0006_phase5_query_guards.sql",
+      "bytes": 485,
+      "sha256": "9c8e5011b4d2cd825bdab91f5f9cbce1cf2d260b37103302a6cb0a7f1086e38a"
+    },
+    {
+      "path": "backend/migrations/0007_alert_delivery_jobs.sql",
+      "bytes": 2809,
+      "sha256": "f7e4b0027c4b127782b95b3b9355a42b6ee22676c35b5034710c1791955b5dc8"
+    },
+    {
+      "path": "backend/migrations/0008_analytics.sql",
+      "bytes": 2236,
+      "sha256": "b695483f3b1425b79ddb8628d7bdd589e7abcf4aa46ac0da1a92b204f7594b2b"
+    },
+    {
+      "path": "backend/migrations/0009_backup_artifacts.sql",
+      "bytes": 479,
+      "sha256": "e53eed8450b7357236aefc59736bc32e6ec424cfbc565d00772bedaeaec15387"
+    },
+    {
+      "path": "backend/migrations/0010_security_scanning.sql",
+      "bytes": 700,
+      "sha256": "213ea13e82fece87388f0b210cddf33406c4494692cca92a1e3705425692a14d"
+    },
+    {
+      "path": "backend/migrations/0011_webshield.sql",
+      "bytes": 1223,
+      "sha256": "fefad360fddd4965d7ca43ee47641f4136650c6b233b86ac685ff240b507d6d9"
+    },
+    {
+      "path": "backend/src/alert_commands.rs",
+      "bytes": 10857,
+      "sha256": "78efab89768938f2fd56afc1712f8214a76cd674d85ddb869355cd54f917b975"
+    },
+    {
+      "path": "backend/src/alert_delivery.rs",
+      "bytes": 29275,
+      "sha256": "89faac0d5394ae73b1a01d9ecd4ef008d0a88eb8673ca654607da911a1faec4d"
+    },
+    {
+      "path": "backend/src/alert_jobs.rs",
+      "bytes": 26727,
+      "sha256": "3b8217923c3f098a60697ae23bf6c34fdcdf97d04bb832a7c0181f95e074a94b"
+    },
+    {
+      "path": "backend/src/alerts.rs",
+      "bytes": 14987,
+      "sha256": "f0e999b7c45f3d33c1b644c6acbef183ac47beb12e23b99cc56cc351b7984dd2"
+    },
+    {
+      "path": "backend/src/analytics.rs",
+      "bytes": 60749,
+      "sha256": "a453bc41aeaf31078148b1a38851848ea53eb17541a90cca3d472e279e5dbcc4"
+    },
+    {
+      "path": "backend/src/app.rs",
+      "bytes": 8489,
+      "sha256": "e581596c6d1fe06d0b42a29bdada33da593a1304b2be7a1ae6ec2ef3d941446d"
+    },
+    {
+      "path": "backend/src/audit.rs",
+      "bytes": 527,
+      "sha256": "c074066571a935b7f39cf0e33f1523ce07d9b9a9cf53e3b2c65177e077c8b6f5"
+    },
+    {
+      "path": "backend/src/auth.rs",
+      "bytes": 32964,
+      "sha256": "7f2f496c389d7c45efc3d583cdae500dde0c7821ebf407e4ad3428e532d3c114"
+    },
+    {
+      "path": "backend/src/backup.rs",
+      "bytes": 50270,
+      "sha256": "e02ecbc7e44e7fcc27b39449a85767caf678c8bc5f58b4be1ffa965fa64df910"
+    },
+    {
+      "path": "backend/src/canonical.rs",
+      "bytes": 817,
+      "sha256": "83670e4bc2fc20bbe0431e378571402f38bd593d42f51aacc0ce852fc8858b5e"
+    },
+    {
+      "path": "backend/src/config.rs",
+      "bytes": 6024,
+      "sha256": "574f4b02614ba2f7f001002529cd3c71d700424550fa9519d376320b86022649"
+    },
+    {
+      "path": "backend/src/configuration-defaults.json",
+      "bytes": 2909,
+      "sha256": "7d3ad04cc3b23c7f3aa4e644f974064f5d2a7f642b7602d0d659728ec4a88f8c"
+    },
+    {
+      "path": "backend/src/configuration.rs",
+      "bytes": 28261,
+      "sha256": "c4290ed63cf58b3f14776b066489a4c83de9c89414a8ea9e8c7cf5ef71f7e9e6"
+    },
+    {
+      "path": "backend/src/database.rs",
+      "bytes": 1406,
+      "sha256": "7733cf581403ab4053363395ad8de2de1a49c07633a47f94eba6673bad812d06"
+    },
+    {
+      "path": "backend/src/domains.rs",
+      "bytes": 19729,
+      "sha256": "bd9b5f0920b20d110027ce5c270116045c59b93784b4bef0d389f9aa458ca65d"
+    },
+    {
+      "path": "backend/src/error.rs",
+      "bytes": 1811,
+      "sha256": "aecf46593dfcb018f539ea5010628b1bfeec36c0d28996056da160ca85bff811"
+    },
+    {
+      "path": "backend/src/history.rs",
+      "bytes": 38124,
+      "sha256": "9c555774247fdbf5969ffae67a1580559e5f24028ba68b97c1a8b495c8a50694"
+    },
+    {
+      "path": "backend/src/import-schema.json",
+      "bytes": 31929,
+      "sha256": "1900dea03c7ae6c77fe261e9d60691d9e3fa35c47a52e792ea498f8029d1703d"
+    },
+    {
+      "path": "backend/src/importer.rs",
+      "bytes": 33787,
+      "sha256": "5bd5787569287338f5737a02d9640ba096dd06f6fcc0f59ade74b8bce1f77afd"
+    },
+    {
+      "path": "backend/src/incidents.rs",
+      "bytes": 13356,
+      "sha256": "a8c3e417fa1397b813093ddf47bd30f4d94b6db4f42a06b002827e365312b430"
+    },
+    {
+      "path": "backend/src/lib.rs",
+      "bytes": 450,
+      "sha256": "df04783f75da829b17718847b371bf3898b27d784bc569f5e79c2483008b94a1"
+    },
+    {
+      "path": "backend/src/main.rs",
+      "bytes": 10265,
+      "sha256": "2aea3c3d2bf83074caf9b187f8db70fdd2e232f3c465d08812415772ab3b4a46"
+    },
+    {
+      "path": "backend/src/monitor_status.rs",
+      "bytes": 1704,
+      "sha256": "d1e3bcd7d71cacea61dd9c263e0cc0680ce9d9b82abce807d619a504b4fb2bcb"
+    },
+    {
+      "path": "backend/src/monitoring.rs",
+      "bytes": 73198,
+      "sha256": "da5f1f38aa422fc3c000ee3526f5dfa5b1e71df39b1dbac1912eda274810016d"
+    },
+    {
+      "path": "backend/src/network.rs",
+      "bytes": 71299,
+      "sha256": "6c8e0db1f51c892746a65dd527a42f7b654c09dbfeff6a25ed35c5ab05869253"
+    },
+    {
+      "path": "backend/src/reports.rs",
+      "bytes": 32894,
+      "sha256": "b25618026831906c3cfcba2dcdc83e82d8efd9012ad13a50305158801c21e0a8"
+    },
+    {
+      "path": "backend/src/security_scanning.rs",
+      "bytes": 38000,
+      "sha256": "8ac122288d5ec3260c99360b484c563651f96bf70e7eddbb460adaad65a442f4"
+    },
+    {
+      "path": "backend/src/webshield.rs",
+      "bytes": 52280,
+      "sha256": "fcaf62a44333fbb6ab59542dde19f15c18a057fc790f17df3e85a9c7150a1088"
+    },
+    {
+      "path": "backend/tests/alerts_phase5.rs",
+      "bytes": 30210,
+      "sha256": "4359917a88220715adb628c9449b163e1eab8e5a68dec1269e2ec4571c8a1fac"
+    },
+    {
+      "path": "backend/tests/api_boundary_phase3.rs",
+      "bytes": 5021,
+      "sha256": "60cd0767aa36c3885d8ef8928d25f8ef61aa1761a7bfedf304b7456bbb204fdc"
+    },
+    {
+      "path": "backend/tests/auth_phase3.rs",
+      "bytes": 13374,
+      "sha256": "09b85cc91b84c494e3c7d48fc2b5bf254fe337be1ff8add7578290db6175b762"
+    },
+    {
+      "path": "backend/tests/config_domains.rs",
+      "bytes": 16578,
+      "sha256": "c1942664f64ce078737dc74f58fc63eb2357e659c34aca1d1bccd13e72198484"
+    },
+    {
+      "path": "backend/tests/fixtures/legacy-bcrypt.json",
+      "bytes": 232,
+      "sha256": "81be8cd491ac0123b6d117c1c416a136ddd2898da26c8538d44ccc32c6ad5b92"
+    },
+    {
+      "path": "backend/tests/fixtures/legacy-schema.sql",
+      "bytes": 6180,
+      "sha256": "1c7e7a216256495ab860f30d38dba256878bea912a3175e63afc4e97aadd8ae2"
+    },
+    {
+      "path": "backend/tests/fixtures/legacy-snapshot.json",
+      "bytes": 7544,
+      "sha256": "d3bf9cb3b0f0e0dada389bd664500fcca131b76eff0204a4e3361ec686af5613"
+    },
+    {
+      "path": "backend/tests/fixtures/phase7-identity.json",
+      "bytes": 1451,
+      "sha256": "0fc7dcf2e27cd3ef5a7748c78e309bb1cabf9d8d96e3539573ed6c198957aa8f"
+    },
+    {
+      "path": "backend/tests/foundation.rs",
+      "bytes": 5301,
+      "sha256": "694f9a579bc48c42d0c0958a582025023680e8771e1212b9494eb435826240a5"
+    },
+    {
+      "path": "backend/tests/history.rs",
+      "bytes": 10541,
+      "sha256": "50fdca9c44fae85f8fe11c782107a95eb5d03b2c46e6d844d78b71e15aef3026"
+    },
+    {
+      "path": "backend/tests/importer.rs",
+      "bytes": 10670,
+      "sha256": "57b40d6ebe3de9e59f1dc0ceb7f23db023647571a3b4687df62c86a290bca72f"
+    },
+    {
+      "path": "backend/tests/monitoring.rs",
+      "bytes": 8746,
+      "sha256": "7e694f572a8ab69764752cb74139f4f7d2a3a8f7724e9d760991ff9acc2bcfa3"
+    },
+    {
+      "path": "backend/tests/security_settings.rs",
+      "bytes": 1578,
+      "sha256": "250d2f04da1d52fbfdd143ef561a9307d49daf6839638c8f3d0e1ece88bea245"
+    },
+    {
+      "path": "deploy/compose.yaml",
+      "bytes": 2704,
+      "sha256": "0cd0df19831c3e288340c2ba810c317743f2c5526fccdbf0abe998bc7d87bb66"
+    },
+    {
+      "path": "docs/migration/README.md",
+      "bytes": 2180,
+      "sha256": "f959bd040b9934a75e2400d4540fc56e7224516602e886c7c7ddbaff8455487e"
+    },
+    {
+      "path": "docs/migration/implementation-plan.md",
+      "bytes": 45917,
+      "sha256": "44553e10fb3c0199ebdd745a2a2496c5b8fac4ad52d5596f6b4d57780627eebe"
+    },
+    {
+      "path": "docs/migration/phase-9/README.md",
+      "bytes": 7545,
+      "sha256": "d2c40cece442eedf845cbd94fa3d9af734a50cfc91c0801cb5f135d0b055c5da"
+    },
+    {
+      "path": "docs/migration/phase-9/baseline-parity.md",
+      "bytes": 5433,
+      "sha256": "aefe969a93c7ca75fea10ee982fbf3ddbaab1b3c28558d0d75801d5c735e120c"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/backend-build.log",
+      "bytes": 28316,
+      "sha256": "1b65b4cc02f1f73a4062daad8700a5026e2a75bbc1ef9768b693b69ae3c286c8"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/cleanup-results.json",
+      "bytes": 182,
+      "sha256": "e83d565482e23e42414ad761f82e602d8d0e0cdee69922772770ffafadb8258e"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/clippy.log",
+      "bytes": 237,
+      "sha256": "2ea2b1df56daeda077285a67c49f95d4bb200bf24da40a2fdb5252bdffb97c61"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/fmt.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/integration-check.py",
+      "bytes": 9454,
+      "sha256": "b4b814bb73108d60fdf0fcd96ea5a7db94ae0c0cca0ba3ef9954187843fc53a9"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/integration-cleanup.json",
+      "bytes": 121,
+      "sha256": "9e03a91a6b4a28285b8861bf3369ba2cb2f23838f9f3e47b415e38fc86190fb7"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/integration-results.json",
+      "bytes": 854,
+      "sha256": "6320ec06f22aee1ba4a14cb49ace4487cc74ce8acc9e3fb5283877cd8babf1dd"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/integration.log",
+      "bytes": 854,
+      "sha256": "6320ec06f22aee1ba4a14cb49ace4487cc74ce8acc9e3fb5283877cd8babf1dd"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/linux-images.json",
+      "bytes": 2121,
+      "sha256": "fc2f25ca079896d04d86588e7d1b7cbb1ed9a6a1063fe4bf79731d0d85126f89"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/linux-package-build.log",
+      "bytes": 10086,
+      "sha256": "c00f76cea088aad71c6933cef7d38ff5704caf3fe9eac40781fa56a6c44f8f9e"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/linux-package-check.py",
+      "bytes": 2978,
+      "sha256": "88a5b707bd429de131b3b5c27c828a4a5e9b2cfa0ba9fb99ab3979b96f1c20ef"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/linux-package-debug-results.json",
+      "bytes": 2495,
+      "sha256": "0e2cfbf67843d3d8fa36a44423c4d4d36a69a389b8ce193091728f39360017f3"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/linux-package-results.json",
+      "bytes": 2580,
+      "sha256": "93273bffe3bcf79c393d172002ea0a44a2fa8544e92ba45bd8ef32b244819f0c"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/linux-package-run.log",
+      "bytes": 2580,
+      "sha256": "93273bffe3bcf79c393d172002ea0a44a2fa8544e92ba45bd8ef32b244819f0c"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/linux-release-build.log",
+      "bytes": 2270,
+      "sha256": "ad9abdcef6190cc03f3b2ebf7fd6a6e987a2658ed5157a395f824613323bac18"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/linux-tests.log",
+      "bytes": 5653,
+      "sha256": "d5e90f93621109b488b3c2c5100d4dca9497d3b00ecafeaf86c6b3ad981df537"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/native-tests.log",
+      "bytes": 13873,
+      "sha256": "ecd745f4323c449689644c5d3f9dc3c5f9d1642c26350c0e051b3d23af9adc88"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/package-validation.json",
+      "bytes": 109,
+      "sha256": "bdddc6aa7a66c4a8484dda2c36675415769e243f7b794a1c394044d54f75171c"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/packaging-check.py",
+      "bytes": 2456,
+      "sha256": "7e4372977f7c61531884aad51ae83ffda7a83ff8098a4c34d16ed1994bf9fb3a"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/packaging-linux-results.json",
+      "bytes": 548,
+      "sha256": "21503348371218ccb232469274376ed93b4c17e82b7afa8edb516f9fd2d5f193"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/packaging-results.json",
+      "bytes": 548,
+      "sha256": "21503348371218ccb232469274376ed93b4c17e82b7afa8edb516f9fd2d5f193"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/postgres-check.py",
+      "bytes": 2802,
+      "sha256": "a792b6624b0ac5cb50afcfdd7d6013b3ef1950a0c249b084c0eea3623ee2d7f0"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/postgres-results.json",
+      "bytes": 160,
+      "sha256": "4b3af110a540e41e926a1533d82a9ea85f8723aef675ea294ad9999cf36b2e85"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/postgres-run.log",
+      "bytes": 148,
+      "sha256": "bf8c0dab13691f6610f2c26e611d1315bc1ccb33887c6b92fa4f6535727da08b"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/postgres-tests.log",
+      "bytes": 5673,
+      "sha256": "805483b1926532bfacb59b5564ff20dee3f0345bbbef62b0bb39f6a90e5c6f0b"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/release-package.json",
+      "bytes": 558,
+      "sha256": "d4f24529083d1483e25c35b3f566bd29f1e7f55baaca8d08504e9e66990c8e3c"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/resource-check.py",
+      "bytes": 4697,
+      "sha256": "e2d9a3526285b43e18585cfe7b1254d24f3f16d5fbe3cbcaea8f61daaad9d156"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/resource-harness-first-failure.json",
+      "bytes": 744,
+      "sha256": "459d495db04458907078ce7c2d01eeb13252a9adfe6a09e832c99e7d05d7b7f1"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/resource-linux-debug-results.json",
+      "bytes": 1720,
+      "sha256": "b06e78c470e470d108417a63a3e26555ec09da14b58adcfa4687cab16184fe1a"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/resource-linux-results.json",
+      "bytes": 1718,
+      "sha256": "689a0a053582427182714218b081c64958257f8f8c5d68157b9b9020a7360f2f"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/resource-native-results.json",
+      "bytes": 1599,
+      "sha256": "9bdddef2ae2059c118525cf920549c53901a05aa5fa24f9c31c87fc5794160ad"
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/verification-results.json",
+      "bytes": 1692,
+      "sha256": "9976a411281b50b4b5b7224cde87025febd8e86ec18545adc62696b9d815c6ae"
+    },
+    {
+      "path": "docs/migration/phase-9/packaging.md",
+      "bytes": 10144,
+      "sha256": "946bdd93e93120c088b2594fe4e67a3f9628050f7bab9e13d5f10c190b32599a"
+    },
+    {
+      "path": "rust-toolchain.toml",
+      "bytes": 87,
+      "sha256": "d4580150cd6aec323fffc3d1b193cbbf262855081a3e1fb330c18b7ba8a98dff"
+    }
+  ]
+}

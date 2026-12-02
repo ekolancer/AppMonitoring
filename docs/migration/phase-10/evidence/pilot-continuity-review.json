@@ -1,0 +1,49 @@
+{
+  "run": "appmon-phase10-pilot-1795992359",
+  "status": "CONTINUITY_INVALID_PROFILE_STILL_RUNNING",
+  "recorded_at": "2026-11-30T02:02:59.327824+00:00",
+  "mixed_sampled_active_seconds": 2034.1874653329996,
+  "last_sample_at": "2026-11-30T02:02:53.840564+00:00",
+  "gaps": [
+    {
+      "at": "2026-11-29T23:57:57.757952+00:00",
+      "phase": "mixed",
+      "event": "continuity_gap_invalidates_profile",
+      "wall_seconds": 118.1965811252594,
+      "monotonic_seconds": 19.102806457999577
+    },
+    {
+      "at": "2026-11-30T00:03:11.510610+00:00",
+      "phase": "mixed",
+      "event": "continuity_gap_invalidates_profile",
+      "wall_seconds": 313.75265979766846,
+      "monotonic_seconds": 17.734136332999697
+    },
+    {
+      "at": "2026-11-30T01:04:43.159076+00:00",
+      "phase": "mixed",
+      "event": "continuity_gap_invalidates_profile",
+      "wall_seconds": 3691.648451089859,
+      "monotonic_seconds": 18.24076475000038
+    },
+    {
+      "at": "2026-11-30T01:36:43.782351+00:00",
+      "phase": "mixed",
+      "event": "continuity_gap_invalidates_profile",
+      "wall_seconds": 1920.623253107071,
+      "monotonic_seconds": 17.864570042000196
+    },
+    {
+      "at": "2026-11-30T01:38:01.043677+00:00",
+      "phase": "mixed",
+      "event": "continuity_gap_invalidates_profile",
+      "wall_seconds": 77.261305809021,
+      "monotonic_seconds": 18.326577625000027
+    }
+  ],
+  "continuous_6h_acceptance_possible_this_run": false,
+  "normal60min_completed_pass": true,
+  "controller_not_stopped": true,
+  "no_phase11": true,
+  "limits": "Wall/monotonicgaps observed; noOSpowerlog forensicclaim. caffeinate-is doesnotguaranteeagainstlidclosure/VMpause."
+}

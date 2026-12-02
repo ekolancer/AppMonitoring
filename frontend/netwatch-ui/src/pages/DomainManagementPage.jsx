@@ -48,20 +48,21 @@ const INTERVAL_OPTIONS = [
 
 // Design tokens
 const DT = {
-  surface:       "#24303F",
-  surfaceDark:   "#1C2434",
-  border:        "#2E3A47",
-  textPrimary:   "#DEE4EE",
-  textSecondary: "#98a2b3",
-  textMuted:     "#8A99AF",
-  textTertiary:  "#a3adbc",
+  surface:       "var(--nw-surface)",
+  surfaceDark:   "var(--nw-bg)",
+  border:        "var(--nw-border)",
+  textPrimary:   "var(--nw-text)",
+  textSecondary: "var(--nw-text-secondary)",
+  textMuted:     "var(--nw-text-muted)",
+  textTertiary:  "var(--nw-text-tertiary)",
   accent:        "#3C50E0",
-  accentInk:     "#A5B4FC",
-  success:       "#10b981",
-  warning:       "#f59e0b",
-  danger:        "#ef4444",
+  accentInk:     "rgb(var(--nw-primary-ink-rgb))",
+  success:       "var(--nw-success)",
+  warning:       "var(--nw-warning)",
+  danger:        "var(--nw-danger)",
   shadow:        "rgba(60,80,224,0.3) 0px 2px 12px 0px",
 };
+const tint = (color, opacity) => `color-mix(in srgb, ${color} ${Math.round(parseInt(opacity, 16) / 255 * 100)}%, transparent)`;
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
 
@@ -509,8 +510,8 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
                 className="text-[10px] font-semibold px-2.5 py-1 rounded-sm uppercase tracking-wide"
                 style={{
                   color:      currentActive ? DT.success : DT.textMuted,
-                  background: currentActive ? `${DT.success}18` : "rgba(255,255,255,0.06)",
-                  border:     `1px solid ${currentActive ? `${DT.success}44` : DT.border}`,
+                  background: currentActive ? tint(DT.success, "18") : "rgba(255,255,255,0.06)",
+                  border:     `1px solid ${currentActive ? tint(DT.success, "44") : DT.border}`,
                 }}
               >
                 {currentActive ? "Active" : "Paused"}
@@ -531,8 +532,8 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
                 className="text-[10px] font-semibold px-2.5 py-1 rounded-sm uppercase tracking-wide"
                 style={{
                   color:      currentInUse ? DT.warning : DT.textTertiary,
-                  background: currentInUse ? `${DT.warning}18` : "rgba(255,255,255,0.05)",
-                  border:     `1px solid ${currentInUse ? `${DT.warning}33` : DT.border}`,
+                  background: currentInUse ? tint(DT.warning, "18") : "rgba(255,255,255,0.05)",
+                  border:     `1px solid ${currentInUse ? tint(DT.warning, "33") : DT.border}`,
                 }}
               >
                 {currentInUse ? (t.dmStatInUse || "In Use") : (t.dmStatUnused || "Unused")}
@@ -561,8 +562,8 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
             <div
               className="w-10 h-10 rounded-sm flex items-center justify-center flex-shrink-0"
               style={{
-                background: currentActive ? `${DT.success}18` : "rgba(255,255,255,0.06)",
-                border:     `1px solid ${currentActive ? `${DT.success}33` : DT.border}`,
+                background: currentActive ? tint(DT.success, "18") : "rgba(255,255,255,0.06)",
+                border:     `1px solid ${currentActive ? tint(DT.success, "33") : DT.border}`,
               }}
             >
               <Activity size={18} style={{ color: currentActive ? DT.success : DT.textTertiary }} />
@@ -591,7 +592,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
           <div className="p-4 flex items-center gap-3" style={{ borderRight: `1px solid ${DT.border}` }}>
             <div
               className="w-10 h-10 rounded-sm flex items-center justify-center flex-shrink-0"
-              style={{ background: `${DT.warning}18`, border: `1px solid ${DT.warning}33` }}
+              style={{ background: tint(DT.warning, "18"), border: `1px solid ${tint(DT.warning, "33")}` }}
             >
               <Clock size={18} style={{ color: DT.warning }} />
             </div>
@@ -655,7 +656,7 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serv
       {success && (
         <div
           className="flex items-center gap-2 px-4 py-2.5 rounded-sm mb-4 animate-in fade-in slide-in-from-top-2 duration-200"
-          style={{ background: `${DT.success}18`, border: `1px solid ${DT.success}44` }}
+          style={{ background: tint(DT.success, "18"), border: `1px solid ${tint(DT.success, "44")}` }}
         >
           <Check size={14} className="flex-shrink-0" style={{ color: DT.success }} />
           <span className="text-xs font-medium" style={{ color: DT.success }}>
@@ -948,8 +949,8 @@ function FilterPanel({
       {totalActiveFilters > 0 && (
         <button
           className="px-3 py-1.5 text-xs font-medium rounded-sm border transition-colors flex items-center gap-1"
-          style={{ borderColor: `${DT.danger}40`, color: DT.danger }}
-          onMouseEnter={e => { e.currentTarget.style.background = `${DT.danger}10`; }}
+          style={{ borderColor: tint(DT.danger, "40"), color: DT.danger }}
+          onMouseEnter={e => { e.currentTarget.style.background = tint(DT.danger, "10"); }}
           onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}
           onClick={clearAll}
         >
@@ -1067,7 +1068,7 @@ function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, 
       <button
         className="p-1 rounded-sm transition-colors"
         style={{ color: DT.textMuted }}
-        onMouseEnter={e => { e.currentTarget.style.color = DT.danger;  e.currentTarget.style.background = `${DT.danger}15`; }}
+        onMouseEnter={e => { e.currentTarget.style.color = DT.danger;  e.currentTarget.style.background = tint(DT.danger, "15"); }}
         onMouseLeave={e => { e.currentTarget.style.color = DT.textMuted; e.currentTarget.style.background = "transparent"; }}
         onClick={() => onDelete(domain)}
         title={t.deleteBtn || "Delete"}
@@ -1138,8 +1139,8 @@ function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, 
               style={{
                 fontSize:   "9px",
                 color:      isActive ? DT.success : DT.textMuted,
-                background: isActive ? `${DT.success}15` : "rgba(255,255,255,0.06)",
-                border:     `1px solid ${isActive ? `${DT.success}33` : DT.border}`,
+                background: isActive ? tint(DT.success, "15") : "rgba(255,255,255,0.06)",
+                border:     `1px solid ${isActive ? tint(DT.success, "33") : DT.border}`,
               }}
             >
               {isActive ? "Active" : "Paused"}
@@ -1732,7 +1733,7 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
             <div className="flex-1 flex items-center justify-center py-16">
               <div
                 className="flex items-center gap-2 px-4 py-3 rounded-sm border text-xs"
-                style={{ borderColor: `${DT.danger}40`, color: DT.danger, background: `${DT.danger}10` }}
+                style={{ borderColor: tint(DT.danger, "40"), color: DT.danger, background: tint(DT.danger, "10") }}
               >
                 <AlertCircle size={14} />
                 {t.dmError || "Failed to load"}: {error}

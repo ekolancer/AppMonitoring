@@ -1,0 +1,10 @@
+[
+  {
+    "args": [
+      "down",
+      "--volumes"
+    ],
+    "exit": 0,
+    "output": " Container appmon-phase10-smoke-1795921116-frontend-1 Stopping \n Container appmon-phase10-smoke-1795921116-frontend-1 Stopped \n Container appmon-phase10-smoke-1795921116-frontend-1 Removing \n Container appmon-phase10-smoke-1795921116-frontend-1 Removed \n Container appmon-phase10-smoke-1795921116-backend-1 Stopping \n Container appmon-phase10-smoke-1795921116-backend-1 Stopped \n Container appmon-phase10-smoke-1795921116-backend-1 Removing \n Container appmon-phase10-smoke-1795921116-backend-1 Removed \n Container appmon-phase10-smoke-1795921116-db-1 Stopping \n Container appmon-phase10-smoke-1795921116-db-1 Stopped \n Container appmon-phase10-smoke-1795921116-db-1 Removing \n Container appmon-phase10-smoke-1795921116-db-1 Removed \n Volume appmon-phase10-smoke-1795921116_appmon_backups Removing \n Volume appmon-phase10-smoke-1795921116_appmon_pgdata Removing \n Network appmon-phase10-smoke-1795921116_default Removing \n Volume appmon-phase10-smoke-1795921116_appmon_backups Removed \n Volume appmon-phase10-smoke-1795921116_appmon_pgdata Removed \n Network appmon-phase10-smoke-1795921116_default Removed \n"
+  }
+]

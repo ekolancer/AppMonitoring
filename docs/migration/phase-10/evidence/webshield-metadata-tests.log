@@ -1,0 +1,38 @@
+typed_health_unit
+
+running 1 test
+test webshield::tests::agent_health_projection_rejects_arbitrary_legacy_metadata ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 66 filtered out; finished in 0.00s
+
+   Compiling app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+warning: unused import: `tower::ServiceExt`
+    --> backend/src/webshield.rs:1147:13
+     |
+1147 |         use tower::ServiceExt as _;
+     |             ^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `app-mon-backend` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.06s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/17c4e66f0bafb22c/out/app_mon_backend-17c4e66f0bafb22c)
+
+real_postgres_protocol
+
+running 1 test
+test webshield::database_tests::protocol_commit_replay_revoke_rules_and_triage ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 66 filtered out; finished in 2.27s
+
+warning: unused import: `tower::ServiceExt`
+    --> backend/src/webshield.rs:1147:13
+     |
+1147 |         use tower::ServiceExt as _;
+     |             ^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `app-mon-backend` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.79s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/17c4e66f0bafb22c/out/app_mon_backend-17c4e66f0bafb22c)

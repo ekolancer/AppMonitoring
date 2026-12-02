@@ -1,0 +1,31 @@
+{
+  "status": "PASS_UI_SECURED_REPLAY",
+  "source": "Actual50normal-windowpersistedpilotresults replayed only as browser response for this component branch; notliveAPIparity",
+  "normal_window": {
+    "start": "2026-11-29T04:58:19.001733+00:00",
+    "end": "2026-11-29T05:58:19.015522+00:00"
+  },
+  "records": 50,
+  "secured_badge_visible": true,
+  "computed_colors": {
+    "text": "rgb(6, 95, 70)",
+    "background": "rgba(16, 185, 129, 0.1)",
+    "cardBackground": "rgb(255, 255, 255)"
+  },
+  "secured_contrast_ratio": 6.994,
+  "secured_normal_text_pass": true,
+  "gauge_percentage_text": "100.00%",
+  "latency_sample": {
+    "domain": "d00.pilot.test",
+    "raw": 3.473998,
+    "display": "3.5ms"
+  },
+  "violations": [],
+  "incomplete": [
+    {
+      "id": "color-contrast"
+    }
+  ],
+  "backend_mutated": false,
+  "production_accessed": false
+}

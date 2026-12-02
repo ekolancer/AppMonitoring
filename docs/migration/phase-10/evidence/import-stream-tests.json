@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "atomic_failure_after_first_batch": true,
+  "tamper_after_validation_rejected": true,
+  "sequence_and_reapply_guard": true,
+  "restored_unused_sequence_validation": true,
+  "production_accessed": false
+}

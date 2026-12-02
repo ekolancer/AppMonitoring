@@ -1,0 +1,1 @@
+{"status": "PASS_CHECK_ONLY", "owned_name": "appmon-phase10-pilot-1795927993-backend", "old_image": "sha256:6f2364c32ffd41f2d3381af0912d6f6fe910956597ddc1ced3161eff29b66c58", "new_image": "sha256:6f2364c32ffd41f2d3381af0912d6f6fe910956597ddc1ced3161eff29b66c58", "preserved_private_ip": "192.168.107.4", "environment_count": 21, "mounts": 2, "resource_caps_preserved": true}

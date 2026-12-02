@@ -1,0 +1,834 @@
+{
+  "status": "PASS_SAMPLED_PHYSICAL_BOUND",
+  "run": "appmon-phase10-pilot-1795927993",
+  "started_at": "2026-11-29T10:52:30.100202+00:00",
+  "finished_at": "2026-11-29T10:53:30.797396+00:00",
+  "samples": 47,
+  "peak_open_target_tcp_fds": 5,
+  "cap": 16,
+  "method": "Intersect /proc/1/fd socketinodes with /proc/1/net/tcp remote fixtureIP ports80/443. Includes process-owned handshake/established/closing sockets, excludes TIME_WAIT after fdclose. Existingjobs only.",
+  "scope": "60second sampled witness; not continuous proof or per-class wait histogram. Combine with G4/G5 hardcap/cancellation integrationtests and limiter source.",
+  "rows": [
+    {
+      "at": "2026-11-29T10:52:30.403811+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468174"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:31.603416+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468174"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:32.823986+00:00",
+      "open_target_tcp_fds": 2,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468174"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:34.083178+00:00",
+      "open_target_tcp_fds": 2,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468174"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:35.362543+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:36.646751+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:38.001806+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:39.268544+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:40.636367+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:41.892655+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:43.162418+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:44.435204+00:00",
+      "open_target_tcp_fds": 2,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:45.779435+00:00",
+      "open_target_tcp_fds": 2,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:47.071075+00:00",
+      "open_target_tcp_fds": 3,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475212"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:48.379458+00:00",
+      "open_target_tcp_fds": 4,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475212"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2474380"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:49.742934+00:00",
+      "open_target_tcp_fds": 4,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475212"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2474380"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:51.087743+00:00",
+      "open_target_tcp_fds": 2,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2468256"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:52.356336+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:53.640105+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:54.971379+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:56.251269+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:57.578319+00:00",
+      "open_target_tcp_fds": 2,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:52:58.892483+00:00",
+      "open_target_tcp_fds": 3,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:00.172257+00:00",
+      "open_target_tcp_fds": 3,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:01.469984+00:00",
+      "open_target_tcp_fds": 4,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480333"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:02.721352+00:00",
+      "open_target_tcp_fds": 5,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480333"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2477731"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2471193"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:04.242460+00:00",
+      "open_target_tcp_fds": 4,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2477731"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2478655"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:05.516250+00:00",
+      "open_target_tcp_fds": 5,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2477731"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2478655"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2478006"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:06.749685+00:00",
+      "open_target_tcp_fds": 4,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2478655"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2478006"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:07.974282+00:00",
+      "open_target_tcp_fds": 3,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2478006"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:09.281540+00:00",
+      "open_target_tcp_fds": 3,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:10.538342+00:00",
+      "open_target_tcp_fds": 3,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:11.816639+00:00",
+      "open_target_tcp_fds": 3,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:13.054838+00:00",
+      "open_target_tcp_fds": 4,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480804"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:14.337876+00:00",
+      "open_target_tcp_fds": 4,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480804"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:15.738357+00:00",
+      "open_target_tcp_fds": 4,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480165"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2480804"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:17.012784+00:00",
+      "open_target_tcp_fds": 2,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2475765"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:18.292779+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:19.502786+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:20.777311+00:00",
+      "open_target_tcp_fds": 2,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2487352"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:22.341006+00:00",
+      "open_target_tcp_fds": 3,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2487352"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2484576"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:23.587614+00:00",
+      "open_target_tcp_fds": 4,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2487352"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2484576"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2482973"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:24.817218+00:00",
+      "open_target_tcp_fds": 3,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2484576"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2482973"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:26.016095+00:00",
+      "open_target_tcp_fds": 2,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        },
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2482973"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:27.275065+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:28.540872+00:00",
+      "open_target_tcp_fds": 1,
+      "connections": [
+        {
+          "remote_port": 443,
+          "kernel_state_hex": "01",
+          "inode": "2481324"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-29T10:53:29.795921+00:00",
+      "open_target_tcp_fds": 0,
+      "connections": []
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "status": "FAILED_OR_INTERRUPTED",
+  "at": "2026-11-29T06:06:04.666632+00:00",
+  "run": "appmon-phase10-pilot-1795927993",
+  "exception_type": "AssertionError",
+  "message": "historicalnormalSecuredbranchfailedcontrast"
+}

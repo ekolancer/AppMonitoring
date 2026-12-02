@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/yodhi/Project Odin/App-Mon-Rust/docs/migration/phase-10/evidence/agent50-check.py", line 111, in <module>
+    assert all(not n['degraded'] for n in last['nodes']),'agent health remains degraded'
+AssertionError: agent health remains degraded

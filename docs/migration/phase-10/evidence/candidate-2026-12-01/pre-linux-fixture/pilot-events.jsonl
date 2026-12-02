@@ -1,0 +1,2 @@
+{"at": "2026-12-01T03:16:25.480770+00:00", "phase": "mixed", "event": "external_final_regression_start", "owner": "final-source-regression", "source_files": 82}
+{"at": "2026-12-01T03:18:58.270099+00:00", "phase": "mixed", "event": "external_final_regression_end", "owner": "final-source-regression", "elapsed_seconds": 152.826, "cleanup": "PASS", "checks": {"final-fmt": true, "final-clippy": true, "final-workspace-tests": true, "final-postgres-tests": true, "source_stable": true}}

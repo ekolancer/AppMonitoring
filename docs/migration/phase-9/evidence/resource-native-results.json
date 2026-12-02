@@ -1,0 +1,44 @@
+{
+  "status": "PASS",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "architecture": "arm64",
+  "binary_sha256": "b5167bb20b117888e764d52f46b3e74fb0cd2012086dc1fd32280bd24da01d9d",
+  "fixture": {
+    "files": 1000,
+    "bytes_per_file": 2048,
+    "initial_content_sha256": "b563a8f4807b0784b872379223af4486836505a080edf02432e78a6f0d31f096",
+    "changed_files": 200,
+    "changed_content_sha256": "d373ad43971227944e6e3e293b6bdb3a9d557b755f14cf7d0269504263c9ce46"
+  },
+  "measurement": "wait4 child rusage; Linux ru_maxrss KiB converted to bytes, Darwin bytes; CPU divided by measured wall is mean cores, not host percent; offline scan-once process, no systemd CPUQuota enforcement",
+  "budget_peak_rss_bytes": 268435456,
+  "runs": [
+    {
+      "label": "initial_1000_files",
+      "exit_code": 0,
+      "wall_seconds": 41.269,
+      "user_cpu_seconds": 10.478,
+      "system_cpu_seconds": 1.682,
+      "cpu_cores_mean": 0.2947,
+      "peak_rss_bytes": 34127872,
+      "stdout": "scan complete; durable spool retained",
+      "stderr": ""
+    },
+    {
+      "label": "reconcile_after_200_changes",
+      "exit_code": 0,
+      "wall_seconds": 22.1,
+      "user_cpu_seconds": 4.802,
+      "system_cpu_seconds": 0.973,
+      "cpu_cores_mean": 0.2613,
+      "peak_rss_bytes": 35176448,
+      "stdout": "scan complete; durable spool retained",
+      "stderr": ""
+    }
+  ],
+  "limitations": [
+    "Synthetic local workload only; production file count/churn unknown",
+    "No host reboot or active systemd cgroup verified by this runner",
+    "Not a six-hour stability or target-server benchmark"
+  ]
+}

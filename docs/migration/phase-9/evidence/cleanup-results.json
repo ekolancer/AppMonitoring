@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "remaining_owned_containers": [],
+  "remaining_owned_volumes": [],
+  "fixture_credentials_removed_with_owned_volumes": true,
+  "production_accessed": false
+}

@@ -1,0 +1,33 @@
+   Compiling ring v0.17.14
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling wasmtime v48.0.10
+   Compiling tree-sitter-php v0.24.2
+   Compiling tree-sitter v0.25.10
+   Compiling rustls v0.23.46
+    Checking rustls-webpki v0.103.17
+   Compiling zstd-safe v8.4.0
+    Checking zstd v0.14.5
+    Checking compression-codecs v0.4.49
+    Checking async-compression v0.4.54
+    Checking tokio-rustls v0.26.6
+    Checking sqlx-core v0.8.6
+    Checking hyper-rustls v0.27.10
+    Checking yara-x v1.24.0
+    Checking reqwest v0.12.28
+    Checking sqlx-postgres v0.8.6
+   Compiling sqlx-macros-core v0.8.6
+    Checking appmon-agent v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/agent)
+   Compiling sqlx-macros v0.8.6
+    Checking sqlx v0.8.6
+    Checking app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+error: unused import: `tower::ServiceExt`
+    --> backend/src/webshield.rs:1147:13
+     |
+1147 |         use tower::ServiceExt as _;
+     |             ^^^^^^^^^^^^^^^^^
+     |
+     = note: `-D unused-imports` implied by `-D warnings`
+     = help: to override `-D warnings` add `#[allow(unused_imports)]`
+
+error: could not compile `app-mon-backend` (lib test) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...

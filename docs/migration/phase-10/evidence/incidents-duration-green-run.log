@@ -1,0 +1,1 @@
+{"status": "PASS", "filter": "timescale_historical_recent_partial_refresh_compression_and_retention_safety", "passed": 1, "exit_code": 0, "compiler": "actual container YARA via stdin, no fixture simulator", "production_accessed": false}

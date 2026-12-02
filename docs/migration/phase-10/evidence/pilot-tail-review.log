@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/yodhi/Project Odin/App-Mon-Rust/docs/migration/phase-10/evidence/pilot-tail-review.py", line 19, in <module>
+    points.extend([(datetime.datetime.fromisoformat(row['started_at']),1,row['source_kind']),(datetime.datetime.fromisoformat(row['finished_at']),-1,row['source_kind'])])
+ValueError: Invalid isoformat string: '2026-11-29T23:48:34.73157+00:00'

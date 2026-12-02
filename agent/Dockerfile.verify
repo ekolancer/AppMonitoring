@@ -1,0 +1,12 @@
+# Verification-only layer: never used as the production agent image.
+ARG VERIFY_AGENT_IMAGE=appmon-agent:phase9-release
+FROM ${VERIFY_AGENT_IMAGE}
+USER 0
+RUN apt-get update && apt-get install -y --no-install-recommends python3 systemd && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /opt/appmon-agent/current && cp /usr/local/bin/appmon-agent /opt/appmon-agent/current/appmon-agent
+WORKDIR /work
+COPY agent/deploy /work/agent/deploy
+COPY docs/migration/phase-9/evidence/resource-check.py /work/docs/migration/phase-9/evidence/resource-check.py
+COPY docs/migration/phase-9/evidence/packaging-check.py /work/docs/migration/phase-9/evidence/packaging-check.py
+USER 65532:65532
+ENTRYPOINT []

@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/yodhi/Project Odin/App-Mon-Rust/docs/migration/phase-10/evidence/pilot-dispatch-tail.py", line 18, in <module>
+    key=r['job_type']+':'+r['source_kind'];origin=r['scheduled_for'] if r['source_kind']=='scheduled' else r['submitted_at'];seconds=(datetime.datetime.fromisoformat(r['started_at'])-datetime.datetime.fromisoformat(origin)).total_seconds();groups.setdefault(key,[]).append(seconds)
+ValueError: Invalid isoformat string: '2026-11-29T23:48:34.73157+00:00'

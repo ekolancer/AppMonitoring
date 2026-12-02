@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "owned_vite_processes_stopped": [
+    9615
+  ],
+  "shared_browser_compose_left_for_root_regression": true
+}

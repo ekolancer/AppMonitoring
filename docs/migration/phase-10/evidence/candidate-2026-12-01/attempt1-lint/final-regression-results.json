@@ -1,0 +1,43 @@
+{
+  "status": "FAIL_FINAL_SOURCE_REGRESSION",
+  "checks": {
+    "final-fmt": true,
+    "final-clippy": false
+  },
+  "commands": [
+    {
+      "command": [
+        "/private/tmp/netwatch-cargo/bin/cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 0.47,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "command": [
+        "/private/tmp/netwatch-cargo/bin/cargo",
+        "clippy",
+        "--locked",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 101,
+      "elapsed_seconds": 48.04,
+      "passed": 0,
+      "failed": 0
+    }
+  ],
+  "error_type": "RuntimeError",
+  "detail": "final-clippy failed; inspect sanitized log",
+  "production_accessed": false,
+  "pilot_database_mutated": false,
+  "elapsed_seconds": 48.755
+}

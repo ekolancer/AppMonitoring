@@ -1,0 +1,14 @@
+ALTER TABLE agents ADD COLUMN revoked_at timestamptz;
+ALTER TABLE agents ADD COLUMN key_revision bigint NOT NULL DEFAULT 1;
+ALTER TABLE scan_results ADD COLUMN event_id uuid;
+ALTER TABLE scan_results ADD COLUMN event_type text NOT NULL DEFAULT 'file_content';
+ALTER TABLE scan_results ADD COLUMN observed_at timestamptz;
+ALTER TABLE scan_results ADD COLUMN payload_sha256 text;
+ALTER TABLE scan_results ADD COLUMN evidence_detail text NOT NULL DEFAULT 'legacy_import';
+ALTER TABLE scan_results ADD COLUMN rule_version bigint;
+CREATE UNIQUE INDEX webshield_event_identity ON scan_results(agent_id,event_id) WHERE event_id IS NOT NULL;
+CREATE INDEX webshield_results_recent ON scan_results(scanned_at DESC,id);
+ALTER TABLE yara_rules ADD COLUMN validation_status text NOT NULL DEFAULT 'unverified';
+CREATE TABLE webshield_rule_manifest(singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),version bigint NOT NULL DEFAULT 0,sha256 text NOT NULL, rules jsonb NOT NULL DEFAULT '[]');
+INSERT INTO webshield_rule_manifest(singleton,sha256) VALUES(true,'');
+CREATE TABLE webshield_rate_limits(agent_id uuid PRIMARY KEY REFERENCES agents(id),window_at timestamptz NOT NULL DEFAULT now(),requests integer NOT NULL DEFAULT 0);

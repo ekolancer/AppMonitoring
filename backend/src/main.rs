@@ -47,6 +47,9 @@ fn main() -> ExitCode {
 }
 async fn run() -> Result<(), &'static str> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.is_empty() && std::env::var("APPMON_MAINTENANCE").as_deref() == Ok("1") {
+        return Err("MAINTENANCE_REQUIRES_OFFLINE_COMMAND");
+    }
     if app_mon_backend::backup::cli(&args).await? {
         return Ok(());
     }
@@ -90,6 +93,43 @@ async fn run() -> Result<(), &'static str> {
         println!(
             "{}",
             serde_json::to_string(&report).map_err(|_| "STORAGE_POLICY_REPORT_FAILED")?
+        );
+        pool.close().await;
+        return Ok(());
+    }
+    if args
+        .first()
+        .is_some_and(|arg| arg == "import-legacy-stream")
+    {
+        if args.len() != 3 || !["--dry-run", "--apply"].contains(&args[2].as_str()) {
+            return Err(
+                "usage: app-mon-backend import-legacy-stream <manifest.json> [--dry-run|--apply]",
+            );
+        }
+        let (prepared, history) = importer::prepare_stream(Path::new(&args[1])).map_err(|e| {
+            eprintln!("STREAM_VALIDATION: {e}");
+            "STREAM_SNAPSHOT_INVALID"
+        })?;
+        if args[2] == "--dry-run" {
+            println!(
+                "{}",
+                serde_json::to_string(prepared.report()).map_err(|_| "IMPORT_REPORT_FAILED")?
+            );
+            return Ok(());
+        }
+        if std::env::var("APPMON_MAINTENANCE").as_deref() != Ok("1") {
+            return Err("MAINTENANCE_REQUIRED");
+        }
+        let settings = Settings::load()?;
+        let security = SecuritySettings::load()?;
+        let configuration = ConfigurationService::new(security.master_key, security.master_key_id)?;
+        let pool = database::pool(&settings);
+        let report = importer::apply_stream(&pool, prepared, &configuration, &history)
+            .await
+            .map_err(|_| "IMPORT_FAILED")?;
+        println!(
+            "{}",
+            serde_json::to_string(&report).map_err(|_| "IMPORT_REPORT_FAILED")?
         );
         pool.close().await;
         return Ok(());
@@ -214,6 +254,7 @@ async fn run() -> Result<(), &'static str> {
     let metrics = TcpListener::bind(settings.metrics_bind)
         .await
         .map_err(|_| "METRICS_BIND_FAILED")?;
+    let security_scans = tokio::spawn(app_mon_backend::security_scanning::run(state.clone()));
     let backup = tokio::spawn(app_mon_backend::backup::run(state.clone()));
     let worker = tokio::spawn(app_mon_backend::monitoring::run(state.clone()));
     let delivery = tokio::spawn(app_mon_backend::alert_delivery::run(state.clone()));
@@ -245,6 +286,7 @@ async fn run() -> Result<(), &'static str> {
             None => servers.await,
         };
         worker.await.map_err(|_| "WORKER_FAILED")?;
+        security_scans.await.map_err(|_| "SECURITY_WORKER_FAILED")?;
         backup.await.map_err(|_| "BACKUP_WORKER_FAILED")?;
         alert_jobs.await.map_err(|_| "ALERT_JOBS_FAILED")?;
         delivery.await.map_err(|_| "ALERT_DELIVERY_FAILED")?;

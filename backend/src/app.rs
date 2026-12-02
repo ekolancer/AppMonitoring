@@ -12,7 +12,7 @@ use sqlx::PgPool;
 use std::{
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -28,6 +28,7 @@ pub struct AppState {
     pub cancel: CancellationToken,
     pub requests: Arc<AtomicU64>,
     pub errors: Arc<AtomicU64>,
+    pub backup_worker_running: Arc<AtomicBool>,
     pub started: Instant,
 }
 impl AppState {
@@ -44,6 +45,7 @@ impl AppState {
             cancel: CancellationToken::new(),
             requests: Arc::default(),
             errors: Arc::default(),
+            backup_worker_running: Arc::default(),
             started: Instant::now(),
         }
     }
@@ -194,10 +196,13 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::alerts::router())
         .merge(crate::monitoring::router())
         .merge(crate::monitor_status::router())
+        .merge(crate::system_health::router())
         .merge(crate::incidents::router())
         .merge(crate::analytics::router())
         .merge(crate::reports::router())
         .merge(crate::backup::router())
+        .merge(crate::security_scanning::router())
+        .merge(crate::webshield::router())
         .layer(axum::extract::DefaultBodyLimit::max(1024 * 1024))
         .route("/health/live", get(live))
         .route("/health/ready", get(ready))
@@ -208,7 +213,7 @@ pub fn router(state: AppState) -> Router {
 }
 async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
     let applied_revision = state.configuration.snapshot().await.revision;
-    let body = format!(
+    let mut body = format!(
         "# TYPE app_mon_requests_total counter\napp_mon_requests_total {}\n# TYPE app_mon_server_errors_total counter\napp_mon_server_errors_total {}\n# TYPE app_mon_uptime_seconds gauge\napp_mon_uptime_seconds {}\n# TYPE app_mon_db_connections gauge\napp_mon_db_connections {}\n# TYPE app_mon_draining gauge\napp_mon_draining {}\n# TYPE app_mon_config_applied_revision gauge\napp_mon_config_applied_revision {}\n# TYPE app_mon_active_network_probes gauge\napp_mon_active_network_probes {}\n",
         state.requests.load(Ordering::Relaxed),
         state.errors.load(Ordering::Relaxed),
@@ -218,6 +223,7 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
         applied_revision,
         state.monitoring.active_probes()
     );
+    body += &state.monitoring.metric_text();
     ([("content-type", "text/plain; version=0.0.4")], body)
 }
 pub fn metrics_router(state: AppState) -> Router {

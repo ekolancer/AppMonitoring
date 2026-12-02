@@ -6,8 +6,14 @@ use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, TimeZone, Utc};
 use futures_util::TryStreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    fs::File,
+    io::{BufRead, BufReader, Read},
+    path::{Path, PathBuf},
+};
 use uuid::Uuid;
 
 const BASELINE_COMMIT: &str = "8d7cb4aa9e36efadc8c7040c2f7b7cd7e2ef9701";
@@ -552,9 +558,258 @@ fn normalize_config(
 
 pub async fn apply(
     pool: &PgPool,
-    mut prepared: PreparedImport,
+    prepared: PreparedImport,
     configuration: &ConfigurationService,
 ) -> Result<ImportReport, ImportError> {
+    apply_inner(pool, prepared, configuration, None).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StreamManifest {
+    format_version: u32,
+    metadata_file: String,
+    history_file: String,
+    history_rows: usize,
+    history_bytes: u64,
+    history_sha256: String,
+}
+pub struct HistoryStream {
+    path: PathBuf,
+    rows: usize,
+    bytes: u64,
+    sha256: String,
+    timezones: BTreeMap<String, String>,
+}
+const MAX_HISTORY_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const MAX_HISTORY_ROW_BYTES: usize = 1024 * 1024;
+fn private_regular(path: &Path, max: u64) -> Result<File, ImportError> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let f = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .map_err(|_| issue("STREAM_FILE_UNAVAILABLE", "check_history", ""))?;
+    let m = f
+        .metadata()
+        .map_err(|_| issue("STREAM_FILE_UNAVAILABLE", "check_history", ""))?;
+    if !m.is_file() || m.len() > max {
+        return Err(issue("STREAM_FILE_LIMIT", "check_history", ""));
+    }
+    Ok(f)
+}
+fn bounded_bytes(path: &Path, max: usize) -> Result<Vec<u8>, ImportError> {
+    let mut b = Vec::new();
+    private_regular(path, max as u64)?
+        .take(max as u64 + 1)
+        .read_to_end(&mut b)
+        .map_err(|_| issue("STREAM_READ_FAILED", "", ""))?;
+    if b.len() > max {
+        return Err(issue("STREAM_FILE_LIMIT", "", ""));
+    }
+    Ok(b)
+}
+fn stream_row(
+    mut row: Map<String, Value>,
+    spec: &TableSpec,
+    timezones: &BTreeMap<String, String>,
+) -> Result<Map<String, Value>, ImportError> {
+    if row.len() != spec.columns.len() || spec.columns.iter().any(|c| !row.contains_key(&c.name)) {
+        return Err(issue("COLUMN_SET_MISMATCH", "check_history", ""));
+    }
+    for column in &spec.columns {
+        let value = row.get_mut(&column.name).expect("columns checked");
+        validate_value(value, column, "check_history", timezones)?;
+        if column.name == "domain" {
+            *value = Value::String(
+                domains::canonicalize(value.as_str().expect("validated string"))
+                    .map_err(|_| issue("INVALID_DOMAIN", "check_history", "domain"))?,
+            );
+        }
+    }
+    Ok(row)
+}
+struct HistoryReader {
+    reader: BufReader<File>,
+    digest: Sha256,
+    bytes: u64,
+    rows: usize,
+}
+impl HistoryReader {
+    fn open(h: &HistoryStream) -> Result<Self, ImportError> {
+        Ok(Self {
+            reader: BufReader::with_capacity(
+                64 * 1024,
+                private_regular(&h.path, MAX_HISTORY_BYTES)?,
+            ),
+            digest: Sha256::new(),
+            bytes: 0,
+            rows: 0,
+        })
+    }
+    fn next(
+        &mut self,
+        spec: &TableSpec,
+        h: &HistoryStream,
+    ) -> Result<Option<Map<String, Value>>, ImportError> {
+        let mut line = Vec::new();
+        self.reader
+            .by_ref()
+            .take(MAX_HISTORY_ROW_BYTES as u64 + 1)
+            .read_until(b'\n', &mut line)
+            .map_err(|_| issue("STREAM_READ_FAILED", "check_history", ""))?;
+        if line.is_empty() {
+            return Ok(None);
+        }
+        if line.len() > MAX_HISTORY_ROW_BYTES || line.last() != Some(&b'\n') {
+            return Err(issue("STREAM_ROW_LIMIT_OR_TERMINATOR", "check_history", ""));
+        }
+        self.bytes += line.len() as u64;
+        self.rows += 1;
+        if self.bytes > h.bytes || self.rows > h.rows {
+            return Err(issue("STREAM_MANIFEST_MISMATCH", "check_history", ""));
+        }
+        self.digest.update(&line);
+        let row: Map<String, Value> = serde_json::from_slice(&line)
+            .map_err(|_| issue("INVALID_STREAM_ROW", "check_history", ""))?;
+        stream_row(row, spec, &h.timezones).map(Some)
+    }
+    fn finish(self, h: &HistoryStream) -> Result<(), ImportError> {
+        if self.bytes != h.bytes
+            || self.rows != h.rows
+            || format!("{:x}", self.digest.finalize()) != h.sha256
+        {
+            return Err(issue("STREAM_MANIFEST_MISMATCH", "check_history", ""));
+        }
+        Ok(())
+    }
+}
+pub fn prepare_stream(path: &Path) -> Result<(PreparedImport, HistoryStream), ImportError> {
+    let m: StreamManifest = serde_json::from_slice(&bounded_bytes(path, 64 * 1024)?)
+        .map_err(|_| issue("INVALID_STREAM_MANIFEST", "", ""))?;
+    let filename = |s: &str| {
+        !s.is_empty()
+            && s.len() <= 128
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+            && s != "."
+            && s != ".."
+    };
+    if m.format_version != 2
+        || !filename(&m.metadata_file)
+        || !filename(&m.history_file)
+        || m.metadata_file == m.history_file
+        || m.history_bytes > MAX_HISTORY_BYTES
+        || m.history_rows > 10_000_000
+        || m.history_sha256.len() != 64
+        || !m
+            .history_sha256
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return Err(issue("INVALID_STREAM_MANIFEST", "", ""));
+    }
+    let parent = path
+        .parent()
+        .ok_or_else(|| issue("INVALID_STREAM_MANIFEST", "", ""))?;
+    let metadata = bounded_bytes(&parent.join(m.metadata_file), MAX_SNAPSHOT_BYTES)?;
+    let raw: Snapshot =
+        serde_json::from_slice(&metadata).map_err(|_| issue("INVALID_SNAPSHOT", "", ""))?;
+    let mut prepared = parse_snapshot(&metadata)?;
+    if !prepared.tables["check_history"].is_empty() {
+        return Err(issue(
+            "STREAM_METADATA_HISTORY_NOT_EMPTY",
+            "check_history",
+            "",
+        ));
+    }
+    let h = HistoryStream {
+        path: parent.join(m.history_file),
+        rows: m.history_rows,
+        bytes: m.history_bytes,
+        sha256: m.history_sha256,
+        timezones: raw.naive_timezones,
+    };
+    let spec = schema()
+        .into_iter()
+        .find(|s| s.name == "check_history")
+        .expect("history schema");
+    let mut reader = HistoryReader::open(&h)?;
+    while reader.next(&spec, &h)?.is_some() {}
+    reader.finish(&h)?;
+    prepared
+        .report
+        .source_table_counts
+        .insert("check_history".into(), h.rows);
+    prepared
+        .report
+        .table_counts
+        .insert("check_history".into(), h.rows);
+    prepared.report.decisions.push("History streamed with per-row validation, declared byte/row count and SHA256, <=1MiB line, <=128 rows/1MiB insert batch; one atomic import transaction. Duplicate identities checked by destination composite PK.".into());
+    Ok((prepared, h))
+}
+async fn insert_history(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    h: &HistoryStream,
+    spec: &TableSpec,
+) -> Result<i64, ImportError> {
+    let columns = spec
+        .columns
+        .iter()
+        .map(|c| format!("\"{}\"", c.name))
+        .collect::<Vec<_>>()
+        .join(",");
+    let query = format!(
+        "INSERT INTO check_history ({columns}) SELECT {columns} FROM jsonb_populate_recordset(NULL::check_history,$1::jsonb)"
+    );
+    let mut r = HistoryReader::open(h)?;
+    let mut batch = Vec::new();
+    let mut bytes = 0;
+    let mut max = 0;
+    while let Some(row) = r.next(spec, h)? {
+        max = max.max(row["id"].as_i64().expect("validated integer"));
+        let row_bytes = serde_json::to_vec(&row).expect("JSON row").len();
+        if row_bytes > MAX_HISTORY_ROW_BYTES {
+            return Err(issue("STREAM_ROW_LIMIT_OR_TERMINATOR", "check_history", ""));
+        }
+        if !batch.is_empty() && (batch.len() >= 128 || bytes + row_bytes > 1024 * 1024) {
+            sqlx::query(&query)
+                .bind(sqlx::types::Json(&batch))
+                .execute(&mut **tx)
+                .await
+                .map_err(|_| issue("IMPORT_ROW_FAILED", "check_history", ""))?;
+            batch.clear();
+            bytes = 0;
+        }
+        bytes += row_bytes;
+        batch.push(row);
+    }
+    if !batch.is_empty() {
+        sqlx::query(&query)
+            .bind(sqlx::types::Json(&batch))
+            .execute(&mut **tx)
+            .await
+            .map_err(|_| issue("IMPORT_ROW_FAILED", "check_history", ""))?;
+    }
+    r.finish(h)?;
+    Ok(max)
+}
+pub async fn apply_stream(
+    pool: &PgPool,
+    prepared: PreparedImport,
+    configuration: &ConfigurationService,
+    history: &HistoryStream,
+) -> Result<ImportReport, ImportError> {
+    apply_inner(pool, prepared, configuration, Some(history)).await
+}
+
+async fn apply_inner(
+    pool: &PgPool,
+    mut prepared: PreparedImport,
+    configuration: &ConfigurationService,
+    history: Option<&HistoryStream>,
+) -> Result<ImportReport, ImportError> {
+    crate::storage_capacity::admit_workspace().map_err(|e| issue(e.code, "", ""))?;
     // Encrypt before acquiring locks. PreparedImport is consumed, preventing reuse after mutation.
     for row in prepared
         .tables
@@ -664,6 +919,15 @@ pub async fn apply(
                 .await
                 .map_err(|_| issue("IMPORT_ROW_FAILED", &spec.name, ""))?;
         }
+        let stream_max = if spec.name == "check_history" {
+            if let Some(history) = history {
+                insert_history(&mut tx, history, spec).await?
+            } else {
+                0
+            }
+        } else {
+            0
+        };
         if spec
             .columns
             .iter()
@@ -673,7 +937,8 @@ pub async fn apply(
                 .iter()
                 .filter_map(|r| r["id"].as_i64())
                 .max()
-                .unwrap_or(0);
+                .unwrap_or(0)
+                .max(stream_max);
             // ALTER SEQUENCE is transactional, unlike setval; rollback restores sequence state too.
             let sequence: Option<String> =
                 sqlx::query_scalar("SELECT pg_get_serial_sequence($1,'id')")

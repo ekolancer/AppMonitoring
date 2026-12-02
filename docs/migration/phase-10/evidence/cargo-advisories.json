@@ -1,0 +1,68 @@
+{
+  "status": "FINDINGS",
+  "source": "https://api.osv.dev/v1/querybatch",
+  "package_versions_checked": 463,
+  "findings": [
+    {
+      "package": "bincode",
+      "version": "2.0.1",
+      "advisories": [
+        {
+          "id": "RUSTSEC-2025-0141",
+          "modified": "2026-01-16T11:07:28.867553Z"
+        }
+      ]
+    },
+    {
+      "package": "chrono",
+      "version": "0.4.45",
+      "advisories": [
+        {
+          "id": "RUSTSEC-2026-0543",
+          "modified": "2026-11-17T10:15:02.344223Z"
+        }
+      ]
+    },
+    {
+      "package": "chrono-tz",
+      "version": "0.10.4",
+      "advisories": [
+        {
+          "id": "RUSTSEC-2026-0555",
+          "modified": "2026-11-17T10:15:02.351255Z"
+        }
+      ]
+    },
+    {
+      "package": "crypto-bigint",
+      "version": "0.5.5",
+      "advisories": [
+        {
+          "id": "RUSTSEC-2026-0387",
+          "modified": "2026-10-24T03:45:02.365137Z"
+        }
+      ]
+    },
+    {
+      "package": "libsqlite3-sys",
+      "version": "0.30.1",
+      "advisories": [
+        {
+          "id": "RUSTSEC-2026-0459",
+          "modified": "2026-11-17T13:41:05.770775Z"
+        }
+      ]
+    },
+    {
+      "package": "rsa",
+      "version": "0.9.10",
+      "advisories": [
+        {
+          "id": "RUSTSEC-2023-0071",
+          "modified": "2026-11-08T23:15:02.609337Z"
+        }
+      ]
+    }
+  ],
+  "scope": "OSV package-version matching; not exploitability proof or full dependency security audit"
+}

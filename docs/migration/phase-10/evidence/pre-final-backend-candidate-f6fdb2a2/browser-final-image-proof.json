@@ -1,0 +1,23 @@
+{
+  "project": "appmon-phase10-smoke-1795949344",
+  "images": {
+    "backend": {
+      "image": "sha256:67476f0fbda734d5c41af135b11ee586c51df0b12b2550e64a6ce5b5c927a44f",
+      "architecture": "amd64",
+      "running_matches_built": true
+    },
+    "frontend": {
+      "image": "sha256:23394eb0883dfa73967ca116fea50abeab8d308bf568bd670007c741ed27b0c4",
+      "architecture": "amd64",
+      "running_matches_built": true
+    }
+  },
+  "source_sha256": {
+    "frontend/netwatch-ui/src/pages/DashboardPage.jsx": "5b56386b782a907045db52105e8feeaacc8abb3d34ea2c5c2af1be530aed18a5",
+    "frontend/netwatch-ui/src/pages/IncidentsPage.jsx": "3312c44c222b26135d3d572e419d57c517c051cb0c0d3c95d35be06ccdcbd75e",
+    "frontend/netwatch-ui/Dockerfile": "1cd7601c86306e697aab7bcdd62d3717675616f11f549e8dc879d01e236021ac",
+    "docs/migration/phase-10/evidence/browser-check.mjs": "2b8597ea06a2ebb9c6651341421e20384fbd4a4b0c57c776ab460da1c6162eb7",
+    "docs/migration/phase-10/evidence/ui-03-check.mjs": "417c3d83d6391a30d80d3cf847eed8fa834c011c73ea028e0e1f1ca096851ba3"
+  },
+  "copy_change": "Replace stale phase references with actual SLA & time-series menu; no backend change"
+}

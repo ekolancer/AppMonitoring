@@ -1,0 +1,8 @@
+{
+  "status": "COMPLETED_SUPERSEDED_BY_FINAL_BROWSER",
+  "runtime_evidence": "nginx-amd64-results.json",
+  "latest_frontend_image": "sha256:23394eb0883dfa73967ca116fea50abeab8d308bf568bd670007c741ed27b0c4",
+  "latest_evidence": "browser-final-image-proof.json",
+  "final_cleanup": "browser-final-cleanup.json",
+  "at": "2026-11-29T10:55:57.262014+00:00"
+}

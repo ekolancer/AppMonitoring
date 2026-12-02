@@ -1,0 +1,7 @@
+
+running 1 test
+PHASE10_CLASS_LIMITS high_reserved=12 low_cap=4 global=16 late_low_wait_seconds=0.326597333 cancellation_restored_all=true
+test network::tests::mixed_class_limits_preserve_monitor_floor_and_cancelled_permits ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 74 filtered out; finished in 0.41s
+

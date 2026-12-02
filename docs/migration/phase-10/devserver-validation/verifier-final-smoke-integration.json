@@ -1,0 +1,77 @@
+{
+  "status": "PASS_SMOKE_BUNDLE_REVIEW",
+  "archive": "/private/tmp/appmon-portable-runs/appmon-dev-portable-20261201040022-78fd3e/evidence.tar.gz",
+  "archive_sha256": "975bdfa93aa4eda2c0d46a12c6e9397de9b3ffff4c5aafa44982436c8e2b6fb1",
+  "trusted_pins": {
+    "manifest_sha256": "7dec40c00906d2a7c29f422ae1be63549342b8d260f90326fdec62475b4f1da1",
+    "run_id": "appmon-dev-portable-20261201040022-78fd3e",
+    "source_sha256": "6c96fc2c4c9aec5d5076475ba898272bdaeeecf39f0ebc9fddfbcddfd4282c23",
+    "backend_image": "sha256:605d61f29fef406461b353c88831be80f79d3025254ad24c0590a889f7d96313",
+    "pilot_backend_image": "sha256:a16267d0d13c38c0602942c1a8f8d6131d7d0f9d7a176f58b939f2ec50578f2e",
+    "agent_image": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d"
+  },
+  "pin_provenance": {
+    "run_id": "root launch file independently read",
+    "images": "parent-approved immutable image IDs",
+    "source": "independently recomputed frozen repo runner.source_manifest + root smoke config runtime fields, canonical runner serialization",
+    "bundle_manifest": "independently reconstructed from root-owned terminal public directory; not taken from archive manifest"
+  },
+  "source_file_bytes_match_frozen_repo": true,
+  "archive_manifest_matches_owned_terminal_inventory": true,
+  "terminal_status": "SMOKE_NOT_G10",
+  "controller_failure": null,
+  "independent_raw500": {
+    "expected_count": 500,
+    "actual_count": 500,
+    "distinct_actual": 500,
+    "nodes": 50,
+    "hash_maps_equal": true,
+    "all50x10_match": true
+  },
+  "offline_verification": {
+    "status": "PENDING",
+    "scope": "offline_devserver_evidence_review",
+    "authenticity": "not authenticated; trusted pins establish expected identity, not truth of host measurements",
+    "production_gate_passed": false,
+    "bundle_manifest_sha256": "7dec40c00906d2a7c29f422ae1be63549342b8d260f90326fdec62475b4f1da1",
+    "run_id": "appmon-dev-portable-20261201040022-78fd3e",
+    "source_manifest_sha256": "6c96fc2c4c9aec5d5076475ba898272bdaeeecf39f0ebc9fddfbcddfd4282c23",
+    "images": {
+      "backend": "sha256:605d61f29fef406461b353c88831be80f79d3025254ad24c0590a889f7d96313",
+      "pilot_backend": "sha256:a16267d0d13c38c0602942c1a8f8d6131d7d0f9d7a176f58b939f2ec50578f2e",
+      "agent": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+      "fixture": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+      "database": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e"
+    },
+    "failures": [],
+    "pending": [
+      "status: pending",
+      "smoke mode cannot satisfy G10",
+      "smoke analysis cannot satisfy G10",
+      "analysis criterion not passed: normal",
+      "analysis criterion not passed: mixed",
+      "analysis criterion not passed: agent50",
+      "agent50: pending",
+      "cleanup: pending",
+      "host_profile: pending",
+      "mixed: pending",
+      "normal: pending",
+      "ops: pending",
+      "raw_failures: pending",
+      "normal: duration incomplete",
+      "normal: mandatory checks failed or missing",
+      "mixed: duration incomplete",
+      "mixed: mandatory checks failed or missing",
+      "host_profile: native target profile not established",
+      "ops: operator acceptance incomplete"
+    ],
+    "files_verified": 39
+  },
+  "real_g10_profile_completed": false,
+  "production_gate_passed": false,
+  "verifier_sha256": "67f5ba293e360867350c04f713e0848eb3daed25caba7bbef5ed151f4331268d",
+  "durable_archive": "/Users/yodhi/Project Odin/App-Mon-Rust/artifacts/devserver-validation/smoke-final-20261201-evidence.tar.gz",
+  "durable_archive_sha256": "975bdfa93aa4eda2c0d46a12c6e9397de9b3ffff4c5aafa44982436c8e2b6fb1",
+  "durable_archive_byte_identity_verified": true,
+  "durable_archive_cli_exit_code": 2
+}

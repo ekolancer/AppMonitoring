@@ -1,0 +1,67 @@
+#0 building with "orbstack" instance using docker driver
+
+#1 [build 1/6] FROM docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile.pilot
+#2 transferring dockerfile: 891B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#3 DONE 0.0s
+
+#4 [internal] load metadata for docker.io/library/app-mon-rust-backend:phase9
+#4 DONE 0.0s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 117B done
+#5 DONE 0.0s
+
+#6 [stage-1 1/2] FROM docker.io/library/app-mon-rust-backend:phase9
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 341.60kB 0.0s done
+#7 DONE 0.0s
+
+#8 [build 2/6] WORKDIR /build
+#8 CACHED
+
+#9 [build 3/6] COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+#9 CACHED
+
+#10 [build 4/6] COPY backend ./backend
+#10 DONE 0.1s
+
+#11 [build 5/6] COPY agent ./agent
+#11 DONE 0.1s
+
+#12 [build 4/6] COPY backend ./backend
+#12 CACHED
+
+#13 [build 3/6] COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+#13 CACHED
+
+#14 [build 5/6] COPY agent ./agent
+#14 CACHED
+
+#15 [build 6/6] RUN --mount=type=cache,id=appmon-backend-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-backend-phase9-target,target=/build/target cargo test --locked --release -p app-mon-backend --lib --no-run --message-format=json > /tmp/artifacts.json && cp "$(sed -n 's/.*"executable":"\([^"]*\)".*/\1/p' /tmp/artifacts.json | tail -1)" /usr/local/bin/appmon-pilot
+#15 0.303 info: syncing channel updates for 1.100.0-aarch64-unknown-linux-gnu
+#15 0.912 info: latest update on 2026-11-12 for version 1.100.0 (0ef1bc386 2026-11-09)
+#15 0.926 info: downloading 2 components
+#15 2.352     Blocking waiting for file lock on build directory
+#15 4.343    Compiling app-mon-backend v0.1.0 (/build/backend)
+#15 28.28     Finished `release` profile [optimized] target(s) in 26.37s
+#15 DONE 28.5s
+
+#6 [stage-1 1/2] FROM docker.io/library/app-mon-rust-backend:phase9
+#6 CACHED
+
+#16 [stage-1 2/2] COPY --from=build /usr/local/bin/appmon-pilot /usr/local/bin/appmon-pilot
+#16 DONE 0.2s
+
+#17 exporting to image
+#17 exporting layers 0.1s done
+#17 writing image sha256:29fb4a9ce56a7cdafe6a40b3f06b8df56a9cc6a07bd388b38ca5c9734eda1c19 done
+#17 naming to docker.io/library/app-mon-rust-backend:phase10-pilot done
+#17 DONE 0.1s

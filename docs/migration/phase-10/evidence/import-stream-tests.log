@@ -1,0 +1,16 @@
+
+running 1 test
+test streamed_import_is_atomic_tamper_resistant_and_empty_target_only ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.86s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.38s
+     Running tests/import_stream.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/d6363acb16369beb/out/import_stream-d6363acb16369beb)
+
+running 1 test
+test backup::serial_safety_tests::restored_unused_sequence_is_safe_only_when_next_value_exceeds_data ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 65 filtered out; finished in 0.63s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/17c4e66f0bafb22c/out/app_mon_backend-17c4e66f0bafb22c)

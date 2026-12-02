@@ -1,0 +1,11 @@
+{
+  "status": "PASS_SAMPLED_PHYSICAL_BOUND",
+  "run": "appmon-phase10-pilot-1795927993",
+  "started_at": "2026-11-29T10:52:30.100202+00:00",
+  "finished_at": "2026-11-29T10:53:30.797396+00:00",
+  "samples": 47,
+  "peak_open_target_tcp_fds": 5,
+  "cap": 16,
+  "method": "Intersect /proc/1/fd socketinodes with /proc/1/net/tcp remote fixtureIP ports80/443. Includes process-owned handshake/established/closing sockets, excludes TIME_WAIT after fdclose. Existingjobs only.",
+  "scope": "60second sampled witness; not continuous proof or per-class wait histogram. Combine with G4/G5 hardcap/cancellation integrationtests and limiter source."
+}

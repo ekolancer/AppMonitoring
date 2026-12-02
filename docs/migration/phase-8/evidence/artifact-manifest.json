@@ -1,0 +1,977 @@
+{
+  "phase": 8,
+  "status": "PASS_LOCAL_G8",
+  "git_base": "b4da6915b044044497ea7fd549136d1b802a249d",
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "f68abc2bd6a5833ff6626be6536b030ca48e929075591f0fda3e2bf5662d4d1b",
+      "bytes": 2062
+    },
+    {
+      "path": "Cargo.lock",
+      "sha256": "2eee5eecaee84b9fc6c5baf563546987af4925c32781212eddec2fc99aa56031",
+      "bytes": 79021
+    },
+    {
+      "path": "Cargo.toml",
+      "sha256": "37290516269ab302a75d10a30ec686c562511217769f0bf91aa729a93ee9a620",
+      "bytes": 49
+    },
+    {
+      "path": "Dockerfile",
+      "sha256": "58dc0e9138294d95b9f05716293122e7778f4b599c3ea86b2eca284147002ecb",
+      "bytes": 703
+    },
+    {
+      "path": "README.md",
+      "sha256": "65145f90649dab78d8c2616eeaee9ea9b42c59377b75b8e4fb3d3d7f2dfad74f",
+      "bytes": 2114
+    },
+    {
+      "path": "backend/Cargo.toml",
+      "sha256": "7939017d8941f2b999a8b58d580f76cf23ed23fa0bbfd9cc7ba56f8cb2ff0f03",
+      "bytes": 1553
+    },
+    {
+      "path": "backend/build.rs",
+      "sha256": "9a929cd0994408a0c221a230650f1b2ca125a70fe34e2161eea4d472c60f437c",
+      "bytes": 65
+    },
+    {
+      "path": "backend/migrations/0001_foundation.sql",
+      "sha256": "3e85d01367d0001a57ce5f8bf3135e4c0d5d01bab86179631ea8d32c864592c6",
+      "bytes": 310
+    },
+    {
+      "path": "backend/migrations/0002_legacy_baseline.sql",
+      "sha256": "64c2292c778101245853b1419c323176b565d5d27ebc33e63dc1c55ebf2627e9",
+      "bytes": 9674
+    },
+    {
+      "path": "backend/migrations/0003_monitoring_results.sql",
+      "sha256": "1c00beca8c6ad2061d2a9b49794a2565e4118829d316b390ae675403745c7d96",
+      "bytes": 1148
+    },
+    {
+      "path": "backend/migrations/0004_manual_jobs.sql",
+      "sha256": "ed315f7889fe59525d64719ccd32cbddb46495fa39bd722e74bc771164e4184c",
+      "bytes": 1870
+    },
+    {
+      "path": "backend/migrations/0005_scheduler_incidents_outbox.sql",
+      "sha256": "c94f4f1a9bca2ba670d6b484fa0fc8465929b2bddae1d8894845b754d21f0c4c",
+      "bytes": 5148
+    },
+    {
+      "path": "backend/migrations/0006_phase5_query_guards.sql",
+      "sha256": "9c8e5011b4d2cd825bdab91f5f9cbce1cf2d260b37103302a6cb0a7f1086e38a",
+      "bytes": 485
+    },
+    {
+      "path": "backend/migrations/0007_alert_delivery_jobs.sql",
+      "sha256": "f7e4b0027c4b127782b95b3b9355a42b6ee22676c35b5034710c1791955b5dc8",
+      "bytes": 2809
+    },
+    {
+      "path": "backend/migrations/0008_analytics.sql",
+      "sha256": "b695483f3b1425b79ddb8628d7bdd589e7abcf4aa46ac0da1a92b204f7594b2b",
+      "bytes": 2236
+    },
+    {
+      "path": "backend/migrations/0009_backup_artifacts.sql",
+      "sha256": "e53eed8450b7357236aefc59736bc32e6ec424cfbc565d00772bedaeaec15387",
+      "bytes": 479
+    },
+    {
+      "path": "backend/migrations/0010_security_scanning.sql",
+      "sha256": "213ea13e82fece87388f0b210cddf33406c4494692cca92a1e3705425692a14d",
+      "bytes": 700
+    },
+    {
+      "path": "backend/migrations/0011_webshield.sql",
+      "sha256": "fefad360fddd4965d7ca43ee47641f4136650c6b233b86ac685ff240b507d6d9",
+      "bytes": 1223
+    },
+    {
+      "path": "backend/src/alert_commands.rs",
+      "sha256": "78efab89768938f2fd56afc1712f8214a76cd674d85ddb869355cd54f917b975",
+      "bytes": 10857
+    },
+    {
+      "path": "backend/src/alert_delivery.rs",
+      "sha256": "89faac0d5394ae73b1a01d9ecd4ef008d0a88eb8673ca654607da911a1faec4d",
+      "bytes": 29275
+    },
+    {
+      "path": "backend/src/alert_jobs.rs",
+      "sha256": "3b8217923c3f098a60697ae23bf6c34fdcdf97d04bb832a7c0181f95e074a94b",
+      "bytes": 26727
+    },
+    {
+      "path": "backend/src/alerts.rs",
+      "sha256": "f0e999b7c45f3d33c1b644c6acbef183ac47beb12e23b99cc56cc351b7984dd2",
+      "bytes": 14987
+    },
+    {
+      "path": "backend/src/analytics.rs",
+      "sha256": "a453bc41aeaf31078148b1a38851848ea53eb17541a90cca3d472e279e5dbcc4",
+      "bytes": 60749
+    },
+    {
+      "path": "backend/src/app.rs",
+      "sha256": "e581596c6d1fe06d0b42a29bdada33da593a1304b2be7a1ae6ec2ef3d941446d",
+      "bytes": 8489
+    },
+    {
+      "path": "backend/src/audit.rs",
+      "sha256": "c074066571a935b7f39cf0e33f1523ce07d9b9a9cf53e3b2c65177e077c8b6f5",
+      "bytes": 527
+    },
+    {
+      "path": "backend/src/auth.rs",
+      "sha256": "7f2f496c389d7c45efc3d583cdae500dde0c7821ebf407e4ad3428e532d3c114",
+      "bytes": 32964
+    },
+    {
+      "path": "backend/src/backup.rs",
+      "sha256": "e02ecbc7e44e7fcc27b39449a85767caf678c8bc5f58b4be1ffa965fa64df910",
+      "bytes": 50270
+    },
+    {
+      "path": "backend/src/config.rs",
+      "sha256": "574f4b02614ba2f7f001002529cd3c71d700424550fa9519d376320b86022649",
+      "bytes": 6024
+    },
+    {
+      "path": "backend/src/configuration-defaults.json",
+      "sha256": "7d3ad04cc3b23c7f3aa4e644f974064f5d2a7f642b7602d0d659728ec4a88f8c",
+      "bytes": 2909
+    },
+    {
+      "path": "backend/src/configuration.rs",
+      "sha256": "c4290ed63cf58b3f14776b066489a4c83de9c89414a8ea9e8c7cf5ef71f7e9e6",
+      "bytes": 28261
+    },
+    {
+      "path": "backend/src/database.rs",
+      "sha256": "7733cf581403ab4053363395ad8de2de1a49c07633a47f94eba6673bad812d06",
+      "bytes": 1406
+    },
+    {
+      "path": "backend/src/domains.rs",
+      "sha256": "bd9b5f0920b20d110027ce5c270116045c59b93784b4bef0d389f9aa458ca65d",
+      "bytes": 19729
+    },
+    {
+      "path": "backend/src/error.rs",
+      "sha256": "aecf46593dfcb018f539ea5010628b1bfeec36c0d28996056da160ca85bff811",
+      "bytes": 1811
+    },
+    {
+      "path": "backend/src/history.rs",
+      "sha256": "9c555774247fdbf5969ffae67a1580559e5f24028ba68b97c1a8b495c8a50694",
+      "bytes": 38124
+    },
+    {
+      "path": "backend/src/import-schema.json",
+      "sha256": "1900dea03c7ae6c77fe261e9d60691d9e3fa35c47a52e792ea498f8029d1703d",
+      "bytes": 31929
+    },
+    {
+      "path": "backend/src/importer.rs",
+      "sha256": "5bd5787569287338f5737a02d9640ba096dd06f6fcc0f59ade74b8bce1f77afd",
+      "bytes": 33787
+    },
+    {
+      "path": "backend/src/incidents.rs",
+      "sha256": "a8c3e417fa1397b813093ddf47bd30f4d94b6db4f42a06b002827e365312b430",
+      "bytes": 13356
+    },
+    {
+      "path": "backend/src/lib.rs",
+      "sha256": "0d1d43303e5dc61e5c7a2b88795d722d7f517e1e3a00de87367125ade551d198",
+      "bytes": 434
+    },
+    {
+      "path": "backend/src/main.rs",
+      "sha256": "2aea3c3d2bf83074caf9b187f8db70fdd2e232f3c465d08812415772ab3b4a46",
+      "bytes": 10265
+    },
+    {
+      "path": "backend/src/monitor_status.rs",
+      "sha256": "d1e3bcd7d71cacea61dd9c263e0cc0680ce9d9b82abce807d619a504b4fb2bcb",
+      "bytes": 1704
+    },
+    {
+      "path": "backend/src/monitoring.rs",
+      "sha256": "2e6fea9d39f0c4a9906106f15c5b4018fde7ba6f65b1a05e694954b8547e331a",
+      "bytes": 73193
+    },
+    {
+      "path": "backend/src/network.rs",
+      "sha256": "6c8e0db1f51c892746a65dd527a42f7b654c09dbfeff6a25ed35c5ab05869253",
+      "bytes": 71299
+    },
+    {
+      "path": "backend/src/reports.rs",
+      "sha256": "b25618026831906c3cfcba2dcdc83e82d8efd9012ad13a50305158801c21e0a8",
+      "bytes": 32894
+    },
+    {
+      "path": "backend/src/security_scanning.rs",
+      "sha256": "6dabbf19a21244c56cfd77b5621bde126bd8ef6ae6a8cc02f9946b8974e62da2",
+      "bytes": 37978
+    },
+    {
+      "path": "backend/src/webshield.rs",
+      "sha256": "7c45ef3bbe68befd3bcf229b0e1b9d5f44ceb7c57a6a38aeef3cbdcf70257d2d",
+      "bytes": 52235
+    },
+    {
+      "path": "backend/tests/alerts_phase5.rs",
+      "sha256": "4359917a88220715adb628c9449b163e1eab8e5a68dec1269e2ec4571c8a1fac",
+      "bytes": 30210
+    },
+    {
+      "path": "backend/tests/api_boundary_phase3.rs",
+      "sha256": "60cd0767aa36c3885d8ef8928d25f8ef61aa1761a7bfedf304b7456bbb204fdc",
+      "bytes": 5021
+    },
+    {
+      "path": "backend/tests/auth_phase3.rs",
+      "sha256": "09b85cc91b84c494e3c7d48fc2b5bf254fe337be1ff8add7578290db6175b762",
+      "bytes": 13374
+    },
+    {
+      "path": "backend/tests/config_domains.rs",
+      "sha256": "c1942664f64ce078737dc74f58fc63eb2357e659c34aca1d1bccd13e72198484",
+      "bytes": 16578
+    },
+    {
+      "path": "backend/tests/fixtures/legacy-bcrypt.json",
+      "sha256": "81be8cd491ac0123b6d117c1c416a136ddd2898da26c8538d44ccc32c6ad5b92",
+      "bytes": 232
+    },
+    {
+      "path": "backend/tests/fixtures/legacy-schema.sql",
+      "sha256": "1c7e7a216256495ab860f30d38dba256878bea912a3175e63afc4e97aadd8ae2",
+      "bytes": 6180
+    },
+    {
+      "path": "backend/tests/fixtures/legacy-snapshot.json",
+      "sha256": "d3bf9cb3b0f0e0dada389bd664500fcca131b76eff0204a4e3361ec686af5613",
+      "bytes": 7544
+    },
+    {
+      "path": "backend/tests/fixtures/phase7-identity.json",
+      "sha256": "0fc7dcf2e27cd3ef5a7748c78e309bb1cabf9d8d96e3539573ed6c198957aa8f",
+      "bytes": 1451
+    },
+    {
+      "path": "backend/tests/foundation.rs",
+      "sha256": "694f9a579bc48c42d0c0958a582025023680e8771e1212b9494eb435826240a5",
+      "bytes": 5301
+    },
+    {
+      "path": "backend/tests/history.rs",
+      "sha256": "50fdca9c44fae85f8fe11c782107a95eb5d03b2c46e6d844d78b71e15aef3026",
+      "bytes": 10541
+    },
+    {
+      "path": "backend/tests/importer.rs",
+      "sha256": "57b40d6ebe3de9e59f1dc0ceb7f23db023647571a3b4687df62c86a290bca72f",
+      "bytes": 10670
+    },
+    {
+      "path": "backend/tests/monitoring.rs",
+      "sha256": "7e694f572a8ab69764752cb74139f4f7d2a3a8f7724e9d760991ff9acc2bcfa3",
+      "bytes": 8746
+    },
+    {
+      "path": "backend/tests/security_settings.rs",
+      "sha256": "250d2f04da1d52fbfdd143ef561a9307d49daf6839638c8f3d0e1ece88bea245",
+      "bytes": 1578
+    },
+    {
+      "path": "deploy/compose.yaml",
+      "sha256": "97932fffbaf89296ae351edeef3160dcc686b1c5385ee52f5c14ae2f1335f80a",
+      "bytes": 2704
+    },
+    {
+      "path": "docs/migration/README.md",
+      "sha256": "7cc148b850af1ce6826dee66f086284cdee7df321e221c37720eb78d21681396",
+      "bytes": 2047
+    },
+    {
+      "path": "docs/migration/implementation-plan.md",
+      "sha256": "5a910b36e9ad87a451c7863bf02d1fd417561dc616116409329f8c8a3c220fe6",
+      "bytes": 45280
+    },
+    {
+      "path": "docs/migration/phase-8/README.md",
+      "sha256": "bc98432fcb9077df58a5b90b6d1086f3942c7966b337fd08afbc631409e5dbe5",
+      "bytes": 4740
+    },
+    {
+      "path": "docs/migration/phase-8/contract-decisions.md",
+      "sha256": "34d6f9f3784abcc26ade070799ee864a8d614e9960e3b192ea3a7fed015b5b5b",
+      "bytes": 2081
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/api-node20-tests.log",
+      "sha256": "f7fcc021187235330768833bf392c4b5aadbf8037cfbf6a6a20fc76b917cb586",
+      "bytes": 2911
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/api-tests.log",
+      "sha256": "6591bb946394bcdf866a31a4d82139f548e49e9bc485e96b4f994c4ecdfc696d",
+      "bytes": 1377
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/backend-image-build.log",
+      "sha256": "7ba1d17cbb5a37903cd9497e7bdc30544ebb5bb7fb834122b0b35251d881a56e",
+      "bytes": 28024
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/baseline-yara-compile.json",
+      "sha256": "8a33a41d76ee681147e881140ed5ad3000d0260b5cedfb83a9aa14799a11989a",
+      "bytes": 147
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/blackbox-corpus.json",
+      "sha256": "6e390171cb965e539b8d64372e02cd962042e951d8b5a96d1c427710f856a1f7",
+      "bytes": 1116
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/browser-check.log",
+      "sha256": "8825fb30bcda203c998c36b7f837caa6d92e809b231f7c52c6e3cf0c92cf788a",
+      "bytes": 377
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/browser-check.mjs",
+      "sha256": "cddd2633fdddb527f40aeab3c2ef0c500bccb0ae733966cc2e87f5de92e8ff6a",
+      "bytes": 10849
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/browser-pre-fixture-failure.png",
+      "sha256": "cb9c3b8047859412e8abcaed51ad9ecefb4bd820c8849af4992e593d500d1836",
+      "bytes": 6489
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/browser-results.json",
+      "sha256": "78917f0a7e9ad9baa2fa812de9ca6942fcf353c4fb18acd387207549a896f12f",
+      "bytes": 1476
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/cleanup-results.json",
+      "sha256": "8336a2561d5862d6b7fcbcba51f18ece023f34a8a5e0bb95ca1780791694f2f0",
+      "bytes": 204
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/cleanup.log",
+      "sha256": "c9363172964a8624447af67faf17897c66f229a138677368f3756c2f30910562",
+      "bytes": 78
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/clippy.log",
+      "sha256": "4130289d3688d3616d498b7a18e873377368efc94aff973d640d0a55b0734e84",
+      "bytes": 618
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/compose-check.log",
+      "sha256": "123f303a47c8c4779bbef8ec06c366baeb627a387a95203993809f1d5c7a326d",
+      "bytes": 557
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/compose-check.py",
+      "sha256": "9d949dde40133821594a7fa07e8c305788e913c8d5e812f8cae6426796c67d8f",
+      "bytes": 7044
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/compose-commands.json",
+      "sha256": "88ebe7297dfab30fbfa797e7a58c3ab083cc9bd4fa8ef8687884aa496d08a441",
+      "bytes": 1204
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/compose-results.json",
+      "sha256": "123f303a47c8c4779bbef8ec06c366baeb627a387a95203993809f1d5c7a326d",
+      "bytes": 557
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/create-phase3_phase8_final_1795833460.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/create-phase3_phase8_final_1795835232.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/create-phase3_phase8_final_1795835356.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/create-phase3_phase8_import_1795833460.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/create-phase3_phase8_import_1795835232.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/create-phase3_phase8_import_1795835356.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/database-tests.log",
+      "sha256": "a4b2f4b5a7ee633145849a0942a8bd8307ba4a3c1a63628c2516cb384d87241d",
+      "bytes": 4998
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/fmt.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/frontend-build.log",
+      "sha256": "15768ef3a212bfd02d2b7608e90c45ff2aa47f2c9ba6512e55b1cc0bfe96cc73",
+      "bytes": 766
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/frontend-image-build.log",
+      "sha256": "cf5f33295adac27d5ed3696ac8b8a22efb65c63532ce637f4a56d8f7118b3285",
+      "bytes": 2573
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/image-match.json",
+      "sha256": "27fb66601b46be2eff9ef62cf8a733834a5d74f55584f38000e63a930d8bacef",
+      "bytes": 436
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/native-build.log",
+      "sha256": "5604fc8f0c276397a55db4bd7008236712075c0ad37d3b3a0f1fe362b1b85a36",
+      "bytes": 72
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/pdf-render.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/pdf-review.json",
+      "sha256": "c57a70403b8ff2d04e888342e05dcfab4659bf3ae8702079735e9cf355dd5d76",
+      "bytes": 303
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/phase8-1024.png",
+      "sha256": "519d6a7b3fd3a2e571d5a8015761e20f892b3905af376094924abfa4ccd3a9bf",
+      "bytes": 113631
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/phase8-1440.png",
+      "sha256": "e00ce1ffb811d028425fdcbfe3acb66b2bfa5ccafc29b1e2829624e66b24e2cb",
+      "bytes": 116321
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/phase8-320.png",
+      "sha256": "3f81fe112564acdb564674fdf840656cecb35eb270dfd0c2a38d9554b52c3100",
+      "bytes": 68269
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/phase8-768.png",
+      "sha256": "dd28a090c2f04be93199326dc21b35ba92e89e663454343229609b2cdec57e74",
+      "bytes": 78289
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/pilot-eslint.json",
+      "sha256": "be8573ffa0551394be6d36adac53527b73972e27550a7a51160648344a48fee6",
+      "bytes": 32599
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/pilot-eslint.log",
+      "sha256": "6ab9f21a90b35c055ca6c11e0f2e4eebfd5006019862946ea9ad7dd4cdd35d40",
+      "bytes": 221
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/restart-check.log",
+      "sha256": "acb963891b3ace6d021174aab960208b6143b2ab6bdce771a904090faa5835f6",
+      "bytes": 1152
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/restart-check.py",
+      "sha256": "6694f136247a967ff6ea1f9a395f140f04d39a0984f0932e9e520a459c4da4af",
+      "bytes": 2959
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/restart-results.json",
+      "sha256": "acb963891b3ace6d021174aab960208b6143b2ab6bdce771a904090faa5835f6",
+      "bytes": 1152
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/rust-commands.json",
+      "sha256": "7089cf6803a00d1f093d02c6eaf30d40f08517116be3e0bb5d2f0b69f5e1ec15",
+      "bytes": 1762
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/rust-results.json",
+      "sha256": "e5b2d5be30438f4a111ce3e7d5306932bfeed2cd70a3a5c869ecfbe9354fa789",
+      "bytes": 277
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/rust-tests.log",
+      "sha256": "264f8c1e10fd42e42f08135ceffc2ad83a785e4d51d57f78df6e5f82b6dfcba2",
+      "bytes": 11506
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/scanner-results.json",
+      "sha256": "dda2c0abbecdb2bc6942370bcabb4bbc7826d801f8bbb63ad25cde24e04e4d35",
+      "bytes": 1857
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/verification-results.json",
+      "sha256": "8776e8dcfb0744fcb139570794db704949b570b6ceedeb186efe1d3d0783c603",
+      "bytes": 1096
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/verify-rust.log",
+      "sha256": "06139305c25dbdb2b20fbb9851bb6bb70fc0c668025586b9b816cdf0d1e67631",
+      "bytes": 418
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/verify-rust.py",
+      "sha256": "cf0fb78f01a93823e3ff53c851b68762efa5ec8299ca57d6a8e394b9bdbe730f",
+      "bytes": 2085
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/webshield-report-1.png",
+      "sha256": "e7ce1860bdca87587b2038f7250a71c42f1c46f0193d3cb1126ef07329f84ec0",
+      "bytes": 63823
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/webshield-report.pdf",
+      "sha256": "600745e501c06ddf93d2f7532ef8894541e423d10b926f71510b2f57e1a4e8e5",
+      "bytes": 2362
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/webshield-tests.log",
+      "sha256": "284e488905a0c510dc0bac23b1f9cf4c4afb60016bb074fcec20981066d45116",
+      "bytes": 4043
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/yara-corpus.json",
+      "sha256": "a6c73db06812878c31876d2c8738ceeda084cfb15a4f7548bb1f8fa17e5db024",
+      "bytes": 2292
+    },
+    {
+      "path": "docs/migration/phase-8/open-items.md",
+      "sha256": "bfcaaafab82af46799c244f943c01cf665583696ccd4e2c79c15c2720979cdb2",
+      "bytes": 1598
+    },
+    {
+      "path": "docs/migration/phase-8/openapi.json",
+      "sha256": "58a1c0a4f9531b601acf6b1593a97a39e2161b250b9d1be30f9d2b684bad1d08",
+      "bytes": 20911
+    },
+    {
+      "path": "docs/migration/phase-8/scanner.md",
+      "sha256": "84870d6cb991f2054b2d3ab46d53a234cd5737335e5595adfbfceadd96c8532d",
+      "bytes": 4813
+    },
+    {
+      "path": "docs/migration/phase-8/ui-review.md",
+      "sha256": "d01d5f666330e6eeb68261786b4d7dcbf2eaca145f2667e01c0ec39623326443",
+      "bytes": 1858
+    },
+    {
+      "path": "docs/migration/phase-8/webshield-protocol.md",
+      "sha256": "67ffeb561d7e3941346c750964155d671ae2dca986374c723e6a7311cd2bf7b4",
+      "bytes": 5855
+    },
+    {
+      "path": "frontend/netwatch-ui/package-lock.json",
+      "sha256": "cc474f019108c30399adc7f8dc4f3a54d8d35d60597229d4ef1fcc7abe1436d7",
+      "bytes": 305339
+    },
+    {
+      "path": "frontend/netwatch-ui/package.json",
+      "sha256": "1a3a7ec64b77e7092c3ecbbcf7d5a2cec2a7acc99b493109858db36b9d400e85",
+      "bytes": 1452
+    },
+    {
+      "path": "frontend/netwatch-ui/scripts/lint-pilot.mjs",
+      "sha256": "fe392844f3386c815e923604bc17c9f0e18adb95d0d3c433e907bb00e9f1fd09",
+      "bytes": 5021
+    },
+    {
+      "path": "frontend/netwatch-ui/src/App.css",
+      "sha256": "1b75716b5511ad178574cd3e3656e5e8dd94544456944b4ff1d253c9ecc614d4",
+      "bytes": 648
+    },
+    {
+      "path": "frontend/netwatch-ui/src/App.jsx",
+      "sha256": "e61de46d993491c3366b7c2b1b3a6bb66fe923c3faaba0088f42cf495948184c",
+      "bytes": 18318
+    },
+    {
+      "path": "frontend/netwatch-ui/src/assets/react.svg",
+      "sha256": "35ef61ed53b323ae94a16a8ec659b3d0af3880698791133f23b084085ab1c2e5",
+      "bytes": 4126
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/CommandPalette.jsx",
+      "sha256": "89f6ca22dc002042cfb020ad429bfc90c3378ee5cedb285fd92ba2a4c3ad279f",
+      "bytes": 12914
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/HealthMatrix.jsx",
+      "sha256": "b979998b1ddca2162bd74c1727eb0276ac0bb2ce85544489e3a5fbbf3a971f66",
+      "bytes": 20488
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/LatencyChart.jsx",
+      "sha256": "c5491e1d0a1ec7f1458a90eda275e1302245050f773d7e9429c36c2b0d0097a4",
+      "bytes": 9300
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/LivePulse.jsx",
+      "sha256": "ec322ff6376bbd485cf9addbf6d73c00a4fb899a403c097cfd4bf5a3a43e32f8",
+      "bytes": 3307
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/MonitorRow.jsx",
+      "sha256": "1ac5f64e15ae2ac06aef13e0c7c9d89dcb4cfc539cfeea5598146120bd347879",
+      "bytes": 10302
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/TagFilter.jsx",
+      "sha256": "9d9a0727bdc1e31bba8ab3bec5038622c37e513fa2186a64997df8497078ab69",
+      "bytes": 1789
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/TimeseriesPanel.jsx",
+      "sha256": "03740f769a94c24dd6cdf43e1bc587828a1fab8a608bb23d858e3ba630fa0c26",
+      "bytes": 9445
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/modals/AddModal.jsx",
+      "sha256": "086d73bfdb8a175c0b4f78bf4aa539f563b892968c1ff07bd11c4e04bcf78df3",
+      "bytes": 8683
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/modals/ConfigModal.jsx",
+      "sha256": "fce488b593e78e36b7fb76f19853c3771402a8502b0a9753938e6860b198f6d6",
+      "bytes": 21910
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/modals/UserManageModal.jsx",
+      "sha256": "32c8522f47f9f7029bb111b3048b73b8f092beb37d76f0495e43a33bc59d5939",
+      "bytes": 4909
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/PBar.jsx",
+      "sha256": "a92de17189b099b84a3cbe1b75953d86327951a6c5de9b0e3d1b89481e43d66a",
+      "bytes": 573
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/Pill.jsx",
+      "sha256": "304b10d4962cdc5059764cd0f719337ce4010cc57c61f35c8ab2a31f98e132ad",
+      "bytes": 747
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/SectionLabel.jsx",
+      "sha256": "5a4ee84dbfbfcf7d8d92a26388e642242e8811db6799fc45cbc3612e1d4e8a85",
+      "bytes": 227
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/Sparkline.jsx",
+      "sha256": "7bd9f636b9fb19da0370955e631e46c03f93b63e22657e92b55fbfa08bc58068",
+      "bytes": 787
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/Spinner.jsx",
+      "sha256": "f10c6f9d7e13093332e907a0d174be771dee669286f0266bf2e42ae68c58d10b",
+      "bytes": 159
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/StatCard.jsx",
+      "sha256": "6489d26945774e2385ac9ca35afd3da7ac03ec45305acc9d3761819a3ef524cf",
+      "bytes": 3804
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/StatusDot.jsx",
+      "sha256": "ec80bdcc944c694ba331e7791105f01af61c0f8a6851a465c88fc5bc9f711b6c",
+      "bytes": 362
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/alert.jsx",
+      "sha256": "c5baf27fb6a4bf130236fa0f336c21084fee192e8215bb6b20c87436c27f3b38",
+      "bytes": 1335
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/badge.jsx",
+      "sha256": "554288f758ddfa477d59c4c2b76d0248512b23292013a081350c862494b4d554",
+      "bytes": 1164
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/button.jsx",
+      "sha256": "c7a8757c74550cc4d5419a35ba1f0bf2d5acbfcb383ab914bef3841a16c757a0",
+      "bytes": 2091
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/card.jsx",
+      "sha256": "6f8643fbbca5dda589e67ea43514ae2e9dc8543fef8e2c51382d2f3875004993",
+      "bytes": 1517
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/dialog.jsx",
+      "sha256": "79b0ffde28b2c2451d3e76d617d4a9f048dbf00861baf6001f1d7a31bacfb5f2",
+      "bytes": 3235
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/dropdown-menu.jsx",
+      "sha256": "f9c5772d2cef683672a1fc98e6fcd259efacbb65297441f712de70aff52e569a",
+      "bytes": 6359
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/input.jsx",
+      "sha256": "2a27117ac6630d5d0f2939aa9db9e57d3db2baf45af290a6156c35772285ecfa",
+      "bytes": 643
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/label.jsx",
+      "sha256": "37c6425d2a5c798ade4e60f89f86054d703433a8977e12d796de2b5bb4e3d0b7",
+      "bytes": 525
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/scroll-area.jsx",
+      "sha256": "d932a4919d0c2ca50af440cab3e8c8b8ba1dbc2b3bf7583cdfb7a9c8e286e62d",
+      "bytes": 1376
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/select.jsx",
+      "sha256": "ce8fc0afd10942d8c9466538035d4e4885af55320e465ede930fcdfb0672eaa2",
+      "bytes": 4769
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/separator.jsx",
+      "sha256": "2c82247abd573d0f4a93eb259166e3b778365b58c0d18921b4739d5ba4b29e7e",
+      "bytes": 600
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/sheet.jsx",
+      "sha256": "36315ebbfc028e962fdaf98703ac5fac26bf383758b5ca0fc294ee86eb8aa7f7",
+      "bytes": 3570
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/switch.jsx",
+      "sha256": "684f7079fad73f6115b65a1eb046f13395b71f7cca3c2e984e4bc6faf746ee5f",
+      "bytes": 1039
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/table.jsx",
+      "sha256": "5a764e8626f94992df878b9b4e8a825480ed3cacf0adddb336b20981eafa23f5",
+      "bytes": 2306
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/tabs.jsx",
+      "sha256": "57591bdfb3fa931b06edcf4168b6881a79785c674ad0618003d12cd656072350",
+      "bytes": 1529
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/textarea.jsx",
+      "sha256": "6b2c6dd8023a32be3b52af960d7615018488c5601fb05cec97ed76d1141ae2f4",
+      "bytes": 585
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/ui/tooltip.jsx",
+      "sha256": "6f5b14ca183b6b4b64427102af2c0773dbde38658a568aaa53ef4de4c7b8045e",
+      "bytes": 1127
+    },
+    {
+      "path": "frontend/netwatch-ui/src/components/useTagFilter.js",
+      "sha256": "a1c0dc346858ed93210cfacaae845204ee5b11184ae894c0ef2c1fa51f6a361c",
+      "bytes": 486
+    },
+    {
+      "path": "frontend/netwatch-ui/src/context/AuthContext.jsx",
+      "sha256": "be0e90f9692a4c17ebec1c23bac32f850f6b2f450a5585749810eee2c7322fb2",
+      "bytes": 4171
+    },
+    {
+      "path": "frontend/netwatch-ui/src/context/DarkContext.jsx",
+      "sha256": "419ed976b2244d496112255f2871de33e8413cd66e57cc2a85bae5122439d6b0",
+      "bytes": 1287
+    },
+    {
+      "path": "frontend/netwatch-ui/src/globals.css",
+      "sha256": "266f3093dd565a0e7f2cc3def46fd75af32cac9e42a6d7c96cc483b939d277dc",
+      "bytes": 5309
+    },
+    {
+      "path": "frontend/netwatch-ui/src/index.css",
+      "sha256": "7b2a2d69d700acf2c0ceab3f694fd6d99d4e0dc9eee86d844273bb0b6d343254",
+      "bytes": 9319
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/api-types.d.ts",
+      "sha256": "b166f97788babdb959b3aef7dc8af653c834e433429266865cc2d5c2e5837c05",
+      "bytes": 4768
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/api.js",
+      "sha256": "55529d0c3a42e05a6c504103556ed65e464fa871e0d6dcf93088b8e118fbe291",
+      "bytes": 13125
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/api.test.js",
+      "sha256": "79fcaaa99a2cf7fbd49e270b1541225c9836a838488289518dbf84d96f74fd32",
+      "bytes": 12486
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/download.js",
+      "sha256": "074c4acb376e028d80456adba45e919c3e64be6b12ab7d99428a6c9dae732393",
+      "bytes": 300
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/helpers.js",
+      "sha256": "f762c3756a4845a1c40d7ae643efa73a0b654e8403f3ff70493253b0dcd308b2",
+      "bytes": 2362
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/i18n.js",
+      "sha256": "6ce892d033cf1513cdc269a286dca00dc53da528dab608cb50ad786386a47f22",
+      "bytes": 32325
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/period.js",
+      "sha256": "dd36cc8710e526257a0f76cda9cbf1e853c1c99883abc06056eda05f7979a012",
+      "bytes": 288
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/utils.js",
+      "sha256": "5ba0ae526d768600bbfb4a4d345c47f6208cb941adbf456de80804a4cf938350",
+      "bytes": 137
+    },
+    {
+      "path": "frontend/netwatch-ui/src/lib/webshield_api.js",
+      "sha256": "439ed9ec5b3cc35e03477f62921531bf94fb49a6a211ce6830cdceda9f053c1f",
+      "bytes": 1776
+    },
+    {
+      "path": "frontend/netwatch-ui/src/main.jsx",
+      "sha256": "9534cd1bc825e3966aad24351b48ea9a1cf00a9970a8f54820462fdf8339e2de",
+      "bytes": 252
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/AnalyticsPage.jsx",
+      "sha256": "ded5983090d9b76655023d5d55175257afe8ab6c6bd06ee67f3de4f3ae8fdbca",
+      "bytes": 8583
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/BackupPage.jsx",
+      "sha256": "59e0b9ac8c18cb2262ac6345efef2956beaa229e2af1d96e6abe9f6619e63b7c",
+      "bytes": 9917
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/DashboardPage.jsx",
+      "sha256": "bce646d68a5cd1865aefa0af686a081cb520f60981acd3b7d3b53b56e888537b",
+      "bytes": 23100
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/DetailPage.jsx",
+      "sha256": "d3a5eb96524ef8b1b6d4d4ca5d2c52d533c9a61d44f82388b33110fd8d69df40",
+      "bytes": 37893
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/DomainManagementPage.jsx",
+      "sha256": "4aed7fc56af8d14c2b86ee378e68ddb824d019d8049114cd5797b5e8093ce19a",
+      "bytes": 81887
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/HelpPage.jsx",
+      "sha256": "7df74d8c2b940c34bdea0d8c87b7291ea1fc939fe806581e2884ca747187f1c9",
+      "bytes": 29786
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/IncidentsPage.jsx",
+      "sha256": "828e7a6794c675a02d070fd7fd78099a8ed776f56bd197c2b71be53a74ec1f5a",
+      "bytes": 8767
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/LoginPage.jsx",
+      "sha256": "5fa5c2ad480c92651cf935af26ac4fc69b661084155a06e3c6ebf8fe13dd4c58",
+      "bytes": 9611
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/ReportPage.jsx",
+      "sha256": "d88070886496d80869c6b80d00e3cb6c7e98e6e9828c8bea9bd0cda3254c258b",
+      "bytes": 11483
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/ReportsPage.jsx",
+      "sha256": "ba2be5bebaa2b5914a7bcfd40cff9d8a125d2b6511a32ce0ba515708f7437cc1",
+      "bytes": 3102
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/SLAPage.jsx",
+      "sha256": "ec05c4d087785691aff04f67c5ab425e384ea288946d99a330260b6b74e2e79d",
+      "bytes": 23436
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/SecurityPage.jsx",
+      "sha256": "97cc6d52bbed4fc9ae597c05278f0bea8132697bc7f73dde96dfe5c558c97ec1",
+      "bytes": 5129
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/WebShieldPage.jsx",
+      "sha256": "3bc391a449b80a377d7e78eb504c33aa5def2cacb732f6a22000b3b63d35d638",
+      "bytes": 18033
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/webshield/AgentsTab.jsx",
+      "sha256": "781042f34ff9b37be0d1e71ac5559d359f465a189ed64581af80fab2569f1e68",
+      "bytes": 12691
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/webshield/BlackboxTab.jsx",
+      "sha256": "56f65da2c5934c2bd5966feec1e78cab8bdbbb87f2430705b52ba9948962d62c",
+      "bytes": 5120
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/webshield/OverviewTab.jsx",
+      "sha256": "623bf47c6039aff734421c46032c8c439bd5fe09d02c192bc8af21af2957bdb7",
+      "bytes": 5625
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/webshield/ReportsTab.jsx",
+      "sha256": "c75651cee32629760e858bd9f2d3e57bc1a896640cfde1a154d0adb75f9816eb",
+      "bytes": 4990
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/webshield/ResultsTab.jsx",
+      "sha256": "fec597bc04d6933d3a8b2ca6e4b31f27c803c16651c388fe718f95a8e1707cf1",
+      "bytes": 15520
+    },
+    {
+      "path": "frontend/netwatch-ui/src/pages/webshield/RulesTab.jsx",
+      "sha256": "392ea84910af29756fbf60e63cabf3d9d78aa3664da865cdea97cd33d030d3ea",
+      "bytes": 7727
+    },
+    {
+      "path": "rust-toolchain.toml",
+      "sha256": "d4580150cd6aec323fffc3d1b193cbbf262855081a3e1fb330c18b7ba8a98dff",
+      "bytes": 87
+    }
+  ],
+  "excludes": [
+    "self manifest/validation",
+    "generated build/dependency/git directories"
+  ],
+  "production_accessed": false
+}

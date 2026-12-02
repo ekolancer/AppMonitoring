@@ -1,0 +1,78 @@
+{
+  "status": "FAIL_FINAL_SOURCE_REGRESSION",
+  "checks": {
+    "final-fmt": true,
+    "final-clippy": true,
+    "final-workspace-tests": true,
+    "final-postgres-tests": false
+  },
+  "commands": [
+    {
+      "command": [
+        "/private/tmp/netwatch-cargo/bin/cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 0.263,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "command": [
+        "/private/tmp/netwatch-cargo/bin/cargo",
+        "clippy",
+        "--locked",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 13.458,
+      "passed": 0,
+      "failed": 0
+    },
+    {
+      "command": [
+        "/private/tmp/netwatch-cargo/bin/cargo",
+        "test",
+        "--locked",
+        "--workspace",
+        "--",
+        "--skip",
+        "pilot_test::serve",
+        "--test-threads=1"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 49.882,
+      "passed": 98,
+      "failed": 0
+    },
+    {
+      "command": [
+        "/private/tmp/netwatch-cargo/bin/cargo",
+        "test",
+        "--locked",
+        "--workspace",
+        "--",
+        "--ignored",
+        "--skip",
+        "pilot_test::serve",
+        "--test-threads=1"
+      ],
+      "exit_code": 101,
+      "elapsed_seconds": 22.609,
+      "passed": 0,
+      "failed": 2
+    }
+  ],
+  "error_type": "RuntimeError",
+  "detail": "final-postgres-tests failed; inspect sanitized log",
+  "production_accessed": false,
+  "pilot_database_mutated": false,
+  "elapsed_seconds": 89.359
+}

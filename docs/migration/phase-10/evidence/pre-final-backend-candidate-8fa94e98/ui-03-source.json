@@ -1,0 +1,34 @@
+{
+  "status": "PASS",
+  "source_sha256": {
+    "docs/migration/phase-10/evidence/browser-check.mjs": "2b8597ea06a2ebb9c6651341421e20384fbd4a4b0c57c776ab460da1c6162eb7",
+    "docs/migration/phase-10/evidence/ui-03-check.mjs": "417c3d83d6391a30d80d3cf847eed8fa834c011c73ea028e0e1f1ca096851ba3",
+    "frontend/netwatch-ui/Dockerfile": "1cd7601c86306e697aab7bcdd62d3717675616f11f549e8dc879d01e236021ac",
+    "frontend/netwatch-ui/scripts/lint-pilot.mjs": "ba498d78d8c5c7a0c63cd8c2cca67a248ab316dde815e793d5c3cc6cc778d214",
+    "frontend/netwatch-ui/src/App.jsx": "40facde67279d364a966a9180f10daf4565fa7b13b4429680a57750baa42790f",
+    "frontend/netwatch-ui/src/components/CommandPalette.jsx": "bcf79dd1ed5c28fc30d4f06636c9466ff9617fa1985274fe1907b2597bb9b4d8",
+    "frontend/netwatch-ui/src/components/MonitorRow.jsx": "d846191eb11e30d0c66268258fecb4321ed7de8ac680504940b51d67ad999a27",
+    "frontend/netwatch-ui/src/components/TagFilter.jsx": "31e7dd0ff55e0fb8da471135ec7687f2317a6d1d0f979135dfc3515410387d7d",
+    "frontend/netwatch-ui/src/components/ThemeToggle.jsx": "0f3924f78e162fe32640340c08bea17b7db03b08ada15ea9a59a9f86116e8652",
+    "frontend/netwatch-ui/src/components/ui/StatCard.jsx": "856da1b08654f3e7c09493f95a60c2f3a1ed6e1441cc5ae056d09865a21658e4",
+    "frontend/netwatch-ui/src/context/ThemeProvider.jsx": "9e64b46e61d745fab3569ff2b4d1f31b04350e08a9735bd1f9288ed1d65407b9",
+    "frontend/netwatch-ui/src/main.jsx": "180d7ec4e6ecc5e8a1efadf4b7f80569dc3d2ed865bcdb196d056a34c77f990e",
+    "frontend/netwatch-ui/src/pages/DashboardPage.jsx": "5b56386b782a907045db52105e8feeaacc8abb3d34ea2c5c2af1be530aed18a5",
+    "frontend/netwatch-ui/src/pages/DetailPage.jsx": "6af94b73f7a3f78727e4da3edd75a20ead57bef4192c0dab00e9c9ccd657ed85",
+    "frontend/netwatch-ui/src/pages/DomainManagementPage.jsx": "6ed304a3fa9e3519ab1caadb9ee2234d0f87fc8ac672ede7687ca30ae820ff62",
+    "frontend/netwatch-ui/src/pages/HelpPage.jsx": "603cd2ebb180b76569a76aa549bfb6463b729bd3ee5014f9c2c9761087e4a334",
+    "frontend/netwatch-ui/src/pages/IncidentsPage.jsx": "3312c44c222b26135d3d572e419d57c517c051cb0c0d3c95d35be06ccdcbd75e",
+    "frontend/netwatch-ui/src/pages/LoginPage.jsx": "d9aa3ac55311a673c3ce566aabced9b59bef768fb359e37087e16e5a453f1098",
+    "frontend/netwatch-ui/src/theme.css": "adbaebd3c8fdcae0f748d75d801eef1ed3f7051d58e4584e7407c0ddb36f7473",
+    "frontend/netwatch-ui/tailwind.config.js": "216a433f5728a0dc7b6f73e0b8bc920302a4779bda73cf90d5ecd0f0024da6c4"
+  },
+  "image": "sha256:23394eb0883dfa73967ca116fea50abeab8d308bf568bd670007c741ed27b0c4",
+  "platform": "linux/amd64",
+  "browser_result": "PASS",
+  "final_browser_proof": "browser-final-image-proof.json",
+  "prior_sidecar_source": "ui-03-source-sidecar-prior.json",
+  "changed_since_sidecar": [
+    "frontend/netwatch-ui/src/pages/DashboardPage.jsx"
+  ],
+  "change": "SLA helper copy points to actual menu; matching final image reran ten workflows and UI03 six"
+}

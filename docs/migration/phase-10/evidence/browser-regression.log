@@ -1,0 +1,10 @@
+PASS security_empty_and_authorized_job
+PASS service_error_visible_and_recoverable
+PASS agent_registration_key_once_and_heartbeat
+PASS event_dedup_evidence_and_triage
+PASS rules_compile_and_invalid_rollback
+PASS webshield_pdf_download
+PASS blackbox_durable_acceptance
+PASS responsive_scroll_and_keyboard
+PASS rotate_and_revoke_immediate
+PASS user_readonly_and_trigger_forbidden

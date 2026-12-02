@@ -1,0 +1,6 @@
+{
+  "status": "DIAGNOSTIC_ARM64_SMOKE_NOT_G10_ACCEPTANCE",
+  "run": "appmon-phase10-pilot-1795921060",
+  "reason": "User confirmed AMD64/x86_64; restart exact normal60min+mixed6h on AMD64 image. ARM64 normal finished, partial mixed not full6h.",
+  "production_accessed": false
+}

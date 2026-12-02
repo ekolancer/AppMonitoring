@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/Users/yodhi/Project Odin/App-Mon-Rust/docs/migration/phase-10/evidence/final-runtime-regression.py", line 44, in <module>
+    run(['node',str(OUT/'ui-03-check.mjs')],'ui-03-final-copy.log')
+  File "/Users/yodhi/Project Odin/App-Mon-Rust/docs/migration/phase-10/evidence/final-runtime-regression.py", line 15, in run
+    assert r.returncode==0,log+' failed'
+AssertionError: ui-03-final-copy.log failed

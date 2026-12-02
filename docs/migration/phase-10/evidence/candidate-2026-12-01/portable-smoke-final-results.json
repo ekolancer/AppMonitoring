@@ -1,0 +1,36 @@
+{
+  "status": "PASS_PORTABLE_SMOKE_NOT_G10",
+  "run_id": "appmon-dev-portable-20261201040022-78fd3e",
+  "g10_passed": false,
+  "production_gate_passed": false,
+  "archive": "/Users/yodhi/Project Odin/App-Mon-Rust/artifacts/devserver-validation/smoke-final-20261201-evidence.tar.gz",
+  "archive_sha256": "975bdfa93aa4eda2c0d46a12c6e9397de9b3ffff4c5aafa44982436c8e2b6fb1",
+  "source_manifest_sha256": "6c96fc2c4c9aec5d5076475ba898272bdaeeecf39f0ebc9fddfbcddfd4282c23",
+  "images": {
+    "backend": "sha256:605d61f29fef406461b353c88831be80f79d3025254ad24c0590a889f7d96313",
+    "pilot_backend": "sha256:a16267d0d13c38c0602942c1a8f8d6131d7d0f9d7a176f58b939f2ec50578f2e",
+    "agent": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "fixture": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "database": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e"
+  },
+  "controller_failure": null,
+  "agent_checks": {
+    "agent_count_50": true,
+    "all_alive_initial_complete": true,
+    "duration_full": false,
+    "churn_lower_bound": true,
+    "per_node_memory": true,
+    "spool_drained": true,
+    "health_recovered": true,
+    "all500_latest_hashes_match": true,
+    "minimum_events": true,
+    "pilot_dependency_valid": true,
+    "collection_complete": true
+  },
+  "agent_active_workload_seconds": 37.009,
+  "scope": "short orchestration/integrity/50agent500hash proof; full native duration/resource/operator acceptance pending",
+  "fixture_linux_permissions_proof": "fixture-linux-permissions.json",
+  "native_regression_proof": "final-regression-results.json",
+  "production_accessed": false,
+  "live_telegram": false
+}

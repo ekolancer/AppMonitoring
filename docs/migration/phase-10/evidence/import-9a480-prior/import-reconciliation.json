@@ -1,0 +1,153 @@
+{
+  "status": "PASS",
+  "tables_compared": 14,
+  "table_proofs": {
+    "check_history": {
+      "matches": true,
+      "count": 570670,
+      "sum_hash": -2171523252228583571740
+    },
+    "monitored_domains": {
+      "matches": true,
+      "count": 59,
+      "sum_hash": -22920266929580457913
+    },
+    "incidents": {
+      "matches": true,
+      "count": 5247,
+      "sum_hash": 280295600504333513117
+    },
+    "alert_state": {
+      "matches": true,
+      "count": 59,
+      "sum_hash": 21794728052182033686
+    },
+    "alert_outbox": {
+      "matches": true,
+      "count": 261,
+      "sum_hash": 67310244656760921193
+    },
+    "users": {
+      "matches": true,
+      "count": 1,
+      "sum_hash": -4230797507788430777
+    },
+    "security_scans": {
+      "matches": true,
+      "count": 1,
+      "sum_hash": -8276476209381234029
+    },
+    "agents": {
+      "matches": true,
+      "count": 1,
+      "sum_hash": -147279744842369953
+    },
+    "scan_jobs": {
+      "matches": true,
+      "count": 0,
+      "sum_hash": 0
+    },
+    "scan_results": {
+      "matches": true,
+      "count": 8119,
+      "sum_hash": 321205800561403207686
+    },
+    "yara_rules": {
+      "matches": true,
+      "count": 2,
+      "sum_hash": -5408536582992697683
+    },
+    "file_baselines": {
+      "matches": true,
+      "count": 0,
+      "sum_hash": 0
+    },
+    "alerts_webshield": {
+      "matches": true,
+      "count": 0,
+      "sum_hash": 0
+    },
+    "backup_log": {
+      "matches": true,
+      "count": 58,
+      "sum_hash": 7167120375933778356
+    }
+  },
+  "history_by_month": {
+    "2026-06": 287411,
+    "2026-05": 283259
+  },
+  "history_identity": {
+    "count": 570670,
+    "distinct_identity": 570670
+  },
+  "sequences": [
+    {
+      "table": "check_history",
+      "safe": true
+    },
+    {
+      "table": "incidents",
+      "safe": true
+    },
+    {
+      "table": "alert_outbox",
+      "safe": true
+    },
+    {
+      "table": "security_scans",
+      "safe": true
+    },
+    {
+      "table": "backup_log",
+      "safe": true
+    }
+  ],
+  "foreign_keys": [
+    {
+      "table": "scan_jobs",
+      "column": "agent_id",
+      "orphans": 0
+    },
+    {
+      "table": "scan_results",
+      "column": "agent_id",
+      "orphans": 0
+    },
+    {
+      "table": "file_baselines",
+      "column": "agent_id",
+      "orphans": 0
+    },
+    {
+      "table": "alerts_webshield",
+      "column": "scan_result_id",
+      "orphans": 0
+    }
+  ],
+  "unresolved_incidents_preserved": 9,
+  "outbox_hold": {
+    "non_sent": 0,
+    "held_non_sent": 0
+  },
+  "source_config_rows": 45,
+  "projected_config_rows": 44,
+  "normalized_config_rows": 44,
+  "source_schema_backfill": {
+    "monitored_domains.unit_owner": "NULL",
+    "monitored_domains.pic_name": "NULL",
+    "monitored_domains.pic_contact": "NULL",
+    "monitored_domains.description": "NULL",
+    "monitored_domains.environment": "NULL",
+    "monitored_domains.is_public": "TRUE",
+    "monitored_domains.is_active": "TRUE",
+    "monitored_domains.in_use": "TRUE",
+    "monitored_domains.service_type": "NULL",
+    "monitored_domains.scan_interval_override": "NULL",
+    "monitored_domains.public_label": "NULL"
+  },
+  "config_delta": "One obsolete telegram_alert_cooldown excluded privately; defaults merged/caps normalized, secrets encrypted.",
+  "naive_timezone_scenario": "Asia/Jakarta explicit local scenario; actual production mapping not independently confirmed",
+  "workers_started": false,
+  "production_accessed": false
+}

@@ -27,10 +27,10 @@ export function StatCard({ label, value, icon: Icon, iconBg, iconColor, subtext,
   // Badge coloring
   const getBadgeClass = (type) => {
     switch (type) {
-      case "success": return "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
-      case "warning": return "bg-amber-500/10 text-amber-400 border border-amber-500/20";
-      case "danger":  return "bg-rose-500/10 text-rose-400 border border-rose-500/20";
-      case "primary": return "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20";
+      case "success": return "bg-emerald-500/10 text-nw-success-ink border border-emerald-500/20";
+      case "warning": return "bg-amber-500/10 text-nw-warning border border-amber-500/20";
+      case "danger":  return "bg-rose-500/10 text-nw-danger-ink border border-rose-500/20";
+      case "primary": return "bg-indigo-500/10 text-nw-primary-ink border border-indigo-500/20";
       default:        return "bg-white/5 text-nw-text-secondary border border-white/10";
     }
   };

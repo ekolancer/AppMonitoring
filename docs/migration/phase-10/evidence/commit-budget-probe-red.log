@@ -1,0 +1,34 @@
+
+running 1 test
+PHASE10_COMMIT_PROBE elapsed_seconds=6.356100709 result_ok=true ledger=1 history=1 status=completed
+test total_commit_budget_includes_sequential_lock_waits ... FAILED
+
+failures:
+
+failures:
+    total_commit_budget_includes_sequential_lock_waits
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.40s
+
+   Compiling ring v0.17.14
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling rustls v0.23.46
+   Compiling rustls-webpki v0.103.17
+   Compiling zstd-safe v8.4.0
+   Compiling zstd v0.14.5
+   Compiling compression-codecs v0.4.49
+   Compiling async-compression v0.4.54
+   Compiling sqlx-core v0.8.6
+   Compiling tokio-rustls v0.26.6
+   Compiling sqlx-postgres v0.8.6
+   Compiling sqlx-macros-core v0.8.6
+   Compiling sqlx-macros v0.8.6
+   Compiling sqlx v0.8.6
+   Compiling app-mon-backend v0.1.0 (/Users/yodhi/Project Odin/App-Mon-Rust/backend)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.24s
+     Running tests/phase10_commit_budget.rs (/private/tmp/netwatch-phase3-stage/target/debug/build/app-mon-backend/0f6a3920e7750695/out/phase10_commit_budget-0f6a3920e7750695)
+
+thread 'total_commit_budget_includes_sequential_lock_waits' (60658942) panicked at backend/tests/phase10_commit_budget.rs:76:5:
+whole commit operation exceeded5s budget: 6.356100709s
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+error: test failed, to rerun pass `-p app-mon-backend --test phase10_commit_budget`

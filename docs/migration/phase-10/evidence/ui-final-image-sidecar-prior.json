@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "built_image": "sha256:3417f342f7faf67c8feb067a38d5b1faa46b2e43794c3a9704fdabec2377fc8b",
+  "running_image": "sha256:3417f342f7faf67c8feb067a38d5b1faa46b2e43794c3a9704fdabec2377fc8b",
+  "same_image": true,
+  "platform": "linux/amd64",
+  "proof_scope": "Observed before owned sidecar cleanup; production deployment not performed",
+  "evidence": "nginx-amd64-results.json",
+  "production_accessed": false
+}

@@ -1,0 +1,384 @@
+{
+  "run": "appmon-phase10-pilot-1795992359",
+  "checks": {
+    "auxiliary_unclassified_failures_zero": true,
+    "auxiliary_each_class_accepted_ratio": true,
+    "auxiliary_durable_terminal": true,
+    "auxiliary_unclassified_runtime_failures_zero": true,
+    "mixed_unclassified_api_errors_zero": false
+  },
+  "fault_windows": [
+    {
+      "kind": "backend_sigkill_start",
+      "start": "2026-11-30T01:59:04.135133+00:00",
+      "end": "2026-11-30T01:59:05.269500+00:00"
+    }
+  ],
+  "classification_policy": "ActualSIGKILL/DBstopwindows only;10spre/120srecovery;hostsuspendisneveracceptedfault",
+  "coverage": {
+    "manual": {
+      "attempts": 5,
+      "accepted": 5,
+      "accepted_ratio": 1.0,
+      "required_ratio": 0.8,
+      "pass": true
+    },
+    "security": {
+      "attempts": 5,
+      "accepted": 5,
+      "accepted_ratio": 1.0,
+      "required_ratio": 0.8,
+      "pass": true
+    }
+  },
+  "admissions": [
+    {
+      "at": "2026-11-29T23:53:41.183455+00:00",
+      "phase": "mixed",
+      "event": "security_admission",
+      "status": 202,
+      "job_id": "6e1fd097-f609-41f0-b3ff-b7e03a1ce201",
+      "reason": null,
+      "kind": "security",
+      "classified_faults": [],
+      "accepted": true,
+      "bounded_refusal": false,
+      "unclassified_failure": false
+    },
+    {
+      "at": "2026-11-29T23:53:41.202062+00:00",
+      "phase": "mixed",
+      "event": "manual_admission",
+      "status": 202,
+      "job_id": "7cc39e73-e9fc-4390-a3b6-35763abada93",
+      "reason": null,
+      "kind": "manual",
+      "classified_faults": [],
+      "accepted": true,
+      "bounded_refusal": false,
+      "unclassified_failure": false
+    },
+    {
+      "at": "2026-11-30T01:39:11.256953+00:00",
+      "phase": "mixed",
+      "event": "security_admission",
+      "status": 202,
+      "job_id": "a28e3145-9ffa-42e0-8fad-aad0ad796351",
+      "reason": null,
+      "kind": "security",
+      "classified_faults": [],
+      "accepted": true,
+      "bounded_refusal": false,
+      "unclassified_failure": false
+    },
+    {
+      "at": "2026-11-30T01:39:11.270229+00:00",
+      "phase": "mixed",
+      "event": "manual_admission",
+      "status": 202,
+      "job_id": "d9ea3ecc-925f-4f4b-93ff-943057d690a5",
+      "reason": null,
+      "kind": "manual",
+      "classified_faults": [],
+      "accepted": true,
+      "bounded_refusal": false,
+      "unclassified_failure": false
+    },
+    {
+      "at": "2026-11-30T01:44:08.998446+00:00",
+      "phase": "mixed",
+      "event": "security_admission",
+      "status": 202,
+      "job_id": "8a4dcda2-59cf-4aae-bfef-108212a38356",
+      "reason": null,
+      "kind": "security",
+      "classified_faults": [],
+      "accepted": true,
+      "bounded_refusal": false,
+      "unclassified_failure": false
+    },
+    {
+      "at": "2026-11-30T01:44:09.015134+00:00",
+      "phase": "mixed",
+      "event": "manual_admission",
+      "status": 202,
+      "job_id": "15854401-842b-4335-b0ca-60e50167d863",
+      "reason": null,
+      "kind": "manual",
+      "classified_faults": [],
+      "accepted": true,
+      "bounded_refusal": false,
+      "unclassified_failure": false
+    },
+    {
+      "at": "2026-11-30T01:49:07.798865+00:00",
+      "phase": "mixed",
+      "event": "security_admission",
+      "status": 202,
+      "job_id": "4b79044a-3ecc-49cc-96d6-96982218996e",
+      "reason": null,
+      "kind": "security",
+      "classified_faults": [],
+      "accepted": true,
+      "bounded_refusal": false,
+      "unclassified_failure": false
+    },
+    {
+      "at": "2026-11-30T01:49:07.820886+00:00",
+      "phase": "mixed",
+      "event": "manual_admission",
+      "status": 202,
+      "job_id": "83347965-f66b-41f3-8439-8669afd430bc",
+      "reason": null,
+      "kind": "manual",
+      "classified_faults": [],
+      "accepted": true,
+      "bounded_refusal": false,
+      "unclassified_failure": false
+    },
+    {
+      "at": "2026-11-30T01:54:04.751744+00:00",
+      "phase": "mixed",
+      "event": "security_admission",
+      "status": 202,
+      "job_id": "70cbca67-db90-4d53-a67c-a5635fb8f04d",
+      "reason": null,
+      "kind": "security",
+      "classified_faults": [],
+      "accepted": true,
+      "bounded_refusal": false,
+      "unclassified_failure": false
+    },
+    {
+      "at": "2026-11-30T01:54:04.767270+00:00",
+      "phase": "mixed",
+      "event": "manual_admission",
+      "status": 202,
+      "job_id": "f7b04860-55b0-4f95-bb62-5ef53c8d5fdc",
+      "reason": null,
+      "kind": "manual",
+      "classified_faults": [],
+      "accepted": true,
+      "bounded_refusal": false,
+      "unclassified_failure": false
+    }
+  ],
+  "durable_jobs": [
+    {
+      "job_id": "15854401-842b-4335-b0ca-60e50167d863",
+      "job_type": "monitoring",
+      "job_role": "parent",
+      "status": null,
+      "error_code": null,
+      "submitted_at": "2026-11-30T01:44:09.010518+00:00",
+      "finished_at": null,
+      "children": [
+        {
+          "job_id": "90a13136-aa8c-56a3-83e0-c6367964e421",
+          "status": "completed",
+          "error_code": null,
+          "finished_at": "2026-11-30T01:44:09.090083+00:00"
+        },
+        {
+          "job_id": "63616922-85dd-5543-b053-b129d5eb2161",
+          "status": "completed",
+          "error_code": null,
+          "finished_at": "2026-11-30T01:44:13.131521+00:00"
+        }
+      ]
+    },
+    {
+      "job_id": "4b79044a-3ecc-49cc-96d6-96982218996e",
+      "job_type": "security",
+      "job_role": "standalone",
+      "status": "completed",
+      "error_code": null,
+      "submitted_at": "2026-11-30T01:49:07.777901+00:00",
+      "finished_at": "2026-11-30T01:49:36.975619+00:00",
+      "children": []
+    },
+    {
+      "job_id": "6e1fd097-f609-41f0-b3ff-b7e03a1ce201",
+      "job_type": "security",
+      "job_role": "standalone",
+      "status": "completed",
+      "error_code": null,
+      "submitted_at": "2026-11-29T23:53:41.161831+00:00",
+      "finished_at": "2026-11-29T23:54:10.455384+00:00",
+      "children": []
+    },
+    {
+      "job_id": "70cbca67-db90-4d53-a67c-a5635fb8f04d",
+      "job_type": "security",
+      "job_role": "standalone",
+      "status": "completed",
+      "error_code": null,
+      "submitted_at": "2026-11-30T01:54:04.746747+00:00",
+      "finished_at": "2026-11-30T01:54:33.946353+00:00",
+      "children": []
+    },
+    {
+      "job_id": "7cc39e73-e9fc-4390-a3b6-35763abada93",
+      "job_type": "monitoring",
+      "job_role": "parent",
+      "status": null,
+      "error_code": null,
+      "submitted_at": "2026-11-29T23:53:41.182111+00:00",
+      "finished_at": null,
+      "children": [
+        {
+          "job_id": "28b54814-fe4a-56e8-81b6-69a0c917a554",
+          "status": "completed",
+          "error_code": null,
+          "finished_at": "2026-11-29T23:53:41.354907+00:00"
+        },
+        {
+          "job_id": "33d4adb2-8357-5eae-a996-b73268461938",
+          "status": "completed",
+          "error_code": null,
+          "finished_at": "2026-11-29T23:53:45.350622+00:00"
+        }
+      ]
+    },
+    {
+      "job_id": "83347965-f66b-41f3-8439-8669afd430bc",
+      "job_type": "monitoring",
+      "job_role": "parent",
+      "status": null,
+      "error_code": null,
+      "submitted_at": "2026-11-30T01:49:07.815699+00:00",
+      "finished_at": null,
+      "children": [
+        {
+          "job_id": "81f820d8-c943-51cc-9e76-386994e3bbbd",
+          "status": "completed",
+          "error_code": null,
+          "finished_at": "2026-11-30T01:49:07.971603+00:00"
+        },
+        {
+          "job_id": "d4abbde3-de36-5975-9b67-7e13a7587025",
+          "status": "completed",
+          "error_code": null,
+          "finished_at": "2026-11-30T01:49:12.029041+00:00"
+        }
+      ]
+    },
+    {
+      "job_id": "8a4dcda2-59cf-4aae-bfef-108212a38356",
+      "job_type": "security",
+      "job_role": "standalone",
+      "status": "completed",
+      "error_code": null,
+      "submitted_at": "2026-11-30T01:44:08.991866+00:00",
+      "finished_at": "2026-11-30T01:44:38.11036+00:00",
+      "children": []
+    },
+    {
+      "job_id": "a28e3145-9ffa-42e0-8fad-aad0ad796351",
+      "job_type": "security",
+      "job_role": "standalone",
+      "status": "completed",
+      "error_code": null,
+      "submitted_at": "2026-11-30T01:39:11.250803+00:00",
+      "finished_at": "2026-11-30T01:39:40.428148+00:00",
+      "children": []
+    },
+    {
+      "job_id": "d9ea3ecc-925f-4f4b-93ff-943057d690a5",
+      "job_type": "monitoring",
+      "job_role": "parent",
+      "status": null,
+      "error_code": null,
+      "submitted_at": "2026-11-30T01:39:11.265048+00:00",
+      "finished_at": null,
+      "children": [
+        {
+          "job_id": "0aa6450f-5464-5aca-8271-94e926cf611c",
+          "status": "completed",
+          "error_code": null,
+          "finished_at": "2026-11-30T01:39:11.531495+00:00"
+        },
+        {
+          "job_id": "d9d1cac3-4800-5510-b720-26472427a630",
+          "status": "completed",
+          "error_code": null,
+          "finished_at": "2026-11-30T01:39:15.574258+00:00"
+        }
+      ]
+    },
+    {
+      "job_id": "f7b04860-55b0-4f95-bb62-5ef53c8d5fdc",
+      "job_type": "monitoring",
+      "job_role": "parent",
+      "status": null,
+      "error_code": null,
+      "submitted_at": "2026-11-30T01:54:04.762388+00:00",
+      "finished_at": null,
+      "children": [
+        {
+          "job_id": "37d150e7-f1b1-5675-b3fe-5b8acbbbbad2",
+          "status": "completed",
+          "error_code": null,
+          "finished_at": "2026-11-30T01:54:08.869782+00:00"
+        },
+        {
+          "job_id": "2fce0e4e-8032-585e-850b-d01be82a72c6",
+          "status": "completed",
+          "error_code": null,
+          "finished_at": "2026-11-30T01:54:04.891531+00:00"
+        }
+      ]
+    }
+  ],
+  "nonterminal_job_ids": [],
+  "runtime_failed_jobs": [],
+  "mixed_api_errors": [
+    {
+      "at": "2026-11-30T00:03:08.518806+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "seconds": 2.017214,
+      "classified_faults": []
+    },
+    {
+      "at": "2026-11-30T00:03:08.518964+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.021992,
+      "classified_faults": []
+    },
+    {
+      "at": "2026-11-30T00:03:08.519171+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "seconds": 2.023622,
+      "classified_faults": []
+    },
+    {
+      "at": "2026-11-30T00:03:08.519230+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "seconds": 2.018365,
+      "classified_faults": []
+    },
+    {
+      "at": "2026-11-30T01:59:04.790635+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 0,
+      "seconds": 0.001879,
+      "classified_faults": [
+        "backend_sigkill_start"
+      ]
+    }
+  ]
+}

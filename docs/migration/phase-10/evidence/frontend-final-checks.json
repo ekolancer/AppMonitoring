@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "at": "2026-11-29T22:39:02.768851+00:00",
+  "checks": {
+    "lint": true,
+    "api": true
+  },
+  "tooling_image": "sha256:72c9393cfaeea7520839a8a98396f3968b9dd1348b65a7bbfa2780b4aca26579",
+  "platform": "linux/amd64",
+  "node": "v20.20.2",
+  "api_tests": 14,
+  "source_sha256": {
+    "frontend/netwatch-ui/src/lib/api.js": "71135eab2ac07bba8376f3382ba0d3429a04b2f831af6152b8286aa76fb6a533",
+    "frontend/netwatch-ui/src/lib/api.test.js": "51a4cd2dc8485f705468ec02a8dc00cc864257f6c03e1d1053bcc1022f2e7242",
+    "frontend/netwatch-ui/package-lock.json": "cc474f019108c30399adc7f8dc4f3a54d8d35d60597229d4ef1fcc7abe1436d7",
+    "frontend/netwatch-ui/Dockerfile": "1cd7601c86306e697aab7bcdd62d3717675616f11f549e8dc879d01e236021ac"
+  },
+  "network": "none"
+}

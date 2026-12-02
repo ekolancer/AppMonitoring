@@ -1,0 +1,55 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "operation_ids": [
+        "API-010",
+        "API-011",
+        "API-012"
+      ],
+      "assertion": "user create/update/delete persisted and inactive login rejected",
+      "status": "PASS"
+    },
+    {
+      "operation_ids": [
+        "API-005",
+        "API-033",
+        "API-034",
+        "API-035"
+      ],
+      "assertion": "real domain add/pause/reset/remove persisted; subsequent404",
+      "status": "PASS"
+    },
+    {
+      "operation_ids": [
+        "API-023"
+      ],
+      "assertion": "legacy config adapter commits revision and reread actual interval",
+      "status": "PASS"
+    },
+    {
+      "operation_ids": [
+        "API-055",
+        "API-056",
+        "API-058",
+        "API-059",
+        "API-061",
+        "API-062"
+      ],
+      "assertion": "agent health/evidence/triage persisted; revoke immediately invalidates key and preserves evidence",
+      "status": "PASS"
+    },
+    {
+      "operation_ids": [
+        "API-063",
+        "API-064",
+        "API-065",
+        "API-066"
+      ],
+      "assertion": "rule contents/name/version reread; invalid compile rolls back; deletion persisted",
+      "status": "PASS"
+    }
+  ],
+  "production_accessed": false,
+  "live_telegram": false
+}

@@ -1,0 +1,15 @@
+{
+  "status": "PASS_LINUX_FIXTURE_PERMISSIONS",
+  "image_id": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+  "scope": "real Linux Docker volume DAC; synthetic fixture only",
+  "volume": "appmon-dev-dac-7964fbb78b21",
+  "production_accessed": false,
+  "nonroot_denied": true,
+  "fixture_root_read_write_ok": true,
+  "directory_owner_uid": 1000,
+  "directory_mode": "0700",
+  "private_file_mode": "0600",
+  "production_backend_agent_uid_unchanged": 65532,
+  "fixture_script_sha256": "d73b5dedcf0260579bed4974aff05406e367e79046c2e43bbe2f1b6ef297cea0",
+  "cleanup_passed": true
+}

@@ -1,0 +1,9 @@
+# Regresi final source Rust
+
+Fmt, clippy workspace/all-targets dengan `-D warnings`, 98 tes normal, dan 30 tes PostgreSQL lulus. Pilot server `pilot_test::serve` dikecualikan karena merupakan harness layanan, bukan tes finite. 82 file source memiliki SHA sama sebelum/sesudah run. Total 84,594 detik; satu test thread; database dan volume disposable dibersihkan. YARA memakai compiler nyata dalam container read-only/network-none, terikat image5daa; runtime AMD64 release633 dibuktikan terpisah oleh rehearsal impor dan pengujian release.
+
+Bukti utama: [hasil dan source SHA](evidence/final-regression-results.json), [cleanup](evidence/final-regression-cleanup.json), [fmt](evidence/final-fmt.log), [clippy](evidence/final-clippy.log), [normal](evidence/final-workspace-tests.log), [PostgreSQL](evidence/final-postgres-tests.log). Helper `python3 docs/migration/phase-10/evidence/final-regression-check.py` membuat fixture tersendiri; tidak memutasi pilot atau produksi.
+
+Kegagalan yang ditemukan dan diselesaikan semuanya berada pada fixture/assertion tes: monitoring dan alerts_phase5 masih mengharapkan array langsung dari `/alerts/state`, padahal kontrak legacy yang dipulihkan adalah object `states`. Assertion mengikuti kontrak final. Tes foundation sengaja merusak checksum migrasi untuk membuktikan readiness menolak drift, tetapi sebelumnya meninggalkan checksum rusak sehingga empat tes commit budget berikutnya gagal `VersionMismatch(1)`. Tes kini menyimpan checksum, membuktikan drift, mengembalikan checksum asli, lalu membuktikan readiness pulih. Tidak ada perilaku runtime yang diubah untuk meloloskan tes.
+
+Run gagal dipertahankan dalam `evidence/final-regression-stale-alert-assertion/`, `final-regression-stale-integration-assertion/`, dan `final-regression-fixture-migration-drift/`. Snapshot regresi lebih awal 92/23 disimpan dalam `evidence/final-regression-92-23-prior/`; angka tersebut bukan hasil source final.

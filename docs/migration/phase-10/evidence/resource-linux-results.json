@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "platform": "Linux-7.2.12-orbstack-00394-gbecdd6130068-x86_64-with-glibc2.36",
+  "architecture": "x86_64",
+  "binary_sha256": "748fc1475f2342090ca4c12341ff0f7916b9f87a43f22d349c17d644e859edda",
+  "fixture": {
+    "files": 1000,
+    "bytes_per_file": 2048,
+    "initial_content_sha256": "b563a8f4807b0784b872379223af4486836505a080edf02432e78a6f0d31f096",
+    "changed_files": 200,
+    "changed_content_sha256": "d373ad43971227944e6e3e293b6bdb3a9d557b755f14cf7d0269504263c9ce46"
+  },
+  "spool_items": {
+    "after_initial": 1000,
+    "after_200_changes": 1200
+  },
+  "measurement": "wait4 child rusage; Linux ru_maxrss KiB converted to bytes, Darwin bytes; CPU divided by measured wall is mean cores, not host percent; offline scan-once process, no systemd CPUQuota enforcement",
+  "budget_peak_rss_bytes": 268435456,
+  "runs": [
+    {
+      "label": "initial_1000_files",
+      "exit_code": 0,
+      "wall_seconds": 13.948,
+      "user_cpu_seconds": 1.051,
+      "system_cpu_seconds": 0.331,
+      "cpu_cores_mean": 0.0991,
+      "peak_rss_bytes": 34721792,
+      "stdout": "scan complete; durable spool retained",
+      "stderr": ""
+    },
+    {
+      "label": "reconcile_after_200_changes",
+      "exit_code": 0,
+      "wall_seconds": 13.825,
+      "user_cpu_seconds": 0.839,
+      "system_cpu_seconds": 0.168,
+      "cpu_cores_mean": 0.0729,
+      "peak_rss_bytes": 35115008,
+      "stdout": "scan complete; durable spool retained",
+      "stderr": ""
+    }
+  ],
+  "limitations": [
+    "Synthetic local workload only; production file count/churn unknown",
+    "No host reboot or active systemd cgroup verified by this runner",
+    "Not a six-hour stability or target-server benchmark"
+  ]
+}

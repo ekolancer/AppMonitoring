@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "checks": {
+    "offline_durable": true,
+    "process_reboot_spool_identity": true,
+    "offline_online_commit_dedup": true,
+    "heartbeat_online": true,
+    "verified_rule_distribution_activation": true,
+    "watcher_overflow_reconciliation": true,
+    "rename_delete_and_symlink": true,
+    "revoked_key_retains_spool": true,
+    "quarantine_not_claimed": true,
+    "nonroot_limits": true
+  },
+  "platform": "Linux x86_64",
+  "image": "sha256:1c43410dbf1a76935b0d2e6d8cabe814e447279f7ca33fc764e6775024dd730d",
+  "limitations": [
+    "Container process kill/start with persistent volume simulates service reboot; physical host reboot not performed",
+    "Synthetic workload and loopback fixture only; production architecture and workload remain F10 pilot inputs"
+  ],
+  "production_accessed": false,
+  "live_telegram": false
+}

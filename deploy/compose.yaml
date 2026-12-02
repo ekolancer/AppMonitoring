@@ -1,21 +1,23 @@
 name: app-mon-rust
 services:
   db:
-    image: timescale/timescaledb:2.17.2-pg16@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12
+    image: timescale/timescaledb@sha256:d592c3111392bf8f6ea82651cc581c5dc650ecb543eef6637c2bf19eeb7e37a2
     environment:
       POSTGRES_USER: appmon
       POSTGRES_DB: appmon
       POSTGRES_PASSWORD: ${APPMON_DB_PASSWORD:?set a separate password of at least 16 bytes}
     ports: ["127.0.0.1:55432:5432"]
     volumes: ["appmon_pgdata:/var/lib/postgresql/data"]
-    mem_limit: 1536m
+    platform: linux/amd64
+    cpus: 1.5
+    mem_limit: 3g
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U appmon -d appmon"]
       interval: 3s
       timeout: 2s
       retries: 20
   migrate:
-    image: app-mon-rust-backend:phase7
+    image: app-mon-rust-backend:phase10-amd64
     build: {context: ..}
     command: ["migrate"]
     environment:
@@ -24,7 +26,7 @@ services:
       db: {condition: service_healthy}
     profiles: ["tools"]
   backend: &backend
-    image: app-mon-rust-backend:phase7
+    image: app-mon-rust-backend:phase10-amd64
     build: {context: ..}
     environment: &backend-environment
       DATABASE_URL: postgres://appmon:${APPMON_DB_PASSWORD:?required}@db:5432/appmon
@@ -36,12 +38,16 @@ services:
       ROLLBACK_WINDOW_CLOSED: ${ROLLBACK_WINDOW_CLOSED:-false}
       BACKUP_DIR: /var/lib/appmon/backups
       APPMON_BACKUPS_ENABLED: ${APPMON_BACKUPS_ENABLED:-false}
+      APPMON_MAINTENANCE: ${APPMON_MAINTENANCE:-0}
       BIND_ADDR: 0.0.0.0:8000
       METRICS_BIND_ADDR: 0.0.0.0:9000
     ports: ["127.0.0.1:8223:8000"]
     volumes: ["appmon_backups:/var/lib/appmon/backups"]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=32m,mode=1777"]
     expose: ["9000"]
-    mem_limit: 768m
+    platform: linux/amd64
+    cpus: 2
+    mem_limit: 1536m
     read_only: true
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
@@ -49,11 +55,13 @@ services:
     depends_on:
       db: {condition: service_healthy}
   frontend:
-    image: app-mon-rust-frontend:phase7
+    image: app-mon-rust-frontend:phase10-amd64
     build: {context: ../frontend/netwatch-ui}
     user: "101:101"
     ports: ["127.0.0.1:3223:8080"]
-    mem_limit: 256m
+    platform: linux/amd64
+    cpus: 0.25
+    mem_limit: 128m
     read_only: true
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]

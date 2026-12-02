@@ -1,0 +1,205 @@
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.verify
+#1 transferring dockerfile: 1.01kB done
+#1 DONE 0.5s
+
+#2 [internal] load metadata for docker.io/library/appmon-agent:phase9-release
+#2 DONE 0.0s
+
+#3 [internal] load build context
+#3 transferring context: 7.63kB done
+#3 DONE 0.5s
+
+#4 [1/7] FROM docker.io/library/appmon-agent:phase9-release
+#4 DONE 0.6s
+
+#5 [2/7] RUN apt-get update && apt-get install -y --no-install-recommends python3 systemd && rm -rf /var/lib/apt/lists/*
+#5 0.237 Get:1 http://apt.postgresql.org/pub/repos/apt bookworm-pgdg InRelease [189 kB]
+#5 0.278 Get:2 http://deb.debian.org/debian bookworm InRelease [151 kB]
+#5 0.334 Get:3 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+#5 0.344 Get:4 http://apt.postgresql.org/pub/repos/apt bookworm-pgdg/16 arm64 Packages [7,377 B]
+#5 0.355 Get:5 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+#5 0.366 Get:6 http://apt.postgresql.org/pub/repos/apt bookworm-pgdg/main arm64 Packages [1,262 kB]
+#5 0.382 Get:7 http://deb.debian.org/debian bookworm/main arm64 Packages [8,689 kB]
+#5 1.211 Get:8 http://deb.debian.org/debian bookworm-updates/main arm64 Packages [6,936 B]
+#5 1.212 Get:9 http://deb.debian.org/debian-security bookworm-security/main arm64 Packages [382 kB]
+#5 2.184 Fetched 10.8 MB in 2s (5,348 kB/s)
+#5 2.184 Reading package lists...
+#5 2.723 Reading package lists...
+#5 3.122 Building dependency tree...
+#5 3.228 Reading state information...
+#5 3.360 systemd is already the newest version (252.39-1~deb12u2).
+#5 3.360 systemd set to manually installed.
+#5 3.360 The following additional packages will be installed:
+#5 3.360   libexpat1 libnsl2 libpython3-stdlib libpython3.11-minimal
+#5 3.360   libpython3.11-stdlib libtirpc-common libtirpc3 media-types python3-minimal
+#5 3.360   python3.11 python3.11-minimal
+#5 3.360 Suggested packages:
+#5 3.360   python3-doc python3-tk python3-venv python3.11-venv python3.11-doc binutils
+#5 3.360   binfmt-support
+#5 3.360 Recommended packages:
+#5 3.360   ca-certificates
+#5 3.428 The following NEW packages will be installed:
+#5 3.429   libexpat1 libnsl2 libpython3-stdlib libpython3.11-minimal
+#5 3.429   libpython3.11-stdlib libtirpc-common libtirpc3 media-types python3
+#5 3.429   python3-minimal python3.11 python3.11-minimal
+#5 3.482 0 upgraded, 12 newly installed, 0 to remove and 6 not upgraded.
+#5 3.482 Need to get 5,312 kB of archives.
+#5 3.482 After this operation, 24.0 MB of additional disk space will be used.
+#5 3.482 Get:1 http://deb.debian.org/debian-security bookworm-security/main arm64 libpython3.11-minimal arm64 3.11.2-6+deb12u9 [814 kB]
+#5 3.741 Get:2 http://deb.debian.org/debian-security bookworm-security/main arm64 libexpat1 arm64 2.5.0-1+deb12u5 [91.7 kB]
+#5 3.781 Get:3 http://deb.debian.org/debian-security bookworm-security/main arm64 python3.11-minimal arm64 3.11.2-6+deb12u9 [1,862 kB]
+#5 4.334 Get:4 http://deb.debian.org/debian bookworm/main arm64 python3-minimal arm64 3.11.2-1+b1 [26.3 kB]
+#5 4.350 Get:5 http://deb.debian.org/debian bookworm/main arm64 media-types all 10.0.0 [26.1 kB]
+#5 4.356 Get:6 http://deb.debian.org/debian bookworm/main arm64 libtirpc-common all 1.3.3+ds-1 [14.0 kB]
+#5 4.365 Get:7 http://deb.debian.org/debian bookworm/main arm64 libtirpc3 arm64 1.3.3+ds-1 [80.9 kB]
+#5 4.418 Get:8 http://deb.debian.org/debian bookworm/main arm64 libnsl2 arm64 1.3.0-2 [36.9 kB]
+#5 4.439 Get:9 http://deb.debian.org/debian-security bookworm-security/main arm64 libpython3.11-stdlib arm64 3.11.2-6+deb12u9 [1,750 kB]
+#5 5.668 Get:10 http://deb.debian.org/debian-security bookworm-security/main arm64 python3.11 arm64 3.11.2-6+deb12u9 [575 kB]
+#5 5.990 Get:11 http://deb.debian.org/debian bookworm/main arm64 libpython3-stdlib arm64 3.11.2-1+b1 [9,296 B]
+#5 5.995 Get:12 http://deb.debian.org/debian bookworm/main arm64 python3 arm64 3.11.2-1+b1 [26.3 kB]
+#5 6.097 debconf: delaying package configuration, since apt-utils is not installed
+#5 6.115 Fetched 5,312 kB in 3s (2,067 kB/s)
+#5 6.134 Selecting previously unselected package libpython3.11-minimal:arm64.
+#5 6.134 (Reading database ... 
+(Reading database ... 5%
+(Reading database ... 10%
+(Reading database ... 15%
+(Reading database ... 20%
+(Reading database ... 25%
+(Reading database ... 30%
+(Reading database ... 35%
+(Reading database ... 40%
+(Reading database ... 45%
+(Reading database ... 50%
+(Reading database ... 55%
+(Reading database ... 60%
+(Reading database ... 65%
+(Reading database ... 70%
+(Reading database ... 75%
+(Reading database ... 80%
+(Reading database ... 85%
+(Reading database ... 90%
+(Reading database ... 95%
+(Reading database ... 100%
+(Reading database ... 12973 files and directories currently installed.)
+#5 6.143 Preparing to unpack .../libpython3.11-minimal_3.11.2-6+deb12u9_arm64.deb ...
+#5 6.151 Unpacking libpython3.11-minimal:arm64 (3.11.2-6+deb12u9) ...
+#5 6.245 Selecting previously unselected package libexpat1:arm64.
+#5 6.247 Preparing to unpack .../libexpat1_2.5.0-1+deb12u5_arm64.deb ...
+#5 6.253 Unpacking libexpat1:arm64 (2.5.0-1+deb12u5) ...
+#5 6.283 Selecting previously unselected package python3.11-minimal.
+#5 6.285 Preparing to unpack .../python3.11-minimal_3.11.2-6+deb12u9_arm64.deb ...
+#5 6.289 Unpacking python3.11-minimal (3.11.2-6+deb12u9) ...
+#5 6.455 Setting up libpython3.11-minimal:arm64 (3.11.2-6+deb12u9) ...
+#5 6.469 Setting up libexpat1:arm64 (2.5.0-1+deb12u5) ...
+#5 6.478 Setting up python3.11-minimal (3.11.2-6+deb12u9) ...
+#5 6.932 Selecting previously unselected package python3-minimal.
+#5 6.932 (Reading database ... 
+(Reading database ... 5%
+(Reading database ... 10%
+(Reading database ... 15%
+(Reading database ... 20%
+(Reading database ... 25%
+(Reading database ... 30%
+(Reading database ... 35%
+(Reading database ... 40%
+(Reading database ... 45%
+(Reading database ... 50%
+(Reading database ... 55%
+(Reading database ... 60%
+(Reading database ... 65%
+(Reading database ... 70%
+(Reading database ... 75%
+(Reading database ... 80%
+(Reading database ... 85%
+(Reading database ... 90%
+(Reading database ... 95%
+(Reading database ... 100%
+(Reading database ... 13288 files and directories currently installed.)
+#5 6.937 Preparing to unpack .../0-python3-minimal_3.11.2-1+b1_arm64.deb ...
+#5 6.939 Unpacking python3-minimal (3.11.2-1+b1) ...
+#5 6.963 Selecting previously unselected package media-types.
+#5 6.965 Preparing to unpack .../1-media-types_10.0.0_all.deb ...
+#5 6.968 Unpacking media-types (10.0.0) ...
+#5 6.990 Selecting previously unselected package libtirpc-common.
+#5 6.993 Preparing to unpack .../2-libtirpc-common_1.3.3+ds-1_all.deb ...
+#5 6.995 Unpacking libtirpc-common (1.3.3+ds-1) ...
+#5 7.019 Selecting previously unselected package libtirpc3:arm64.
+#5 7.021 Preparing to unpack .../3-libtirpc3_1.3.3+ds-1_arm64.deb ...
+#5 7.023 Unpacking libtirpc3:arm64 (1.3.3+ds-1) ...
+#5 7.052 Selecting previously unselected package libnsl2:arm64.
+#5 7.054 Preparing to unpack .../4-libnsl2_1.3.0-2_arm64.deb ...
+#5 7.057 Unpacking libnsl2:arm64 (1.3.0-2) ...
+#5 7.081 Selecting previously unselected package libpython3.11-stdlib:arm64.
+#5 7.084 Preparing to unpack .../5-libpython3.11-stdlib_3.11.2-6+deb12u9_arm64.deb ...
+#5 7.086 Unpacking libpython3.11-stdlib:arm64 (3.11.2-6+deb12u9) ...
+#5 7.245 Selecting previously unselected package python3.11.
+#5 7.248 Preparing to unpack .../6-python3.11_3.11.2-6+deb12u9_arm64.deb ...
+#5 7.250 Unpacking python3.11 (3.11.2-6+deb12u9) ...
+#5 7.281 Selecting previously unselected package libpython3-stdlib:arm64.
+#5 7.283 Preparing to unpack .../7-libpython3-stdlib_3.11.2-1+b1_arm64.deb ...
+#5 7.286 Unpacking libpython3-stdlib:arm64 (3.11.2-1+b1) ...
+#5 7.311 Setting up python3-minimal (3.11.2-1+b1) ...
+#5 7.410 Selecting previously unselected package python3.
+#5 7.410 (Reading database ... 
+(Reading database ... 5%
+(Reading database ... 10%
+(Reading database ... 15%
+(Reading database ... 20%
+(Reading database ... 25%
+(Reading database ... 30%
+(Reading database ... 35%
+(Reading database ... 40%
+(Reading database ... 45%
+(Reading database ... 50%
+(Reading database ... 55%
+(Reading database ... 60%
+(Reading database ... 65%
+(Reading database ... 70%
+(Reading database ... 75%
+(Reading database ... 80%
+(Reading database ... 85%
+(Reading database ... 90%
+(Reading database ... 95%
+(Reading database ... 100%
+(Reading database ... 13718 files and directories currently installed.)
+#5 7.416 Preparing to unpack .../python3_3.11.2-1+b1_arm64.deb ...
+#5 7.420 Unpacking python3 (3.11.2-1+b1) ...
+#5 7.445 Setting up media-types (10.0.0) ...
+#5 7.455 Setting up libtirpc-common (1.3.3+ds-1) ...
+#5 7.464 Setting up libtirpc3:arm64 (1.3.3+ds-1) ...
+#5 7.471 Setting up libnsl2:arm64 (1.3.0-2) ...
+#5 7.477 Setting up libpython3.11-stdlib:arm64 (3.11.2-6+deb12u9) ...
+#5 7.482 Setting up libpython3-stdlib:arm64 (3.11.2-1+b1) ...
+#5 7.487 Setting up python3.11 (3.11.2-6+deb12u9) ...
+#5 7.963 Setting up python3 (3.11.2-1+b1) ...
+#5 7.971 running python rtupdate hooks for python3.11...
+#5 7.971 running python post-rtupdate hooks for python3.11...
+#5 8.029 Processing triggers for libc-bin (2.36-9+deb12u14) ...
+#5 8.077 Processing triggers for systemd (252.39-1~deb12u2) ...
+#5 DONE 8.2s
+
+#6 [3/7] RUN mkdir -p /opt/appmon-agent/current && cp /usr/local/bin/appmon-agent /opt/appmon-agent/current/appmon-agent
+#6 DONE 0.2s
+
+#7 [4/7] WORKDIR /work
+#7 DONE 0.1s
+
+#8 [5/7] COPY agent/deploy /work/agent/deploy
+#8 DONE 0.1s
+
+#9 [6/7] COPY docs/migration/phase-9/evidence/resource-check.py /work/docs/migration/phase-9/evidence/resource-check.py
+#9 DONE 0.0s
+
+#10 [7/7] COPY docs/migration/phase-9/evidence/packaging-check.py /work/docs/migration/phase-9/evidence/packaging-check.py
+#10 DONE 0.0s
+
+#11 exporting to image
+#11 exporting layers
+#11 exporting layers 0.2s done
+#11 writing image sha256:e698fa601516c0376c5a248341fb5788e02c054c0f664d2b63fce0e0db7ce16a
+#11 writing image sha256:e698fa601516c0376c5a248341fb5788e02c054c0f664d2b63fce0e0db7ce16a done
+#11 naming to docker.io/library/appmon-agent-verify:phase9 done
+#11 DONE 0.2s

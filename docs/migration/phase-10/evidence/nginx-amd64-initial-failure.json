@@ -1,0 +1,7 @@
+{
+  "status": "FAILED_OR_INTERRUPTED",
+  "at": "2026-11-29T05:59:51.099547+00:00",
+  "run": "appmon-phase10-pilot-1795927993",
+  "exception_type": "RuntimeError",
+  "message": "Nginx sidecar readiness timeout"
+}

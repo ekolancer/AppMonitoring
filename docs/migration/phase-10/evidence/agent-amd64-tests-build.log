@@ -1,0 +1,102 @@
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.test
+#1 transferring dockerfile: 762B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#3 DONE 1.5s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 117B done
+#4 DONE 0.0s
+
+#5 [build 1/6] FROM docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#5 DONE 0.0s
+
+#6 [stage-1 1/2] FROM docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 36.30kB done
+#7 DONE 0.0s
+
+#8 [build 2/6] WORKDIR /build
+#8 CACHED
+
+#9 [build 3/6] COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+#9 CACHED
+
+#10 [build 4/6] COPY backend ./backend
+#10 DONE 0.1s
+
+#11 [build 5/6] COPY agent ./agent
+#11 DONE 0.0s
+
+#12 [build 6/6] RUN --mount=type=cache,id=appmon-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-phase9-target,target=/build/target cargo test --locked -p appmon-agent && cargo build --locked -p appmon-agent && cp /build/target/debug/appmon-agent /usr/local/bin/appmon-agent
+#12 0.595 info: syncing channel updates for 1.100.0-x86_64-unknown-linux-gnu
+#12 1.970 info: latest update on 2026-11-12 for version 1.100.0 (0ef1bc386 2026-11-09)
+#12 1.987 info: downloading 2 components
+#12 17.20    Compiling appmon-agent v0.1.0 (/build/agent)
+#12 23.77     Finished `test` profile [unoptimized + debuginfo] target(s) in 7.04s
+#12 23.80      Running unittests src/lib.rs (target/debug/build/appmon-agent/a261da4b4f623d14/out/appmon_agent-a261da4b4f623d14)
+#12 23.82 
+#12 23.82 running 23 tests
+#12 23.87 test engine::tests::ast_does_not_match_comment_or_string_and_parse_errors_unknown ... ok
+#12 23.87 test config::tests::config_and_credential_limits_are_enforced ... ok
+#12 23.91 test hub::tests::manifest_exact_bytes_and_order ... ok
+#12 24.59 test hub::tests::oversized_and_wrong_identity_receipts_do_not_ack ... ok
+#12 24.61 test hub::tests::real_http_commit_duplicate_redirect_and_revoke ... ok
+#12 24.61 test hub::tests::receipt_requires_exact_identity_and_commit_status ... ok
+#12 24.61 test hub::tests::transport_does_not_allow_insecure_remote_or_secret_urls ... ok
+#12 24.63 test runtime::tests::baseline_ignores_event_delivery_identity ... ok
+#12 24.65 test runtime::tests::full_callback_requests_reconciliation ... ok
+#12 24.66 test runtime::tests::state_alias_rejected_before_permission_change ... ok
+#12 24.73 test spool::tests::abrupt_process_exit_keeps_event ... ok
+#12 24.75 test spool::tests::durable_reopen_same_payload_and_exact_ack ... ok
+#12 24.76 test spool::tests::full_rejects_new_retains_old_and_recovers ... ok
+#12 24.78 test spool::tests::incomplete_write_cleaned_corruption_and_symlinks_retained ... ok
+#12 26.98 test engine::tests::symlinks_and_changed_during_scan ... ok
+#12 26.98 test engine::tests::special_files_and_root_symlinks_never_scanned ... ok
+#12 26.98 test engine::tests::limits_exclusions_and_directory_symlinks ... ok
+#12 26.98 test engine::tests::directory_watch_inventory_is_bounded ... ok
+#12 27.17 test engine::tests::invalid_rules_preserve_known_good ... ok
+#12 27.17 test engine::tests::scanner_ast_entropy_fim_and_unknown ... ok
+#12 27.18 test engine::tests::baseline_yara_rules_compile_and_match_corpus ... ok
+#12 27.75 test engine::tests::capped_evidence_preserves_highest_scoring_severity ... ok
+#12 28.11 test engine::tests::actual_yara_timeout_is_unknown_without_content_ack ... ok
+#12 28.11 
+#12 28.11 test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.30s
+#12 28.11 
+#12 28.12      Running unittests src/main.rs (target/debug/build/appmon-agent/4db4c8e2021d5aa8/out/appmon_agent-4db4c8e2021d5aa8)
+#12 28.14 
+#12 28.14 running 0 tests
+#12 28.14 
+#12 28.14 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+#12 28.14 
+#12 28.14    Doc-tests appmon_agent
+#12 28.50 
+#12 28.50 running 0 tests
+#12 28.50 
+#12 28.50 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+#12 28.50 
+#12 28.94    Compiling appmon-agent v0.1.0 (/build/agent)
+#12 31.24     Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.63s
+#12 DONE 33.0s
+
+#6 [stage-1 1/2] FROM docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#6 CACHED
+
+#13 [stage-1 2/2] COPY --from=build /usr/local/bin/appmon-agent /usr/local/bin/appmon-agent
+#13 DONE 0.1s
+
+#14 exporting to image
+#14 exporting layers
+#14 exporting layers 0.7s done
+#14 writing image sha256:76dc821734135e5d37bad23b2e6fd25ae69d33a8283525cc6bc3b393f8106102
+#14 writing image sha256:76dc821734135e5d37bad23b2e6fd25ae69d33a8283525cc6bc3b393f8106102 done
+#14 naming to docker.io/library/appmon-agent:phase10-test-amd64 0.0s done
+#14 DONE 0.7s

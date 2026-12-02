@@ -1,0 +1,5 @@
+{
+  "result": "Browser FAIL legitimate429 after combined security submissions; contract69/nested/persistence passed; UI03 not run; no runtime changes; owned fixture cleaned",
+  "rate_guard": "global5 securityjobs/min or4queued",
+  "remedy": "observe natural quota/drain boundary before browser; no counter/config manipulation"
+}

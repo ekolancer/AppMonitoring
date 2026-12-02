@@ -1,0 +1,1465 @@
+{
+  "status": "PASS",
+  "operations": 69,
+  "checks": [
+    {
+      "id": "API-001",
+      "method": "POST",
+      "path_template": "/alerts/test",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 202,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-002",
+      "method": "GET",
+      "path_template": "/alerts/state",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-003",
+      "method": "GET",
+      "path_template": "/alerts/outbox",
+      "decision": "change",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-004",
+      "method": "POST",
+      "path_template": "/alerts/ssl-digest/trigger",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 202,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-005",
+      "method": "DELETE",
+      "path_template": "/alerts/state/{domain}",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-006",
+      "method": "POST",
+      "path_template": "/alerts/telegram-webhook",
+      "decision": "change",
+      "target_role": "webhook secret header plus chat/user allowlist and mapped command role",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "admin": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        }
+      }
+    },
+    {
+      "id": "API-007",
+      "method": "POST",
+      "path_template": "/auth/login",
+      "decision": "change",
+      "target_role": "public rate-limited",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "admin": {
+          "status": 429,
+          "code": "RATE_LIMITED"
+        }
+      }
+    },
+    {
+      "id": "API-008",
+      "method": "GET",
+      "path_template": "/auth/me",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-009",
+      "method": "GET",
+      "path_template": "/auth/users",
+      "decision": "preserve",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-010",
+      "method": "POST",
+      "path_template": "/auth/users",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-011",
+      "method": "PUT",
+      "path_template": "/auth/users/{username}",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 404,
+          "code": "NOT_FOUND"
+        }
+      }
+    },
+    {
+      "id": "API-012",
+      "method": "DELETE",
+      "path_template": "/auth/users/{username}",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 404,
+          "code": "NOT_FOUND"
+        }
+      }
+    },
+    {
+      "id": "API-013",
+      "method": "GET",
+      "path_template": "/backup",
+      "decision": "preserve",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-014",
+      "method": "GET",
+      "path_template": "/backup/status",
+      "decision": "preserve",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-015",
+      "method": "POST",
+      "path_template": "/backup",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 202,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-016",
+      "method": "POST",
+      "path_template": "/backup/restore/{filename}",
+      "decision": "change",
+      "target_role": "admin plus maintenance gate",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 409,
+          "code": "MAINTENANCE_REQUIRED"
+        }
+      }
+    },
+    {
+      "id": "API-017",
+      "method": "DELETE",
+      "path_template": "/backup/{filename}",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 422,
+          "code": "VALIDATION_FAILED"
+        }
+      }
+    },
+    {
+      "id": "API-018",
+      "method": "POST",
+      "path_template": "/backup/upload",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 422,
+          "code": "VALIDATION_FAILED"
+        }
+      }
+    },
+    {
+      "id": "API-019",
+      "method": "GET",
+      "path_template": "/check/{domain}",
+      "decision": "deprecate",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-020",
+      "method": "POST",
+      "path_template": "/check/bulk",
+      "decision": "adapter",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 202,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-021",
+      "method": "GET",
+      "path_template": "/config",
+      "decision": "change",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-022",
+      "method": "GET",
+      "path_template": "/config/intervals",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-023",
+      "method": "PUT",
+      "path_template": "/config",
+      "decision": "adapter",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-024",
+      "method": "GET",
+      "path_template": "/health",
+      "decision": "change",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-025",
+      "method": "GET",
+      "path_template": "/health/live",
+      "decision": "preserve",
+      "target_role": "public",
+      "responses": {
+        "anonymous": {
+          "status": 200,
+          "code": null
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-026",
+      "method": "GET",
+      "path_template": "/health/ready",
+      "decision": "change",
+      "target_role": "public",
+      "responses": {
+        "anonymous": {
+          "status": 200,
+          "code": null
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-027",
+      "method": "GET",
+      "path_template": "/history",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-028",
+      "method": "GET",
+      "path_template": "/history/stats",
+      "decision": "change",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-029",
+      "method": "GET",
+      "path_template": "/history/daily-summary",
+      "decision": "change",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 422,
+          "code": "VALIDATION_FAILED"
+        },
+        "admin": {
+          "status": 422,
+          "code": "VALIDATION_FAILED"
+        }
+      }
+    },
+    {
+      "id": "API-030",
+      "method": "GET",
+      "path_template": "/monitor/status",
+      "decision": "change",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-031",
+      "method": "GET",
+      "path_template": "/monitor/domains",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-032",
+      "method": "GET",
+      "path_template": "/monitor/domains/{domain}",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-033",
+      "method": "PUT",
+      "path_template": "/monitor/domains/{domain}",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-034",
+      "method": "POST",
+      "path_template": "/monitor/domains",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-035",
+      "method": "DELETE",
+      "path_template": "/monitor/domains/{domain}",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-036",
+      "method": "GET",
+      "path_template": "/monitor/results",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-037",
+      "method": "GET",
+      "path_template": "/monitor/results/summary",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-038",
+      "method": "GET",
+      "path_template": "/monitor/results/{domain}",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-039",
+      "method": "POST",
+      "path_template": "/monitor/trigger",
+      "decision": "adapter",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 202,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-040",
+      "method": "GET",
+      "path_template": "/report/pdf",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-041",
+      "method": "GET",
+      "path_template": "/report/ssl-critical/pdf",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-042",
+      "method": "GET",
+      "path_template": "/security/batch-status",
+      "decision": "adapter",
+      "target_role": "user or admin read-only",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-043",
+      "method": "GET",
+      "path_template": "/security/{domain}",
+      "decision": "deprecate",
+      "target_role": "admin; existing user-trigger permission removed",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 202,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-044",
+      "method": "GET",
+      "path_template": "/security/{domain}/latest",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-045",
+      "method": "POST",
+      "path_template": "/security/scan-all",
+      "decision": "adapter",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 429,
+          "code": "SECURITY_RATE_LIMIT"
+        }
+      }
+    },
+    {
+      "id": "API-046",
+      "method": "POST",
+      "path_template": "/security/bulk-scan",
+      "decision": "adapter",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 429,
+          "code": "SECURITY_RATE_LIMIT"
+        }
+      }
+    },
+    {
+      "id": "API-047",
+      "method": "POST",
+      "path_template": "/security/clear-batch",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 409,
+          "code": "JOB_RUNNING"
+        }
+      }
+    },
+    {
+      "id": "API-048",
+      "method": "GET",
+      "path_template": "/sla/{domain}",
+      "decision": "change",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-049",
+      "method": "GET",
+      "path_template": "/sla",
+      "decision": "change",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-050",
+      "method": "GET",
+      "path_template": "/sla/{domain}/incidents",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-051",
+      "method": "GET",
+      "path_template": "/report/sla/pdf",
+      "decision": "change",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-052",
+      "method": "GET",
+      "path_template": "/timeseries/{domain}/latency",
+      "decision": "preserve",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-053",
+      "method": "GET",
+      "path_template": "/timeseries/{domain}/uptime",
+      "decision": "change",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-054",
+      "method": "GET",
+      "path_template": "/timeseries/{domain}/aggregated",
+      "decision": "change",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-055",
+      "method": "POST",
+      "path_template": "/v1/webshield/agents/register",
+      "decision": "adapter",
+      "target_role": "admin JWT only",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 201,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-056",
+      "method": "POST",
+      "path_template": "/v1/webshield/agents/heartbeat",
+      "decision": "adapter",
+      "target_role": "agent X-API-Key own identity",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "admin": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "agent": {
+          "status": 200
+        }
+      }
+    },
+    {
+      "id": "API-057",
+      "method": "GET",
+      "path_template": "/v1/webshield/agents",
+      "decision": "adapter",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-058",
+      "method": "DELETE",
+      "path_template": "/v1/webshield/agents/{agent_id}",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 404,
+          "code": "NOT_FOUND"
+        }
+      }
+    },
+    {
+      "id": "API-059",
+      "method": "POST",
+      "path_template": "/v1/webshield/results",
+      "decision": "adapter",
+      "target_role": "agent X-API-Key own identity",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "admin": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "agent": {
+          "status": 201
+        }
+      }
+    },
+    {
+      "id": "API-060",
+      "method": "GET",
+      "path_template": "/v1/webshield/results",
+      "decision": "adapter",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-061",
+      "method": "GET",
+      "path_template": "/v1/webshield/results/{result_id}",
+      "decision": "adapter",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 404,
+          "code": "NOT_FOUND"
+        },
+        "admin": {
+          "status": 404,
+          "code": "NOT_FOUND"
+        }
+      }
+    },
+    {
+      "id": "API-062",
+      "method": "PATCH",
+      "path_template": "/v1/webshield/results/{result_id}/action",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 404,
+          "code": "NOT_FOUND"
+        }
+      }
+    },
+    {
+      "id": "API-063",
+      "method": "GET",
+      "path_template": "/v1/webshield/rules",
+      "decision": "adapter",
+      "target_role": "user or admin JWT",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-064",
+      "method": "POST",
+      "path_template": "/v1/webshield/rules",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 409,
+          "code": "RULE_NAME_CONFLICT"
+        }
+      }
+    },
+    {
+      "id": "API-065",
+      "method": "PUT",
+      "path_template": "/v1/webshield/rules/{rule_id}",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 422,
+          "code": "VALIDATION_FAILED"
+        }
+      }
+    },
+    {
+      "id": "API-066",
+      "method": "DELETE",
+      "path_template": "/v1/webshield/rules/{rule_id}",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 404,
+          "code": "NOT_FOUND"
+        }
+      }
+    },
+    {
+      "id": "API-067",
+      "method": "GET",
+      "path_template": "/v1/webshield/dashboard/stats",
+      "decision": "adapter",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    },
+    {
+      "id": "API-068",
+      "method": "POST",
+      "path_template": "/v1/webshield/scan/blackbox",
+      "decision": "change",
+      "target_role": "admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 403,
+          "code": "FORBIDDEN"
+        },
+        "admin": {
+          "status": 429,
+          "code": "SECURITY_RATE_LIMIT"
+        }
+      }
+    },
+    {
+      "id": "API-069",
+      "method": "POST",
+      "path_template": "/v1/webshield/reports/generate",
+      "decision": "adapter",
+      "target_role": "user or admin",
+      "responses": {
+        "anonymous": {
+          "status": 401,
+          "code": "INVALID_TOKEN"
+        },
+        "user": {
+          "status": 200,
+          "code": null
+        },
+        "admin": {
+          "status": 200,
+          "code": null
+        }
+      }
+    }
+  ],
+  "findings": [],
+  "scope": "69 source operations role/route/explicit error checks; positive feature behavior linked to phase tests/browser/import, not all DTO schema equivalence",
+  "production_accessed": false,
+  "live_telegram": false
+}

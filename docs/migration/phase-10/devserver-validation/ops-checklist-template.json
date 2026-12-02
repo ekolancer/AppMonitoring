@@ -1,0 +1,17 @@
+{
+  "run_id": null,
+  "source_manifest_sha256": null,
+  "images": {"backend": null, "agent": null},
+  "status": "PENDING",
+  "evidence_files": ["public/ops-observations.json"],
+  "decision_owner": null,
+  "key_recovery_owner": null,
+  "attempt_budget_hours": 18,
+  "recovery_budget_hours": 6,
+  "key_restore_verified": false,
+  "internal_allowlist": [],
+  "internal_allowlist_reviewed": false,
+  "single_writer_sender_verified": false,
+  "cutover_authorized": false,
+  "production_accessed": false
+}

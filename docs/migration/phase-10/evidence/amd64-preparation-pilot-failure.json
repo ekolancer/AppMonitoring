@@ -1,0 +1,10 @@
+{
+  "status": "FAILED_OR_INTERRUPTED",
+  "run": "appmon-phase10-pilot-1795927679",
+  "phase": "setup",
+  "at": "2026-11-29T04:49:54.982107+00:00",
+  "exception_type": "RuntimeError",
+  "message": "command failed ['docker', 'run', '-d']: escaledb@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12: Pulling from timescale/timescaledb\n1f3e46996e29: Pulling fs layer\na4c802027a04: Pulling fs layer\n54c224fb2df5: Pulling fs layer\n3a17d2b659b0: Pulling fs layer\n49ad3884a129: Pulling fs layer\n4b6b7646a219: Pulling fs layer\n5d9818035392: Pulling fs layer\nbcb6070a0663: Pulling fs layer\n7574d2c7e353: Pulling fs layer\n633c8f215c66: Pulling fs layer\n03a7edb641e8: Pulling fs layer\n7f2102b1f14e: Pulling fs layer\n19316b9ff171: Pulling fs layer\n61e62a76ee42: Pulling fs layer\n64fd1cf75530: Pulling fs layer\n37f3576c8f62: Pulling fs layer\n06b7639c4a86: Pulling fs layer\n4b6bfd45e982: Pulling fs layer\n7ad33726f98b: Pulling fs layer\n03a7edb641e8: Waiting\n3a17d2b659b0: Waiting\nbcb6070a0663: Waiting\n7f2102b1f14e: Waiting\n49ad3884a129: Waiting\n7574d2c7e353: Waiting\n19316b9ff171: Waiting\n633c8f215c66: Waiting\n4b6b7646a219: Waiting\n61e62a76ee42: Waiting\n5d9818035392: Waiting\n4b6bfd45e982",
+  "state_file": "/private/tmp/appmon-phase10-pilot-1795927679-state.json",
+  "production_accessed": false
+}
