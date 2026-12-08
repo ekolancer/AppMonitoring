@@ -1,0 +1,6 @@
+{"at": "2026-12-04T10:19:44.475733+00:00", "phase": "mixed", "event": "external_final_regression_start", "owner": "final-source-regression", "source_files": 82}
+{"at": "2026-12-04T10:19:44.785774+00:00", "phase": "mixed", "event": "external_final_regression_end", "owner": "final-source-regression", "elapsed_seconds": 0.326, "cleanup": "PASS", "checks": {"final-fmt": false}}
+{"at": "2026-12-04T10:19:51.653383+00:00", "phase": "mixed", "event": "external_final_regression_start", "owner": "final-source-regression", "source_files": 82}
+{"at": "2026-12-04T10:19:52.049334+00:00", "phase": "mixed", "event": "external_final_regression_end", "owner": "final-source-regression", "elapsed_seconds": 0.411, "cleanup": "PASS", "checks": {"final-fmt": true, "final-clippy": false}}
+{"at": "2026-12-04T10:23:50.826728+00:00", "phase": "mixed", "event": "external_final_regression_start", "owner": "final-source-regression", "source_files": 82}
+{"at": "2026-12-04T10:26:12.119034+00:00", "phase": "mixed", "event": "external_final_regression_end", "owner": "final-source-regression", "elapsed_seconds": 141.317, "cleanup": "PASS", "checks": {"final-fmt": true, "final-clippy": true, "final-workspace-tests": true, "final-postgres-tests": true, "source_stable": true}}

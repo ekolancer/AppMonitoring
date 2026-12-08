@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Globe,
   Shield,
@@ -53,6 +53,14 @@ export function DetailPage({
   const [fullDetail, setFullDetail] = useState(null);
   const [hdrsOpen, setHdrsOpen] = useState(false);
   const [showTs, setShowTs] = useState(false);
+  const [timelineDomain, setTimelineDomain] = useState(null);
+  const timelineRef = useRef(null);
+  useEffect(() => {
+    if (timelineDomain === entry.domain && timelineRef.current) {
+      timelineRef.current.scrollIntoView({ block: "start" });
+      timelineRef.current.focus({ preventScroll: true });
+    }
+  }, [timelineDomain, entry.domain]);
   const [pdfState, setPdfState] = useState({ pending: false, error: "" });
 
   const { domain, ssl, checked_at } = entry;
@@ -358,11 +366,18 @@ export function DetailPage({
           </div>
         )}
 
-        {/* ── Health Matrix ── */}
-        <div id="health-matrix-section">
-          {pdfState.error && <p role="alert" className="nw-card p-4 text-sm">{pdfState.error}</p>}
-          <p className="nw-card p-4 text-sm text-nw-text-secondary">SLA, coverage dan time-series tersedia melalui menu SLA &amp; time-series. Grafik di halaman ini memakai sampel histori yang ditampilkan.</p>
-        </div>
+        {pdfState.error && <p role="alert" className="nw-card p-4 text-sm">{pdfState.error}</p>}
+        {timelineDomain === domain && <section ref={timelineRef} tabIndex={-1} id="history-timeline" aria-label={t.visualTimeline} className="nw-card p-5 space-y-4 scroll-mt-4 focus:outline focus:outline-2 focus:outline-nw-primary">
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{t.visualTimeline}</h2><button className="nw-btn-secondary" onClick={() => setTimelineDomain(null)}>{lang === "ID" ? "Tutup timeline" : "Close timeline"}</button></div>
+          <p className="text-sm text-nw-text-secondary">{lang === "ID" ? "Sampel pada halaman histori ini, dari terlama ke terbaru. Celah antar sampel tidak membuktikan uptime." : "Samples on this history page, oldest to newest. Gaps between samples do not establish uptime."}</p>
+          {historyError ? <p role="alert">{historyError}</p> : histData == null ? <p role="status">{lang === "ID" ? "Memuat timeline…" : "Loading timeline…"}</p> : histData.length === 0 ? <p>{lang === "ID" ? "Belum ada sampel pada halaman ini." : "No samples on this page."}</p> : <ol className="flex gap-3 overflow-x-auto pb-3" aria-label={lang === "ID" ? "Sampel histori" : "History samples"}>
+            {[...histData].reverse().map((sample, index) => <li key={`${sample.checked_at}-${index}`} className="shrink-0 border border-nw-border rounded-md p-3 space-y-2 text-xs">
+              <time dateTime={sample.checked_at} className="block">{fmtDt(sample.checked_at)}</time>
+              <Pill v={sample.http?.online === true ? "green" : sample.http?.online === false ? "red" : "neutral"}>{sample.http?.online === true ? "Online" : sample.http?.online === false ? "Offline" : "Unknown"}</Pill>
+              <p>{sample.http?.latency_ms == null ? "—" : `${sample.http.latency_ms} ms`}</p>
+            </li>)}
+          </ol>}
+        </section>}
 
         {/* ── Detail Grid — HTTP + SSL ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -735,11 +750,9 @@ export function DetailPage({
                 </div>
               </div>
               <button
-                onClick={() =>
-                  document
-                    .getElementById("health-matrix-section")
-                    ?.scrollIntoView({ behavior: "smooth" })
-                }
+                aria-controls="history-timeline"
+                aria-expanded={timelineDomain === domain}
+                onClick={() => setTimelineDomain(domain)}
                 className="text-xs text-nw-primary-ink hover:underline flex items-center gap-1"
               >
                 {t.visualTimeline}{" "}

@@ -1,0 +1,10 @@
+{
+  "status": "PASS_ARCHIVE_INTEGRITY_AND_OFFLINE_LOAD",
+  "archive": "/Users/yodhi/Project Odin/App-Mon-Rust/artifacts/devserver-validation/appmon-g10-devserver-handoff-cafix-20261203.tar.gz",
+  "archive_bytes": 935631758,
+  "sha256": "8aa3926416b954eccea06c5c06092ba67c8bfde2bfbea71b2bc72fc726f36ecb",
+  "manifest_sha256": "4d7149c443dd47887de29462dca2b5dec7319cfa6ad63054857d7d00be634812",
+  "verified_files": 22,
+  "offline_load_passed": true,
+  "g10_passed": false
+}

@@ -1,0 +1,11 @@
+{
+  "status": "FAILED_OR_INTERRUPTED",
+  "run": "appmon-dev-pilot-20261203082944-e2c827-pilot",
+  "phase": "mixed",
+  "at": "2026-12-03T10:04:41.248969+00:00",
+  "exception_type": "RuntimeError",
+  "message": "Owned workload failed or was interrupted; inspect structured checks and private local log",
+  "diagnostic_code": null,
+  "state_file": "/home/pc/appmon-validation-runs/appmon-dev-pilot-20261203082944-e2c827/private/pilot-state.json",
+  "production_accessed": false
+}

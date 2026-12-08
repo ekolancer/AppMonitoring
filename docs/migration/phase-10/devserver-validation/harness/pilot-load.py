@@ -5,7 +5,7 @@ The cfg(test) server uses production handlers/worker/storage and a fixture-only 
 No public target, production database, or Telegram service is contacted.
 """
 from pathlib import Path
-import argparse,base64,collections,datetime,hashlib,json,math,os,re,secrets,shutil,statistics,subprocess,tempfile,threading,time,urllib.error,urllib.request,uuid
+import argparse,base64,collections,datetime,hashlib,json,math,os,re,secrets,shutil,socket,statistics,subprocess,sys,tempfile,threading,time,urllib.error,urllib.request,uuid
 ROOT=Path(__file__).resolve().parents[1]
 P=argparse.ArgumentParser();P.add_argument('--run-dir',required=True);P.add_argument('--private-dir',required=True);P.add_argument('--namespace',required=True);P.add_argument('--db-image',required=True);P.add_argument('--mode',choices=['g10','smoke'],required=True);P.add_argument('--seed-minutes',type=int,default=43200);P.add_argument('--drain-seconds',type=int,default=120);P.add_argument('--normal-seconds',type=int,default=3600);P.add_argument('--mixed-seconds',type=int,default=21600);P.add_argument('--warmup-seconds',type=int,default=120);P.add_argument('--runtime-image',required=True);P.add_argument('--production-image',required=True);P.add_argument('--fixture-image',required=True);P.add_argument('--platform',default='linux/amd64');ARGS=P.parse_args()
 if min(ARGS.normal_seconds,ARGS.mixed_seconds,ARGS.warmup_seconds)<1:raise SystemExit('positive duration required')
@@ -40,6 +40,37 @@ def docker(*args,**kw):
  if args and args[0]=='run':args[1:1]=['--pull','never','--label','appmon.validation.run='+ARGS.namespace]
  if args[:2] in (['network','create'],['volume','create']):args[2:2]=['--label','appmon.validation.run='+ARGS.namespace]
  return command(['docker',*args],**kw)
+
+class BackendStartupError(Exception):pass
+
+def prepare_public_ca(path):
+ # Only the public certificate crosses the non-root bind mount boundary.
+ path.chmod(0o644)
+
+def require_normal_commit_budget(report):
+ checks=report.get('checks',{})
+ required=('normal_commit_p95_upper_le250ms','commit_observations_sufficient','normal_commit_failures_zero','commit_absolute_le5s')
+ if not all(checks.get(key) is True for key in required):raise RuntimeError('NORMAL_COMMIT_SLO_FAILED')
+
+def allocate_backend_ports():
+ # Docker's automatic host ports can change on restart; explicit loopback ports persist.
+ with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as api,socket.socket(socket.AF_INET,socket.SOCK_STREAM) as metrics:
+  api.bind(('127.0.0.1',0));metrics.bind(('127.0.0.1',0))
+  return (api.getsockname()[1],metrics.getsockname()[1])
+
+def backend_ports(info):
+ state=info.get('State',{})
+ if not state.get('Running'):
+  raise BackendStartupError('BACKEND_STARTUP_FAILED')
+ ports=info.get('NetworkSettings',{}).get('Ports') or {}
+ for port in ('8000/tcp','9000/tcp'):
+  bindings=ports.get(port)
+  if not bindings:return None
+  if len(bindings)!=1 or bindings[0].get('HostIp')!='127.0.0.1':
+   raise BackendStartupError('BACKEND_PORT_BINDING_UNSAFE')
+  value=bindings[0].get('HostPort','')
+  if not value.isdigit() or not 0<int(value)<65536:return None
+ return ports
 
 def sql(query,timeout=180):return docker('exec',DB,'psql','-X','-v','ON_ERROR_STOP=1','-U','appmon','-d','appmon','-At','-c',query,timeout=timeout).strip()
 def wait(fn,seconds=120):
@@ -88,6 +119,12 @@ def reader(number):
   record(API,{'at':now(),'phase':phase,'client':number,'path':endpoints[(i+number)%len(endpoints)],'status':status,'code':code,'request_id':getattr(REQUEST_META,'request_id',None),'seconds':round(time.monotonic()-started,6)})
   i+=1;STOP.wait(max(.05,2-(time.monotonic()-started)))
 
+def database_log_summary(raw):
+ counts=collections.Counter()
+ for severity,code in re.findall(r'\b(ERROR|FATAL|PANIC):\s+([0-9A-Z]{5}):',raw):
+  counts[severity+':'+code]+=1
+ return {'sqlstate_counts':dict(counts),'lock_wait_logged':'still waiting for' in raw,'raw_log_exported':False,'limitation':'SQLSTATE logs do not identify client-side pool acquisition timeouts'}
+
 def db_metrics():
  q="""SELECT json_build_object(
  'jobs',(SELECT coalesce(json_object_agg(coalesce(status,'parent'),n),'{}') FROM (SELECT status,count(*) n FROM jobs WHERE job_type='monitoring' GROUP BY status)x),
@@ -98,6 +135,8 @@ def db_metrics():
  'outbox_oldest_pending_seconds',(SELECT coalesce(extract(epoch FROM clock_timestamp()-min(created_at)),0) FROM alert_outbox WHERE status='pending'),
  'outbox_pending',(SELECT count(*) FROM alert_outbox WHERE status='pending'),
  'db_connections',(SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()),
+ 'db_session_waits',(SELECT coalesce(json_agg(row_to_json(x)),'[]') FROM (SELECT state,wait_event_type,wait_event,count(*) session_count FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() GROUP BY state,wait_event_type,wait_event)x),
+ 'db_blocked_sessions',(SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND cardinality(pg_blocking_pids(pid))>0),
  'db_bytes',pg_database_size(current_database()),
  'committed_without_ledger',(SELECT count(*) FROM jobs j LEFT JOIN check_commit_ledger l USING(job_id) WHERE j.job_type='monitoring' AND j.status='completed' AND l.job_id IS NULL),
  'duplicate_history_jobids',(SELECT count(*) FROM (SELECT job_id FROM check_history WHERE job_id IS NOT NULL GROUP BY job_id HAVING count(*)>1)x),
@@ -219,6 +258,7 @@ try:
  shutil.copyfile(Path(__file__).with_name('pilot-fixture.py'),TMP/'pilot-fixture.py');write_mode('normal')
  command(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',str(TMP/'ca.key'),'-out',str(TMP/'ca.pem'),'-days','365','-subj','/CN=AppMon Phase10 Local Fixture CA','-addext','basicConstraints=critical,CA:TRUE','-addext','keyUsage=critical,keyCertSign,cRLSign'])
  command(['openssl','x509','-in',str(TMP/'ca.pem'),'-outform','DER','-out',str(TMP/'ca.der')])
+ prepare_public_ca(TMP/'ca.der')
  command(['openssl','req','-newkey','rsa:2048','-nodes','-keyout',str(TMP/'leaf.key'),'-out',str(TMP/'leaf.csr'),'-subj','/CN=*.pilot.test'])
  (TMP/'leaf.ext').write_text('basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:*.pilot.test\n')
  command(['openssl','x509','-req','-in',str(TMP/'leaf.csr'),'-CA',str(TMP/'ca.pem'),'-CAkey',str(TMP/'ca.key'),'-CAcreateserial','-out',str(TMP/'leaf.pem'),'-days','365','-extfile',str(TMP/'leaf.ext')])
@@ -226,7 +266,7 @@ try:
  # Certificates stay in the private fixture directory; public evidence records hashes only.
  docker('network','create','--internal',NETWORK);created.append(('network',NETWORK))
  docker('volume','create',ARGS.namespace+'-dbdata');created.append(('volume',ARGS.namespace+'-dbdata'))
- docker('run','-d','--platform',ARGS.platform,'--name',DB,'--network',NETWORK,'--cpus','1.5','--memory','3g','--memory-swap','3g','-v',ARGS.namespace+'-dbdata:/var/lib/postgresql/data','-e','POSTGRES_USER=appmon','-e','POSTGRES_DB=appmon','-e','POSTGRES_PASSWORD='+PASSWORD,ARGS.db_image);created.append(('container',DB))
+ docker('run','-d','--platform',ARGS.platform,'--name',DB,'--network',NETWORK,'--cpus','1.5','--memory','3g','--memory-swap','3g','-v',ARGS.namespace+'-dbdata:/var/lib/postgresql/data','-e','POSTGRES_USER=appmon','-e','POSTGRES_DB=appmon','-e','POSTGRES_PASSWORD='+PASSWORD,ARGS.db_image,'postgres','-c','log_error_verbosity=verbose','-c','log_lock_waits=on','-c','log_min_error_statement=panic','-c','log_parameter_max_length_on_error=0');created.append(('container',DB))
  wait(lambda:subprocess.run(['docker','exec',DB,'pg_isready','-h','127.0.0.1','-U','appmon'],capture_output=True).returncode==0)
  dbip=json.loads(docker('inspect',DB))[0]['NetworkSettings']['Networks'][NETWORK]['IPAddress'];ENV['DATABASE_URL']=f'postgres://appmon:{PASSWORD}@{dbip}:5432/appmon'
  docker('run','-d','--name',FIXTURE,'--user','0:0','--platform',ARGS.platform,'--network',NETWORK,'--cpus','.25','--memory','256m','--memory-swap','256m','--pids-limit','128','-v',str(TMP)+':/fixture','--entrypoint','python3',ARGS.fixture_image,'/fixture/pilot-fixture.py');created.append(('container',FIXTURE))
@@ -241,9 +281,10 @@ try:
  STATE.write_text(json.dumps({'run':RUN,'pid':os.getpid(),'tmpdir':str(TMP),'network':NETWORK,'db':DB,'backend':BACKEND,'fixture':FIXTURE,'env':ENV,'admin_password':ADMINPASS,'ca_der':str(TMP/'ca.der'),'fixture_ip':fixtureip,'started_at':now()}));STATE.chmod(0o600)
  PROGRESS.write_text(json.dumps({'status':'WAITING_RUNTIME_IMAGE','run':RUN,'pid':os.getpid(),'state_file':str(STATE),'seed':seed_metrics,'ca_der':str(TMP/'ca.der')},indent=2)+'\n')
  wait(lambda:subprocess.run(['docker','image','inspect',ARGS.runtime_image],capture_output=True).returncode==0,seconds=1800)
- docker('run','-d','--platform',ARGS.platform,'--name',BACKEND,'--network',NETWORK,'--dns',fixtureip,'--cpus','2','--memory','1536m','--memory-swap','1536m','--pids-limit','64','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','-p','127.0.0.1::8000','-p','127.0.0.1::9000','--tmpfs','/tmp:rw,noexec,nosuid,size=32m,mode=1777','-v',str(TMP/'ca.der')+':/run/pilot-ca.der:ro',*envargs,ARGS.runtime_image);created.append(('container',BACKEND))
+ api_port,metrics_port=allocate_backend_ports()
+ docker('run','-d','--platform',ARGS.platform,'--name',BACKEND,'--network',NETWORK,'--dns',fixtureip,'--cpus','2','--memory','1536m','--memory-swap','1536m','--pids-limit','64','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','-p',f'127.0.0.1:{api_port}:8000','-p',f'127.0.0.1:{metrics_port}:9000','--tmpfs','/tmp:rw,noexec,nosuid,size=32m,mode=1777','-v',str(TMP/'ca.der')+':/run/pilot-ca.der:ro',*envargs,ARGS.runtime_image);created.append(('container',BACKEND))
  docker('network','connect','bridge',BACKEND)
- ports=json.loads(docker('inspect',BACKEND))[0]['NetworkSettings']['Ports']
+ ports=wait(lambda:backend_ports(json.loads(docker('inspect',BACKEND))[0]))
  HOST='http://127.0.0.1:'+ports['8000/tcp'][0]['HostPort'];METRICS='http://127.0.0.1:'+ports['9000/tcp'][0]['HostPort']+'/metrics'
  state=json.loads(STATE.read_text());state['hub_url']=HOST;STATE.write_text(json.dumps(state));STATE.chmod(0o600)
  wait(lambda:request('GET','/health/ready')[0]==200);login()
@@ -268,9 +309,20 @@ try:
  normal_start,normal_end=run_phase('normal',ARGS.normal_seconds)
  wait(lambda:int(sql("SELECT count(*) FROM jobs WHERE job_type='monitoring' AND scheduled_for>='"+normal_start+"'::timestamptz AND scheduled_for<'"+normal_end+"'::timestamptz AND status IN ('pending','running')"))==0,seconds=40)
  normal=summarize('normal',normal_start,normal_end);(OUT/'pilot-normal-results.json').write_text(json.dumps(normal,indent=2)+'\n')
+ if ARGS.mode=='g10':
+  command([sys.executable,str(ROOT/'metrics.py'),'--evidence',str(OUT),'--cpu-cores','4','--backend-memory-mib','1536'])
+  require_normal_commit_budget(json.loads((OUT/'pilot-metrics-evaluation.json').read_text()))
+  event('normal_commit_budget_passed')
  write_mode('mixed')
  def kill_backend():
-  event('backend_sigkill_start',running=int(sql("SELECT count(*) FROM jobs WHERE status='running'")));docker('kill','--signal','KILL',BACKEND);docker('start',BACKEND);wait(lambda:request('GET','/health/ready')[0]==200);event('backend_sigkill_end')
+  event('backend_sigkill_start',running=int(sql("SELECT count(*) FROM jobs WHERE status='running'")))
+  docker('kill','--signal','KILL',BACKEND);docker('start',BACKEND)
+  restarted=wait(lambda:backend_ports(json.loads(docker('inspect',BACKEND))[0]))
+  if any(restarted[k]!=ports[k] for k in ('8000/tcp','9000/tcp')):raise RuntimeError('BACKEND_RESTART_PORTS_CHANGED')
+  try:wait(lambda:request('GET','/health/ready')[0]==200)
+  except RuntimeError:raise RuntimeError('BACKEND_RESTART_NOT_READY') from None
+  event('backend_sigkill_end',api_host_port=api_port,metrics_host_port=metrics_port)
+
  def db_fault():
   event('db_stop_start');docker('stop','-t','1',DB);time.sleep(45);docker('start',DB);wait(lambda:subprocess.run(['docker','exec',DB,'pg_isready','-h','127.0.0.1','-U','appmon'],capture_output=True).returncode==0);event('db_stop_end')
  def auxiliary():
@@ -281,9 +333,12 @@ try:
     status,value=authorized('POST',path,body,headers=headers);event(kind+'_admission',status=status,job_id=value.get('job_id'),reason=value.get('code'))
    except (OSError,ValueError,RuntimeError) as exc:
     failure={'kind':kind,'at':now(),'exception_type':type(exc).__name__};AUXILIARY_TRANSPORT_FAILURES.append(failure);event('auxiliary_transport_failure',**{k:v for k,v in failure.items() if k!='at'})
- actions=[(10 if ARGS.mode=='smoke' else 300,auxiliary),(1800,kill_backend),(3600,db_fault),(7200,lambda:write_mode('all_slow')),(8100,lambda:write_mode('mixed'))]
+ actions=([(15,kill_backend),(45,db_fault),(105,auxiliary)] if ARGS.mode=='smoke' else [(300,auxiliary),(1800,kill_backend),(3600,db_fault),(7200,lambda:write_mode('all_slow')),(8100,lambda:write_mode('mixed'))])
  actions.extend((moment,auxiliary) for moment in range(600,ARGS.mixed_seconds,300) if moment not in {1800,3600,7200,8100})
  mixed_start,mixed_end=run_phase('mixed',ARGS.mixed_seconds,actions)
+ if ARGS.mode=='smoke':
+  events=[json.loads(v) for v in EVENTS.read_text().splitlines() if v.strip()]
+  if not all(any(e['event']==name for e in events) for name in ('backend_sigkill_end','db_stop_end')):raise RuntimeError('SMOKE_FAULT_COVERAGE_INCOMPLETE')
  write_mode('normal');PHASE='drain'
  wait(lambda:int(sql("SELECT count(*) FROM jobs WHERE job_type='monitoring' AND scheduled_for>='"+mixed_start+"'::timestamptz AND scheduled_for<'"+mixed_end+"'::timestamptz AND status IN ('pending','running')"))==0,seconds=120)
  run_phase('drain',ARGS.drain_seconds)
@@ -298,10 +353,10 @@ try:
   if s.get('containers'):cpu.append(sum(float(c['CPUPerc'].strip('%')) for c in s['containers'])/4)
  checks={'continuous_profile_zero_gaps':not CONTINUITY_GAPS,'normal_duration':ARGS.normal_seconds>=3600,'mixed_duration':ARGS.mixed_seconds>=21600,'normal50domains':normal['scheduled_jobs']>=2950,'normal_terminal':normal['completed']+normal['failed']==normal['scheduled_jobs'],'normal_failed_zero':normal['failed']==0,'normal_api_errors_zero':normal['api_non200']==0,'mixed_terminal':mixed['terminal_allowed'],'normal_start_lag_p95':normal['start_lag_p95_seconds'] is not None and normal['start_lag_p95_seconds']<=5,'normal_start_lag_max':normal['start_lag_max_seconds'] is not None and normal['start_lag_max_seconds']<=15,'normal_freshness_p95':normal['freshness_p95_seconds'] is not None and normal['freshness_p95_seconds']<=30,'normal_freshness_max':normal['freshness_max_seconds'] is not None and normal['freshness_max_seconds']<=60,'normal_api_p95':normal['api_p95_seconds'] is not None and normal['api_p95_seconds']<=.3,'normal_api_p99':normal['api_p99_seconds'] is not None and normal['api_p99_seconds']<=1,'db_sample_coverage':sum('db' in s for s in samples)>=.95*len(samples),'normal_cpu_mean':bool(cpu) and statistics.mean(cpu)<=70,'backend_rss':rss<=1536*1024*1024,'target_socket_cap':probes<=16,'no_commit_orphan':all(s.get('db',{}).get('committed_without_ledger',0)==0 for s in samples),'no_duplicate_history':all(s.get('db',{}).get('duplicate_history_jobids',0)==0 for s in samples)}
  checks.update(audit_workload())
- result={'status':'SMOKE_NOT_G10' if ARGS.mode=='smoke' else ('PASS_LOCAL_PILOT' if all(checks.values()) else 'FAIL_LOCAL_PILOT'),'run':RUN,'scope':'cfg(test) server with production handlers/worker/storage, trusted fixture-onlyCA; synthetic Docker LinuxAMD64 on declared dev host; host-profile.json records native or emulated scope','normal':normal,'mixed':mixed,'continuity_gaps':CONTINUITY_GAPS,'auxiliary_transport_failures':AUXILIARY_TRANSPORT_FAILURES,'checks':checks,'seed':seed_metrics,'backend_peak_rss_bytes':rss,'normal_total_cpu_mean_percent_of_four_cores':statistics.mean(cpu) if cpu else None,'active_probe_sample_peak':probes,'duration_seconds':{'warmup':ARGS.warmup_seconds,'normal':ARGS.normal_seconds,'mixed':ARGS.mixed_seconds},'platform_requested':ARGS.platform,'runtime_image':json.loads(docker('image','inspect',ARGS.runtime_image))[0]['Id'],'production_tools_image':json.loads(docker('image','inspect',ARGS.production_image))[0]['Id'],'fixture_image':{'id':json.loads(docker('image','inspect',ARGS.fixture_image))[0]['Id'],'architecture':json.loads(docker('image','inspect',ARGS.fixture_image))[0]['Architecture'],'scope':'Pythonnetworkfixtureonly;notagentworkload'},'db_image':json.loads(docker('inspect',DB))[0]['Image'],'source_manifest_sha256':hashlib.sha256((OUT/'source-manifest.json').read_bytes()).hexdigest(),'fixture_sha256':hashlib.sha256((Path(__file__).with_name('pilot-fixture.py')).read_bytes()).hexdigest(),'fixture_ca_sha256':hashlib.sha256((TMP/'ca.der').read_bytes()).hexdigest(),'fixture_leaf_sha256':hashlib.sha256((TMP/'leaf.pem').read_bytes()).hexdigest(),'production_accessed':False,'live_telegram':False,'limits':{'aggregate_cpu_cores':3.75,'db_memory_mib':3072,'backend_memory_mib':1536,'fixture_memory_mib':256},'limitations':['Native host/storage observations are recorded separately; targets and agent hosts remain declared synthetic workloads','Sender is deliberately disabled; outbox age is measured but30s healthy-sender SLO notapplicable','Agent separate-host spool verified by separate F9/F10agentrunner, not included in Hub CPUbudget','User target updated to Ubuntu24.04LTS4vCPU8GB200GB and50agents; this Hub fixture uses3.75CPU/4864MiB aggregate container ceilings within4CPU8GBtarget. Disk capacity is not a locallyallocated target partition']}
+ result={'phase':'finalize','status':'SMOKE_NOT_G10' if ARGS.mode=='smoke' else ('PASS_LOCAL_PILOT' if all(checks.values()) else 'FAIL_LOCAL_PILOT'),'run':RUN,'scope':'cfg(test) server with production handlers/worker/storage, trusted fixture-onlyCA; synthetic Docker LinuxAMD64 on declared dev host; host-profile.json records native or emulated scope','normal':normal,'mixed':mixed,'continuity_gaps':CONTINUITY_GAPS,'auxiliary_transport_failures':AUXILIARY_TRANSPORT_FAILURES,'checks':checks,'seed':seed_metrics,'backend_peak_rss_bytes':rss,'normal_total_cpu_mean_percent_of_four_cores':statistics.mean(cpu) if cpu else None,'active_probe_sample_peak':probes,'duration_seconds':{'warmup':ARGS.warmup_seconds,'normal':ARGS.normal_seconds,'mixed':ARGS.mixed_seconds},'platform_requested':ARGS.platform,'runtime_image':json.loads(docker('image','inspect',ARGS.runtime_image))[0]['Id'],'production_tools_image':json.loads(docker('image','inspect',ARGS.production_image))[0]['Id'],'fixture_image':{'id':json.loads(docker('image','inspect',ARGS.fixture_image))[0]['Id'],'architecture':json.loads(docker('image','inspect',ARGS.fixture_image))[0]['Architecture'],'scope':'Pythonnetworkfixtureonly;notagentworkload'},'db_image':json.loads(docker('inspect',DB))[0]['Image'],'source_manifest_sha256':hashlib.sha256((OUT/'source-manifest.json').read_bytes()).hexdigest(),'fixture_sha256':hashlib.sha256((Path(__file__).with_name('pilot-fixture.py')).read_bytes()).hexdigest(),'fixture_ca_sha256':hashlib.sha256((TMP/'ca.der').read_bytes()).hexdigest(),'fixture_leaf_sha256':hashlib.sha256((TMP/'leaf.pem').read_bytes()).hexdigest(),'production_accessed':False,'live_telegram':False,'limits':{'aggregate_cpu_cores':3.75,'db_memory_mib':3072,'backend_memory_mib':1536,'fixture_memory_mib':256},'limitations':['Native host/storage observations are recorded separately; targets and agent hosts remain declared synthetic workloads','Sender is deliberately disabled; outbox age is measured but30s healthy-sender SLO notapplicable','Agent separate-host spool verified by separate F9/F10agentrunner, not included in Hub CPUbudget','User target updated to Ubuntu24.04LTS4vCPU8GB200GB and50agents; this Hub fixture uses3.75CPU/4864MiB aggregate container ceilings within4CPU8GBtarget. Disk capacity is not a locallyallocated target partition']}
  (OUT/'pilot-results.json').write_text(json.dumps(result,indent=2)+'\n');PROGRESS.write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result,indent=2),flush=True)
 except BaseException as exc:
- result={'status':'FAILED_OR_INTERRUPTED','run':RUN,'phase':PHASE,'at':now(),'exception_type':type(exc).__name__,'message':'Owned workload failed or was interrupted; inspect structured checks and private local log','diagnostic_code':str(exc) if str(exc) in {'SMOKE_READINESS_TIMEOUT','WARMUP_COMPLETED50_NOT_READY','WARMUP_TRUSTED_TLS50_NOT_READY','OWNED_COMMAND_TIMEOUT'} else None,'state_file':str(STATE),'production_accessed':False};(OUT/'pilot-failure.json').write_text(json.dumps(result,indent=2)+'\n');PROGRESS.write_text(json.dumps(result,indent=2)+'\n');raise
+ result={'status':'FAILED_OR_INTERRUPTED','run':RUN,'phase':PHASE,'at':now(),'exception_type':type(exc).__name__,'message':'Owned workload failed or was interrupted; inspect structured checks and private local log','diagnostic_code':str(exc) if str(exc) in {'SMOKE_READINESS_TIMEOUT','WARMUP_COMPLETED50_NOT_READY','WARMUP_TRUSTED_TLS50_NOT_READY','OWNED_COMMAND_TIMEOUT','BACKEND_STARTUP_FAILED','BACKEND_PORT_BINDING_UNSAFE','BACKEND_RESTART_PORTS_CHANGED','BACKEND_RESTART_NOT_READY','SMOKE_FAULT_COVERAGE_INCOMPLETE','NORMAL_COMMIT_SLO_FAILED'} else None,'state_file':str(STATE),'production_accessed':False};(OUT/'pilot-failure.json').write_text(json.dumps(result,indent=2)+'\n');PROGRESS.write_text(json.dumps(result,indent=2)+'\n');raise
 finally:
  STOP.set()
  if STATE.exists():
@@ -311,6 +366,20 @@ finally:
  if any(kind=='container' and name==BACKEND for kind,name in created):
   safe=[];allowed={'LEASE_LOST','LEASE_RENEW_STORAGE','CONFIG_OR_LIFECYCLE_CHANGED','VALIDITY_STORAGE','SHUTDOWN_OR_PARENT_CANCELLED'}
   logs=subprocess.run(['docker','logs','--timestamps',BACKEND],capture_output=True,text=True)
+  raw=logs.stdout+'\n'+logs.stderr
+  for secret in [PASSWORD,ADMINPASS,*ENV.values()]:
+   if len(secret)>20:raw=raw.replace(secret,'[REDACTED]')
+  logfile=PRIVATE/'backend-startup.log'
+  fd=os.open(logfile,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+  os.fchmod(fd,0o600)
+  with os.fdopen(fd,'w') as f:f.write(raw)
+  inspected=subprocess.run(['docker','inspect',BACKEND],capture_output=True,text=True)
+  diagnostic={'log_captured':logs.returncode==0}
+  if inspected.returncode==0:
+   state=json.loads(inspected.stdout)[0].get('State',{})
+   diagnostic.update({k:state.get(k) for k in ('Status','Running','ExitCode','OOMKilled')})
+  (OUT/'backend-startup-diagnostics.json').write_text(json.dumps(diagnostic,indent=2)+'\n')
+
   for raw in (logs.stdout+'\n'+logs.stderr).splitlines():
    line=re.sub(r'\x1b\[[0-9;]*m','',raw);job=None;cause=None
    try:
@@ -324,6 +393,16 @@ finally:
    safe.append({'job_id':job,'cancellation_cause':cause})
   (OUT/'watchdog-cancellations.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in safe))
   (OUT/'watchdog-diagnostics.json').write_text(json.dumps({'run_id':ARGS.namespace,'log_capture_succeeded':logs.returncode==0,'safe_event_count':len(safe),'fields_retained':['job_id','cancellation_cause'],'raw_log_exported':False})+'\n')
+ if any(kind=='container' and name==DB for kind,name in created):
+  db_logs=subprocess.run(['docker','logs','--timestamps',DB],capture_output=True,text=True)
+  db_raw=db_logs.stdout+'\n'+db_logs.stderr
+  for secret in [PASSWORD,ADMINPASS,*ENV.values()]:
+   if len(secret)>20:db_raw=db_raw.replace(secret,'[REDACTED]')
+  fd=os.open(PRIVATE/'database.log',os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+  os.fchmod(fd,0o600)
+  with os.fdopen(fd,'w') as f:f.write(db_raw)
+  db_summary={'run_id':ARGS.namespace,'log_capture_succeeded':db_logs.returncode==0,**database_log_summary(db_raw)}
+  (OUT/'database-diagnostics.json').write_text(json.dumps(db_summary,indent=2)+'\n')
  for kind,name in reversed(created):
   if kind=='container':subprocess.run(['docker','rm','-f','-v',name],capture_output=True)
   elif kind=='volume':subprocess.run(['docker','volume','rm',name],capture_output=True)

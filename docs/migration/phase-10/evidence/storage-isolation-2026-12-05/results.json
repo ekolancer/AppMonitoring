@@ -1,0 +1,21 @@
+{
+  "status": "PASS_TEST_ISOLATION_AND_DIAGNOSTICS_NOT_G10",
+  "tooling_tests": 68,
+  "run_id": "appmon-dev-storage-20261205010310-92a506",
+  "runtime_build_inputs_unchanged": 87,
+  "image_changes": false,
+  "all500_hashes_match": true,
+  "final_pending": 0,
+  "database_log_mode": "0600",
+  "public_raw_log_exported": false,
+  "session_wait_metrics_collected": true,
+  "independent_cleanup_remaining": {
+    "container": [],
+    "network": [],
+    "volume": []
+  },
+  "historical_storage_root_cause_confirmed": false,
+  "native_g10_retest_pending": true,
+  "g10_passed": false,
+  "phase11_authorized": false
+}

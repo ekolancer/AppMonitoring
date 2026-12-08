@@ -1,0 +1,35 @@
+{
+  "status": "PASS_COMMITFIX_LOCAL_VERIFICATION_NOT_G10",
+  "local_run": "appmon-dev-commit-20261204102659-b0fa9c",
+  "rust_tests": 105,
+  "postgres_tests": 31,
+  "tooling_tests": 65,
+  "image_roles_updated": [
+    "backend",
+    "pilot_backend"
+  ],
+  "agent_and_database_unchanged": true,
+  "smoke_normal_seconds": 30,
+  "smoke_mixed_seconds": 120,
+  "sigkill_recovered": true,
+  "database_stop45_recovered": true,
+  "agent_count": 50,
+  "all500_hashes_match": true,
+  "final_pending": 0,
+  "independent_cleanup_remaining": {
+    "container": [],
+    "network": [],
+    "volume": []
+  },
+  "local_smoke_commit_sample": {
+    "count": 12.0,
+    "mean_seconds": 0.02111266666666663,
+    "p95_upper_bucket_seconds": 0.05,
+    "above5_seconds": 0.0,
+    "method": "counter deltas with reset handling; phase boundary resolution equals polling interval; p95 is upper histogram bucket, not exact quantile"
+  },
+  "local_commit_sample_is_not_native_g10_evidence": true,
+  "new_native_p95_verified": false,
+  "g10_passed": false,
+  "phase11_authorized": false
+}

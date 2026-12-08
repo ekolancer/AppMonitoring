@@ -1,0 +1,32 @@
+{
+  "status": "FAIL",
+  "scope": "offline_devserver_evidence_review",
+  "authenticity": "not authenticated; trusted pins establish expected identity, not truth of host measurements",
+  "production_gate_passed": false,
+  "bundle_manifest_sha256": "3520c2db92471b4424ba0ada11b5e38d96b882e05be9253899182f75244f34d5",
+  "run_id": "appmon-dev-pilot-20261204123729-6c3788",
+  "source_manifest_sha256": "24c6061465aa9c51c7576fdb74a5ddb327a1b19fdbe248e30f4c25a57e882968",
+  "images": {
+    "backend": "sha256:e64b08499d3e86a960bbf366a13ddb9c1a2e20e9bb7468e2e4fc2a33aa986973",
+    "pilot_backend": "sha256:081c5e5b29c8d21ce37dd10fa38bb4b7ef58d96a3e96713e62f4d0eff642ee30",
+    "agent": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "fixture": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "database": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e"
+  },
+  "failures": [
+    "status: failed",
+    "analysis contains failed criteria",
+    "analysis criterion not passed: mixed",
+    "mixed: failed",
+    "raw_failures: failed",
+    "mixed: mandatory checks failed or missing",
+    "raw_failures: raw500 hashes/count/classification missing"
+  ],
+  "pending": [
+    "host_profile: pending",
+    "ops: pending",
+    "host_profile: native target profile not established",
+    "ops: operator acceptance incomplete"
+  ],
+  "files_verified": 40
+}

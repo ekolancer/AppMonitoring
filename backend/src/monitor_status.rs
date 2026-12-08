@@ -11,7 +11,7 @@ async fn status(
     let interval: i32 = row.get("interval");
     let active: i64 = row.get("active_domains");
     Ok(Json(
-        json!({"enabled":active>0,"active_domains":active,"pending_jobs":row.get::<i64,_>("pending_jobs"),"running_jobs":row.get::<i64,_>("running_jobs"),"next_due_at":row.get::<Option<chrono::DateTime<chrono::Utc>>,_>("next_due_at"),"interval":interval,"interval_label":format!("{}s",interval),"observed_at":row.get::<chrono::DateTime<chrono::Utc>,_>("observed_at"),"status_meaning":"schedule_eligibility","limits":{"monitoring":8,"manual":2,"queue":100}}),
+        json!({"worker":state.monitoring.worker_health(),"enabled":active>0,"active_domains":active,"pending_jobs":row.get::<i64,_>("pending_jobs"),"running_jobs":row.get::<i64,_>("running_jobs"),"next_due_at":row.get::<Option<chrono::DateTime<chrono::Utc>>,_>("next_due_at"),"interval":interval,"interval_label":format!("{}s",interval),"observed_at":row.get::<chrono::DateTime<chrono::Utc>,_>("observed_at"),"status_meaning":"schedule_eligibility","limits":{"monitoring":8,"manual":2,"queue":100}}),
     ))
 }
 pub fn router() -> Router<AppState> {

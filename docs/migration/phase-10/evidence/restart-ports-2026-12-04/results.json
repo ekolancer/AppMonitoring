@@ -1,0 +1,19 @@
+{
+  "status": "PASS_RESTARTFIX_FAULT_SMOKE_NOT_G10",
+  "run_id": "appmon-dev-restart-20261204022133-3673d9",
+  "inherited_umask": "0077",
+  "tooling_tests": 64,
+  "sigkill_recovered": true,
+  "database_stop45_recovered": true,
+  "api200_after_db_recovery": true,
+  "agent_count": 50,
+  "all500_hashes_match": true,
+  "final_pending": 0,
+  "independent_cleanup_remaining": {
+    "container": [],
+    "network": [],
+    "volume": []
+  },
+  "g10_passed": false,
+  "phase11_authorized": false
+}

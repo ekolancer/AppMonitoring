@@ -1,0 +1,19 @@
+{
+  "run_id": "appmon-dev-pilot-20261204123729-6c3788",
+  "source_manifest_sha256": "24c6061465aa9c51c7576fdb74a5ddb327a1b19fdbe248e30f4c25a57e882968",
+  "images": {
+    "backend": "sha256:e64b08499d3e86a960bbf366a13ddb9c1a2e20e9bb7468e2e4fc2a33aa986973",
+    "pilot_backend": "sha256:081c5e5b29c8d21ce37dd10fa38bb4b7ef58d96a3e96713e62f4d0eff642ee30",
+    "agent": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "fixture": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "database": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e"
+  },
+  "status": "FAIL",
+  "pid": 3900960,
+  "boot_id_sha256": "bbeea0312c20b08436fb9e4feee8296c1eef2b23184a749e872dfa5b80506dd5",
+  "at": "2026-12-04T19:42:46.256645+00:00",
+  "phase": "finished",
+  "failure": null,
+  "analysis": "analysis.json",
+  "production_gate_passed": false
+}

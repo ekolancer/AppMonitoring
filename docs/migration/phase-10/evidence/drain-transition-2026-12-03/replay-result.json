@@ -1,0 +1,10 @@
+{
+  "status": "PASS_REAL_EVIDENCE_REPLAY",
+  "legacy_observed_phase": "setup",
+  "legacy_valid_agent_rejected": true,
+  "fixed_observed_phase": "drain",
+  "fixed_valid_agent_accepted": true,
+  "real_early_completion_still_rejected": true,
+  "historical_run_status": "FAIL",
+  "g10_passed": false
+}

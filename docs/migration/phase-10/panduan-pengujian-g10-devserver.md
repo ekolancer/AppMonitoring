@@ -1,3 +1,5 @@
+> Pembaruan 3 Desember 2026: paket20261201 mempunyai bug izin CA. Gunakan [paket cafix dan panduan terbaru](../../../artifacts/devserver-validation/JALANKAN-ULANG-G10-CAFIX-20261203.md) untuk pengujian berikutnya. Petunjuk lama di bawah dipertahankan sebagai riwayat.
+
 # Panduan operator pengujian G10 pada dev server
 
 Dokumen ini memandu upload paket, pemeriksaan awal, pengujian penuh, dan pengiriman hasil untuk review. Target adalah Ubuntu 24.04 LTS AMD64/x86_64, 4 vCPU, RAM 8 GB, storage 200 GB. Docker Engine lokal, Python 3.10+, OpenSSL, dan systemd user harus tersedia. Windows/Podman Desktop bukan lingkungan penerimaan runner ini.

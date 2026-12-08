@@ -10,9 +10,9 @@ class RunnerTests(unittest.TestCase):
   c=runner.validate_config(self.config(),'g10');self.assertEqual(c['durations']['normal'],3600);self.assertEqual(c['durations']['mixed'],21600)
   c=self.config();c['durations']={'mixed':30}
   with self.assertRaises(AssertionError):runner.validate_config(c,'g10')
- def test_explicit_smoke_does_not_inherit_full_duration(self):self.assertEqual(runner.validate_config(self.config(),'smoke')['durations']['mixed'],15)
+ def test_explicit_smoke_does_not_inherit_full_duration(self):self.assertEqual(runner.validate_config(self.config(),'smoke')['durations']['mixed'],120)
  def test_smoke_flag_cannot_launch_full_profile_accidentally(self):
-  c=self.config();c['durations']={'normal':3600,'mixed':21600};self.assertEqual(runner.validate_config(c,'smoke')['durations']['mixed'],15)
+  c=self.config();c['durations']={'normal':3600,'mixed':21600};self.assertEqual(runner.validate_config(c,'smoke')['durations']['mixed'],120)
   c['smoke_durations']={'mixed':3600}
   with self.assertRaises(AssertionError):runner.validate_config(c,'smoke')
  def test_successful_agent_collection_may_finish_during_drain_only(self):
@@ -29,6 +29,23 @@ class RunnerTests(unittest.TestCase):
    self.assertFalse(runner.agent_completed_during_drain(public,{**manifest,'mode':'g10'},'drain',0))
    marker['run_id']='other-run';runner.atomic(public/'agent50-collected.json',marker)
    self.assertFalse(runner.agent_completed_during_drain(public,manifest,'drain',0))
+ def test_terminal_progress_without_phase_preserves_observed_drain(self):
+  for status in ('SMOKE_NOT_G10','PASS_LOCAL_PILOT'):
+   self.assertEqual(runner.observed_pilot_phase({'status':status},'drain'),'drain')
+   for phase in ('setup','warmup','normal','mixed'):
+    self.assertEqual(runner.observed_pilot_phase({'status':status},phase),phase)
+  self.assertEqual(runner.observed_pilot_phase({'phase':'finalize'},'drain'),'finalize')
+  with self.assertRaises(RuntimeError):runner.observed_pilot_phase({'phase':'unexpected'},'drain')
+ def test_terminal_result_writer_keeps_explicit_final_phase(self):
+  import ast
+  tree=ast.parse((Path(__file__).parent/'harness/pilot-load.py').read_text())
+  terminal=[]
+  for n in ast.walk(tree):
+   if isinstance(n,ast.Dict):
+    fields={k.value:v for k,v in zip(n.keys,n.values) if isinstance(k,ast.Constant)}
+    if 'runtime_image' in fields and 'production_tools_image' in fields:terminal.append(fields)
+  self.assertEqual(len(terminal),1)
+  self.assertEqual(terminal[0]['phase'].value,'finalize')
  def test_tags_and_missing_image_rejected(self):
   c=self.config();c['images']['agent']='agent:latest'
   with self.assertRaises(AssertionError):runner.validate_config(c,'g10')
@@ -78,4 +95,25 @@ class RunnerTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as t:
    root=Path(t);run=self.fixture(root);link=root/'link';link.symlink_to(run)
    with self.assertRaises(AssertionError):runner.owned(link)
+ def test_host_backup_guard_reads_names_without_arguments_or_killing(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);proc=root/'proc';proc.mkdir();public=root/'run/public';public.mkdir(parents=True)
+   for pid,name in [(123,'pg_dump'),(124,'postgres'),(125,'pg_dumpall'),(126,'not_pg_dump')]:
+    path=proc/str(pid);path.mkdir();(path/'comm').write_text(name+'\n');(path/'cmdline').write_text('PRIVATE_CREDENTIAL_CANARY')
+   self.assertEqual(runner.find_host_backups(proc),[{'pid':123,'name':'pg_dump'},{'pid':125,'name':'pg_dumpall'}])
+   with patch.object(os,'kill',side_effect=AssertionError('must not kill external processes')):
+    with self.assertRaisesRegex(RuntimeError,'HOST_BACKGROUND_BACKUP_DETECTED'):runner.assert_no_host_backup(public,'mixed',proc)
+   report=(public/'host-backup-check.json').read_text();self.assertNotIn('PRIVATE_CREDENTIAL_CANARY',report);self.assertFalse(json.loads(report)['external_processes_stopped'])
+ def test_host_backup_guard_empty_and_unavailable_inventory(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);public=root/'run/public';public.mkdir(parents=True);proc=root/'proc';proc.mkdir()
+   runner.assert_no_host_backup(public,'preflight',proc,record_empty=True)
+   self.assertEqual(json.loads((public/'host-backup-check.json').read_text())['status'],'NO_VISIBLE_BACKUP')
+   with self.assertRaisesRegex(RuntimeError,'HOST_PROCESS_INVENTORY_UNAVAILABLE'):runner.find_host_backups(root/'missing')
+ def test_database_log_summary_excludes_raw_sql_and_credentials(self):
+  import ast,collections,re
+  source=Path(__file__).parent/'harness/pilot-load.py';tree=ast.parse(source.read_text());node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='database_log_summary');env={'collections':collections,'re':re}
+  exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),str(source),'exec'),env)
+  value=env['database_log_summary']('ERROR:  55P03: PRIVATE_CREDENTIAL_CANARY\nERROR:  40P01: SQL_CANARY\nstill waiting for ShareLock')
+  self.assertEqual(value['sqlstate_counts'],{'ERROR:55P03':1,'ERROR:40P01':1});self.assertTrue(value['lock_wait_logged']);self.assertNotIn('CANARY',json.dumps(value));self.assertFalse(value['raw_log_exported'])
 if __name__=='__main__':unittest.main()

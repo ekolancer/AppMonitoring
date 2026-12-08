@@ -1,0 +1,46 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s
+     Running tests/history.rs (/tmp/netwatch-phase3-target/debug/build/app-mon-backend/405a71e1e4f1eeae/out/history-405a71e1e4f1eeae)
+
+running 1 test
+test history_commit_reload_parity_pagination_stale_and_rollback ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.52s
+
+     Running tests/import_stream.rs (/tmp/netwatch-phase3-target/debug/build/app-mon-backend/d6363acb16369beb/out/import_stream-d6363acb16369beb)
+
+running 1 test
+test streamed_import_is_atomic_tamper_resistant_and_empty_target_only ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 1.77s
+
+     Running tests/importer.rs (/tmp/netwatch-phase3-target/debug/build/app-mon-backend/fa1e0acc6aeaaed9/out/importer-fa1e0acc6aeaaed9)
+
+running 1 test
+test import_preserves_ids_timezones_uuid_and_rolls_back_failures ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.45s
+
+     Running tests/migration_shadow.rs (/tmp/netwatch-phase3-target/debug/build/app-mon-backend/8d67fd73a2bc38ec/out/migration_shadow-8d67fd73a2bc38ec)
+
+running 1 test
+test shadow_replay_preserves_legacy_snapshot_and_pending_sent_outbox ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.04s
+
+     Running tests/monitoring.rs (/tmp/netwatch-phase3-target/debug/build/app-mon-backend/0588c3275bdab2b2/out/monitoring-0588c3275bdab2b2)
+
+running 1 test
+test durable_admission_tree_capacity_permissions_and_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.59s
+
+     Running tests/phase10_commit_budget.rs (/tmp/netwatch-phase3-target/debug/build/app-mon-backend/0f6a3920e7750695/out/phase10_commit_budget-0f6a3920e7750695)
+
+running 4 tests
+test delayed_commit_ack_uses_durable_receipt_and_deduplicates ... ok
+test exhausted_pool_fails_bounded_and_recovers ... ok
+test pool_wait_and_locks_share_one_budget ... ok
+test total_commit_budget_includes_sequential_lock_waits ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.18s
+

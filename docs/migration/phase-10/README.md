@@ -1,3 +1,11 @@
+> 8 Desember 2026: [perbaikan smoke test operasional dan paket update](smokefix/README.md). SLA/timeline diperbaiki dan diuji lokal; monitoring Ubuntu menunggu diagnostik/penerapan update. G10 belum disahkan.
+
+> 6 Desember 2026: profil penuh BACKUPGUARD dev server lulus teknis (42 file terverifikasi); OPS/produksi tetap PENDING. Instalasi dev permanen dan restore drill salinan backup lulus lokal: [panduan](../../../deploy/dev/README.md), [bukti](evidence/dev-install-20261206/results.json). Fase 11 belum dimulai.
+
+> Review terbaru 5 Desember 2026: [G10 COMMITFIX dan diagnosis storage](g10-review-20261205.md). P95 commit sudah lulus; mixed masih gagal. G10 belum disahkan dan Fase11 ditahan.
+
+> Review terbaru 4 Desember 2026: lihat [hasil run tujuh jam dan perbaikan COMMITFIX](g10-review-20261204.md). G10 belum lulus; bukti historis di bawah tetap dipertahankan.
+
 # Fase 10: rehearsal, hardening dan pilot
 
 Status 1 Desember 2026: **uji terakhir telah berakhir; G10 BELUM LULUS. Normal 60 menit lulus, mixed/soak dan penerimaan 50 agent gagal. Fase 11 belum dimulai.**

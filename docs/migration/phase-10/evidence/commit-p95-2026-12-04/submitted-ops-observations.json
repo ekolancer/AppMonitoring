@@ -1,0 +1,15 @@
+{
+  "run_id": "appmon-dev-pilot-20261204024301-316069",
+  "source_manifest_sha256": "7d7ebd84d157053a2a233d8dda81cf67378e2d7459a7ddb7dd52e1be40366656",
+  "images": {
+    "backend": "sha256:605d61f29fef406461b353c88831be80f79d3025254ad24c0590a889f7d96313",
+    "pilot_backend": "sha256:a16267d0d13c38c0602942c1a8f8d6131d7d0f9d7a176f58b939f2ec50578f2e",
+    "agent": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "fixture": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "database": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e"
+  },
+  "status": "PENDING",
+  "operator_input_present": false,
+  "declared_fields": {},
+  "note": "Operator declarations require independent release-owner review; no key material is collected"
+}

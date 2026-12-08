@@ -99,8 +99,9 @@ async fn commit_inner(
     );
     object.insert("monitoring_paused".into(), json!(false));
     let mut tx = pool.begin().await.map_err(|_| ApiError::storage())?;
+    // Keep configuration writers fenced while independent domain commits share the revision read.
     let revision: i64 =
-        sqlx::query_scalar("SELECT revision FROM config_state WHERE singleton FOR UPDATE")
+        sqlx::query_scalar("SELECT revision FROM config_state WHERE singleton FOR SHARE")
             .fetch_one(&mut *tx)
             .await
             .map_err(|_| ApiError::storage())?;
@@ -740,5 +741,117 @@ mod tests {
         assert_eq!(result["ssl"]["subject"], "legacy.example");
         assert_eq!(result["ssl"]["tls_version"], "TLSv1.2");
         assert_eq!(result["stale"], true);
+    }
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn independent_commits_share_revision_fence_but_exclude_revision_writers() {
+        use sqlx::postgres::PgPoolOptions;
+        let url = std::env::var("TEST_DATABASE_URL").unwrap();
+        assert!(
+            url::Url::parse(&url)
+                .unwrap()
+                .path()
+                .starts_with("/phase3_")
+        );
+        let admin = PgPoolOptions::new()
+            .max_connections(4)
+            .connect(&url)
+            .await
+            .unwrap();
+        let schema = format!("commit_parallel_{}", Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE SCHEMA {schema}"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        let search = schema.clone();
+        let pool = PgPoolOptions::new()
+            .max_connections(10)
+            .after_connect(move |connection, _| {
+                let search = search.clone();
+                Box::pin(async move {
+                    sqlx::query("SELECT set_config('search_path',$1,false)")
+                        .bind(format!("{search},public"))
+                        .execute(connection)
+                        .await?;
+                    Ok(())
+                })
+            })
+            .connect(&url)
+            .await
+            .unwrap();
+        crate::database::MIGRATOR.run(&pool).await.unwrap();
+        let a: Uuid = sqlx::query_scalar("INSERT INTO monitored_domains(domain,added_at) VALUES('blocked.example',clock_timestamp()) RETURNING domain_id").fetch_one(&pool).await.unwrap();
+        let b: Uuid = sqlx::query_scalar("INSERT INTO monitored_domains(domain,added_at) VALUES('independent.example',clock_timestamp()) RETURNING domain_id").fetch_one(&pool).await.unwrap();
+        sqlx::query(
+            "INSERT INTO check_history(domain,checked_at) VALUES('warm.example',clock_timestamp())",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let key = (Uuid::new_v4().as_u128() & i64::MAX as u128) as i64;
+        sqlx::query(&format!("CREATE FUNCTION {schema}.hold_first_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.domain='blocked.example' THEN PERFORM pg_advisory_xact_lock({key}); END IF; RETURN NEW; END $$")).execute(&pool).await.unwrap();
+        sqlx::query(&format!("CREATE TRIGGER hold_first BEFORE INSERT ON check_history FOR EACH ROW EXECUTE FUNCTION {schema}.hold_first_commit()")).execute(&pool).await.unwrap();
+        let mut blocker = admin.acquire().await.unwrap();
+        sqlx::query("SELECT pg_advisory_lock($1)")
+            .bind(key)
+            .execute(&mut *blocker)
+            .await
+            .unwrap();
+        let p = pool.clone();
+        let first = tokio::spawn(async move {
+            commit(&p,"blocked.example",a,1,1,json!({"checked_at":Utc::now().to_rfc3339(),"http":{"online":true},"ssl":{},"evidence":{}})).await
+        });
+        let waiting = tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                let n:i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE wait_event='advisory' AND query LIKE 'INSERT INTO check_history%'").fetch_one(&admin).await.unwrap();
+                if n>0 {break;}
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }).await;
+        let other = tokio::time::timeout(Duration::from_millis(750), commit(&pool,"independent.example",b,1,1,json!({"checked_at":Utc::now().to_rfc3339(),"http":{"online":true},"ssl":{},"evidence":{}}))).await;
+        let p = pool.clone();
+        let writer = tokio::spawn(async move {
+            sqlx::query("UPDATE config_state SET revision=revision+1 WHERE singleton")
+                .execute(&p)
+                .await
+        });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let writer_blocked = !writer.is_finished();
+        sqlx::query("SELECT pg_advisory_unlock($1)")
+            .bind(key)
+            .execute(&mut *blocker)
+            .await
+            .unwrap();
+        drop(blocker);
+        let first_result = first.await.unwrap();
+        let writer_result = writer.await.unwrap();
+        let stale = commit(&pool,"independent.example",b,1,1,json!({"checked_at":Utc::now().to_rfc3339(),"http":{"online":true},"ssl":{},"evidence":{}})).await;
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+        assert!(
+            waiting.is_ok(),
+            "first commit must reach its blocked history insert"
+        );
+        assert!(
+            first_result.is_ok(),
+            "first commit must remain valid while the revision writer waits"
+        );
+        assert!(writer_result.is_ok());
+        assert!(
+            writer_blocked,
+            "revision writer must remain excluded until result commit completes"
+        );
+        assert!(
+            stale.is_err(),
+            "old revision must still be fenced after a config change"
+        );
+        assert!(
+            matches!(other, Ok(Ok(_))),
+            "an independent domain commit must not wait for another domain's insert"
+        );
     }
 }

@@ -1,0 +1,16 @@
+{"at":"2026-12-03T07:56:41.714542+00:00","phase":"setup","event":"fixture_mode","value":"normal"}
+{"at":"2026-12-03T07:56:57.088562+00:00","phase":"setup","event":"seed_start","rows":2160000}
+{"at":"2026-12-03T07:56:57.481499+00:00","phase":"setup","event":"seed_complete","seconds":0.39293356239795685,"rows":100,"first":"2026-11-03T07:57:57.181615+00:00","last":"2026-11-03T07:58:57.181615+00:00","parent_relation_bytes":65536,"history_total_bytes":221184,"db_bytes":11506147}
+{"at":"2026-12-03T07:57:05.199634+00:00","phase":"setup","event":"preflight_parent_sampler_ok"}
+{"at":"2026-12-03T07:57:05.203174+00:00","phase":"setup","event":"smoke_readiness_start","deadline_seconds":120}
+{"at":"2026-12-03T07:57:11.665386+00:00","phase":"setup","event":"smoke_readiness_complete"}
+{"at":"2026-12-03T07:57:11.665570+00:00","phase":"warmup","event":"phase_start","duration_seconds":3}
+{"at":"2026-12-03T07:57:14.981978+00:00","phase":"warmup","event":"phase_end","elapsed_monotonic_seconds":3.316409692168236}
+{"at":"2026-12-03T07:57:15.245052+00:00","phase":"normal","event":"phase_start","duration_seconds":5}
+{"at":"2026-12-03T07:57:20.245231+00:00","phase":"normal","event":"phase_end","elapsed_monotonic_seconds":5.000180907547474}
+{"at":"2026-12-03T07:57:20.889918+00:00","phase":"normal","event":"fixture_mode","value":"mixed"}
+{"at":"2026-12-03T07:57:20.890042+00:00","phase":"mixed","event":"phase_start","duration_seconds":15}
+{"at":"2026-12-03T07:57:35.890219+00:00","phase":"mixed","event":"phase_end","elapsed_monotonic_seconds":15.00017686933279}
+{"at":"2026-12-03T07:57:35.890726+00:00","phase":"mixed","event":"fixture_mode","value":"normal"}
+{"at":"2026-12-03T07:57:43.065825+00:00","phase":"drain","event":"phase_start","duration_seconds":90}
+{"at":"2026-12-03T07:59:15.556137+00:00","phase":"drain","event":"phase_end","elapsed_monotonic_seconds":92.49031303077936}

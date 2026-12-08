@@ -448,6 +448,8 @@ fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> V
 struct Month {
     year: Option<i32>,
     month: Option<u32>,
+    limit: Option<i64>,
+    offset: Option<i64>,
 }
 async fn one(
     State(s): State<AppState>,
@@ -469,17 +471,26 @@ async fn all(
         .execute(&mut *tx)
         .await
         .map_err(|_| ApiError::storage())?;
-    let domains:Vec<String>=sqlx::query_scalar("SELECT domain FROM monitored_domains WHERE managed AND retired_at IS NULL ORDER BY domain LIMIT 51").fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    if domains.len() > 50 {
-        return Err(bound_error());
+    let limit = q.limit.unwrap_or(50);
+    let offset = q.offset.unwrap_or(0);
+    if !(1..=50).contains(&limit) || !(0..=10000).contains(&offset) {
+        return Err(ApiError::validation());
     }
+    let total: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM monitored_domains WHERE managed AND retired_at IS NULL",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| ApiError::storage())?;
+    let domains: Vec<String> = sqlx::query_scalar("SELECT domain FROM monitored_domains WHERE managed AND retired_at IS NULL ORDER BY domain LIMIT $1 OFFSET $2")
+        .bind(limit).bind(offset).fetch_all(&mut *tx).await.map_err(|_| ApiError::storage())?;
     let mut reports = Vec::new();
     for d in domains {
         reports.push(sla_report_on(&mut tx, &d, a, b).await?)
     }
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(Json(
-        json!({"period":a.with_timezone(&Jakarta).format("%Y-%m").to_string(),"domains":reports}),
+        json!({"period":a.with_timezone(&Jakarta).format("%Y-%m").to_string(),"domains":reports,"total":total,"offset":offset,"limit":limit,"next_offset":(offset+limit<total).then_some(offset+limit)}),
     ))
 }
 #[derive(Default, Deserialize)]
@@ -1180,6 +1191,95 @@ mod tests {
             role: "admin".into(),
             auth_revision: 1,
         }
+    }
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn monthly_sla_supports_more_than_fifty_domains() {
+        use sqlx::postgres::PgPoolOptions;
+        let url = std::env::var("TEST_DATABASE_URL").unwrap();
+        assert!(
+            url::Url::parse(&url)
+                .unwrap()
+                .path()
+                .starts_with("/phase3_")
+        );
+        let admin = PgPoolOptions::new()
+            .max_connections(2)
+            .connect(&url)
+            .await
+            .unwrap();
+        let schema = format!("analytics_{}", uuid::Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE SCHEMA {schema}"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        let search = schema.clone();
+        let pool = PgPoolOptions::new()
+            .max_connections(4)
+            .after_connect(move |c, _| {
+                let search = search.clone();
+                Box::pin(async move {
+                    sqlx::query("SELECT set_config('search_path',$1,false)")
+                        .bind(format!("{search},public"))
+                        .execute(c)
+                        .await?;
+                    Ok(())
+                })
+            })
+            .connect(&url)
+            .await
+            .unwrap();
+        crate::database::MIGRATOR.run(&pool).await.unwrap();
+        sqlx::query("INSERT INTO monitored_domains(domain,added_at) SELECT 'sla-'||n||'.example',clock_timestamp() FROM generate_series(1,60) n").execute(&pool).await.unwrap();
+        let app = state(pool.clone()).await;
+        let Json(page) = all(State(app), principal(), Query(Month::default()))
+            .await
+            .unwrap();
+        assert_eq!(page["total"], 60);
+        assert_eq!(page["domains"].as_array().unwrap().len(), 50);
+        assert_eq!(page["next_offset"], 50);
+        let Json(last) = all(
+            State(state(pool.clone()).await),
+            principal(),
+            Query(Month {
+                offset: Some(50),
+                ..Month::default()
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(last["domains"].as_array().unwrap().len(), 10);
+        assert!(last["next_offset"].is_null());
+        let first_names: std::collections::HashSet<_> = page["domains"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["domain"].as_str().unwrap())
+            .collect();
+        assert!(
+            last["domains"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|r| !first_names.contains(r["domain"].as_str().unwrap()))
+        );
+        assert!(
+            all(
+                State(state(pool.clone()).await),
+                principal(),
+                Query(Month {
+                    limit: Some(51),
+                    ..Month::default()
+                })
+            )
+            .await
+            .is_err()
+        );
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
     }
     #[tokio::test]
     #[ignore = "requires isolated phase3_ PostgreSQL database"]

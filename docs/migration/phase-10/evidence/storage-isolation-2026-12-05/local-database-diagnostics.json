@@ -1,0 +1,12 @@
+{
+  "run_id": "appmon-dev-storage-20261205010310-92a506",
+  "log_capture_succeeded": true,
+  "sqlstate_counts": {
+    "ERROR:XX000": 1,
+    "FATAL:57P01": 14,
+    "FATAL:57P03": 21
+  },
+  "lock_wait_logged": false,
+  "raw_log_exported": false,
+  "limitation": "SQLSTATE logs do not identify client-side pool acquisition timeouts"
+}

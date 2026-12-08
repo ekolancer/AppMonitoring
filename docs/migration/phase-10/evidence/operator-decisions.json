@@ -37,5 +37,15 @@
     "maximum_downtime_hours": 24,
     "source": "Explicit user reply: Saya yang memutuskan; setuju pembagian 18 + 6 jam",
     "scope": "Maintenance decision budget, not measured native restoration duration; after Rust writes use verified Rust fix-forward path"
-  }
+  },
+  "devserver_storage_clarification": {
+    "date": "2026-12-04",
+    "source": "explicit user reply in this chat",
+    "reply": "untuk dev server ini memang cuma 100, production baru 200gb",
+    "devserver_storage_gb": 100,
+    "production_storage_gb": 200,
+    "devserver_resize_required_for_workload_retest": false,
+    "production_requirement_unchanged": true
+  },
+  "actual_server_availability_flags_scope": "production deployment target; dev server evidence is separately available"
 }

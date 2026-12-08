@@ -119,11 +119,11 @@ test('unmigrated features reject locally and configured Telegram tests cannot ca
 
 test('phase7 reads encode period and PDF failures retain canonical errors', async () => {
   const calls = [];
-  globalThis.fetch = async (url) => { calls.push(url); return json({uptime_pct:null, coverage_pct:null}); };
+  globalThis.fetch = async (url) => { calls.push(url); return json(url.startsWith('/api/sla?') ? {period:"2026-11",domains:[],total:0,next_offset:null} : {uptime_pct:null, coverage_pct:null}); };
   assert.equal((await api.getSLA('example.com',2026,11)).uptime_pct,null);
   await api.getAllSLA(2026,11);
   await api.getAggregated('example.com',{start:'2026-11-01T00:00:00Z',source:'raw'});
-  assert.deepEqual(calls,['/api/sla/example.com?year=2026&month=11','/api/sla?year=2026&month=11','/api/timeseries/example.com/aggregated?start=2026-11-01T00%3A00%3A00Z&source=raw']);
+  assert.deepEqual(calls,['/api/sla/example.com?year=2026&month=11','/api/sla?year=2026&month=11&offset=0&limit=50','/api/timeseries/example.com/aggregated?start=2026-11-01T00%3A00%3A00Z&source=raw']);
   globalThis.fetch = async () => new Response('%PDF-1.4\nfixture',{headers:{'Content-Type':'application/pdf'}});
   assert.equal((await api.exportPdf('example.com')).type,'application/pdf');
   globalThis.fetch = async () => new Response(new Uint8Array(2*1024*1024+1),{headers:{'Content-Type':'application/pdf'}});

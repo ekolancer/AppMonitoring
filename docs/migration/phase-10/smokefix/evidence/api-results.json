@@ -1,0 +1,236 @@
+[
+  {
+    "check": "login",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "session",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "domains",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "results",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "worker",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "config",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "intervals",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "users",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "incidents",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "alerts",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "outbox",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "backup list",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "backup status",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "agents",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "rules",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "findings",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "WebShield stats",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "security batch",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "SLA page 0",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "SLA page 50",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "/history?domain=app.bnpb.go.id&limit=30&with_total=true",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "/history/stats?domain=app.bnpb.go.id",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "/monitor/results/app.bnpb.go.id",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "/timeseries/app.bnpb.go.id/latency",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "/timeseries/app.bnpb.go.id/uptime",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "/timeseries/app.bnpb.go.id/aggregated?source=raw",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "/timeseries/app.bnpb.go.id/aggregated?source=hourly",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "monitor PDF",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "SLA PDF",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "SSL PDF",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "WebShield PDF bounded",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "domain create",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "domain pause/edit",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "domain detail",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "domain retire",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "config read revision",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "config PATCH revision",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "non-admin create",
+    "status": 200,
+    "pass": true,
+    "code": null
+  },
+  {
+    "check": "non-admin suspend",
+    "status": 200,
+    "pass": true,
+    "code": null
+  }
+]

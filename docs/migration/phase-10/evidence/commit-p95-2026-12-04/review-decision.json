@@ -1,0 +1,40 @@
+{
+  "status": "G10_NOT_PASSED",
+  "reviewed_run": "appmon-dev-pilot-20261204024301-316069",
+  "verified_files": 40,
+  "failed_technical_criteria": [
+    "normal_commit_p95_upper_le250ms"
+  ],
+  "passed_workload_sections": [
+    "normal",
+    "mixed",
+    "agent50",
+    "auxiliary",
+    "cleanup",
+    "primary",
+    "identity"
+  ],
+  "commit_le250ms": 2822,
+  "commit_observations": 2988,
+  "fraction_le250ms": 0.9444444444444444,
+  "histogram_p95_upper_seconds": 0.5,
+  "pending": [
+    "new-image native commit SLO and full profile",
+    "production host/storage acceptance (200GB; dev100GB explicitly accepted)",
+    "operator acceptance"
+  ],
+  "local_regression": {
+    "rust": 105,
+    "postgres": 31,
+    "tooling": 65
+  },
+  "g10_passed": false,
+  "phase11_authorized": false,
+  "local_fix_status": "PASS_LOCAL_VERIFICATION_PENDING_NATIVE_G10",
+  "local_smoke_passed": true,
+  "handoff_verified": true,
+  "handoff": "../../../artifacts/devserver-validation/appmon-g10-devserver-handoff-commitfix-20261204.tar.gz",
+  "devserver_storage_gb_confirmed_by_user": 100,
+  "production_storage_gb_required": 200,
+  "devserver_storage_is_not_a_defect": true
+}

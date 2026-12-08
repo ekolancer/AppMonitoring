@@ -307,6 +307,12 @@ Checkpoint G9: agent detection-only, watcher bounded, spool/ack/recovery, YARA-X
 
 ### Fase 10 — Rehearsal migrasi, hardening dan pilot penuh (5–8 hari + observasi)
 
+> **Status 5 Desember 2026: G10 belum lulus; Fase 11 ditahan.** COMMITFIX meluluskan commit SLO250ms, normal, agent, resource, dan cleanup. Mixed masih gagal karena empat API503 STORAGE_UNAVAILABLE dan satu job dengan error sama di luar fault. Pengguna melaporkan kemungkinan pg_dump bersamaan; penyebab pasti belum terbukti. Guard backup host dan diagnosis PostgreSQL diperbaiki tanpa mengubah image atau mengizinkan error. [Review terbaru](phase-10/g10-review-20261205.md).
+
+Gunakan [update BACKUPGUARD untuk COMMITFIX](../../../artifacts/devserver-validation/JALANKAN-UPDATE-BACKUPGUARD-20261205.md) setelah mengatur jendela tanpa backup. Dev100GB dan produksi200GB tetap sesuai klarifikasi pengguna. Penerimaan operator/produksi masih terbuka; keputusan18jam percobaan+6jam pemulihan tidak diminta ulang.
+
+Riwayat bukti tetap tersedia: [review COMMITFIX sebelumnya](phase-10/g10-review-20261204.md), [izin CA](phase-10/ca-permissions-fix-20261203.md), [transisi drain](phase-10/drain-transition-fix-20261203.md), dan [port restart](phase-10/restart-ports-fix-20261204.md).
+
 **Dependensi:** seluruh fitur wajib pada parity matrix sudah lulus. **Prioritas:** P1 untuk rilis.
 
 - Jalankan full import pada salinan data; cocokkan count per tabel/periode, ID/sequence, foreign key, unresolved incident, latest history dan sampel SLA/report.
@@ -458,3 +464,13 @@ Jalur utama: baseline → TDS → fondasi → auth/data/domain → network/check
 | Pemilik review dan operasi | Pengguna pemilik keputusan; pelaksana pemulihan key dan drill server perlu dicatat | Sebelum pilot bersama dan cutover |
 
 Fase0–9 selesai berdasarkan verifikasi lokal terisolasi. Scheduler durable, lease/fencing/recovery, incident, MAD/digest SSL, sender bersyarat dan webhook telah diimplementasikan. Bukti G5 mencakup 41 tes workspace, 15 tes PostgreSQL, 14 pemeriksaan proses, lint, build dan Compose. G6 menambahkan UI pilot, 42 tes workspace, 16 tes PostgreSQL, 8 tes kontrak API, 17 alur browser dan 12 audit axe tanpa violation (pemeriksaan manual incomplete tetap dicatat). G7 menambahkan SLA/coverage, Timescale, PDF dan backup/restore dengan57tes Rust,19tes PostgreSQL,10tes frontend,18alur browser serta cleanrestore/audit terverifikasi. G8 menambahkan scanner/security jobs dan WebShield backend/protocol,66tes Rust,21tes PostgreSQL,13tes frontend,10alur browser dan11audit axe tanpa violation; actualprocessrestart serta PDF terverifikasi lokal. G9 menambahkan agent Rust Linux,89tes workspace normal,23tes agent Linux,21tes PostgreSQL dan10skenario integrasi release; resource1.000file+200perubahan lulus pada0,25CPU/256MiB. Fase10 sedang dituntaskan: rehearsal backup terpilih serta regresi kandidat105Rust+30PostgreSQL lulus lokal; pengujian penuh berpindah ke dev server sesuai arahan pengguna. Image LinuxAMD64 telah dibangun/diuji lokal melalui emulasi. Telegram nyata, database/target produksi, hostedCI, penerimaan native Ubuntu dan cutover belum dijalankan. Fase11 menunggu G10 dan konfirmasi pengguna.
+
+
+### Pembaruan Fase 10, 6 Desember 2026
+
+Profil penuh BACKUPGUARD run `appmon-dev-pilot-20261205065740-91ba1b` lulus seluruh kriteria teknis; 42 file bukti diverifikasi. Penerimaan produksi tetap terpisah. Pengguna mengonfirmasi menjadi pemilik keputusan, eksekutor pemulihan dan pengelola key. Prioritas yang diotorisasi adalah instalasi dev Ubuntu permanen dengan data backup dan UI operasional, tanpa memulai Fase 11. Paket dan urutan instalasi: [deploy/dev/README.md](../../deploy/dev/README.md). Import 570.670 histori, persistensi stop/start, HTTP UI/readiness dan restore drill 35 tabel lulus lokal; login serta penggunaan nyata oleh operator pada dev server masih perlu dikonfirmasi. Tidak ada server produksi diakses.
+
+
+### Pembaruan operasional Fase 10 — 8 Desember 2026
+
+Perbaikan SLA >50 domain, Visual Timeline dan diagnostik monitoring tersedia pada [review SMOKEFIX](phase-10/smokefix/README.md). Regresi lokal tidak menggantikan verifikasi monitoring nyata pada Ubuntu. Paket update mempertahankan database/kunci dan tidak menerapkan allowlist otomatis. G10 belum disahkan; Fase 11 tetap ditahan.

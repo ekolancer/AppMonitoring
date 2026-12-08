@@ -1,0 +1,17 @@
+{
+  "run_id": "appmon-dev-cafix-20261203075633-de12c2",
+  "status": "COLLECTED",
+  "checks": {
+    "agent_count_50": true,
+    "all_alive_initial_complete": true,
+    "duration_full": false,
+    "churn_lower_bound": true,
+    "per_node_memory": true,
+    "spool_drained": true,
+    "health_recovered": true,
+    "all500_latest_hashes_match": true,
+    "minimum_events": true,
+    "pilot_dependency_valid": true,
+    "collection_complete": true
+  }
+}

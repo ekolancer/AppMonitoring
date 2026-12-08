@@ -1,0 +1,44 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.39s
+     Running tests/alerts_phase5.rs (/tmp/netwatch-phase3-target/debug/build/app-mon-backend/022baf668c1e844d/out/alerts_phase5-022baf668c1e844d)
+
+running 3 tests
+test alert_inspection_retry_permissions_hold_redaction_and_atomic_audit ... ok
+test alert_timeline_mad_sustained_cooldown_debounce_recovery_and_atomic_rollback ... ok
+test durable_alert_commands_webhook_auth_roles_replay_and_atomic_admission ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.58s
+
+     Running tests/auth_phase3.rs (/tmp/netwatch-phase3-target/debug/build/app-mon-backend/8d210c5ccca241ae/out/auth_phase3-8d210c5ccca241ae)
+
+running 1 test
+test auth_role_matrix_revocation_recreation_and_last_admin_transactions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.22s
+
+     Running tests/config_domains.rs (/tmp/netwatch-phase3-target/debug/build/app-mon-backend/7d05ead809b85d58/out/config_domains-7d05ead809b85d58)
+
+running 1 test
+test configuration_domain_permissions_revisions_encryption_and_lifecycle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.56s
+
+     Running tests/foundation.rs (/tmp/netwatch-phase3-target/debug/build/app-mon-backend/0f3f1aec42601f12/out/foundation-0f3f1aec42601f12)
+
+running 1 test
+test migration_and_schema_readiness ... FAILED
+
+failures:
+
+---- migration_and_schema_readiness stdout ----
+
+thread 'migration_and_schema_readiness' (66746284) panicked at backend/tests/foundation.rs:132:5:
+assertion failed: !database::schema_ready(&pool).await
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    migration_and_schema_readiness
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.14s
+
+error: test failed, to rerun pass `-p app-mon-backend --test foundation`

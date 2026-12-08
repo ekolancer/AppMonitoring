@@ -1,0 +1,1717 @@
+{
+  "run": "appmon-dev-restart-20261204022133-3673d9-pilot",
+  "checks": {
+    "auxiliary_unclassified_failures_zero": true,
+    "auxiliary_each_class_accepted_ratio": true,
+    "auxiliary_durable_terminal": true,
+    "auxiliary_unclassified_runtime_failures_zero": true,
+    "mixed_unclassified_api_errors_zero": true
+  },
+  "fault_windows": [
+    {
+      "kind": "backend_sigkill_start",
+      "start": "2026-12-04T02:22:24.500947+00:00",
+      "end": "2026-12-04T02:22:25.623574+00:00"
+    },
+    {
+      "kind": "db_stop_start",
+      "start": "2026-12-04T02:23:00.493423+00:00",
+      "end": "2026-12-04T02:23:46.734949+00:00"
+    }
+  ],
+  "classification_policy": "ActualSIGKILL/DBstopwindows only;10spre/120srecovery;hostsuspendisneveracceptedfault",
+  "coverage": {
+    "manual": {
+      "attempts": 1,
+      "accepted": 1,
+      "accepted_ratio": 1.0,
+      "required_ratio": 0.8,
+      "pass": true
+    },
+    "security": {
+      "attempts": 1,
+      "accepted": 1,
+      "accepted_ratio": 1.0,
+      "required_ratio": 0.8,
+      "pass": true
+    }
+  },
+  "admissions": [
+    {
+      "at": "2026-12-04T02:24:04.041770+00:00",
+      "phase": "mixed",
+      "event": "security_admission",
+      "status": 202,
+      "job_id": "f5a07f15-01dc-443d-ab9b-348171965bbe",
+      "reason": null,
+      "kind": "security",
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ],
+      "accepted": true,
+      "bounded_refusal": false,
+      "unclassified_failure": false
+    },
+    {
+      "at": "2026-12-04T02:24:04.057581+00:00",
+      "phase": "mixed",
+      "event": "manual_admission",
+      "status": 202,
+      "job_id": "899487f3-800c-4ce1-bd92-08c45f224a54",
+      "reason": null,
+      "kind": "manual",
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ],
+      "accepted": true,
+      "bounded_refusal": false,
+      "unclassified_failure": false
+    }
+  ],
+  "durable_jobs": [
+    {
+      "job_id": "899487f3-800c-4ce1-bd92-08c45f224a54",
+      "job_type": "monitoring",
+      "job_role": "parent",
+      "status": null,
+      "error_code": null,
+      "submitted_at": "2026-12-04T02:24:04.053004+00:00",
+      "finished_at": null,
+      "children": [
+        {
+          "job_id": "60ad4b02-b133-576e-bb7f-9b03ec489f80",
+          "status": "completed",
+          "error_code": null,
+          "finished_at": "2026-12-04T02:24:06.285407+00:00"
+        },
+        {
+          "job_id": "b74198b3-c8d2-5a83-a321-143c14d67dcb",
+          "status": "completed",
+          "error_code": null,
+          "finished_at": "2026-12-04T02:24:10.278735+00:00"
+        }
+      ]
+    },
+    {
+      "job_id": "f5a07f15-01dc-443d-ab9b-348171965bbe",
+      "job_type": "security",
+      "job_role": "standalone",
+      "status": "completed",
+      "error_code": null,
+      "submitted_at": "2026-12-04T02:24:04.034203+00:00",
+      "finished_at": "2026-12-04T02:24:33.007427+00:00",
+      "children": []
+    }
+  ],
+  "nonterminal_job_ids": [],
+  "runtime_failed_jobs": [],
+  "mixed_api_errors": [
+    {
+      "at": "2026-12-04T02:22:24.720778+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "code": null,
+      "request_id": null,
+      "seconds": 0.00088,
+      "classified_faults": [
+        "backend_sigkill_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:22:24.721231+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 0,
+      "code": null,
+      "request_id": null,
+      "seconds": 0.000121,
+      "classified_faults": [
+        "backend_sigkill_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:22:24.725666+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 0,
+      "code": null,
+      "request_id": null,
+      "seconds": 0.00013,
+      "classified_faults": [
+        "backend_sigkill_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:22:24.739279+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 0,
+      "code": null,
+      "request_id": null,
+      "seconds": 0.000216,
+      "classified_faults": [
+        "backend_sigkill_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:22:24.742422+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 0,
+      "code": null,
+      "request_id": null,
+      "seconds": 0.000161,
+      "classified_faults": [
+        "backend_sigkill_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:00.856047+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "c408e2f4-dca2-413c-9dba-8f83314ce03a",
+      "seconds": 0.083,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:00.856139+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "a3f2e1c7-56e2-40d5-87f6-302c943e2f89",
+      "seconds": 0.086027,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:02.778653+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "a2642791-a844-4f3b-a173-3f1df0fe5f4e",
+      "seconds": 2.003548,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:02.784619+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "0304dfb1-1c6b-43c9-9916-7115b6dd6643",
+      "seconds": 2.004939,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:02.799043+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "a4766cd7-b996-424e-b82f-4900545e6b90",
+      "seconds": 2.00619,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:04.781634+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "efece1ab-7a74-4434-b3a9-57a0495fe453",
+      "seconds": 2.006474,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:04.781754+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "4590ac95-9ef6-4c0b-b078-376a90f9e562",
+      "seconds": 2.005894,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:04.837723+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "6d1c0686-98be-4d18-806e-937b24d3210d",
+      "seconds": 2.005171,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:04.845689+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "82be4e03-5511-4c03-a678-c7955220d6f1",
+      "seconds": 2.005867,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:04.858309+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "e1a1826a-acd2-4b2b-8f17-784e8923c5b0",
+      "seconds": 2.004607,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:06.840746+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "ef7c8f44-9a72-4bbd-bf2d-08906a1d5c56",
+      "seconds": 2.003264,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:06.840897+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "af711802-93da-479b-bf8b-df62cd892cdf",
+      "seconds": 2.005323,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:06.895742+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "571bdd24-e594-4553-9658-75abf656b11d",
+      "seconds": 2.004159,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:06.901268+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "42782ee6-00c5-422c-a6e6-1cbeacdea2e9",
+      "seconds": 2.003773,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:06.921662+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "65948276-7119-402f-89a7-c90530b23361",
+      "seconds": 2.004732,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:08.899299+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "31f0baec-0fae-4c37-919b-7622608a1c54",
+      "seconds": 2.006579,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:08.899766+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "00970886-3d1f-4681-aca2-63746ec6cac1",
+      "seconds": 2.003694,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:08.954193+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "92e10d48-e8d7-4b23-8641-e4e963e73924",
+      "seconds": 2.006895,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:08.958920+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "12fc53c3-7992-4b6a-bd78-d1f5b10e5f9c",
+      "seconds": 2.005696,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:08.980511+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "aa010cbd-20f0-40d2-9edd-a690363e9b85",
+      "seconds": 2.00674,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:10.956668+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "ea181c31-95f2-4484-8ccd-0a2f98028887",
+      "seconds": 2.003309,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:10.956771+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "385093a8-0f2f-4da2-b4e2-a17fbe70fe3b",
+      "seconds": 2.005213,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:11.014225+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "882c81ef-d14d-4985-88d6-a1f500c4e8ad",
+      "seconds": 2.002516,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:11.014301+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "fe7c4507-73bc-4819-b5f1-a0f4745afeaa",
+      "seconds": 2.00479,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:11.039833+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "1418dbb1-c8c3-4cdf-8ec8-df8d472e409b",
+      "seconds": 2.00622,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:13.014907+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "6e3c01a1-6ef1-4ca3-98f3-17175893fe70",
+      "seconds": 2.006108,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:13.016794+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "44bcfb03-53cb-45a0-a1be-049362b89574",
+      "seconds": 2.004789,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:13.068055+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "ab641813-bad8-4973-9c91-ec66c5bd2792",
+      "seconds": 2.002486,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:13.072758+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "5aa36c74-474c-4bd7-9ac0-5f86f1d7c1f2",
+      "seconds": 2.007416,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:13.097850+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "809c6e1c-ef50-40e8-941c-003cb7b249e9",
+      "seconds": 2.004937,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:15.071841+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "6aff6d05-ad8f-4293-ba35-87cd488e5fb8",
+      "seconds": 2.005556,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:15.076599+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "73b8513c-196f-4720-a7d0-e2dd9b358ec1",
+      "seconds": 2.004742,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:15.128253+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "adc1411c-a50b-492f-a364-fcdd8fb005e0",
+      "seconds": 2.003642,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:15.128370+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "19c3101d-a572-4af1-81c2-67eab2e0cbf3",
+      "seconds": 2.005212,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:15.157096+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "f47bd41c-de77-48db-9e92-d5000f818eeb",
+      "seconds": 2.004153,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:17.130799+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "0cc1fd23-2936-436b-8c60-0cef3399b4aa",
+      "seconds": 2.006833,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:17.135725+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "c080da6d-91cc-4a3b-ae31-bdc07bcdb494",
+      "seconds": 2.004928,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:17.186832+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "fa097695-cc76-46f3-bf6e-ced963d252ce",
+      "seconds": 2.003973,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:17.187047+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "a56fdc40-4f9b-4660-acb6-5f014749bda6",
+      "seconds": 2.003867,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:17.219215+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "7398db35-951c-46b7-9364-f579dfc90067",
+      "seconds": 2.006404,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:19.189561+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "46231bf8-7497-49a2-bdfb-b2baa3666ff8",
+      "seconds": 2.004951,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:19.192287+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "02883c40-f250-47aa-80e5-2e0332eda886",
+      "seconds": 2.00458,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:19.244952+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "94476915-e933-4375-ab23-aa6573a15bd6",
+      "seconds": 2.005248,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:19.245023+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "462e50eb-fd03-499b-812a-c305192fe295",
+      "seconds": 2.005101,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:19.280153+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "63f06ac1-8961-4197-9060-ce398de2fbd9",
+      "seconds": 2.005498,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:21.250725+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "3f0eac03-cf04-416d-a690-1212faa07cfd",
+      "seconds": 2.006787,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:21.250838+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "e1572eda-4012-4005-9eb7-1259e3ac6b4a",
+      "seconds": 2.006566,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:21.304676+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "c3e982f8-31c6-4ece-9b80-b4b4a4863b56",
+      "seconds": 2.005003,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:21.304752+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "ca315842-ea2e-44aa-8d13-c19d8e6fec49",
+      "seconds": 2.005269,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:21.339633+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "8fdd1aa3-c900-423f-b897-65bade7e7416",
+      "seconds": 2.00574,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:23.310151+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "ecd60c5c-5556-4276-80c1-ad62f6a96af0",
+      "seconds": 2.00427,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:23.310272+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "544530e7-a9b0-48c7-94bc-99dba6f1d22f",
+      "seconds": 2.004737,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:23.363127+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "fa36816e-3033-4efe-8e05-f63fb1573ef9",
+      "seconds": 2.006074,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:23.363501+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "e38ac098-9500-408e-8248-0144e20db226",
+      "seconds": 2.005115,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:23.396724+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "ed1becaf-b74b-49ca-abf8-f470dddec062",
+      "seconds": 2.005259,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:25.369251+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "78985d15-fc64-4f81-a95b-2d6465c2a5b3",
+      "seconds": 2.004276,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:25.369568+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "d4426936-ecb1-474e-88fb-d05665c234cb",
+      "seconds": 2.007757,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:25.424978+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "6d9cc6de-4818-4791-b773-ea9cb53e03fa",
+      "seconds": 2.010162,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:25.425160+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "47796458-5bb5-4978-b97d-dd0e4e66bba3",
+      "seconds": 2.010047,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:25.455461+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "0902140b-dc4c-42f7-9073-01c75b9a6946",
+      "seconds": 2.005564,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:27.431956+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "0f048223-ebb5-461e-9d7b-f9f18d7a6f7b",
+      "seconds": 2.009727,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:27.432043+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "f3b94222-e3d4-4b6e-b7c6-9c8fe1b2341f",
+      "seconds": 2.008293,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:27.481612+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "e0610581-56f1-4cd9-9b05-73003fe0e27d",
+      "seconds": 2.005818,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:27.483351+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "5cea14bc-e871-4228-807a-58202d4e109c",
+      "seconds": 2.002953,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:27.514116+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "3bc3b2aa-b9ee-4acd-9ece-4214a437ab78",
+      "seconds": 2.004182,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:29.490805+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "bba95d2a-bca1-4005-b0df-388a5dfa70d7",
+      "seconds": 2.006773,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:29.495566+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "0ef23b1e-d584-4adf-bc82-7f1213c08172",
+      "seconds": 2.008347,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:29.540031+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "9cf8d4a3-be40-4a37-b176-46f3d8dadaf6",
+      "seconds": 2.00523,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:29.540099+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "f0aad52d-9cbc-4658-a18b-bf707093db07",
+      "seconds": 2.004734,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:29.578031+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "36427042-b058-416e-b546-7506de283983",
+      "seconds": 2.004259,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:31.555787+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "35d6f354-d777-43f4-a3fe-409ab2840e72",
+      "seconds": 2.007398,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:31.555869+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "f3dbd7c7-7757-4308-9ee1-776e68e65594",
+      "seconds": 2.008351,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:31.596697+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "d5511ccb-09c1-4b57-b39e-b85bf2005f4d",
+      "seconds": 2.003936,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:31.599498+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "3d14c8ef-2988-48ab-bed0-0a18a001758f",
+      "seconds": 2.00441,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:31.637795+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "c2622bf1-2e13-42c6-be25-f2d6cfdd221c",
+      "seconds": 2.004229,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:33.619410+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "7f0e665a-5959-4737-83ca-2960183c2687",
+      "seconds": 2.008356,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:33.619548+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "1539199f-96f0-4ae1-8665-8efc5cbc2c5d",
+      "seconds": 2.008232,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:33.657459+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "f633ee6f-f114-4ccc-af69-b73dd44967f1",
+      "seconds": 2.005352,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:33.657768+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "fe468fa3-e9a4-47c2-9783-2f635b4625d8",
+      "seconds": 2.007271,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:33.699500+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "55aad77d-1d2c-4441-9e38-4546c80e569d",
+      "seconds": 2.00636,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:35.681628+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "fffe1f2a-a56c-430e-8eef-32d786e04f43",
+      "seconds": 2.00641,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:35.681752+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "5a68f324-a5b5-465e-a65c-231edd111970",
+      "seconds": 2.006753,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:35.717934+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "faca4010-3286-4711-8290-bae8b6ff3617",
+      "seconds": 2.009241,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:35.718363+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "343b61fc-13b6-4404-8a01-d1aa3bddbf2a",
+      "seconds": 2.007474,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:35.758196+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "cc4802eb-4d0a-450d-8693-e5084d73e8e1",
+      "seconds": 2.003749,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:37.742059+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "ffa68af6-61f2-4b06-a3d9-11012760418c",
+      "seconds": 2.006426,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:37.742132+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "0a58d19b-c70a-420e-8f4b-98b850a09bab",
+      "seconds": 2.007316,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:37.777649+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "d4ce5d9a-72a4-405a-869c-c3d9a065d6dd",
+      "seconds": 2.004519,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:37.777772+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "3a565b14-265a-4549-bd2d-df9887140736",
+      "seconds": 2.004143,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:37.818371+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "ce98d046-7d40-4b23-9b1f-60cccf3c30ea",
+      "seconds": 2.004823,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:39.816752+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "2c27c8d8-2e4c-4556-b79d-c13e4636a494",
+      "seconds": 2.023154,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:39.816821+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "64b03d84-91e2-4936-9e36-7113cf878142",
+      "seconds": 2.021345,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:39.836761+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "f28b4a1a-7e82-4a8f-932d-db9ca2b4a028",
+      "seconds": 2.003802,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:39.836819+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "78c0417a-44ff-4c91-8f46-0b48cde49af5",
+      "seconds": 2.008526,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:39.878294+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "4ff459eb-c86b-4964-94fa-576ce505bd68",
+      "seconds": 2.004567,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:41.873990+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "dffb5322-de21-430c-ac3e-81848b289665",
+      "seconds": 2.003976,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:41.874565+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "bd26c2e7-8e73-4073-8cd6-cdc1a2aef588",
+      "seconds": 2.005438,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:41.894981+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "36f87d44-339c-409f-8597-21062a359f42",
+      "seconds": 2.003701,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:41.895096+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "3860f818-13b0-4e33-b647-0f10f1f82bff",
+      "seconds": 2.004709,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:41.937649+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "19f840fb-6dfc-4fd3-ab4a-351943f622cc",
+      "seconds": 2.004781,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:43.934726+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "ab7eb273-1a32-430e-8cdd-4b2bb3c7b950",
+      "seconds": 2.004816,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:43.934790+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "3f4a0ca3-7a6f-488b-b39c-35e371e7818e",
+      "seconds": 2.007342,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:43.954044+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "300e40b4-6c1e-4666-b6ee-1d4ba1ff382d",
+      "seconds": 2.004092,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:43.954109+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "46178392-0404-4884-9a98-29898e380100",
+      "seconds": 2.005182,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:43.997926+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "6962b23f-f518-41f9-98f3-a6b0d87ef223",
+      "seconds": 2.004916,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:45.992332+00:00",
+      "phase": "mixed",
+      "client": 1,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "d54fe08a-3f62-45f7-88ec-632ce2fe36fc",
+      "seconds": 2.005628,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:45.993026+00:00",
+      "phase": "mixed",
+      "client": 4,
+      "path": "/monitor/results/d00.pilot.test",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "07cd6ad1-2b01-41bf-81ae-044236ca10f9",
+      "seconds": 2.003687,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:46.013728+00:00",
+      "phase": "mixed",
+      "client": 0,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "727f3750-7cd9-431d-8f1f-f9bfbad8cd7c",
+      "seconds": 2.004425,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:46.013830+00:00",
+      "phase": "mixed",
+      "client": 3,
+      "path": "/monitor/domains",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "9e6fa570-2bca-4934-898b-3a9fe2017566",
+      "seconds": 2.004254,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    },
+    {
+      "at": "2026-12-04T02:23:46.053057+00:00",
+      "phase": "mixed",
+      "client": 2,
+      "path": "/monitor/results/summary",
+      "status": 503,
+      "code": "STORAGE_UNAVAILABLE",
+      "request_id": "d12eccff-ec9b-4c22-b705-1599b1e1298f",
+      "seconds": 2.002947,
+      "classified_faults": [
+        "backend_sigkill_start",
+        "db_stop_start"
+      ]
+    }
+  ]
+}

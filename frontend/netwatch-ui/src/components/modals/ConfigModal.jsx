@@ -192,9 +192,8 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
                 <textarea id="config-network" rows={9} className={`${control} font-mono text-xs resize-y`} value={networkText} onChange={(event) => setNetworkText(event.target.value)} aria-describedby="network-help" spellCheck={false} />
               </details>
               <div className="border-t border-nw-border pt-4 space-y-3">
-                <p className="text-xs text-nw-text-secondary">Fitur berikut tersedia pada fase migrasi berikutnya.</p>
+                <p className="text-xs text-nw-text-secondary">Security scan dan WebShield tersedia melalui menu navigasi.</p>
                 <p className="text-sm text-nw-text-secondary">Jadwal dan file backup tersedia melalui menu Backup &amp; pemulihan.</p>
-                <button type="button" className="nw-btn-secondary w-full justify-start" disabled>Security scan dan WebShield: Fase 8–9</button>
               </div>
             </TabsContent>
             <TabsContent value="tls" className="space-y-5 pt-3">

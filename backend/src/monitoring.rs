@@ -33,8 +33,16 @@ fn cancellation_cause_name(cause: u8) -> &'static str {
     }
 }
 
+#[derive(Clone, Default, serde::Serialize)]
+struct WorkerHealth {
+    last_attempt_at: Option<chrono::DateTime<chrono::Utc>>,
+    last_success_at: Option<chrono::DateTime<chrono::Utc>>,
+    failure_stage: Option<&'static str>,
+    error_code: Option<&'static str>,
+}
 pub struct MonitoringService {
     wake: Notify,
+    worker_health: std::sync::Mutex<WorkerHealth>,
     commit_success: crate::observation_metrics::Durations,
     commit_failure: crate::observation_metrics::Durations,
     logical_duration: crate::observation_metrics::Durations,
@@ -63,6 +71,32 @@ impl MonitoringService {
                 .logical_duration
                 .encode("app_mon_monitor_logical_seconds", "all")
     }
+    pub fn worker_health(&self) -> Value {
+        let health = self.worker_health.lock().unwrap_or_else(|e| e.into_inner());
+        let mut value = json!(&*health);
+        let responsive = health
+            .last_attempt_at
+            .is_some_and(|at| chrono::Utc::now().signed_duration_since(at).num_seconds() <= 10);
+        value["responsive"] = json!(responsive);
+        value
+    }
+    fn record_worker_cycle(&self, failure: Option<(&'static str, &'static str)>) {
+        let mut health = self.worker_health.lock().unwrap_or_else(|e| e.into_inner());
+        health.last_attempt_at = Some(chrono::Utc::now());
+        let previous = (health.failure_stage, health.error_code);
+        health.failure_stage = failure.map(|v| v.0);
+        health.error_code = failure.map(|v| v.1);
+        if failure.is_none() {
+            health.last_success_at = health.last_attempt_at;
+        }
+        if previous != (health.failure_stage, health.error_code) {
+            if let Some((stage, code)) = failure {
+                tracing::warn!(stage, code, "Monitoring scheduler cycle deferred");
+            } else {
+                tracing::info!("Monitoring scheduler cycle recovered");
+            }
+        }
+    }
     pub fn active_probes(&self) -> usize {
         self.checker.active_probes()
     }
@@ -76,6 +110,7 @@ impl MonitoringService {
     pub fn new() -> Self {
         Self {
             wake: Notify::new(),
+            worker_health: Default::default(),
             commit_success: Default::default(),
             commit_failure: Default::default(),
             logical_duration: Default::default(),
@@ -566,13 +601,24 @@ pub async fn run(state: AppState) {
                 tracing::error!(code = "MONITOR_WORKER_FAILED", "monitor worker terminated");
             }
         }
-        if reconcile_schedules(&state).await.is_err()
-            || enqueue_due(&state).await.is_err()
-            || reclaim_expired(&state).await.is_err()
-            || crate::alerts::enqueue_ssl_digest(&state.pool)
+        let maintenance = async {
+            reconcile_schedules(&state)
                 .await
-                .is_err()
-        {
+                .map_err(|e| ("reconcile_schedules", e.code))?;
+            enqueue_due(&state)
+                .await
+                .map_err(|e| ("enqueue_due", e.code))?;
+            reclaim_expired(&state)
+                .await
+                .map_err(|e| ("reclaim_expired", e.code))?;
+            crate::alerts::enqueue_ssl_digest(&state.pool)
+                .await
+                .map_err(|e| ("ssl_digest", e.code))?;
+            Ok::<(), (&'static str, &'static str)>(())
+        }
+        .await;
+        state.monitoring.record_worker_cycle(maintenance.err());
+        if maintenance.is_err() {
             tokio::select! { _=state.cancel.cancelled()=>break, _=tokio::time::sleep(Duration::from_secs(1))=>{} }
             continue;
         }
@@ -826,6 +872,7 @@ async fn execute(state: &AppState, job: Value) {
     if let Err(e) = result
         && !state.cancel.is_cancelled()
     {
+        tracing::warn!(job_id = %id, code = e.code, "Monitoring check failed");
         finish(&state.pool, &job, id, e.code).await;
     }
     state.monitoring.logical_duration.record(started.elapsed());
@@ -960,6 +1007,22 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), Ap
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn worker_diagnostics_distinguish_startup_success_and_failure() {
+        let service = super::MonitoringService::new();
+        assert_eq!(service.worker_health()["responsive"], false);
+        service.record_worker_cycle(None);
+        assert_eq!(service.worker_health()["responsive"], true);
+        let last_success = service.worker_health()["last_success_at"].clone();
+        service.record_worker_cycle(Some(("enqueue_due", "STORAGE_UNAVAILABLE")));
+        let failed = service.worker_health();
+        assert_eq!(failed["error_code"], "STORAGE_UNAVAILABLE");
+        assert_eq!(failed["failure_stage"], "enqueue_due");
+        assert_eq!(failed["last_success_at"], last_success);
+        service.record_worker_cycle(None);
+        assert!(service.worker_health()["error_code"].is_null());
+    }
+
     #[test]
     fn watchdog_diagnostics_distinguish_storage_from_lifecycle_without_changing_cancellation() {
         use super::{cancellation_cause_name, watchdog_cancellation_cause};
@@ -1144,6 +1207,7 @@ mod pipeline {
         };
         state.monitoring = Arc::new(MonitoringService {
             wake: Notify::new(),
+            worker_health: Default::default(),
             commit_success: Default::default(),
             commit_failure: Default::default(),
             logical_duration: Default::default(),

@@ -1,3 +1,7 @@
+> Review terbaru 5 Desember 2026: [G10 COMMITFIX dan diagnosis storage](g10-review-20261205.md). P95 commit sudah lulus; mixed masih gagal. G10 belum disahkan dan Fase11 ditahan.
+
+> Review terbaru 4 Desember 2026: lihat [hasil run tujuh jam dan perbaikan COMMITFIX](g10-review-20261204.md). G10 belum lulus; bukti historis di bawah tetap dipertahankan.
+
 # Review G10 — 1 Desember 2026
 
 **Keputusan: G10 BELUM LULUS. Fase 11 belum dimulai.** Pengujian terakhir sudah berakhir dan fixture telah dibersihkan. Masih ada syarat wajib yang gagal serta penerimaan produksi yang belum dilakukan.

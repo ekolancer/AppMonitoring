@@ -1,0 +1,19 @@
+{
+  "run_id": "appmon-dev-cafix-20261203072040-fdd17a",
+  "source_manifest_sha256": "0a4bc2696cefb73747950474f6feb00d35bccb3d9465c8c07f8080fff790735c",
+  "images": {
+    "backend": "sha256:605d61f29fef406461b353c88831be80f79d3025254ad24c0590a889f7d96313",
+    "pilot_backend": "sha256:a16267d0d13c38c0602942c1a8f8d6131d7d0f9d7a176f58b939f2ec50578f2e",
+    "agent": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "fixture": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "database": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e"
+  },
+  "status": "SMOKE_NOT_G10",
+  "pid": 56261,
+  "boot_id_sha256": null,
+  "at": "2026-12-03T07:23:22.181197+00:00",
+  "phase": "finished",
+  "failure": null,
+  "analysis": "analysis.json",
+  "production_gate_passed": false
+}

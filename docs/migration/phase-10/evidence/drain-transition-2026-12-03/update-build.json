@@ -1,0 +1,8 @@
+{
+  "old_manifest_sha256": "4d7149c443dd47887de29462dca2b5dec7319cfa6ad63054857d7d00be634812",
+  "manifest_sha256": "654154dc247f890322d6fe75d526989b0e17df14fcc8fcea4ee267360d732860",
+  "update": "/Users/yodhi/Project Odin/App-Mon-Rust/artifacts/devserver-validation/UPDATE-G10-DRAINFIX-20261203.py",
+  "sha256": "a88ca0237ba0ee65f8f2df01debb11c84194c1b57691681e21fc2b3be6e19d41",
+  "size": 103810,
+  "images_changed": false
+}

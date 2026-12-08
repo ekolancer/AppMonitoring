@@ -1,0 +1,8 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.36s
+     Running tests/foundation.rs (/tmp/netwatch-phase3-target/debug/build/app-mon-backend/0f3f1aec42601f12/out/foundation-0f3f1aec42601f12)
+
+running 1 test
+test migration_and_schema_readiness ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.56s
+

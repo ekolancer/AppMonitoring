@@ -1,0 +1,13 @@
+{
+  "status": "PASS_VERIFIED_UPDATE_ROUNDTRIP",
+  "corruption_rejected_before_write": true,
+  "check_only_passed": true,
+  "idempotent": true,
+  "backup_created": true,
+  "all_file_integrity_passed": true,
+  "offline_load_passed": true,
+  "tooling_tests": 62,
+  "new_manifest_sha256": "654154dc247f890322d6fe75d526989b0e17df14fcc8fcea4ee267360d732860",
+  "images_changed": false,
+  "test_directory_removed": true
+}

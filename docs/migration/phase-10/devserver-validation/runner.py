@@ -29,7 +29,7 @@ def pin_local_daemon():
  os.environ.pop('DOCKER_CONTEXT',None);os.environ['DOCKER_HOST']=endpoint
  return endpoint
 
-PACKAGE_FILES=('runner.py','package.py','audit_run.py','verify_bundle.py','test_runner.py','test_audit_run.py','test_verify_bundle.py','README.md','offline-review.md','ops-checklist.md','ops-checklist-template.json','host-profile-template.json','verifier-results.json','profile.example.json','metrics_evaluate.py','metrics.py','capture_source.py','runner-results.json','harness/pilot-load.py','harness/pilot-fixture.py','harness/agent50-check.py','harness/agent50-supervisor.py')
+PACKAGE_FILES=('test_ca_startup.py','runner.py','package.py','audit_run.py','verify_bundle.py','test_runner.py','test_audit_run.py','test_verify_bundle.py','README.md','offline-review.md','ops-checklist.md','ops-checklist-template.json','host-profile-template.json','verifier-results.json','profile.example.json','metrics_evaluate.py','metrics.py','capture_source.py','runner-results.json','harness/pilot-load.py','harness/pilot-fixture.py','harness/agent50-check.py','harness/agent50-supervisor.py')
 def source_manifest():
  files={}
  for name in PACKAGE_FILES:
@@ -43,12 +43,19 @@ def validate_config(config,mode):
  images=config.get('images',{});assert all(isinstance(images.get(r),str) and IMAGE.fullmatch(images[r]) for r in ROLES),'all five immutable local image IDs required'
  d=dict(config.get('durations',{}));defaults={'normal':3600,'mixed':21600,'warmup':120,'seed_minutes':43200,'drain':120}
  if mode=='smoke':
-  defaults={'normal':5,'mixed':15,'warmup':3,'seed_minutes':2,'drain':90};d=dict(config.get('smoke_durations',{}))
+  defaults={'normal':5,'mixed':120,'warmup':3,'seed_minutes':2,'drain':90};d=dict(config.get('smoke_durations',{}))
  for k,v in defaults.items():d.setdefault(k,v)
  assert all(type(v) is int and v>0 for v in d.values()),'positive integer durations required'
  if mode=='smoke':assert d['normal']<=30 and d['mixed']<=120 and d['warmup']<=10 and d['seed_minutes']<=10 and d['drain']<=120,'smoke orchestration must stay short'
  if mode=='g10':assert all(d[k]>=defaults[k] for k in ['normal','mixed','warmup','seed_minutes','drain']),'G10 durations/data cannot be shortened'
  return {**config,'images':images,'durations':d}
+def observed_pilot_phase(progress,previous):
+ phase=progress.get('phase')
+ if phase is None:return previous
+ if phase not in ('setup','warmup','normal','mixed','drain','collect','finalize'):
+  raise RuntimeError('invalid pilot phase')
+ return phase
+
 def agent_completed_during_drain(public,manifest,phase,exit_code):
  if exit_code!=0 or phase not in ('drain','collect','finalize'):return False
  try:
@@ -148,6 +155,24 @@ def cleanup(namespace):
  remaining={kind:cmd([*listing,'--filter','label=appmon.validation.run='+namespace]).split() for kind,listing in [('container',['docker','ps','-aq']),('network',['docker','network','ls','-q']),('volume',['docker','volume','ls','-q'])]}
  return observations,remaining
 
+def find_host_backups(proc_root=Path('/proc')):
+ backups=[]
+ try:entries=list(proc_root.iterdir())
+ except OSError:raise RuntimeError('HOST_PROCESS_INVENTORY_UNAVAILABLE') from None
+ for entry in entries:
+  if not entry.name.isdigit():continue
+  try:name=(entry/'comm').read_text().strip()
+  except (OSError,UnicodeError):continue
+  if name in ('pg_dump','pg_dumpall','pg_basebackup','pg_restore'):
+   backups.append({'pid':int(entry.name),'name':name})
+ return sorted(backups,key=lambda p:p['pid'])
+
+def assert_no_host_backup(public,phase,proc_root=Path('/proc'),record_empty=False):
+ backups=find_host_backups(proc_root)
+ if backups or record_empty:
+  atomic(public/'host-backup-check.json',{'run_id':public.parent.name,'at':now(),'phase':phase,'status':'CONFLICT' if backups else 'NO_VISIBLE_BACKUP','processes':backups,'scope':'visible native process names only; no command arguments or environment collected','external_processes_stopped':False})
+ if backups:raise RuntimeError('HOST_BACKGROUND_BACKUP_DETECTED')
+
 def worker(args):
  run,_=owned(args.run_dir);public=run/'public';private=run/'private';manifest=read(public/'run-manifest.json');config=read(private/'config.json');namespace=manifest['run_id'];identity=common(manifest);children=[];stopping=threading.Event();failure=None;disk_samples=[];observations={**identity,'schema_version':1,'disk_samples':disk_samples};io={};actual_mount={};phase='preflight';docker_validated=False
  
@@ -163,6 +188,7 @@ def worker(args):
    release=platform.freedesktop_os_release();assert platform.system()=='Linux' and platform.machine()=='x86_64' and release.get('ID')=='ubuntu' and release.get('VERSION_ID')=='24.04','native G10 host required'
   endpoint=pin_local_daemon();docker_validated=True
   atomic(private/'daemon.json',{'endpoint':endpoint})
+  if platform.system()=='Linux':assert_no_host_backup(public,phase,record_empty=True)
   sources=read(public/'source-manifest.json');assert all(digest((BASE/name).read_bytes())==sha for name,sha in sources['files'].items()),'package source differs from launch manifest'
   for role,image in manifest['images'].items():
    v=json.loads(cmd(['docker','image','inspect',image]))[0];assert v['Id']==image and v['Os']=='linux' and v['Architecture']=='amd64','local image identity/platform mismatch'
@@ -182,8 +208,9 @@ def worker(args):
   agent=child('agent50-check.py',['--image',config['images']['agent']],'agent.log');started=time.monotonic();last_sample=0
   while pilot.poll() is None:
    if stopping.is_set():raise InterruptedError('operator stopped run')
-   try:phase=read(public/'pilot-progress.json').get('phase','setup')
+   try:phase=observed_pilot_phase(read(public/'pilot-progress.json'),phase)
    except (OSError,ValueError):pass
+   if platform.system()=='Linux':assert_no_host_backup(public,phase)
    agent_code=agent.poll()
    if agent_code is not None and not agent_completed_during_drain(public,manifest,phase,agent_code):raise RuntimeError('agent controller ended before valid drain collection; preserve evidence and fail timed profile')
    save()

@@ -177,7 +177,7 @@ export function DashboardPage({
                   iconBg="bg-purple-500/15"
                   iconColor="text-purple-400"
                   badge={{ text: "Konfigurasi jadwal", type: "muted" }}
-                  subtext={schedStatus ? `Interval: ${schedStatus.interval_label} · bukan indikator heartbeat worker` : "Status jadwal belum tersedia"}
+                  subtext={schedStatus ? `Interval: ${schedStatus.interval_label} · Worker: ${schedStatus.worker?.responsive ? (schedStatus.worker.error_code ? `${schedStatus.worker.failure_stage}: ${schedStatus.worker.error_code}` : "berjalan") : "belum terkonfirmasi"}` : "Status jadwal belum tersedia"}
                 />
                 <StatCard
                   label={t.sslCritical || "SSL Warning"}

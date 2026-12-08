@@ -1,0 +1,14 @@
+{
+  "phase": 10,
+  "production_gate_passed": false,
+  "images": {
+    "backend": "sha256:41b1b5e0c4c53b181348124656dcbc9a6130064393782d5b021f419116b58cf3",
+    "frontend": "sha256:9c195e4e26bdfc1f160e2e5c02a3e5045b3c262e73a7c88fa07ff067d934ad67"
+  },
+  "files": {
+    "images-smokefix.tar": "fac028f0770dba4afbbe06e810b05f4375bc1dfabae470b4b17f561713bb90ed",
+    "update.py": "46e40026919d0404734287706ea6337410719fa095fb03c4b8e023850cdfa92c",
+    "diagnose.py": "5961d85973c2c867047e27b8e12b78df0d26bff9bf4c88f5f5c07b4a962c2a2d",
+    "JALANKAN-UPDATE.md": "126eb8b40f48ce6fbc506b32773d848566ffc957c108f6e7e6e8dec39119c6ea"
+  }
+}

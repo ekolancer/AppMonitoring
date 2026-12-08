@@ -165,7 +165,21 @@ export const api = {
   },
   triggerSslDigest: (options) => submit("/alerts/ssl-digest/trigger", {}, options),
   getSLA: (domain, year, month, options = {}) => apiRequest(`/sla/${enc(domain)}${query({ year, month })}`, options),
-  getAllSLA: (year, month, options = {}) => apiRequest(`/sla${query({ year, month })}`, options),
+  getAllSLA: async (year, month, options = {}) => {
+    const domains = [];
+    let offset = 0;
+    let period;
+    do {
+      const page = await apiRequest(`/sla${query({ year, month, offset, limit: 50 })}`, options);
+      if (!Array.isArray(page.domains)) throw new ApiError("Response SLA tidak valid.", { code: "INVALID_RESPONSE" });
+      domains.push(...page.domains);
+      period = page.period;
+      if (page.next_offset == null) return { ...page, period, domains };
+      if (!Number.isSafeInteger(page.next_offset) || page.next_offset <= offset || page.domains.length === 0) throw new ApiError("Pagination SLA tidak valid.", { code: "INVALID_RESPONSE" });
+      offset = page.next_offset;
+    } while (offset <= 10000);
+    throw new ApiError("Terlalu banyak domain untuk satu tampilan SLA.", { code: "ANALYTICS_LIMIT" });
+  },
   exportSlaPdf: (year, month, domain, options = {}) => apiRequest(`/report/sla/pdf${query({ year, month, domain })}`, { ...options, responseType: "pdf", timeoutMs: 30000 }),
   exportIncidentsPdf: unavailable("PDF incident"),
   getLatencyTrend: (domain, options = {}) => apiRequest(`/timeseries/${enc(domain)}/latency${query({ start: options.start, end: options.end, bucket_minutes: options.bucket_minutes, hours: options.hours })}`, options),
