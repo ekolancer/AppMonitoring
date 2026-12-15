@@ -1,0 +1,2422 @@
+{
+  "date": "2026-12-15",
+  "scope": "local repository only; no server access",
+  "preserved_package": "artifacts/production/appmon-production-ui-restore-20261215.tar.gz",
+  "package_sha256": "31d1e2e4080bcd88017272b9d17d18b063bbb64279d78dc1194140dacd51b551",
+  "preserved_backup": "netwatch-backup-20261215-065330.dump",
+  "backup_sha256": "8fc92a15df1491a9ba429a79ab3309ff5e2a776e958a4f07d6565c3107ef42f0",
+  "removed_files": [
+    {
+      "path": "agent/dist/appmon-agent-0.1.0-g10-candidate-linux-amd64.tar.gz",
+      "bytes": 8952884
+    },
+    {
+      "path": "agent/dist/appmon-agent-0.1.0-linux-amd64.tar.gz",
+      "bytes": 8929674
+    },
+    {
+      "path": "agent/dist/appmon-agent-0.1.0-linux-arm64.tar.gz",
+      "bytes": 8298289
+    },
+    {
+      "path": "artifacts/.DS_Store",
+      "bytes": 10244
+    },
+    {
+      "path": "artifacts/dev-install/JALANKAN-DEV-UBUNTU.md",
+      "bytes": 4983
+    },
+    {
+      "path": "artifacts/dev-install/appmon-dev-bnpb-20261209.tar.gz",
+      "bytes": 196044905
+    },
+    {
+      "path": "artifacts/dev-install/appmon-dev-bnpb-20261209.tar.gz.sha256",
+      "bytes": 98
+    },
+    {
+      "path": "artifacts/dev-install/appmon-dev-smokefix-20261208.tar.gz",
+      "bytes": 209652198
+    },
+    {
+      "path": "artifacts/dev-install/appmon-dev-smokefix-20261208.tar.gz.sha256",
+      "bytes": 102
+    },
+    {
+      "path": "artifacts/dev-install/appmon-dev-ubuntu-20261206.tar.gz",
+      "bytes": 957689569
+    },
+    {
+      "path": "artifacts/dev-install/appmon-dev-ubuntu-20261206.tar.gz.sha256",
+      "bytes": 100
+    },
+    {
+      "path": "artifacts/dev-install/package-verification.json",
+      "bytes": 172
+    },
+    {
+      "path": "artifacts/devserver-validation/JALANKAN-COMMITFIX-20261204.md",
+      "bytes": 5830
+    },
+    {
+      "path": "artifacts/devserver-validation/JALANKAN-DI-DEVSERVER.md",
+      "bytes": 2986
+    },
+    {
+      "path": "artifacts/devserver-validation/JALANKAN-ULANG-G10-CAFIX-20261203.md",
+      "bytes": 3868
+    },
+    {
+      "path": "artifacts/devserver-validation/JALANKAN-UPDATE-BACKUPGUARD-20261205.md",
+      "bytes": 4713
+    },
+    {
+      "path": "artifacts/devserver-validation/JALANKAN-UPDATE-DRAINFIX-20261203.md",
+      "bytes": 3794
+    },
+    {
+      "path": "artifacts/devserver-validation/JALANKAN-UPDATE-RESTARTFIX-20261204.md",
+      "bytes": 4582
+    },
+    {
+      "path": "artifacts/devserver-validation/UPDATE-G10-BACKUPGUARD-20261205.py",
+      "bytes": 112921
+    },
+    {
+      "path": "artifacts/devserver-validation/UPDATE-G10-BACKUPGUARD-20261205.py.sha256",
+      "bytes": 101
+    },
+    {
+      "path": "artifacts/devserver-validation/UPDATE-G10-DRAINFIX-20261203.py",
+      "bytes": 103810
+    },
+    {
+      "path": "artifacts/devserver-validation/UPDATE-G10-DRAINFIX-20261203.py.sha256",
+      "bytes": 98
+    },
+    {
+      "path": "artifacts/devserver-validation/UPDATE-G10-RESTARTFIX-20261204.py",
+      "bytes": 110088
+    },
+    {
+      "path": "artifacts/devserver-validation/UPDATE-G10-RESTARTFIX-20261204.py.sha256",
+      "bytes": 100
+    },
+    {
+      "path": "artifacts/devserver-validation/appmon-g10-devserver-handoff-cafix-20261203.tar.gz",
+      "bytes": 935631758
+    },
+    {
+      "path": "artifacts/devserver-validation/appmon-g10-devserver-handoff-cafix-20261203.tar.gz.sha256",
+      "bytes": 117
+    },
+    {
+      "path": "artifacts/devserver-validation/appmon-g10-devserver-handoff-commitfix-20261204.tar.gz",
+      "bytes": 942475037
+    },
+    {
+      "path": "artifacts/devserver-validation/appmon-g10-devserver-handoff-commitfix-20261204.tar.gz.sha256",
+      "bytes": 121
+    },
+    {
+      "path": "artifacts/devserver-validation/appmon-g10-devserver-handoff-final-20261201.tar.gz",
+      "bytes": 935623356
+    },
+    {
+      "path": "artifacts/devserver-validation/appmon-g10-devserver-handoff-final-20261201.tar.gz.sha256",
+      "bytes": 117
+    },
+    {
+      "path": "artifacts/devserver-validation/handoff-manifest-cafix-20261203.sha256",
+      "bytes": 65
+    },
+    {
+      "path": "artifacts/devserver-validation/handoff-manifest-commitfix-20261204.sha256",
+      "bytes": 65
+    },
+    {
+      "path": "artifacts/devserver-validation/handoff-manifest-final.sha256",
+      "bytes": 65
+    },
+    {
+      "path": "artifacts/devserver-validation/smoke-final-20261201-evidence.tar.gz",
+      "bytes": 43285
+    },
+    {
+      "path": "artifacts/devserver-validation/smoke-final-20261201-evidence.tar.gz.sha256",
+      "bytes": 103
+    },
+    {
+      "path": "artifacts/production/appmon-production-20261215.tar.gz",
+      "bytes": 972389206
+    },
+    {
+      "path": "artifacts/production/appmon-production-20261215.tar.gz.sha256",
+      "bytes": 100
+    },
+    {
+      "path": "docs/migration/phase-0/evidence/dependency-install.log",
+      "bytes": 1614
+    },
+    {
+      "path": "docs/migration/phase-0/evidence/fixture-probe.log",
+      "bytes": 72
+    },
+    {
+      "path": "docs/migration/phase-0/evidence/openapi-export.log",
+      "bytes": 428
+    },
+    {
+      "path": "docs/migration/phase-0/evidence/pytest-results.xml",
+      "bytes": 12906
+    },
+    {
+      "path": "docs/migration/phase-0/evidence/pytest.log",
+      "bytes": 1844
+    },
+    {
+      "path": "docs/migration/phase-10/devserver-validation/__pycache__/runner.cpython-312.pyc",
+      "bytes": 60695
+    },
+    {
+      "path": "docs/migration/phase-10/devserver-validation/__pycache__/verify_bundle.cpython-312.pyc",
+      "bytes": 43472
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/acceptance-20261215/rust-build-clippy.log",
+      "bytes": 22011
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/backend-build.log",
+      "bytes": 2196
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/backend-test-build.log",
+      "bytes": 1993
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/clippy.log",
+      "bytes": 1320
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/commit-stage-20261211/budget-tests.log",
+      "bytes": 349
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/commit-stage-20261211/normal-dataset-evidence.tar.gz",
+      "bytes": 600516
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/commit-stage-20261211/normal-host-io.jsonl",
+      "bytes": 293917
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/commit-stage-20261211/optimized-db-tests.log",
+      "bytes": 711
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/commit-stage-20261211/optimized-unit-tests.log",
+      "bytes": 12853
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/commit-stage-20261211/unit-tests.log",
+      "bytes": 12853
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/config-desktop.png",
+      "bytes": 43397
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/config-mobile.png",
+      "bytes": 43398
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/database-commit-budget.log",
+      "bytes": 349
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/database-foundation.log",
+      "bytes": 155
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/database-integration.log",
+      "bytes": 2157
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/database-library-config.log",
+      "bytes": 2107
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/database-shadow-monitoring.log",
+      "bytes": 367
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/earlier-host-guard-failure.log",
+      "bytes": 3094
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/earlier-shadow-and-budget-reuse.log",
+      "bytes": 3862
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/earlier-test-revision-failure.log",
+      "bytes": 805
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/frontend-build.log",
+      "bytes": 2741
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/monitor-1.png",
+      "bytes": 42787
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/monitor.pdf",
+      "bytes": 2397
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/restore-drill.log",
+      "bytes": 1037
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/rollback-rehearsal.log",
+      "bytes": 1339
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/sla-1.png",
+      "bytes": 56364
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/sla.pdf",
+      "bytes": 3464
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/ssl-1.png",
+      "bytes": 34206
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/ssl.pdf",
+      "bytes": 1856
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/ubuntu-20261209/diag-full-evidence.tar.gz",
+      "bytes": 591784
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/ubuntu-20261209/full-failed-evidence.tar.gz",
+      "bytes": 1435717
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/ubuntu-20261209/monitor.pdf",
+      "bytes": 23187
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/ubuntu-20261209/sla.pdf",
+      "bytes": 3464
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/ubuntu-20261209/smoke-restorefix-evidence.tar.gz",
+      "bytes": 77426
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/ubuntu-20261209/storage-diagnostic-tests.log",
+      "bytes": 12853
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/unit-tests.log",
+      "bytes": 12853
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/update-rehearsal.log",
+      "bytes": 2727
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/webshield-1.png",
+      "bytes": 31041
+    },
+    {
+      "path": "docs/migration/phase-10/domain-monitoring-simplification/evidence/webshield.pdf",
+      "bytes": 1781
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/agent-amd64-release-build.log",
+      "bytes": 2361
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/agent-amd64-tests-build.log",
+      "bytes": 5197
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/agent50-preflight.log",
+      "bytes": 385
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/agent50-run.log",
+      "bytes": 291
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/agent50-timeseries.jsonl",
+      "bytes": 36583694
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/alerts-envelope-final.png",
+      "bytes": 153152
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/amd64-agent-package.log",
+      "bytes": 2830
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/amd64-preparation-pilot-events.jsonl",
+      "bytes": 98
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/amd64-preparation-pilot-run.log",
+      "bytes": 3963
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/arm64-smoke/metrics-evaluation.log",
+      "bytes": 3543
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/arm64-smoke/pilot-api.jsonl",
+      "bytes": 2143549
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/arm64-smoke/pilot-events.jsonl",
+      "bytes": 3931
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/arm64-smoke/pilot-normal-jobs.json",
+      "bytes": 1713112
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/arm64-smoke/pilot-run.log",
+      "bytes": 864
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/arm64-smoke/pilot-timeseries.jsonl",
+      "bytes": 1722416
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/backend-amd64-build.log",
+      "bytes": 34039
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/backend-build.log",
+      "bytes": 6511
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/before-writer-rollback.log",
+      "bytes": 100
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/browser-cleanup.log",
+      "bytes": 32
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/browser-compose.log",
+      "bytes": 563
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/browser-failure.png",
+      "bytes": 99794
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/browser-final-check.log",
+      "bytes": 410
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/browser-final-cleanup.log",
+      "bytes": 32
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/browser-final-compose.log",
+      "bytes": 563
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/browser-regression.log",
+      "bytes": 377
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ca-permissions-2026-12-03/handoff-load.log",
+      "bytes": 409
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ca-permissions-2026-12-03/red.log",
+      "bytes": 8376
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ca-permissions-2026-12-03/smoke-evidence.tar.gz",
+      "bytes": 42374
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ca-permissions-2026-12-03/tests-green.log",
+      "bytes": 159
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/agent-build-offline-toolchain.log",
+      "bytes": 2164
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/agent-build-source-final.log",
+      "bytes": 2010
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/agent-build-trace-final.log",
+      "bytes": 1902
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/agent-build.log",
+      "bytes": 2228
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/agent-linux-tests-retry.log",
+      "bytes": 5517
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/agent-linux-tests.log",
+      "bytes": 8314
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/attempt1-lint/final-clippy.log",
+      "bytes": 11416
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/attempt1-lint/final-fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/attempt1-lint/run.log",
+      "bytes": 417
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/attempt2-fixture-cleanup/final-clippy.log",
+      "bytes": 745
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/attempt2-fixture-cleanup/final-fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/attempt2-fixture-cleanup/final-postgres-tests.log",
+      "bytes": 3392
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/attempt2-fixture-cleanup/final-workspace-tests.log",
+      "bytes": 21620
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/attempt2-fixture-cleanup/pilot-events.jsonl",
+      "bytes": 862
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/attempt2-fixture-cleanup/run.log",
+      "bytes": 470
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/audit-unit-tests.log",
+      "bytes": 110
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/backend-build-fixture-final.log",
+      "bytes": 2186
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/backend-build-offline-toolchain.log",
+      "bytes": 6738
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/backend-build-source-final.log",
+      "bytes": 2256
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/backend-build-trace-final.log",
+      "bytes": 2233
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/backend-build.log",
+      "bytes": 3830
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/final-clippy.log",
+      "bytes": 750
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/final-fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/final-postgres-tests.log",
+      "bytes": 7801
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/final-workspace-tests.log",
+      "bytes": 17833
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/handoff-load-final.log",
+      "bytes": 409
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pilot-build.log",
+      "bytes": 2035
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pilot-events.jsonl",
+      "bytes": 484
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pilot-traced-build.log",
+      "bytes": 2144
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/portable-unit-tests-final.log",
+      "bytes": 157
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/portable-unit-tests.log",
+      "bytes": 148
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pre-linux-fixture/final-clippy.log",
+      "bytes": 750
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pre-linux-fixture/final-fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pre-linux-fixture/final-postgres-tests.log",
+      "bytes": 7801
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pre-linux-fixture/final-workspace-tests.log",
+      "bytes": 18438
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pre-linux-fixture/pilot-events.jsonl",
+      "bytes": 484
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pre-linux-fixture/run.log",
+      "bytes": 188
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pre-tracing/final-clippy.log",
+      "bytes": 745
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pre-tracing/final-fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pre-tracing/final-postgres-tests.log",
+      "bytes": 7801
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pre-tracing/final-workspace-tests.log",
+      "bytes": 17827
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pre-tracing/pilot-events.jsonl",
+      "bytes": 484
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/pre-tracing/run.log",
+      "bytes": 189
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/run.log",
+      "bytes": 189
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/runner-lifecycle-tests.log",
+      "bytes": 116
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/verify-agent-build.log",
+      "bytes": 4388
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/verify-agent-cached-tools-build.log",
+      "bytes": 1586
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/verify-agent-cached-tools-build2.log",
+      "bytes": 1090
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/candidate-2026-12-01/watchdog-diagnostics-test.log",
+      "bytes": 1602
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/clippy.log",
+      "bytes": 292
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-budget-clippy.log",
+      "bytes": 157
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-budget-probe-red.log",
+      "bytes": 1501
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-budget-probe-run.log",
+      "bytes": 176
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-budget-probe.log",
+      "bytes": 859
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/backend-build.log",
+      "bytes": 1946
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/cargo-fetch.log",
+      "bytes": 4407
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/commitfix-smoke-evidence.tar.gz",
+      "bytes": 81145
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/final-clippy.log",
+      "bytes": 4695
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/final-fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/final-postgres-tests.log",
+      "bytes": 7306
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/final-workspace-tests.log",
+      "bytes": 21312
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/green-warm-chunk.log",
+      "bytes": 4086
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/green.log",
+      "bytes": 1601
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/handoff-load.log",
+      "bytes": 409
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/local-pilot-events.jsonl",
+      "bytes": 2687
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/pilot-build.log",
+      "bytes": 2040
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/pilot-events.jsonl",
+      "bytes": 1260
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/red-warm-chunk.log",
+      "bytes": 1008
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/red.log",
+      "bytes": 2062
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/commit-p95-2026-12-04/tooling-tests.log",
+      "bytes": 164
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/compat-alerts-pg.log",
+      "bytes": 4561
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/compat-cargo-check.log",
+      "bytes": 157
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/compat-clippy.log",
+      "bytes": 157
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/compat-ui-api-tests.log",
+      "bytes": 1519
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/compat-ui-build.log",
+      "bytes": 766
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/compat-ui-lint.log",
+      "bytes": 222
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/compat-unit-tests.log",
+      "bytes": 4798
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/contract-67476-prior/contract-cleanup.log",
+      "bytes": 32
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/contract-67476-prior/contract-compose.log",
+      "bytes": 563
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/contract-67476-prior/contract-fixture.log",
+      "bytes": 52
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/contract-67476-prior/contract-operation-traceability.csv",
+      "bytes": 11400
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/contract-67476-prior/contract-persistence.log",
+      "bytes": 19
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/contract-cleanup.log",
+      "bytes": 32
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/contract-compose.log",
+      "bytes": 563
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/contract-fixture.log",
+      "bytes": 52
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/contract-nested.log",
+      "bytes": 24
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/contract-operation-traceability.csv",
+      "bytes": 17950
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/contract-persistence.log",
+      "bytes": 19
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/drain-transition-2026-12-03/devserver-pilot-events.jsonl",
+      "bytes": 1883
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/drain-transition-2026-12-03/smoke-evidence.tar.gz",
+      "bytes": 39346
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/drain-transition-2026-12-03/update-offline-load.log",
+      "bytes": 409
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/drain-transition-2026-12-03/updated-package-tests.log",
+      "bytes": 161
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt1-rate-boundary/alerts-envelope-final.png",
+      "bytes": 153212
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt1-rate-boundary/browser-failure.png",
+      "bytes": 99794
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt1-rate-boundary/browser-final-check.log",
+      "bytes": 959
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt1-rate-boundary/contract-fixture.log",
+      "bytes": 52
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt1-rate-boundary/contract-nested.log",
+      "bytes": 24
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt1-rate-boundary/final-runtime-regression.log",
+      "bytes": 453
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt2-login-boundary/alerts-envelope-final.png",
+      "bytes": 153152
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt2-login-boundary/browser-final-check.log",
+      "bytes": 410
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt2-login-boundary/contract-cleanup.log",
+      "bytes": 32
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt2-login-boundary/contract-compose.log",
+      "bytes": 563
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt2-login-boundary/contract-fixture.log",
+      "bytes": 52
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt2-login-boundary/contract-nested.log",
+      "bytes": 24
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt2-login-boundary/contract-persistence.log",
+      "bytes": 19
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt2-login-boundary/final-runtime-regression.log",
+      "bytes": 445
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt2-login-boundary/ui-03-failure.png",
+      "bytes": 50731
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-63320-attempt2-login-boundary/ui-03-final-copy.log",
+      "bytes": 732
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-candidate-compose.log",
+      "bytes": 563
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-clippy-initial-failure.log",
+      "bytes": 1263
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-clippy.log",
+      "bytes": 157
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-fmt-before-shadow-format.log",
+      "bytes": 761
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-postgres-tests.log",
+      "bytes": 7208
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-92-23-prior/final-clippy.log",
+      "bytes": 157
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-92-23-prior/final-fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-92-23-prior/final-postgres-tests.log",
+      "bytes": 6130
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-92-23-prior/final-workspace-tests.log",
+      "bytes": 14589
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-fixture-migration-drift/final-clippy.log",
+      "bytes": 157
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-fixture-migration-drift/final-fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-fixture-migration-drift/final-postgres-tests.log",
+      "bytes": 7535
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-fixture-migration-drift/final-regression-run.log",
+      "bytes": 578
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-fixture-migration-drift/final-workspace-tests.log",
+      "bytes": 16678
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-run.log",
+      "bytes": 187
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-stale-alert-assertion/final-clippy.log",
+      "bytes": 763
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-stale-alert-assertion/final-fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-stale-alert-assertion/final-postgres-tests.log",
+      "bytes": 2699
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-stale-alert-assertion/final-regression-run.log",
+      "bytes": 578
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-stale-alert-assertion/final-workspace-tests.log",
+      "bytes": 17055
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-stale-integration-assertion/final-clippy.log",
+      "bytes": 157
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-stale-integration-assertion/final-fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-stale-integration-assertion/final-postgres-tests.log",
+      "bytes": 3136
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-stale-integration-assertion/final-regression-run.log",
+      "bytes": 578
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-regression-stale-integration-assertion/final-workspace-tests.log",
+      "bytes": 16678
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-runtime-regression.log",
+      "bytes": 445
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/final-workspace-tests.log",
+      "bytes": 16678
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/frontend-api-tests.log",
+      "bytes": 1377
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/frontend-build.log",
+      "bytes": 2618
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/frontend-final-api.log",
+      "bytes": 3104
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/frontend-final-build-stage.log",
+      "bytes": 1098
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/frontend-final-copy-build.log",
+      "bytes": 2679
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/frontend-final-lint.log",
+      "bytes": 219
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/frontend-lint.log",
+      "bytes": 222
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/frontend-release-build.log",
+      "bytes": 2842
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/import-9a480-prior/import-amd64-build.log",
+      "bytes": 6910
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/import-9a480-prior/import-read-amd64-build.log",
+      "bytes": 2127
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/import-9a480-prior/import-rehearsal.log",
+      "bytes": 160
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/import-amd64-build.log",
+      "bytes": 6910
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/import-backend-build.log",
+      "bytes": 6513
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/import-clippy.log",
+      "bytes": 157
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/import-read-amd64-build.log",
+      "bytes": 2231
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/import-read-build.log",
+      "bytes": 2460
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/import-rehearsal.log",
+      "bytes": 160
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/import-stream-tests.log",
+      "bytes": 876
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/incidents-duration-green-run.log",
+      "bytes": 237
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/incidents-duration-green-tests.log",
+      "bytes": 4632
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/incidents-duration-red-run.log",
+      "bytes": 645
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/incidents-duration-red.log",
+      "bytes": 2969
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/integration-run.log",
+      "bytes": 853
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/agent50-preflight.log",
+      "bytes": 385
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/agent50-run.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/agent50-timeseries.jsonl",
+      "bytes": 14437470
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-amd64-db-child-pull.log",
+      "bytes": 453
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-amd64-db-pull.log",
+      "bytes": 316
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-amd64-image-build.log",
+      "bytes": 2148
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-api.jsonl",
+      "bytes": 5956399
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-dispatch-tail.log",
+      "bytes": 20
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-drain-recovery.log",
+      "bytes": 24
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-events.jsonl",
+      "bytes": 38860
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-final-image-build.log",
+      "bytes": 2161
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-final-production-build.log",
+      "bytes": 6678
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-hardened-image-build.log",
+      "bytes": 2252
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-hardened-production-build.log",
+      "bytes": 6519
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-image-build.log",
+      "bytes": 2456
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-longrun-review.log",
+      "bytes": 2095
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-metrics-evaluation.log",
+      "bytes": 3500
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-normal-jobs.json",
+      "bytes": 1712477
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-queue-tail.log",
+      "bytes": 26
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-run.log",
+      "bytes": 2796
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-socket-witness.log",
+      "bytes": 640
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-tail-review.log",
+      "bytes": 30
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-timeseries.jsonl",
+      "bytes": 4955028
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/interrupted-amd64-1795927993/pilot-upgrade.log",
+      "bytes": 583
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/legacy-rehearsal-dependency.log",
+      "bytes": 174
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/linux-package-build.log",
+      "bytes": 10021
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/network-class-limits-amd64.log",
+      "bytes": 328
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/network-class-limits-native.log",
+      "bytes": 1107
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/network-class-limits-release-amd64.log",
+      "bytes": 328
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/nginx-amd64-build.log",
+      "bytes": 2589
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/nginx-amd64-initial-build.log",
+      "bytes": 10606
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/nginx-amd64-initial-run.log",
+      "bytes": 287
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/nginx-amd64-run.log",
+      "bytes": 1470
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/nginx-amd64-ui.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/phase10-1024.png",
+      "bytes": 115377
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/phase10-1440.png",
+      "bytes": 118600
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/phase10-320.png",
+      "bytes": 63021
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/phase10-768.png",
+      "bytes": 79986
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-amd64-db-child-pull.log",
+      "bytes": 453
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-amd64-db-pull.log",
+      "bytes": 316
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-amd64-image-build.log",
+      "bytes": 2148
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-api.jsonl",
+      "bytes": 8496221
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-cleanup-verify.log",
+      "bytes": 19
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-dispatch-intervals.json",
+      "bytes": 7475001
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-dispatch-tail.log",
+      "bytes": 515
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-drain-recovery.log",
+      "bytes": 533
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-evaluate-unattended.log",
+      "bytes": 3582
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-events.jsonl",
+      "bytes": 31821
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-final-image-build.log",
+      "bytes": 2161
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-final-production-build.log",
+      "bytes": 6678
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-hardened-image-build.log",
+      "bytes": 2252
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-hardened-production-build.log",
+      "bytes": 6519
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-image-build.log",
+      "bytes": 2456
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-logical-intervals.json",
+      "bytes": 5834947
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-longrun-review-unattended.log",
+      "bytes": 3988
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-longrun-review.log",
+      "bytes": 2095
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-metrics-evaluation.log",
+      "bytes": 3507
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-mixed-jobs.json",
+      "bytes": 10094260
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-normal-jobs.json",
+      "bytes": 1713092
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-queue-intervals.json",
+      "bytes": 6645857
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-queue-tail.log",
+      "bytes": 361
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-release-image-build.log",
+      "bytes": 2255
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-release-production-build.log",
+      "bytes": 6519
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-run.log",
+      "bytes": 6426
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-socket-witness.log",
+      "bytes": 640
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-tail-review.log",
+      "bytes": 402
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-timeseries.jsonl",
+      "bytes": 7126893
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-unattended-review.log",
+      "bytes": 130
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pilot-upgrade.log",
+      "bytes": 583
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/postgres-run.log",
+      "bytes": 148
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/postgres-tests.log",
+      "bytes": 2969
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/pre-color-fix-ui-secured-replay-light.png",
+      "bytes": 144300
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/prior-browser-proof-before-final-amd64/phase10-1024.png",
+      "bytes": 115377
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/prior-browser-proof-before-final-amd64/phase10-1440.png",
+      "bytes": 118598
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/prior-browser-proof-before-final-amd64/phase10-320.png",
+      "bytes": 62682
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/prior-browser-proof-before-final-amd64/phase10-768.png",
+      "bytes": 79732
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/prior-browser-proof-before-final-amd64/webshield-report.pdf",
+      "bytes": 2195
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/prior-browser-proof-before-helper-copy/browser-final-check.log",
+      "bytes": 377
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/restart-ports-2026-12-04/devserver-pilot-events.jsonl",
+      "bytes": 3371
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/restart-ports-2026-12-04/fault-smoke-evidence.tar.gz",
+      "bytes": 73440
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/restart-ports-2026-12-04/local-pilot-events.jsonl",
+      "bytes": 2689
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/restart-ports-2026-12-04/update-offline-load.log",
+      "bytes": 409
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/restart-ports-2026-12-04/updated-package-tests.log",
+      "bytes": 163
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/retention-checkpoint-filesystem.log",
+      "bytes": 523
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/retention-green.log",
+      "bytes": 4075
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/retention-red.log",
+      "bytes": 1090
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/review-2026-12-01/longrun-corrected.log",
+      "bytes": 4368
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/role-contract.log",
+      "bytes": 61
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/rust-tests.log",
+      "bytes": 15334
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/scan-recovery-green.log",
+      "bytes": 2814
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/scan-recovery-red.log",
+      "bytes": 7187
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/scan-recovery-tooling-retry.log",
+      "bytes": 24493
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/scan-root-red.log",
+      "bytes": 953
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/shadow-replay-clippy.log",
+      "bytes": 157
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/shadow-replay-run.log",
+      "bytes": 65
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/shadow-replay-tests.log",
+      "bytes": 973
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/storage-5daa-prior/storage-run.log",
+      "bytes": 1008
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/storage-clippy.log",
+      "bytes": 212
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/storage-isolation-2026-12-05/backupguard-smoke-evidence.tar.gz",
+      "bytes": 82905
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/storage-isolation-2026-12-05/update-offline-load.log",
+      "bytes": 409
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/storage-isolation-2026-12-05/updated-package-tests.log",
+      "bytes": 167
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/storage-pre-fix.log",
+      "bytes": 1197
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/storage-run.log",
+      "bytes": 1008
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/storage-unit-tests.log",
+      "bytes": 4344
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-03-browser.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-03-dark-1024.png",
+      "bytes": 148321
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-03-dark-1440.png",
+      "bytes": 151872
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-03-dark-320.png",
+      "bytes": 65742
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-03-dark-768.png",
+      "bytes": 110934
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-03-failure.png",
+      "bytes": 50731
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-03-final-copy.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-03-light-320.png",
+      "bytes": 64908
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-api-tests.log",
+      "bytes": 1375
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-build.log",
+      "bytes": 766
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-final-image-build.log",
+      "bytes": 2573
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-final-recreate.log",
+      "bytes": 256
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-lint.log",
+      "bytes": 222
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-secured-replay-light.png",
+      "bytes": 136314
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui-secured-replay.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui03-final-isolated.log",
+      "bytes": 5
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui03-isolated-cleanup.log",
+      "bytes": 32
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/ui03-isolated-compose.log",
+      "bytes": 563
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/webshield-metadata-run.log",
+      "bytes": 608
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/webshield-metadata-tests.log",
+      "bytes": 1631
+    },
+    {
+      "path": "docs/migration/phase-10/evidence/webshield-report.pdf",
+      "bytes": 2195
+    },
+    {
+      "path": "docs/migration/phase-10/smokefix/evidence/db-tests-final.log",
+      "bytes": 2947
+    },
+    {
+      "path": "docs/migration/phase-10/smokefix/evidence/foundation-tests.log",
+      "bytes": 368
+    },
+    {
+      "path": "docs/migration/phase-10/smokefix/evidence/frontend-tests.log",
+      "bytes": 1530
+    },
+    {
+      "path": "docs/migration/phase-10/smokefix/evidence/integration-remaining.log",
+      "bytes": 2215
+    },
+    {
+      "path": "docs/migration/phase-10/smokefix/evidence/integration-tests.log",
+      "bytes": 1970
+    },
+    {
+      "path": "docs/migration/phase-10/smokefix/evidence/linux-db-tests.log",
+      "bytes": 1732
+    },
+    {
+      "path": "docs/migration/phase-10/smokefix/evidence/native-tests.log",
+      "bytes": 14836
+    },
+    {
+      "path": "docs/migration/phase-10/smokefix/evidence/ubuntu-review-20261208/appmon-smokefix-review-20261208-qYg0cc.tar.gz",
+      "bytes": 3563
+    },
+    {
+      "path": "docs/migration/phase-10/smokefix/evidence/updater-test.log",
+      "bytes": 2112
+    },
+    {
+      "path": "docs/migration/phase-2/evidence/clippy.log",
+      "bytes": 153
+    },
+    {
+      "path": "docs/migration/phase-2/evidence/fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-2/evidence/image-build.log",
+      "bytes": 16949
+    },
+    {
+      "path": "docs/migration/phase-2/evidence/migration-test.log",
+      "bytes": 347
+    },
+    {
+      "path": "docs/migration/phase-2/evidence/runtime.log",
+      "bytes": 972
+    },
+    {
+      "path": "docs/migration/phase-2/evidence/tests.log",
+      "bytes": 1362
+    },
+    {
+      "path": "docs/migration/phase-3/evidence/clippy.log",
+      "bytes": 153
+    },
+    {
+      "path": "docs/migration/phase-3/evidence/database-tests.log",
+      "bytes": 2394
+    },
+    {
+      "path": "docs/migration/phase-3/evidence/fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-3/evidence/image-build.log",
+      "bytes": 20635
+    },
+    {
+      "path": "docs/migration/phase-3/evidence/legacy-source-setup.log",
+      "bytes": 459
+    },
+    {
+      "path": "docs/migration/phase-3/evidence/runtime.log",
+      "bytes": 1717
+    },
+    {
+      "path": "docs/migration/phase-3/evidence/schema-columns.csv",
+      "bytes": 9353
+    },
+    {
+      "path": "docs/migration/phase-3/evidence/tests.log",
+      "bytes": 4741
+    },
+    {
+      "path": "docs/migration/phase-4/evidence/clippy.log",
+      "bytes": 153
+    },
+    {
+      "path": "docs/migration/phase-4/evidence/database-tests.log",
+      "bytes": 3517
+    },
+    {
+      "path": "docs/migration/phase-4/evidence/fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-4/evidence/image-build.log",
+      "bytes": 23822
+    },
+    {
+      "path": "docs/migration/phase-4/evidence/native-build.log",
+      "bytes": 72
+    },
+    {
+      "path": "docs/migration/phase-4/evidence/schema-columns.csv",
+      "bytes": 9729
+    },
+    {
+      "path": "docs/migration/phase-4/evidence/tests.log",
+      "bytes": 6843
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/active-socket-fixture.log",
+      "bytes": 50
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/active-socket-process-1.log",
+      "bytes": 780
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/active-socket-process-2.log",
+      "bytes": 584
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/clippy.log",
+      "bytes": 617
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/compose-smoke.log",
+      "bytes": 562
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/create-import-database.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/database-tests.log",
+      "bytes": 4425
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/digest-policy-extra.log",
+      "bytes": 979
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/final-clippy.log",
+      "bytes": 157
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/image-build.log",
+      "bytes": 23823
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/lifecycle-race.log",
+      "bytes": 526
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/native-build.log",
+      "bytes": 72
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/postgres-start.log",
+      "bytes": 65
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/process-recovery-1.log",
+      "bytes": 590
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/process-recovery-2.log",
+      "bytes": 393
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/process-recovery-3.log",
+      "bytes": 584
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/process-recovery-4.log",
+      "bytes": 781
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/process-recovery-5.log",
+      "bytes": 585
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/schema-columns.csv",
+      "bytes": 13708
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/schema-export.log",
+      "bytes": 13708
+    },
+    {
+      "path": "docs/migration/phase-5/evidence/tests.log",
+      "bytes": 8569
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/api-node20-tests.log",
+      "bytes": 1843
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/api-tests.log",
+      "bytes": 955
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/backend-image-build.log",
+      "bytes": 23822
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/browser-check.log",
+      "bytes": 1035
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/browser-failure.png",
+      "bytes": 155888
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/clippy.log",
+      "bytes": 617
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/create-phase3_phase6_final_1795767135.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/create-phase3_phase6_import_1795767135.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/database-tests.log",
+      "bytes": 4513
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/detail-desktop.png",
+      "bytes": 140819
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/domain-initial.png",
+      "bytes": 88072
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/frontend-build.log",
+      "bytes": 766
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/frontend-image-build.log",
+      "bytes": 2578
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/frontend-install.log",
+      "bytes": 26
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/frontend-nginx-check.log",
+      "bytes": 132
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/native-build.log",
+      "bytes": 72
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/pilot-1024.png",
+      "bytes": 53948
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/pilot-1440.png",
+      "bytes": 56207
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/pilot-320.png",
+      "bytes": 49255
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/pilot-768.png",
+      "bytes": 20107
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/pilot-eslint.log",
+      "bytes": 221
+    },
+    {
+      "path": "docs/migration/phase-6/evidence/rust-tests.log",
+      "bytes": 9253
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/analytics-clippy.log",
+      "bytes": 617
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/analytics-database.log",
+      "bytes": 453
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/analytics-final-tests.log",
+      "bytes": 1708
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/analytics-unit.log",
+      "bytes": 1215
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/api-node20-tests.log",
+      "bytes": 2226
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/api-tests.log",
+      "bytes": 1131
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backend-image-build.log",
+      "bytes": 23937
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-active-target-refused.log",
+      "bytes": 126
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-claim-regression.log",
+      "bytes": 3237
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-create.log",
+      "bytes": 173
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-drill.log",
+      "bytes": 807
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-maintenance-required.log",
+      "bytes": 126
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-migrate.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-postgres-start.log",
+      "bytes": 65
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-restore-audit.log",
+      "bytes": 2
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-restore.log",
+      "bytes": 269
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-reused-target-refused.log",
+      "bytes": 130
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-seed.log",
+      "bytes": 45
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-tamper-refused.log",
+      "bytes": 133
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-timescale-integrity.log",
+      "bytes": 12
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-tool-debug.log",
+      "bytes": 989
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-unit-tests.log",
+      "bytes": 3506
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/backup-verify.log",
+      "bytes": 211
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/browser-check.log",
+      "bytes": 1283
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/browser-monitoring.pdf",
+      "bytes": 2927
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/browser-pre-fix-failure.png",
+      "bytes": 148360
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/browser-sla-visual-1.png",
+      "bytes": 149450
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/browser-sla.pdf",
+      "bytes": 5822
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/browser-ssl.pdf",
+      "bytes": 2042
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/clippy.log",
+      "bytes": 617
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/compose-check.log",
+      "bytes": 485
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/create-phase3_phase7_final_1795824753.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/create-phase3_phase7_final_1795825152.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/create-phase3_phase7_final_1795825595.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/create-phase3_phase7_final_1795826242.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/create-phase3_phase7_final_1795827335.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/create-phase3_phase7_import_1795824753.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/create-phase3_phase7_import_1795825152.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/create-phase3_phase7_import_1795825595.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/create-phase3_phase7_import_1795826242.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/create-phase3_phase7_import_1795827335.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/database-tests.log",
+      "bytes": 4804
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/frontend-build.log",
+      "bytes": 766
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/frontend-image-build.log",
+      "bytes": 2573
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/native-build.log",
+      "bytes": 72
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-endpoint-monitoring.pdf",
+      "bytes": 1904
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-endpoint-monitoring.png",
+      "bytes": 52181
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-endpoint-sla-all.pdf",
+      "bytes": 3376
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-endpoint-sla-all.png",
+      "bytes": 69260
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-endpoint-sla.pdf",
+      "bytes": 2097
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-endpoint-sla.png",
+      "bytes": 63525
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-endpoint-ssl.pdf",
+      "bytes": 1925
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-endpoint-ssl.png",
+      "bytes": 54493
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-endpoint-tests.log",
+      "bytes": 3153
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-final-clippy.log",
+      "bytes": 157
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-final-render.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-renderer-spike.pdf",
+      "bytes": 21797
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-spike-page-1.png",
+      "bytes": 130100
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-spike-page-2.png",
+      "bytes": 95793
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-spike-page-3.png",
+      "bytes": 96547
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-spike-page-4.png",
+      "bytes": 96525
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-spike-page-5.png",
+      "bytes": 63240
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-unicode-escape.pdf",
+      "bytes": 1754
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-unicode-escape.png",
+      "bytes": 34833
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pdf-unit-tests.log",
+      "bytes": 3534
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/phase7-1024.png",
+      "bytes": 141821
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/phase7-1440.png",
+      "bytes": 163851
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/phase7-320.png",
+      "bytes": 71098
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/phase7-768.png",
+      "bytes": 110143
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pilot-1024.png",
+      "bytes": 57379
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pilot-1440.png",
+      "bytes": 59688
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pilot-320.png",
+      "bytes": 16638
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pilot-768.png",
+      "bytes": 19760
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/pilot-eslint.log",
+      "bytes": 221
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/postgres-start.log",
+      "bytes": 65
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/rust-tests.log",
+      "bytes": 11008
+    },
+    {
+      "path": "docs/migration/phase-7/evidence/verify-rust.log",
+      "bytes": 418
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/api-node20-tests.log",
+      "bytes": 2911
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/api-tests.log",
+      "bytes": 1377
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/backend-image-build.log",
+      "bytes": 28024
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/browser-check.log",
+      "bytes": 377
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/browser-pre-fixture-failure.png",
+      "bytes": 6489
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/cleanup.log",
+      "bytes": 78
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/clippy.log",
+      "bytes": 618
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/compose-check.log",
+      "bytes": 557
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/create-phase3_phase8_final_1795833460.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/create-phase3_phase8_final_1795835232.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/create-phase3_phase8_final_1795835356.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/create-phase3_phase8_import_1795833460.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/create-phase3_phase8_import_1795835232.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/create-phase3_phase8_import_1795835356.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/database-tests.log",
+      "bytes": 4998
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/frontend-build.log",
+      "bytes": 766
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/frontend-image-build.log",
+      "bytes": 2573
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/native-build.log",
+      "bytes": 72
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/pdf-render.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/phase8-1024.png",
+      "bytes": 113631
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/phase8-1440.png",
+      "bytes": 116321
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/phase8-320.png",
+      "bytes": 68269
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/phase8-768.png",
+      "bytes": 78289
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/pilot-eslint.log",
+      "bytes": 221
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/restart-check.log",
+      "bytes": 1152
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/rust-tests.log",
+      "bytes": 11506
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/verify-rust.log",
+      "bytes": 418
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/webshield-report-1.png",
+      "bytes": 63823
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/webshield-report.pdf",
+      "bytes": 2362
+    },
+    {
+      "path": "docs/migration/phase-8/evidence/webshield-tests.log",
+      "bytes": 4043
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/backend-build.log",
+      "bytes": 28316
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/clippy.log",
+      "bytes": 237
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/fmt.log",
+      "bytes": 0
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/integration.log",
+      "bytes": 854
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/linux-package-build.log",
+      "bytes": 10086
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/linux-package-run.log",
+      "bytes": 2580
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/linux-release-build.log",
+      "bytes": 2270
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/linux-tests.log",
+      "bytes": 5653
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/native-tests.log",
+      "bytes": 13873
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/postgres-run.log",
+      "bytes": 148
+    },
+    {
+      "path": "docs/migration/phase-9/evidence/postgres-tests.log",
+      "bytes": 5673
+    },
+    {
+      "path": "frontend/netwatch-ui/dist/Logo_BNPB.png",
+      "bytes": 259138
+    },
+    {
+      "path": "frontend/netwatch-ui/dist/NetwatchLogo.png",
+      "bytes": 303491
+    },
+    {
+      "path": "frontend/netwatch-ui/dist/assets/index-DFmIM19P.js",
+      "bytes": 890464
+    },
+    {
+      "path": "frontend/netwatch-ui/dist/assets/index-DeS_ATLD.css",
+      "bytes": 84300
+    },
+    {
+      "path": "frontend/netwatch-ui/dist/index.html",
+      "bytes": 778
+    },
+    {
+      "path": "frontend/netwatch-ui/dist/logo.png",
+      "bytes": 1541308
+    },
+    {
+      "path": "frontend/netwatch-ui/dist/vite.svg",
+      "bytes": 343996
+    },
+    {
+      "path": "frontend/netwatch-ui/dist/vite_bak.svg",
+      "bytes": 1497
+    }
+  ],
+  "removed_count": 599,
+  "removed_bytes": 5306303276,
+  "validation": {
+    "frontend_tests": {
+      "passed": 21,
+      "failed": 0
+    },
+    "rust_include_dependencies": "PASS",
+    "python_sources_ast_checked": 126,
+    "CI_entrypoint_dependencies": "PASS",
+    "new_document_links": "PASS",
+    "git_diff_check": "PASS",
+    "package_backup_keys_unchanged": "PASS",
+    "server_accessed": false,
+    "rust_suite_rerun": false
+  }
+}

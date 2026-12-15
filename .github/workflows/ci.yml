@@ -1,4 +1,4 @@
-name: rust-migration
+name: appmon-rust
 on: [push, pull_request]
 jobs:
   rust:
@@ -45,6 +45,6 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=high
       - run: npm run lint:pilot
-      - run: node --test src/lib/api.test.js
+      - run: npm test
       - run: npm run build
       - run: docker build -t app-mon-rust-frontend:phase10-amd64 .

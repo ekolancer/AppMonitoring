@@ -1,9 +1,0 @@
-
-running 4 tests
-test delayed_commit_ack_uses_durable_receipt_and_deduplicates ... ok
-test exhausted_pool_fails_bounded_and_recovers ... ok
-test pool_wait_and_locks_share_one_budget ... ok
-test total_commit_budget_includes_sequential_lock_waits ... ok
-
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.75s
-

@@ -6,8 +6,14 @@
 node_modules/
 dist/
 *.log
-!docs/migration/**/evidence/*.log
 /deploy/secrets/
 
 # Operator-supplied private production backup
 /netwatch-backup-*.dump
+
+# Generated local outputs; retain source fixtures and curated acceptance reports.
+.DS_Store
+__pycache__/
+*.py[cod]
+/docs/migration/**/evidence/*.jsonl
+/deploy/production/private/
