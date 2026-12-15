@@ -460,7 +460,7 @@ fn open_child(parent: &File, name: &std::ffi::OsStr, directory: bool) -> io::Res
                 "not regular/directory",
             ));
         }
-        return File::open(format!("/proc/self/fd/{}", anchor.as_raw_fd()));
+        File::open(format!("/proc/self/fd/{}", anchor.as_raw_fd()))
     }
     #[cfg(not(target_os = "linux"))]
     {

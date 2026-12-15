@@ -221,6 +221,18 @@ async fn run() -> Result<(), &'static str> {
         security.master_key,
         security.master_key_id,
     )?);
+    if args.first().is_some_and(|arg| arg == "dev-network-policy") {
+        if std::env::var("APPMON_MAINTENANCE").as_deref() != Ok("1") {
+            return Err("OFFLINE_POLICY_REQUIRES_MAINTENANCE");
+        }
+        let report =
+            app_mon_backend::configuration::dev_network_policy(&pool, &configuration, &args[1..])
+                .await
+                .map_err(|_| "DEV_NETWORK_POLICY_FAILED")?;
+        println!("{report}");
+        pool.close().await;
+        return Ok(());
+    }
     if args == ["bootstrap-admin"] {
         let username = std::env::var("BOOTSTRAP_ADMIN_USERNAME")
             .map_err(|_| "BOOTSTRAP_ADMIN_USERNAME is required")?;

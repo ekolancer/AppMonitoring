@@ -3,6 +3,17 @@
 export const clean = (d) =>
   d.trim().toLowerCase().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
 
+export const monitoringFailure = (entry) => {
+  const code = entry.evidence?.error_code || entry.http?.error;
+  if (typeof code !== "string" || !code) return null;
+  if (code.startsWith("DNS")) return "DNS gagal; periksa nama domain dan DNS server";
+  if (["TARGET_NOT_ALLOWED", "HTTPS_DOWNGRADE_DENIED", "INVALID_TARGET"].includes(code)) return "Target ditolak kebijakan jaringan; periksa konfigurasi";
+  if (code.startsWith("TLS")) return "TLS gagal; periksa sertifikat target";
+  if (code.includes("TIMEOUT") || code === "DEADLINE_EXCEEDED") return "Pemeriksaan melewati batas waktu";
+  if (code === "CONNECT_FAILED") return "Koneksi gagal; periksa layanan dan jaringan target";
+  return `Pemeriksaan gagal: ${code}`;
+};
+
 export const statusOf = (e) =>
   e._checking
     ? "checking"

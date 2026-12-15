@@ -400,6 +400,7 @@ fn scanner(c: Config, s: Arc<Shared>, rules: mpsc::Receiver<RuleManifest>) -> Re
     refresh_watches(&engine, &mut watcher, &mut watched, &s);
     reconcile(&c, &s, &engine, &mut base)?;
     let mut last = Instant::now();
+    let mut last_health = Instant::now();
     let mut pending = BTreeMap::<PathBuf, Instant>::new();
     while !s.stop.load(Ordering::Relaxed) {
         if let Ok(m) = rules.try_recv() {
@@ -461,7 +462,11 @@ fn scanner(c: Config, s: Arc<Shared>, rules: mpsc::Receiver<RuleManifest>) -> Re
             refresh_watches(&engine, &mut watcher, &mut watched, &s);
             last = Instant::now();
         }
-        health_file(&c, &s)?;
+        // Health is a snapshot; polling must not force two disk syncs every 100 ms.
+        if last_health.elapsed() >= Duration::from_secs(1) {
+            health_file(&c, &s)?;
+            last_health = Instant::now();
+        }
         std::thread::sleep(Duration::from_millis(100));
     }
     health_file(&c, &s)
@@ -633,6 +638,36 @@ mod tests {
         fn drop(&mut self) {
             fs::remove_dir_all(&self.dir).unwrap();
         }
+    }
+    #[test]
+    fn idle_scanner_does_not_sync_health_on_every_poll() {
+        let fixture = ScanFixture::new();
+        let config = fixture.config.clone();
+        let shared = fixture.shared.clone();
+        let (_tx, rx) = mpsc::sync_channel(1);
+        let worker = std::thread::spawn(move || scanner(config, shared, rx));
+        let health = fixture.config.state_dir.join("health.json");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !health.exists() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let first = fs::metadata(&health).and_then(|m| m.modified());
+        std::thread::sleep(Duration::from_millis(400));
+        let after_polling = fs::metadata(&health).and_then(|m| m.modified());
+        std::thread::sleep(Duration::from_millis(900));
+        let after_interval = fs::metadata(&health).and_then(|m| m.modified());
+        fixture.shared.stop.store(true, Ordering::Relaxed);
+        worker.join().unwrap().unwrap();
+        let first = first.unwrap();
+        assert_eq!(
+            first,
+            after_polling.unwrap(),
+            "idle polls must not force disk syncs"
+        );
+        assert!(
+            after_interval.unwrap() > first,
+            "health must still refresh while idle"
+        );
     }
     #[test]
     fn recovered_file_clears_scan_unknown_without_restart() {

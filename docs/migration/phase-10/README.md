@@ -1,3 +1,10 @@
+
+> Pembaruan keputusan15Desember2026: kandidat siap untuk deployment sementara di jaringan internal kantor menggunakan IP atau domain internal. Pengguna menghapus prasyarat URL/domain publik, TLS aplikasi dan reverse proxy eksternal untuk cakupan ini; HTTP internal diperbolehkan sementara. Routing /api bawaan frontend tetap bagian aplikasi, bukan persyaratan memasang proxy eksternal. Keputusan ini tidak mengubah validasi TLS target monitoring, tidak menyatakan HTTPS telah diuji, dan tidak memberi izin menjalankan Fase11/cutover. Bukti G10 historis tidak diubah. Keterangan URL/TLS sebagai blocker di snapshot sebelumnya sudah digantikan oleh keputusan ini.
+
+> Pembaruan15Desember2026: [checklist terkonsolidasi G0–G11 dan60skenario](../g10-checklist-status-20261215.md). Profil teknis native12Des dan drill operasional15Des lulus. Keputusan G10 formal belum dicatat; Fase11 ditahan. Syarat nominal200GB dibatalkan pengguna; URL/TLS final wajib sebelum traffic produksi, bukan untuk mengulang rehearsal. Snapshot historis di bawah tetap dipertahankan.
+
+> 9 Desember 2026: [penyederhanaan domain BNPB](domain-monitoring-simplification/README.md) diimplementasikan dan diuji lokal; paket update AMD64 tersedia. Penerimaan Ubuntu/private target dan G10 belum selesai; Fase 11 tetap ditahan.
+
 > 8 Desember 2026: [perbaikan smoke test operasional dan paket update](smokefix/README.md). SLA/timeline diperbaiki dan diuji lokal; monitoring Ubuntu menunggu diagnostik/penerapan update. G10 belum disahkan.
 
 > 6 Desember 2026: profil penuh BACKUPGUARD dev server lulus teknis (42 file terverifikasi); OPS/produksi tetap PENDING. Instalasi dev permanen dan restore drill salinan backup lulus lokal: [panduan](../../../deploy/dev/README.md), [bukti](evidence/dev-install-20261206/results.json). Fase 11 belum dimulai.
@@ -12,7 +19,7 @@ Status 1 Desember 2026: **uji terakhir telah berakhir; G10 BELUM LULUS. Normal 6
 
 [Review akhir G10](g10-review.md) menjadi ringkasan keputusan terbaru. Regresi fitur, kontrak dan rehearsal data yang lulus tetap berlaku dalam lingkup lokal masing-masing.
 
-Target pengguna adalah Ubuntu 24.04 LTS AMD64/x86_64, 4 vCPU, RAM 8 GB, storage 200 GB; minimal 50 domain dan 50 host agent, masing-masing minimal 10 file dan 10 perubahan file per menit. Server target belum tersedia; pengguna meminta batas bukti lokal dilaporkan. [Keputusan pengguna](evidence/operator-decisions.json) mencakup WIB/Asia-Jakarta, backup terpilih, serta keputusan perpindahan oleh pengguna dengan anggaran 18 jam mencoba dan 6 jam cadangan pemulihan.
+Target pengguna adalah Ubuntu 24.04 LTS AMD64/x86_64, 4 vCPU, RAM 8 GB, storage berdasarkan pengukuran aktual (syarat nominal200GB dibatalkan pengguna15Des2026); minimal 50 domain dan 50 host agent, masing-masing minimal 10 file dan 10 perubahan file per menit. Target dikonfirmasi tetap10.224.18.154 pada15Des2026; URL HTTPS belum ditentukan. [Keputusan pengguna](evidence/operator-decisions.json) mencakup WIB/Asia-Jakarta, backup terpilih, serta keputusan perpindahan oleh pengguna dengan anggaran 18 jam mencoba dan 6 jam cadangan pemulihan.
 
 ## Bukti kandidat final
 

@@ -136,6 +136,14 @@ class BundleTests(unittest.TestCase):
         with self.assertRaises(Invalid):verify(self.root,self.write())
     def test_emulated_host_does_not_pass_native_profile(self):
         self.mutate('public/host_profile-proof.json',lambda x:x.update(emulated=True));self.assertEqual(verify(self.root,self.write())['status'],'FAIL')
+    def test_measured_100gb_host_passes_without_fixed_capacity_floor(self):
+        self.mutate('public/host_profile-proof.json',lambda x:x.update(disk_bytes=100_000_000_000))
+        self.mutate('public/host-observations.json',lambda x:x.update(disk_samples=[{**s,'total_bytes':100_000_000_000,'free_bytes':25_000_000_000} for s in x['disk_samples']]))
+        self.assertEqual(verify(self.root,self.write())['status'],'PASS')
+    def test_capacity_floor_removal_keeps_twenty_percent_headroom(self):
+        self.mutate('public/host_profile-proof.json',lambda x:x.update(minimum_free_fraction=.19))
+        self.mutate('public/host-observations.json',lambda x:x.update(disk_samples=[{**s,'free_bytes':38_000_000_000} for s in x['disk_samples']]))
+        self.assertEqual(verify(self.root,self.write())['status'],'FAIL')
     def test_raw_host_observations_cannot_contradict_pass_summary(self):
         self.mutate('public/host-observations.json',lambda x:x.update(architecture='arm64'))
         with self.assertRaises(Invalid):verify(self.root,self.write())

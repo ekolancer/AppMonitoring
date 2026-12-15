@@ -1,0 +1,14 @@
+{
+  "phase": 10,
+  "images": {
+    "backend": "sha256:02c1f72fe2c47c7cbfb44133cb37d8a25936ffec9affe1e25464a4dd89ac2ee1",
+    "frontend": "sha256:d5bd26509037d28ce2cacaa859ea0c3248d00f0a96d088cc37c9a65b6d8205fe"
+  },
+  "files": {
+    "JALANKAN-UPDATE.md": "b4715131ee83ca7b4765818574aee90897c25a8a0f40a6d0ed68c59371cab2a0",
+    "build.json": "2755ea20d420bec5d95687e8c3e437ce03eb538b76aedb4b8095138a61f3d290",
+    "evidence.py": "c891702bcbe4c189166d77c6c860b7e0b95f8aca676a3083ece2e04281de6b3e",
+    "images-bnpb.tar": "7ff8f6dc7d2915e9ccb1bcd978314e731b177ddb0323ccb58d175dd1207ce981",
+    "update.py": "86c0d5d557739bb553063665c545d2273140b7b92c20b998ee1d5c2861a3cb20"
+  }
+}

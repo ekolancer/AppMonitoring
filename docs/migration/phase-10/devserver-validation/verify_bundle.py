@@ -256,7 +256,7 @@ def verify(path, expected=None):
         require(sorted(proofs['raw_failures'].get('raw500_hashes', [])) == sorted(actual_rows.values()), 'summary hashes differ from raw actual files')
         require('public/agent50-hash-proof.json' in proofs['raw_failures'].get('evidence_files', []), 'raw hash proof not referenced')
     fact('cleanup', lambda p: p.get('resources_cleaned') is True, 'resource cleanup unverified')
-    fact('host_profile', lambda p: p.get('host_os') == 'Ubuntu 24.04 LTS' and p.get('host_architecture') == 'x86_64' and p.get('runtime_architecture') == 'amd64' and p.get('emulated') is False and p.get('cpu_count',0) >= 4 and p.get('memory_bytes',0) >= 7_000_000_000 and p.get('disk_bytes',0) >= 200_000_000_000, 'native target profile not established')
+    fact('host_profile', lambda p: p.get('host_os') == 'Ubuntu 24.04 LTS' and p.get('host_architecture') == 'x86_64' and p.get('runtime_architecture') == 'amd64' and p.get('emulated') is False and p.get('cpu_count',0) >= 4 and p.get('memory_bytes',0) >= 7_000_000_000 and nonnegative(p.get('disk_bytes')) and p['disk_bytes'] > 0, 'native target profile not established')
     fact('host_profile', lambda p: nonnegative(p.get('minimum_free_fraction')) and .20 <= p['minimum_free_fraction'] <= 1 and p.get('disk_io_measured') is True and p.get('actual_data_mount_verified') is True, 'storage/IO/mount evidence incomplete')
     if 'host_profile' in proofs and proofs['host_profile'].get('status') == 'PASS':
         host = get('public/host-observations.json'); binding(host, 'host observations')

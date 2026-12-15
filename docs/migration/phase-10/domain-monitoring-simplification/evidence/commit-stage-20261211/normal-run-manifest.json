@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "run_id": "appmon-dev-opt-normal-20261211003001-75ebd3",
+  "namespace": "appmon-dev-opt-normal-20261211003001-75ebd3",
+  "mode": "g10",
+  "started_at": "2026-12-11T00:30:01.194485+00:00",
+  "requested_durations": {
+    "normal": 3600,
+    "mixed": 21600,
+    "warmup": 120,
+    "seed_minutes": 43200,
+    "drain": 120
+  },
+  "images": {
+    "backend": "sha256:d6f389e30c7b236f410425eaa32736dffeb3bacdec9cec340ea63ee5149b0640",
+    "pilot_backend": "sha256:5c25c8c616169995ba7c5b46c5c53ae066bfaf1adf071a87f8ad976e0fc29202",
+    "agent": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "fixture": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "database": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e"
+  },
+  "runtime_image": "sha256:5c25c8c616169995ba7c5b46c5c53ae066bfaf1adf071a87f8ad976e0fc29202",
+  "production_tools_image": "sha256:d6f389e30c7b236f410425eaa32736dffeb3bacdec9cec340ea63ee5149b0640",
+  "source_manifest_sha256": "bdfc610586a20785fec9e9d80c0fae6d71b849c271ccbee4343713a8bcbb9739",
+  "source_sha256": {
+    "test_ca_startup.py": "43267fdf508138f1de43c51189a405a4d6c048462509141ab67b2b4b0c305f54",
+    "runner.py": "5690a1b3b1a27cee3b1291ea36b94c93d1a76c2dd019f1cfcfc54b835df131c8",
+    "package.py": "4a6e77ec7066151d1c8e323bbf1920d25828aee8c892915241d7ccb2afd88bd2",
+    "audit_run.py": "fe2fb84838d1387735302bc921e1114744e61f5307b84da1b68f4ece98b2588b",
+    "verify_bundle.py": "67f5ba293e360867350c04f713e0848eb3daed25caba7bbef5ed151f4331268d",
+    "test_runner.py": "36af7f60bd471ae89c8a8b2f13fec06ab5dfdda4f011738ecdb4889afb61c41f",
+    "test_audit_run.py": "c3fd4e8beade6539186d77376a1b87d6ee22f3f3b1d8f39d2d23e3c28e58caf6",
+    "test_verify_bundle.py": "270a299fa28aa92ab0124c484181e7e8993ba228fcf1c12adb1271a3433469c5",
+    "README.md": "2ae815fbde01076aa2b8d277ab8707e0ebbcee5025018eda8b7bcf6ca2e2a90c",
+    "offline-review.md": "fecdb407186420c1ee349d5e35f0d62ed51524b0953f592c9b2ad92e1d48ffd9",
+    "ops-checklist.md": "9016193635af8817a94b73a4040cc8fdbe9828128465c7df459b3fd3a16f9614",
+    "ops-checklist-template.json": "138a1ffbd695b09e27ad1d9426100c450714d71cfab69cf4e38e851b1795f801",
+    "host-profile-template.json": "e44e5a62a0aa2148e084b0f94335ec50218c6d2b524da762fa60a64ecee81891",
+    "verifier-results.json": "16ee401022fafea7125990ccea91c1b96602866aff90ab340c2c0e8cca7ce7f4",
+    "metrics.py": "2901e48e0366795ccba1689d822e0b57156d90f98a804ffdb1c58fb2d2979d50",
+    "capture_source.py": "0671c2929e6f4d74a3b19ce7f5067cc4a5f27fe42316d01f06b1600dd61b16ae",
+    "harness/pilot-load.py": "f2f5f904def1566cf20c2fc005afc74331c2dfaa955521bf6a14f00b8140ca31",
+    "harness/pilot-fixture.py": "cffeeceda27473b345976319ad4000e61516923bb1aaffe333dd7973782d8e1b",
+    "harness/agent50-check.py": "9417c1be97cce374e3ad99974e396a7c7bdf54893e408a4f35243348b9dd69a5",
+    "harness/agent50-supervisor.py": "a4d6d2026c9deed21a41be9a2f771355652d32b1eb8d38f233e05c09b9fef2b1"
+  },
+  "host_profile_evidence": "host-profile.json",
+  "platform": "linux/amd64"
+}

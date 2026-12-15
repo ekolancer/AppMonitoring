@@ -1,8 +1,8 @@
 # Runbook operasi, rehearsal dan rollback
 
-Tanggal: 2026-11-29. Perintah di bawah merupakan prosedur operator, bukan laporan bahwa produksi sudah diubah. Parameter host, project, environment, proxy, backup dan titik pemulihan dipilih dalam change record. Bukti pelaksanaan rehearsal berada pada laporan Fase10; hasil lokal tidak menggantikan persetujuan cutover Fase11.
+Tanggal awal: 2026-11-29; revisi kapasitas oleh pengguna: 2026-12-15. Perintah di bawah merupakan prosedur operator, bukan laporan bahwa produksi sudah diubah. Parameter host, project, environment, proxy, backup dan titik pemulihan dipilih dalam change record. Bukti pelaksanaan rehearsal berada pada laporan Fase10; hasil lokal tidak menggantikan persetujuan cutover Fase11.
 
-Target operasi terbaru pengguna: Ubuntu24.04LTS AMD64/x86_64,4vCPU,8GB RAM,200GBstorage, minimum50domain dan minimum50agenthost. Agent baseline minimal10file/host dan10perubahan/menit/host. Ini menggantikan envelope awal2vCPU/4GB/100GB pada snapshot Fase1. Root aktual tiap agent, ukuran file, CIDR internal dan profileIO tetap harus dipilih dari data operator; tidak ada klaim kapasitas50agent penuh dari50registrasi saja. Default allowlist internal kosong/deny; permintaan best practice bukan izin menebak CIDR privat lalu mengizinkannya secara blanket.
+Target operasi terbaru pengguna: Ubuntu24.04LTS AMD64/x86_64,4vCPU,8GB RAM,storage sesuai pengukuran aktual (syarat nominal200GB dibatalkan pengguna), minimum50domain dan minimum50agenthost. Agent baseline minimal10file/host dan10perubahan/menit/host. Ini menggantikan envelope awal2vCPU/4GB/100GB pada snapshot Fase1. Root aktual tiap agent, ukuran file, CIDR internal dan profileIO tetap harus dipilih dari data operator; tidak ada klaim kapasitas50agent penuh dari50registrasi saja. Default allowlist internal kosong/deny; permintaan best practice bukan izin menebak CIDR privat lalu mengizinkannya secara blanket.
 
 ## Prasyarat dan satu writer
 
@@ -30,7 +30,7 @@ docker compose --env-file /secure/appmon-candidate.env -p appmon-candidate -f de
 
 **Batas maintenance:** `APPMON_MAINTENANCE=1` hanya untuk command offline. Normal server startup dengan flag ini ditolak, bukan menjadi webserver read-only. Setelah import, validasi snapshot melalui helper read-only yang tidak memulai worker; jangan menjalankan backend normal hanya untuk replay backup. Startup normal akan mengaktifkan scheduler pada domain eligible yang diimport. Hapus flag maintenance dan buka backend/traffic hanya pada langkah cutover yang sudah disetujui. Untuk `docker compose run`, pass flag secara eksplisit dengan `-e APPMON_MAINTENANCE=1` dan mount manifest/NDJSON privat read-only.
 
-Backend host-port8223, DB55432 dan frontend3223 pada Compose terikat loopback. Metrics9000 hanya diekspos dalam jaringan container. Proxy produksi/TLS belum dipasang oleh runbook ini: operator harus menyiapkan HTTPS, tepat satu penghapusan prefix `/api`, serta membatasi akses listener database/metrics sebelum membuka traffic pengguna. `/health/live` memeriksa proses; `/health/ready` memeriksa schema/config/DB. Jangan memasukkan JWT/API key dalam URL atau keluaran command umum.
+Backend host-port8223, DB55432 dan frontend3223 pada Compose terikat loopback. Metrics9000 hanya diekspos dalam jaringan container. Keputusan pengguna15Des2026 membolehkan deployment sementara melalui IP/domain internal kantor tanpa prasyarat URL/domain publik, TLS aplikasi atau proxy eksternal. Routing bawaan frontend harus tetap menghapus prefix `/api` tepat satu kali; akses listener database/metrics tetap dibatasi. Untuk akses langsung internal, listener frontend disesuaikan saat deployment; perubahan tersebut belum dijalankan. `/health/live` memeriksa proses; `/health/ready` memeriksa schema/config/DB. Jangan memasukkan JWT/API key dalam URL atau keluaran command umum.
 
 ## Incident
 

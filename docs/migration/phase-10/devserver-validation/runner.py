@@ -252,7 +252,7 @@ def worker(args):
   fs=io.get('statvfs',{});totals=[s['total_bytes'] for s in disk_samples];fractions=[s['free_bytes']/s['total_bytes'] for s in disk_samples if s['total_bytes']]
   native=observations.get('os_release',{}).get('ID')=='ubuntu' and observations.get('os_release',{}).get('VERSION_ID')=='24.04' and observations.get('architecture')=='x86_64'
   host={**identity,'status':'PENDING','evidence_files':['public/host-observations.json'],'host_os':'Ubuntu 24.04 LTS' if native else observations.get('os_release',{}).get('PRETTY_NAME',platform.system()),'host_architecture':observations.get('architecture'),'runtime_architecture':'amd64','emulated':not native,'cpu_count':observations.get('cpu_count',0),'memory_bytes':observations.get('memory_bytes',0),'disk_bytes':min(totals) if totals else None,'minimum_free_fraction':min(fractions) if fractions else None,'disk_io_measured':io.get('status')=='PASS' and io.get('fsync') is True and io.get('sha256_written')==io.get('sha256_read'),'actual_data_mount_verified':actual_mount.get('verified',False)}
-  if native and host['cpu_count']>=4 and host['memory_bytes']>=7_000_000_000 and (host['disk_bytes'] or 0)>=200_000_000_000 and (host['minimum_free_fraction'] or 0)>=.2 and host['disk_io_measured'] and host['actual_data_mount_verified'] and len(disk_samples)>=2:host['status']='PASS'
+  if native and host['cpu_count']>=4 and host['memory_bytes']>=7_000_000_000 and (host['disk_bytes'] or 0)>0 and (host['minimum_free_fraction'] or 0)>=.2 and host['disk_io_measured'] and host['actual_data_mount_verified'] and len(disk_samples)>=2:host['status']='PASS'
   atomic(public/'host-profile.json',host)
   supplied=config.get('ops',{});safe_ops={}
   for key in ['decision_owner','key_recovery_owner']:

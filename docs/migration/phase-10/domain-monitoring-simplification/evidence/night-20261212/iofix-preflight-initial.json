@@ -1,0 +1,17 @@
+{
+  "checked_at": "2026-12-12T01:30:11.358313+00:00",
+  "planned_start": "2026-12-12T14:30:00+07:00",
+  "budget_end": "2026-12-12T23:30:00+07:00",
+  "next_backup": "2026-12-13T07:01:00.456521+00:00",
+  "appmon_auto_backup_enabled": true,
+  "profile_sha256": "4e8b88eca298f31b08d685277bba08016fd618bae52fe6e60fe02ac1f2470ac9",
+  "crontab_sha256": "60443c1c658de1527b51be39ac55bcb23bfa6cbf26b52930f8e10b27c8dedc32",
+  "netwatch_auto_backup_enabled": false,
+  "candidate_smoke_run_id": "appmon-dev-iofix-smoke-20261212012514-805376",
+  "smoke_normal_slo_proven": false,
+  "disk_free_bytes": 38619541504,
+  "memory_available_kib": 5129608,
+  "check_only": true,
+  "g10_approved": false,
+  "phase11_authorized": false
+}

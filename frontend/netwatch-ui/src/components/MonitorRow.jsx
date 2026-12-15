@@ -3,7 +3,7 @@ import { RefreshCw, Trash2, ArrowUpRight, Activity, Satellite, GlobeOff, PauseCi
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { statusOf, fmtShort, sslDaysV, gradeV } from "../lib/helpers";
+import { statusOf, fmtShort, sslDaysV, gradeV, monitoringFailure } from "../lib/helpers";
 import { Sparkline } from "./ui/Sparkline";
 import { Pill } from "./ui/Pill";
 import { PulseDot } from "./LivePulse";
@@ -15,6 +15,7 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0 }) {
   const neverChecked = st === "never";
   const latency = entry.http?.latency_ms;
   const latSeries = entry._latSeries || [];
+  const failure = monitoringFailure(entry);
 
   const borderColor = {
     online: "border-nw-border hover:border-nw-success/50",
@@ -120,10 +121,10 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0 }) {
             ) : neverChecked ? (
               <Satellite size={22} className="mb-1.5" />
             ) : (
-              <Satellite size={22} className="mb-1.5 animate-bounce" />
+              <Satellite size={22} className={cn("mb-1.5", entry._checking && "animate-pulse")} />
             )}
-            <span className="text-[9px] font-semibold text-nw-text-muted uppercase tracking-wider">
-              {st === "offline" ? "Offline" : neverChecked ? "Belum pernah dicek" : "Pinging..."}
+            <span className="text-xs text-center text-nw-text-secondary" title={failure || undefined}>
+              {entry._checking ? "Memeriksa..." : entry.stale ? "Data lama; menunggu hasil baru" : failure || (st === "offline" ? "Target offline" : neverChecked ? "Belum pernah dicek" : "Hasil belum tersedia")}
             </span>
           </div>
         )}

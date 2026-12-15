@@ -1,0 +1,14 @@
+{
+  "id": "appmon-dev-opsrb-20261215021523",
+  "exit_code": 0,
+  "cleanup_pass": true,
+  "remaining": {
+    "containers": [],
+    "volumes": [],
+    "networks": []
+  },
+  "existing_containers_unchanged": true,
+  "production_changed": false,
+  "phase11_authorized": false,
+  "status": "PASS"
+}

@@ -32,6 +32,7 @@ const GRADE_FIELDS = [
 ];
 const newSecrets = () => Object.fromEntries(SECRET_FIELDS.map(([key]) => [key, { op: "none", value: "" }]));
 const pretty = (value) => JSON.stringify(value, null, 2);
+const networkValue = (text) => { try { return JSON.parse(text); } catch { return null; } };
 const terminal = (job) => ["completed", "failed", "cancelled"].includes(job?.status);
 const inputFocus = "border-[#718096] focus-visible:border-[#a5b4fc] focus-visible:ring-[#a5b4fc]";
 const control = `nw-input w-full min-h-10 text-sm ${inputFocus} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a5b4fc]`;
@@ -155,6 +156,17 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
   };
   const buttonDisabled = saving || reloading || polling;
   const configured = (key) => !!baseline?.secret_status?.[`${key}_configured`];
+  const suffixRules = networkValue(networkText)?.domain_suffix_allowlist;
+  const bnpbEnabled = Array.isArray(suffixRules) && suffixRules.some((rule) => rule?.root === "bnpb.go.id");
+  const setBnpb = (_name, enabled) => {
+    const policy = networkValue(networkText);
+    if (!policy || typeof policy !== "object" || Array.isArray(policy)) {
+      setMessage({ type: "error", text: "Perbaiki JSON pada pengaturan lanjutan sebelum mengubah izin BNPB." });
+      return;
+    }
+    const rules = (Array.isArray(policy.domain_suffix_allowlist) ? policy.domain_suffix_allowlist : []).filter((rule) => rule?.root !== "bnpb.go.id");
+    setNetworkText(pretty({ ...policy, domain_suffix_allowlist: enabled ? [...rules, { root: "bnpb.go.id" }] : rules }));
+  };
 
   return <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
     <DialogContent className="flex flex-col p-0 overflow-hidden bg-nw-surface border-nw-border text-nw-text w-[calc(100vw-24px)] max-w-[840px] max-h-[92dvh] rounded-md [&_button:focus-visible]:outline-[#a5b4fc] [&_summary:focus-visible]:outline-[#a5b4fc]">
@@ -186,8 +198,14 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
                   {choices.map((option) => <option key={option.seconds} value={option.seconds}>{option.label}</option>)}
                 </select>
               </label>
-              <details className="rounded-md border border-nw-border p-4"><summary className="cursor-pointer text-sm font-semibold">Allowlist target internal</summary>
-                <p id="network-help" className="mt-3 mb-3 text-xs text-nw-text-secondary leading-relaxed">Hanya admin yang boleh memberi izin target internal. Batasi host, CIDR, port, dan scheme pada target yang memang dipantau.</p>
+              <section aria-labelledby="bnpb-policy-heading" className="space-y-2">
+                <h3 id="bnpb-policy-heading" className="text-sm font-semibold">Izin monitoring BNPB</h3>
+                <Checkbox name="bnpb-domains" title="Izinkan bnpb.go.id dan seluruh subdomainnya" checked={bnpbEnabled} onChange={setBnpb} />
+                <p className="text-sm text-nw-text">{bnpbEnabled ? "Domain BNPB diizinkan, termasuk IP internal" : "Izin otomatis domain BNPB belum aktif"}</p>
+                <p className="text-xs text-nw-text-secondary leading-relaxed">Cukup tambahkan domain melalui menu Domain. HTTP 80 dan HTTPS 443 diizinkan; alamat khusus tetap ditolak. Izin ini tidak mendaftarkan subdomain secara otomatis. Perubahan berlaku setelah disimpan.</p>
+              </section>
+              <details className="rounded-md border border-nw-border p-4"><summary className="cursor-pointer text-sm font-semibold">Pengaturan jaringan lanjutan</summary>
+                <p id="network-help" className="mt-3 mb-3 text-xs text-nw-text-secondary leading-relaxed">Untuk target lain, batasi host, CIDR, port, dan scheme sesuai kebutuhan. Domain BNPB tidak memerlukan entri host/CIDR saat izin di atas aktif.</p>
                 <label htmlFor="config-network" className="sr-only">Kebijakan jaringan target internal</label>
                 <textarea id="config-network" rows={9} className={`${control} font-mono text-xs resize-y`} value={networkText} onChange={(event) => setNetworkText(event.target.value)} aria-describedby="network-help" spellCheck={false} />
               </details>

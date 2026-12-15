@@ -278,7 +278,8 @@ async fn shadow_replay_preserves_legacy_snapshot_and_pending_sent_outbox() {
     source.close().await;
     target.close().await;
     for name in [&source_name, &target_name] {
-        sqlx::query(&format!("DROP DATABASE {name}"))
+        // PostgreSQL may retain a backend briefly after the pool closes.
+        sqlx::query(&format!("DROP DATABASE {name} WITH (FORCE)"))
             .execute(&admin)
             .await
             .unwrap();

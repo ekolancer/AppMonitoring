@@ -13,6 +13,31 @@ pub struct ApiError {
     pub detail: &'static str,
 }
 impl ApiError {
+    pub fn storage_from(error: sqlx::Error) -> Self {
+        let category = match &error {
+            sqlx::Error::PoolTimedOut => "pool_timeout",
+            sqlx::Error::PoolClosed => "pool_closed",
+            sqlx::Error::Database(_) => "database",
+            sqlx::Error::Io(_) | sqlx::Error::Tls(_) => "transport",
+            _ => "other",
+        };
+        let sqlstate = match &error {
+            sqlx::Error::Database(database) => database.code().map(|code| code.into_owned()),
+            _ => None,
+        };
+        let sqlstate = sqlstate.filter(|code| {
+            code.len() == 5
+                && code
+                    .bytes()
+                    .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        });
+        tracing::warn!(
+            category,
+            sqlstate = sqlstate.as_deref().unwrap_or("none"),
+            "storage operation failed"
+        );
+        Self::storage()
+    }
     pub fn new(status: StatusCode, code: &'static str, detail: &'static str) -> Self {
         Self {
             status,

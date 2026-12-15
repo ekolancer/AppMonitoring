@@ -1,0 +1,20 @@
+{
+  "run_id": "appmon-dev-opt-normal-20261211003001-75ebd3",
+  "source_manifest_sha256": "bdfc610586a20785fec9e9d80c0fae6d71b849c271ccbee4343713a8bcbb9739",
+  "images": {
+    "backend": "sha256:d6f389e30c7b236f410425eaa32736dffeb3bacdec9cec340ea63ee5149b0640",
+    "pilot_backend": "sha256:5c25c8c616169995ba7c5b46c5c53ae066bfaf1adf071a87f8ad976e0fc29202",
+    "agent": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "fixture": "sha256:71a3f741eed96f4b3f7fc07c8c4115c6c80f8ccad0ed6c73f9844c4ec65d8f1d",
+    "database": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e"
+  },
+  "status": "PASS",
+  "owned_resources_removed": true,
+  "credential_state_removed": true,
+  "observations": [],
+  "remaining": {
+    "container": [],
+    "network": [],
+    "volume": []
+  }
+}

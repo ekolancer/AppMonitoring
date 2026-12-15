@@ -1,5 +1,10 @@
 # Migrasi NetWatch ke Rust
 
+> Pembaruan keputusan15Desember2026: kandidat siap untuk deployment sementara di jaringan internal kantor menggunakan IP atau domain internal. Pengguna menghapus prasyarat URL/domain publik, TLS aplikasi dan reverse proxy eksternal untuk cakupan ini; HTTP internal diperbolehkan sementara. Routing /api bawaan frontend tetap bagian aplikasi, bukan persyaratan memasang proxy eksternal. Keputusan ini tidak mengubah validasi TLS target monitoring, tidak menyatakan HTTPS telah diuji, dan tidak memberi izin menjalankan Fase11/cutover. Bukti G10 historis tidak diubah. Keterangan URL/TLS sebagai blocker di snapshot sebelumnya sudah digantikan oleh keputusan ini.
+
+
+> Status terkonsolidasi15Desember2026: [seluruh checklist G0–G11, rincian G10 dan60skenario](g10-checklist-status-20261215.md). Profil penuh12Des dan drill native15Des lulus; keputusan G10 final belum dicatat dan Fase11 belum diotorisasi. URL/TLS final adalah prasyarat sebelum traffic produksi, bukan syarat menjalankan ulang rehearsal. Keterangan kegagalan/load atau batas200GB pada snapshot lama di bawah sudah digantikan oleh bukti/keputusan terbaru.
+
 > **Document Type:** Documentation Index
 > **Status:** Draft
 > **Owner:** Pengembang NetWatch

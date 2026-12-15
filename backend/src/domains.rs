@@ -117,7 +117,7 @@ async fn list(
     )
     .fetch_all(&state.pool)
     .await
-    .map_err(|_| ApiError::storage())?;
+    .map_err(ApiError::storage_from)?;
     if rows.len() > 1000 {
         return Err(ApiError::new(
             StatusCode::CONFLICT,
@@ -139,7 +139,7 @@ async fn detail(
     .bind(host)
     .fetch_optional(&state.pool)
     .await
-    .map_err(|_| ApiError::storage())?
+    .map_err(ApiError::storage_from)?
     .ok_or_else(ApiError::not_found)?;
     Ok(Json(view(row)))
 }
@@ -162,18 +162,18 @@ async fn add(
         .iter()
         .map(|d| canonicalize(d))
         .collect::<Result<BTreeSet<_>, _>>()?;
-    let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
     // Share lock order with config changes before domain rows so policy/generation changes serialize.
     let _: i64 =
         sqlx::query_scalar("SELECT revision FROM config_state WHERE singleton=true FOR UPDATE")
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::storage())?;
+            .map_err(ApiError::storage_from)?;
     let mut total: i64 =
         sqlx::query_scalar("SELECT count(*) FROM monitored_domains WHERE retired_at IS NULL")
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::storage())?;
+            .map_err(ApiError::storage_from)?;
     let mut added = Vec::new();
     for domain in domains {
         let row = sqlx::query_scalar::<_, Value>(
@@ -182,14 +182,14 @@ async fn add(
         .bind(&domain)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| ApiError::storage())?;
+        .map_err(ApiError::storage_from)?;
         match row {
             Some(row) if row["retired_at"].is_null() && row["managed"] == true => continue,
             Some(_) => {
-                sqlx::query("UPDATE monitored_domains SET managed=true,retired_at=NULL,is_active=true,in_use=true,generation=generation+1,schedule_revision=schedule_revision+1 WHERE domain=$1").bind(&domain).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+                sqlx::query("UPDATE monitored_domains SET managed=true,retired_at=NULL,is_active=true,in_use=true,generation=generation+1,schedule_revision=schedule_revision+1 WHERE domain=$1").bind(&domain).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
             }
             None => {
-                sqlx::query("INSERT INTO monitored_domains(domain,added_at,tags,is_public,is_active,in_use) VALUES($1,now(),'',true,true,true)").bind(&domain).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+                sqlx::query("INSERT INTO monitored_domains(domain,added_at,tags,is_public,is_active,in_use) VALUES($1,now(),'',true,true,true)").bind(&domain).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
             }
         }
         total += 1;
@@ -201,18 +201,18 @@ async fn add(
         }
         lifecycle(&mut tx, &domain, &principal.username, "domain.add").await?;
         let scheduling=sqlx::query("SELECT domain_id,generation,schedule_revision,COALESCE(scan_interval_override,(SELECT (value::jsonb)::integer FROM app_config WHERE key='scheduler_interval'),60)::integer AS interval_seconds FROM monitored_domains WHERE domain=$1")
-            .bind(&domain).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
+            .bind(&domain).fetch_one(&mut *tx).await.map_err(ApiError::storage_from)?;
         let domain_id: uuid::Uuid = scheduling.get("domain_id");
         let generation: i64 = scheduling.get("generation");
         let schedule_revision: i64 = scheduling.get("schedule_revision");
         let interval: i32 = scheduling.get("interval_seconds");
-        sqlx::query("UPDATE jobs SET status='cancelled',error_code='DOMAIN_GENERATION_CHANGED',finished_at=clock_timestamp() WHERE domain_id=$1 AND status IN ('pending','running') AND generation<>$2").bind(domain_id).bind(generation).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
-        sqlx::query("INSERT INTO monitor_domain_state(domain_id,generation) VALUES($1,$2) ON CONFLICT(domain_id) DO UPDATE SET generation=EXCLUDED.generation,last_applied_seq=0,latest_result=NULL,last_allocated_seq=0,last_allocated_observed_at=NULL,active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,lease_fence_counter=monitor_domain_state.lease_fence_counter+1,updated_at=clock_timestamp()").bind(domain_id).bind(generation).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
-        sqlx::query("INSERT INTO monitor_schedules(domain_id,generation,schedule_revision,enabled,anchor_at,interval_seconds,next_due_at) VALUES($1,$2,$3,true,date_trunc('day',clock_timestamp())+make_interval(secs=>(get_byte(uuid_send($1),0)*256+get_byte(uuid_send($1),1)+$3)%$4),$4,clock_timestamp()) ON CONFLICT(domain_id) DO UPDATE SET generation=EXCLUDED.generation,schedule_revision=EXCLUDED.schedule_revision,enabled=true,anchor_at=EXCLUDED.anchor_at,interval_seconds=EXCLUDED.interval_seconds,next_due_at=clock_timestamp(),updated_at=clock_timestamp()").bind(domain_id).bind(generation).bind(schedule_revision).bind(interval).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        sqlx::query("UPDATE jobs SET status='cancelled',error_code='DOMAIN_GENERATION_CHANGED',finished_at=clock_timestamp() WHERE domain_id=$1 AND status IN ('pending','running') AND generation<>$2").bind(domain_id).bind(generation).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+        sqlx::query("INSERT INTO monitor_domain_state(domain_id,generation) VALUES($1,$2) ON CONFLICT(domain_id) DO UPDATE SET generation=EXCLUDED.generation,last_applied_seq=0,latest_result=NULL,last_allocated_seq=0,last_allocated_observed_at=NULL,active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,lease_fence_counter=monitor_domain_state.lease_fence_counter+1,updated_at=clock_timestamp()").bind(domain_id).bind(generation).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+        sqlx::query("INSERT INTO monitor_schedules(domain_id,generation,schedule_revision,enabled,anchor_at,interval_seconds,next_due_at) VALUES($1,$2,$3,true,date_trunc('day',clock_timestamp())+make_interval(secs=>(get_byte(uuid_send($1),0)*256+get_byte(uuid_send($1),1)+$3)%$4),$4,clock_timestamp()) ON CONFLICT(domain_id) DO UPDATE SET generation=EXCLUDED.generation,schedule_revision=EXCLUDED.schedule_revision,enabled=true,anchor_at=EXCLUDED.anchor_at,interval_seconds=EXCLUDED.interval_seconds,next_due_at=clock_timestamp(),updated_at=clock_timestamp()").bind(domain_id).bind(generation).bind(schedule_revision).bind(interval).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
         crate::monitoring::queue_capacity(&mut tx, 1, false).await?;
         let job_id = uuid::Uuid::new_v4();
         sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,schedule_revision,scheduled_for,timeout_seconds,tls_port,status,submitted_at) VALUES($1,'standalone','monitoring','scheduled',$2,'scheduler',$3,$4,$5,$6,$7,clock_timestamp(),20,443,'pending',clock_timestamp())")
-            .bind(job_id).bind(uuid::Uuid::nil()).bind(format!("domain-add:{domain_id}:{generation}" )).bind(&domain).bind(domain_id).bind(generation).bind(schedule_revision).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+            .bind(job_id).bind(uuid::Uuid::nil()).bind(format!("domain-add:{domain_id}:{generation}" )).bind(&domain).bind(domain_id).bind(generation).bind(schedule_revision).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
         audit::record(
             &mut tx,
             &principal.username,
@@ -228,8 +228,8 @@ async fn add(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| ApiError::storage())?;
-    tx.commit().await.map_err(|_| ApiError::storage())?;
+    .map_err(ApiError::storage_from)?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
     Ok(Json(json!({"added":added,"total":total})))
 }
 fn validate_metadata(input: &Map<String, Value>) -> Result<(), ApiError> {
@@ -282,13 +282,13 @@ async fn update(
     principal.require_admin()?;
     let domain = canonicalize(&raw)?;
     validate_metadata(&input)?;
-    let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
     let _: i64 =
         sqlx::query_scalar("SELECT revision FROM config_state WHERE singleton=true FOR UPDATE")
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::storage())?;
-    let before=sqlx::query_scalar::<_,Value>("SELECT to_jsonb(d) FROM monitored_domains d WHERE domain=$1 AND retired_at IS NULL AND managed=true FOR UPDATE").bind(&domain).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?.ok_or_else(ApiError::not_found)?;
+            .map_err(ApiError::storage_from)?;
+    let before=sqlx::query_scalar::<_,Value>("SELECT to_jsonb(d) FROM monitored_domains d WHERE domain=$1 AND retired_at IS NULL AND managed=true FOR UPDATE").bind(&domain).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::not_found)?;
     let mut after = before.clone();
     for (key, value) in input {
         after[key] = value;
@@ -299,7 +299,7 @@ async fn update(
         || before["health_policy"] != after["health_policy"];
     let changed_schedule = before["scan_interval_override"] != after["scan_interval_override"];
     sqlx::query("UPDATE monitored_domains SET tags=$2,unit_owner=$3,pic_name=$4,pic_contact=$5,description=$6,environment=$7,is_public=$8,is_active=$9,in_use=$10,service_type=$11,scan_interval_override=$12,public_label=$13,generation=generation+$14,schedule_revision=schedule_revision+$15,allow_http_fallback=$16,health_policy=$17 WHERE domain=$1")
-        .bind(&domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        .bind(&domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
     if changed_generation || changed_schedule {
         lifecycle(&mut tx, &domain, &principal.username, "domain.update").await?;
     }
@@ -317,8 +317,8 @@ async fn update(
     .bind(&domain)
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| ApiError::storage())?;
-    tx.commit().await.map_err(|_| ApiError::storage())?;
+    .map_err(ApiError::storage_from)?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
     Ok(Json(view(row)))
 }
 #[derive(Deserialize)]
@@ -341,13 +341,13 @@ async fn remove(
         ));
     }
     let domain = canonicalize(&raw)?;
-    let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
     let _: i64 =
         sqlx::query_scalar("SELECT revision FROM config_state WHERE singleton=true FOR UPDATE")
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::storage())?;
-    let updated=sqlx::query("UPDATE monitored_domains SET retired_at=now(),is_active=false,generation=generation+1,schedule_revision=schedule_revision+1 WHERE domain=$1 AND retired_at IS NULL AND managed=true").bind(&domain).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+            .map_err(ApiError::storage_from)?;
+    let updated=sqlx::query("UPDATE monitored_domains SET retired_at=now(),is_active=false,generation=generation+1,schedule_revision=schedule_revision+1 WHERE domain=$1 AND retired_at IS NULL AND managed=true").bind(&domain).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
     if updated.rows_affected() != 1 {
         return Err(ApiError::not_found());
     }
@@ -365,8 +365,8 @@ async fn remove(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| ApiError::storage())?;
-    tx.commit().await.map_err(|_| ApiError::storage())?;
+    .map_err(ApiError::storage_from)?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
     Ok(Json(
         json!({"removed":domain,"total":total,"purged_history":0}),
     ))
@@ -378,7 +378,7 @@ pub(crate) async fn lifecycle(
     action: &str,
 ) -> Result<(), ApiError> {
     sqlx::query("INSERT INTO monitor_lifecycle_events(domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,schedule_revision,config_revision,action,actor) SELECT domain_id,generation,GREATEST(clock_timestamp(),COALESCE((SELECT max(effective_at)+interval '1 microsecond' FROM monitor_lifecycle_events e WHERE e.domain_id=d.domain_id),'-infinity'::timestamptz)),is_active,in_use,retired_at IS NOT NULL,COALESCE(scan_interval_override,(SELECT (value::jsonb)::integer FROM app_config WHERE key='scheduler_interval'),60),schedule_revision,(SELECT revision FROM config_state WHERE singleton=true),$3,$2 FROM monitored_domains d WHERE domain=$1")
-        .bind(domain).bind(actor).bind(action).execute(conn).await.map_err(|_|ApiError::storage())?;
+        .bind(domain).bind(actor).bind(action).execute(conn).await.map_err(ApiError::storage_from)?;
     Ok(())
 }
 pub fn router() -> Router<AppState> {

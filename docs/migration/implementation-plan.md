@@ -1,5 +1,8 @@
 # Rencana Implementasi NetWatch Rust
 
+> Keputusan terbaru15Des2026: URL/domain publik, TLS aplikasi dan reverse proxy eksternal dihapus sebagai prasyarat deployment internal sementara melalui IP/domain kantor. Routing API bawaan frontend dipertahankan; validasi sertifikat target monitoring tetap. Readiness deployment internal dinilai siap berdasarkan bukti G10/drill; deployment dan Fase11 belum dijalankan atau diotorisasi oleh keputusan prasyarat ini.
+
+
 > **Document Type:** Implementation Plan / dasar Technical Design Specification (TDS)
 > **Status:** Fase0–9 selesai; Fase10 belum lolos G10, Fase11 belum dimulai
 > **Owner:** Pengembang NetWatch; keputusan perpindahan/rollback oleh pengguna (anggaran 18+6 jam)
@@ -8,6 +11,8 @@
 > **Baseline:** branch `master`, commit `8d7cb4a`; working tree bersih sebelum penambahan dokumentasi ini.
 
 ## Checkpoint pelaksanaan per fase
+
+> Pembaruan15Desember2026: [daftar status lengkap](g10-checklist-status-20261215.md) menggantikan status load/agent/storage lama pada snapshot di bawah. Normal/mixed/agent native12Des dan key/sender/rollback lokal15Des lulus. Minimum nominal200GB dibatalkan; URL/TLS final merupakan preflight sebelum traffic produksi. Keputusan G10 final dan izin Fase11 belum dicatat.
 
 Sesuai instruksi pengguna, setelah setiap fase selesai, hasil dan keterbatasannya disampaikan untuk konfirmasi sebelum fase berikutnya.
 
@@ -474,3 +479,11 @@ Profil penuh BACKUPGUARD run `appmon-dev-pilot-20261205065740-91ba1b` lulus selu
 ### Pembaruan operasional Fase 10 — 8 Desember 2026
 
 Perbaikan SLA >50 domain, Visual Timeline dan diagnostik monitoring tersedia pada [review SMOKEFIX](phase-10/smokefix/README.md). Regresi lokal tidak menggantikan verifikasi monitoring nyata pada Ubuntu. Paket update mempertahankan database/kunci dan tidak menerapkan allowlist otomatis. G10 belum disahkan; Fase 11 tetap ditahan.
+
+### Rencana penyederhanaan monitoring BNPB — 8 Desember 2026
+
+Pengguna meminta alur cukup menambahkan bnpb.go.id atau subdomainnya tanpa host/CIDR tambahan. [Rencana detail dan handoff](phase-10/domain-monitoring-simplification/README.md) menetapkan izin domain otomatis untuk HTTP80/HTTPS443, DNS private yang tervalidasi, penolakan alamat khusus serta validasi setiap redirect. Status masih rencana, belum ada perubahan kode/izin dev. Pekerjaan tetap Fase10; G10 belum disahkan dan Fase11 ditahan.
+
+### Implementasi penyederhanaan BNPB — 9 Desember 2026
+
+[Laporan dan bukti lokal](phase-10/domain-monitoring-simplification/implementation-report-20261209.md) mencatat konfigurasi suffix admin, batas HTTP80/HTTPS443, DNS pinning/redirect, UI sederhana serta paket update/rollback dev. Root BNPB nyata lokal menghasilkan HTTP200/TLS verified pada dua slot scheduler baru; private memakai fixture. Backup/restore35tabel dan rollback image/kebijakan lulus pada instalasi sintetis terpisah. Ubuntu belum diperbarui; seluruh domain, target private nyata, kapasitas/operasi serta agent nyata masih perlu penerimaan. G10 belum disahkan; Fase11 belum dimulai.

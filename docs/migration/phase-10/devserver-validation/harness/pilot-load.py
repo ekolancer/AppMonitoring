@@ -18,7 +18,7 @@ REQUEST_META=threading.local()
 STOP=threading.Event();LOCK=threading.Lock();TOKENLOCK=threading.Lock();TOKEN='';PHASE='setup';TIMED_START=None;CONTINUITY_GAPS=[];AUXILIARY_TRANSPORT_FAILURES=[]
 HOST='';METRICS='';OPEN=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 DOMAINS=[f'd{i:02}.pilot.test' for i in range(50)];PASSWORD=secrets.token_hex(24);ADMINPASS=secrets.token_urlsafe(24)
-ENV={'DATABASE_URL':'','JWT_SIGNING_KEYS_JSON':json.dumps({'pilot':base64.b64encode(secrets.token_bytes(32)).decode()}),'JWT_ACTIVE_KID':'pilot','CONFIG_MASTER_KEY_B64':base64.b64encode(secrets.token_bytes(32)).decode(),'CONFIG_MASTER_KEY_ID':'pilot','BOOTSTRAP_ADMIN_USERNAME':'pilot-admin','BOOTSTRAP_ADMIN_PASSWORD':ADMINPASS,'PASSWORD_HASH_POLICY':'bcrypt','ROLLBACK_WINDOW_CLOSED':'false','BIND_ADDR':'0.0.0.0:8000','METRICS_BIND_ADDR':'0.0.0.0:9000','APPMON_BACKUPS_ENABLED':'false','PILOT_TEST_CA_DER':'/run/pilot-ca.der','PILOT_TEST_NAMESPACE':'appmon-phase10'}
+ENV={'APPMON_COMMIT_TIMINGS':'1','DATABASE_URL':'','JWT_SIGNING_KEYS_JSON':json.dumps({'pilot':base64.b64encode(secrets.token_bytes(32)).decode()}),'JWT_ACTIVE_KID':'pilot','CONFIG_MASTER_KEY_B64':base64.b64encode(secrets.token_bytes(32)).decode(),'CONFIG_MASTER_KEY_ID':'pilot','BOOTSTRAP_ADMIN_USERNAME':'pilot-admin','BOOTSTRAP_ADMIN_PASSWORD':ADMINPASS,'PASSWORD_HASH_POLICY':'bcrypt','ROLLBACK_WINDOW_CLOSED':'false','BIND_ADDR':'0.0.0.0:8000','METRICS_BIND_ADDR':'0.0.0.0:9000','APPMON_BACKUPS_ENABLED':'false','PILOT_TEST_CA_DER':'/run/pilot-ca.der','PILOT_TEST_NAMESPACE':'appmon-phase10'}
 COMMANDS=[]
 def now():return datetime.datetime.now(datetime.timezone.utc).isoformat()
 def record(path,value):

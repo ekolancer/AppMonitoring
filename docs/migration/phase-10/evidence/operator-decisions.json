@@ -6,7 +6,7 @@
     "architecture": "AMD64/x86_64",
     "vcpu": 4,
     "memory_gb": 8,
-    "storage_gb": 200
+    "storage_gb": null
   },
   "workload": {
     "domains_minimum": 50,
@@ -47,5 +47,37 @@
     "devserver_resize_required_for_workload_retest": false,
     "production_requirement_unchanged": true
   },
-  "actual_server_availability_flags_scope": "production deployment target; dev server evidence is separately available"
+  "actual_server_availability_flags_scope": "production deployment target; dev server evidence is separately available",
+  "storage_requirement_revision": {
+    "date": "2026-12-15",
+    "source": "explicit user reply in this chat",
+    "reply": "url belum di tentukan rencana target storage akan di perbesar tapi belum tentu 200gb lepaskan prasyarat ini",
+    "minimum_nominal_capacity_gb": null,
+    "retain_measured_free_fraction_minimum": 0.2,
+    "target_same_as_devserver": true,
+    "https_url": null,
+    "phase11_authorized": false
+  },
+  "operational_scope_revision": {
+    "date": "2026-12-15",
+    "target_ssh": "pc@10.224.18.154",
+    "https_url_determined": false,
+    "key_copy_location_requested_by_user": "same server, separate directory",
+    "key_copy_independent_failure_domain": false,
+    "phase11_authorized": false
+  },
+  "temporary_internal_deployment_revision": {
+    "date": "2026-12-15",
+    "source": "explicit user instruction in this chat",
+    "instruction": "hilangkan prasyarat url/tls/proxy karena saya akan deploy sementara dengan ip internal/domain internal kantor",
+    "scope": "temporary office-internal deployment on 10.224.18.154",
+    "public_domain_required": false,
+    "application_tls_required": false,
+    "external_reverse_proxy_required": false,
+    "temporary_internal_http_allowed": true,
+    "builtin_frontend_api_routing_retained": true,
+    "monitored_target_tls_verification_unchanged": true,
+    "deploy_executed": false,
+    "phase11_authorized": false
+  }
 }

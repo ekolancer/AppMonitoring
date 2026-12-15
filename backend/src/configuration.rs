@@ -414,8 +414,25 @@ pub fn interval_label(seconds: i64) -> String {
 }
 fn validate_network_policy(value: &Value) -> Result<(), ApiError> {
     let policy = value.as_object().ok_or_else(ApiError::validation)?;
-    if policy.len() != 1 {
+    if policy
+        .keys()
+        .any(|key| !["private_target_allowlist", "domain_suffix_allowlist"].contains(&key.as_str()))
+    {
         return Err(ApiError::validation());
+    }
+    if let Some(rules) = policy.get("domain_suffix_allowlist") {
+        let rules = rules
+            .as_array()
+            .filter(|rules| rules.len() <= 32)
+            .ok_or_else(ApiError::validation)?;
+        let mut roots = std::collections::BTreeSet::new();
+        for value in rules {
+            let rule: crate::network::DomainSuffixRule =
+                serde_json::from_value(value.clone()).map_err(|_| ApiError::validation())?;
+            if !rule.valid() || !roots.insert(rule.root) {
+                return Err(ApiError::validation());
+            }
+        }
     }
     let entries = policy
         .get("private_target_allowlist")
@@ -606,9 +623,25 @@ async fn mutate(
     expected: i64,
     patch: Patch,
 ) -> Result<Json<Value>, ApiError> {
-    let _guard = state.configuration.write_gate.lock().await;
-    let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
-    let mut snapshot = state.configuration.load(&mut tx, true).await?;
+    persist(
+        &state.pool,
+        &state.configuration,
+        principal,
+        expected,
+        patch,
+    )
+    .await
+}
+async fn persist(
+    pool: &PgPool,
+    configuration: &ConfigurationService,
+    principal: &Principal,
+    expected: i64,
+    patch: Patch,
+) -> Result<Json<Value>, ApiError> {
+    let _guard = configuration.write_gate.lock().await;
+    let mut tx = pool.begin().await.map_err(|_| ApiError::storage())?;
+    let mut snapshot = configuration.load(&mut tx, true).await?;
     if snapshot.revision != expected {
         return Err(ApiError::conflict(
             "CONFIG_REVISION_CONFLICT",
@@ -646,7 +679,7 @@ async fn mutate(
                     .and_then(Value::as_str)
                     .filter(|text| validate_secret(text))
                     .ok_or_else(ApiError::validation)?;
-                let envelope = state.configuration.encrypt_secret(&name, text)?;
+                let envelope = configuration.encrypt_secret(&name, text)?;
                 sqlx::query("INSERT INTO app_config(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(&name).bind(envelope).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
                 snapshot.secret_status.insert(name.clone(), true);
             }
@@ -711,9 +744,78 @@ async fn mutate(
     audit::record(&mut tx,&principal.username,"config.update","config",&json!({"previous_revision":snapshot.revision,"revision":next,"secret_names":changed_secrets})).await?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
     snapshot.revision = next;
-    *state.configuration.current.write().await = snapshot.clone();
+    *configuration.current.write().await = snapshot.clone();
     Ok(Json(view(snapshot, true)))
 }
+/// Offline dev updater uses the same revision, validation, lifecycle and audit transaction as PATCH.
+pub async fn dev_network_policy(
+    pool: &PgPool,
+    configuration: &ConfigurationService,
+    args: &[String],
+) -> Result<Value, ApiError> {
+    configuration.initialize(pool).await?;
+    let snapshot = configuration.snapshot().await;
+    let envelope = || json!({"revision":snapshot.revision,"network_policy":snapshot.settings["network_policy"]});
+    if args == ["snapshot"] {
+        return Ok(envelope());
+    }
+    let expected = args
+        .get(1)
+        .and_then(|s| s.parse::<i64>().ok())
+        .ok_or_else(ApiError::validation)?;
+    if expected != snapshot.revision {
+        return Err(ApiError::conflict(
+            "CONFIG_REVISION_CONFLICT",
+            "Configuration revision changed",
+        ));
+    }
+    let mut policy = snapshot.settings["network_policy"].clone();
+    match args.first().map(String::as_str) {
+        Some("enable") if args.len() == 2 => {
+            let object = policy.as_object_mut().ok_or_else(ApiError::validation)?;
+            let rules = object
+                .entry("domain_suffix_allowlist")
+                .or_insert_with(|| json!([]))
+                .as_array_mut()
+                .ok_or_else(ApiError::validation)?;
+            if !rules.iter().any(|rule| rule["root"] == "bnpb.go.id") {
+                rules.push(json!({"root":"bnpb.go.id"}));
+            }
+        }
+        Some("restore") if args.len() == 3 && args[2].len() <= 65536 => {
+            let bytes = STANDARD
+                .decode(&args[2])
+                .map_err(|_| ApiError::validation())?;
+            policy = serde_json::from_slice(&bytes).map_err(|_| ApiError::validation())?;
+        }
+        _ => return Err(ApiError::validation()),
+    }
+    validate_network_policy(&policy)?;
+    if policy == snapshot.settings["network_policy"] {
+        return Ok(envelope());
+    }
+    let principal = Principal {
+        user_id: uuid::Uuid::nil(),
+        username: "dev-updater".into(),
+        role: "admin".into(),
+        auth_revision: 0,
+    };
+    let result = persist(
+        pool,
+        configuration,
+        &principal,
+        expected,
+        Patch {
+            settings: Map::from_iter([("network_policy".into(), policy)]),
+            secrets: Map::new(),
+        },
+    )
+    .await?;
+    Ok(
+        json!({"revision":result.0["revision"],"network_policy":result.0["settings"]["network_policy"]}),
+    )
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/config", get(read).patch(patch).put(legacy))
@@ -752,6 +854,34 @@ mod tests {
         assert!(
             service
                 .decrypt_secret("telegram_bot_token", &value.to_string())
+                .is_err()
+        );
+    }
+    #[test]
+    fn suffix_policy_is_optional_bounded_and_canonical() {
+        assert!(validate_network_policy(&json!({"private_target_allowlist":[]})).is_ok());
+        assert!(validate_network_policy(&json!({"private_target_allowlist":[],"domain_suffix_allowlist":[{"root":"bnpb.go.id"}]})).is_ok());
+        for rules in [
+            json!(true),
+            json!([{"root":"BNPB.GO.ID"}]),
+            json!([{"root":"bnpb.go.id."}]),
+            json!([{"root":"https://bnpb.go.id"}]),
+            json!([{"root":"10.0.0.1"}]),
+            json!([{"root":"localhost"}]),
+            json!([{"root":"bnpb.go.id", "ports":[22]}]),
+            json!([{"root":"bnpb.go.id"},{"root":"bnpb.go.id"}]),
+            json!(vec![json!({"root":"bnpb.go.id"}); 33]),
+        ] {
+            assert!(
+                validate_network_policy(
+                    &json!({"private_target_allowlist":[],"domain_suffix_allowlist":rules})
+                )
+                .is_err(),
+                "{rules}"
+            );
+        }
+        assert!(
+            validate_network_policy(&json!({"private_target_allowlist":[],"unknown":true}))
                 .is_err()
         );
     }

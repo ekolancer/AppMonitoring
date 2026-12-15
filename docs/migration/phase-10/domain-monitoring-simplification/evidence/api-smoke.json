@@ -1,0 +1,164 @@
+[
+  {
+    "check": "session",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "domains",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "summary",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "worker",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "config",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "users",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "incidents",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "alerts",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "outbox",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "backup",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "backup status",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "agents",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "rules",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "findings",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "WebShield stats",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "security batch",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "manual recheck accepted",
+    "status": 202,
+    "pass": true
+  },
+  {
+    "check": "manual terminal result persisted",
+    "pass": true,
+    "status": "completed"
+  },
+  {
+    "check": "/history?domain=bnpb.go.id&limit=30&with_total=true",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "/history/stats?domain=bnpb.go.id",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "/monitor/results/bnpb.go.id",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "/sla?year=2026&month=12&limit=50",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "/timeseries/bnpb.go.id/latency",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "/timeseries/bnpb.go.id/uptime",
+    "status": 200,
+    "pass": true
+  },
+  {
+    "check": "/timeseries/bnpb.go.id/aggregated?source=raw",
+    "status": 200,
+    "pass": true,
+    "bucket_count": 1,
+    "completeness": "complete"
+  },
+  {
+    "check": "/timeseries/bnpb.go.id/aggregated?source=hourly",
+    "status": 200,
+    "pass": true,
+    "bucket_count": 1,
+    "completeness": "partial"
+  },
+  {
+    "check": "PDF monitor",
+    "status": 200,
+    "pass": true,
+    "bytes": 2397
+  },
+  {
+    "check": "PDF sla",
+    "status": 200,
+    "pass": true,
+    "bytes": 3464
+  },
+  {
+    "check": "PDF ssl",
+    "status": 200,
+    "pass": true,
+    "bytes": 1856
+  },
+  {
+    "check": "PDF webshield",
+    "status": 200,
+    "pass": true,
+    "bytes": 1781
+  },
+  {
+    "check": "runtime keys unchanged",
+    "pass": true
+  }
+]

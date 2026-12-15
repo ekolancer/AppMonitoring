@@ -1,0 +1,12 @@
+{
+  "environment": "synthetic local dev",
+  "policy_restored_exactly": true,
+  "revision_before": 2,
+  "revision_after_enable": 3,
+  "revision_after_restore": 4,
+  "runtime_env_sha256_unchanged": true,
+  "new_history_retained_after_rollback": 6,
+  "restore_verified_tables": 35,
+  "production_accessed": false,
+  "original_user_dev_volumes_modified": false
+}

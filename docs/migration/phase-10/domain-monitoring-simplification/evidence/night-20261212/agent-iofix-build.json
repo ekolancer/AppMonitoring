@@ -1,0 +1,21 @@
+{
+  "changed_source": {
+    "agent/src/runtime.rs": "a05d41efcfcf4ed422e8e9a0ec687f8397ed72916325e7501b63ced10da10cea"
+  },
+  "agent_runtime_image": "sha256:9b0c5d86986fbed93dcdc3bbbb0c5fef44d3020a99d1c41a7ef5c803e7d2f8b2",
+  "agent_verification_image": "sha256:e7d3e9f97ec7c793806bbb89e6422f54ee2c525c7641b9612721ad5450af182e",
+  "tests": {
+    "before_fix": {
+      "passed": 29,
+      "failed": 1,
+      "failure": "idle_scanner_does_not_sync_health_on_every_poll"
+    },
+    "after_fix": {
+      "passed": 30,
+      "failed": 0
+    },
+    "platform": "Docker Linux AMD64 on Mac emulation; native runtime smoke separate"
+  },
+  "durable_spool_baseline_receipt_sync": "unchanged",
+  "health_publication_interval_seconds": 1
+}

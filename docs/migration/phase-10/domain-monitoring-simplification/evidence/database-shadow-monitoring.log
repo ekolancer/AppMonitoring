@@ -1,0 +1,12 @@
+
+running 1 test
+test shadow_replay_preserves_legacy_snapshot_and_pending_sent_outbox ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.36s
+
+
+running 1 test
+test durable_admission_tree_capacity_permissions_and_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+

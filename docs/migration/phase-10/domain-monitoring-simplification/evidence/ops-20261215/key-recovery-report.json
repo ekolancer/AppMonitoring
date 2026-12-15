@@ -1,0 +1,17 @@
+{
+  "status": "PASS_LOCAL_KEY_RECOVERY",
+  "key_file": "/home/pc/appmon-recovery/keys-20261215T020125Z.env",
+  "restore_database": "appmon_restore_g10_fixed_20261209",
+  "image": "sha256:d6f389e30c7b236f410425eaa32736dffeb3bacdec9cec340ea63ee5149b0640",
+  "same_host": true,
+  "independent_failure_domain": false,
+  "normal_server_started": false,
+  "production_changed": false,
+  "phase11_authorized": false,
+  "key_ring_matches_active": true,
+  "recovered_configuration_decrypts": true,
+  "wrong_master_key_rejected": true,
+  "signing_key_configuration_validated": true,
+  "temporary_credentials_removed": true,
+  "active_runtime_env_unchanged": true
+}

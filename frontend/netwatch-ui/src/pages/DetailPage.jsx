@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 import { T } from "../lib/i18n";
 import { saveDownload } from "../lib/download";
 import { api } from "../lib/api";
-import { statusOf, sslDaysV, gradeV, fmtShort, fmtDt } from "../lib/helpers";
+import { statusOf, sslDaysV, gradeV, fmtShort, fmtDt, monitoringFailure } from "../lib/helpers";
 import { Pill } from "../components/ui/Pill";
 import { PBar } from "../components/ui/PBar";
 import { Sparkline } from "../components/ui/Sparkline";
@@ -222,7 +222,7 @@ export function DetailPage({
         </div>
 
         {entry.stale && <Alert><AlertDescription>Hasil tersimpan sudah lama; menunggu pemeriksaan terbaru.</AlertDescription></Alert>}
-        {typeof failure === "string" && failure && <p role="status" className="text-sm text-nw-danger-ink">Check error: {failure}{detail.evidence?.failure_stage ? ` · ${detail.evidence.failure_stage}` : ""}</p>}
+        {typeof failure === "string" && failure && <p role="status" className="text-sm text-nw-danger-ink">{monitoringFailure(detail) || failure} · {failure}{detail.evidence?.failure_stage ? ` · ${detail.evidence.failure_stage}` : ""}</p>}
         {entry._checking && <p role="status" className="text-sm text-nw-primary-ink">Pemeriksaan diterima dan sedang menunggu hasil tersimpan.</p>}
         {detailLoading && <p role="status" className="text-sm text-nw-text-secondary">Memuat detail…</p>}
         {detailError && <Alert role="alert"><AlertDescription>{detailError}</AlertDescription></Alert>}

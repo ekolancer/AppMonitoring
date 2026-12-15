@@ -1,0 +1,56 @@
+#0 building with "orbstack" instance using docker driver
+
+#1 [cache 1/2] FROM docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.06kB done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#3 DONE 0.0s
+
+#4 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
+#4 DONE 0.0s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 117B done
+#5 DONE 0.0s
+
+#6 [stage-1 1/4] FROM docker.io/library/postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 106.34kB done
+#7 DONE 0.0s
+
+#8 [build 2/6] WORKDIR /build
+#8 CACHED
+
+#9 [build 3/6] COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+#9 CACHED
+
+#10 [build 4/6] COPY backend ./backend
+#10 DONE 0.1s
+
+#11 [build 5/6] COPY agent ./agent
+#11 DONE 0.0s
+
+#12 [build 6/6] RUN --mount=type=cache,id=appmon-backend-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-backend-phase9-target,target=/build/target RUSTUP_TOOLCHAIN="1.100.0-$(uname -m)-unknown-linux-gnu" cargo build --locked --release -p app-mon-backend && cp /build/target/release/app-mon-backend /usr/local/bin/app-mon-backend
+#12 0.462     Finished `release` profile [optimized] target(s) in 0.29s
+#12 DONE 0.5s
+
+#13 [stage-1 2/4] COPY --from=build /usr/local/bin/app-mon-backend /usr/local/bin/app-mon-backend
+#13 CACHED
+
+#14 [stage-1 3/4] RUN apt-get update && apt-get install -y --no-install-recommends yara && rm -rf /var/lib/apt/lists/*
+#14 CACHED
+
+#15 [stage-1 4/4] RUN mkdir -p /var/lib/appmon/backups && chown 65532:65532 /var/lib/appmon/backups
+#15 CACHED
+
+#16 exporting to image
+#16 exporting layers done
+#16 writing image sha256:02c1f72fe2c47c7cbfb44133cb37d8a25936ffec9affe1e25464a4dd89ac2ee1 done
+#16 naming to docker.io/library/app-mon-rust-backend:phase10-bnpb-20261209 done
+#16 DONE 0.0s

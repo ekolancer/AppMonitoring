@@ -1,0 +1,17 @@
+{
+  "id": "appmon-dev-ops-20261215015844",
+  "status": "PASS_NATIVE_SENDER_DRILL",
+  "started_at": "2026-12-15T01:58:44.974989+00:00",
+  "pilot_image": "sha256:5c25c8c616169995ba7c5b46c5c53ae066bfaf1adf071a87f8ad976e0fc29202",
+  "database_image": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e",
+  "live_telegram": false,
+  "fixture_egress": "network none; tests share DB loopback namespace",
+  "production_changed": false,
+  "phase11_authorized": false,
+  "cleanup_pass": true,
+  "test_seconds": 2.9396334439516068,
+  "test_exit": 0,
+  "log_sha256": "a103528aed3a20064f70bcfb4db36bdfb57507dd1a5af4fde5a04ba5913672f8",
+  "existing_containers_unchanged": true,
+  "finished_at": "2026-12-15T01:59:10.148458+00:00"
+}

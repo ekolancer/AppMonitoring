@@ -15,7 +15,7 @@ async fn serve() {
         Ok("appmon-phase10")
     );
     tracing_subscriber::fmt()
-        .with_env_filter("app_mon_backend::monitoring=warn")
+        .with_env_filter("app_mon_backend::monitoring=warn,app_mon_backend::history=info,app_mon_backend::error=warn")
         .with_ansi(false)
         .try_init()
         .expect("pilot tracing subscriber must initialize");

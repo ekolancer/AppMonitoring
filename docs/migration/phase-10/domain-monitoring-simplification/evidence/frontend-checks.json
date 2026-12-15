@@ -1,0 +1,10 @@
+{
+  "tests": 15,
+  "passed": 15,
+  "eslint_files": 45,
+  "eslint_errors": 0,
+  "eslint_warnings": 0,
+  "build": "PASS",
+  "warning": "chunk >500 KB, existing bundle size warning",
+  "helper_checks": "DNS/policy/TLS/timeout/connect errors and stale/checking states passed"
+}

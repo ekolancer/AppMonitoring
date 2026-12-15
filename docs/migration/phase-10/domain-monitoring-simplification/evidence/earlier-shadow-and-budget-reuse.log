@@ -1,0 +1,51 @@
+
+running 1 test
+test shadow_replay_preserves_legacy_snapshot_and_pending_sent_outbox ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.79s
+
+
+running 1 test
+test durable_admission_tree_capacity_permissions_and_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+
+running 4 tests
+test delayed_commit_ack_uses_durable_receipt_and_deduplicates ... FAILED
+test exhausted_pool_fails_bounded_and_recovers ... FAILED
+test pool_wait_and_locks_share_one_budget ... FAILED
+test total_commit_budget_includes_sequential_lock_waits ... FAILED
+
+failures:
+
+---- delayed_commit_ack_uses_durable_receipt_and_deduplicates stdout ----
+
+thread 'delayed_commit_ack_uses_durable_receipt_and_deduplicates' (12) panicked at backend/tests/phase10_commit_budget.rs:40:226:
+called `Result::unwrap()` on an `Err` value: Database(PgDatabaseError { severity: Error, code: "23505", message: "duplicate key value violates unique constraint \"monitored_domains_pkey\"", detail: Some("Key (domain)=(ambiguous-commit.limits.test) already exists."), hint: None, position: None, where: None, schema: Some("public"), table: Some("monitored_domains"), column: None, data_type: None, constraint: Some("monitored_domains_pkey"), file: Some("nbtinsert.c"), line: Some(666), routine: Some("_bt_check_unique") })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- exhausted_pool_fails_bounded_and_recovers stdout ----
+
+thread 'exhausted_pool_fails_bounded_and_recovers' (13) panicked at backend/tests/phase10_commit_budget.rs:40:226:
+called `Result::unwrap()` on an `Err` value: Database(PgDatabaseError { severity: Error, code: "23505", message: "duplicate key value violates unique constraint \"monitored_domains_pkey\"", detail: Some("Key (domain)=(pool-exhausted.limits.test) already exists."), hint: None, position: None, where: None, schema: Some("public"), table: Some("monitored_domains"), column: None, data_type: None, constraint: Some("monitored_domains_pkey"), file: Some("nbtinsert.c"), line: Some(666), routine: Some("_bt_check_unique") })
+
+---- pool_wait_and_locks_share_one_budget stdout ----
+
+thread 'pool_wait_and_locks_share_one_budget' (14) panicked at backend/tests/phase10_commit_budget.rs:40:226:
+called `Result::unwrap()` on an `Err` value: Database(PgDatabaseError { severity: Error, code: "23505", message: "duplicate key value violates unique constraint \"monitored_domains_pkey\"", detail: Some("Key (domain)=(pool-and-locks.limits.test) already exists."), hint: None, position: None, where: None, schema: Some("public"), table: Some("monitored_domains"), column: None, data_type: None, constraint: Some("monitored_domains_pkey"), file: Some("nbtinsert.c"), line: Some(666), routine: Some("_bt_check_unique") })
+
+---- total_commit_budget_includes_sequential_lock_waits stdout ----
+
+thread 'total_commit_budget_includes_sequential_lock_waits' (15) panicked at backend/tests/phase10_commit_budget.rs:40:226:
+called `Result::unwrap()` on an `Err` value: Database(PgDatabaseError { severity: Error, code: "23505", message: "duplicate key value violates unique constraint \"monitored_domains_pkey\"", detail: Some("Key (domain)=(commit-budget.limits.test) already exists."), hint: None, position: None, where: None, schema: Some("public"), table: Some("monitored_domains"), column: None, data_type: None, constraint: Some("monitored_domains_pkey"), file: Some("nbtinsert.c"), line: Some(666), routine: Some("_bt_check_unique") })
+
+
+failures:
+    delayed_commit_ack_uses_durable_receipt_and_deduplicates
+    exhausted_pool_fails_bounded_and_recovers
+    pool_wait_and_locks_share_one_budget
+    total_commit_budget_includes_sequential_lock_waits
+
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+

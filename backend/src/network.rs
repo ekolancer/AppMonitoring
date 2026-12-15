@@ -126,7 +126,8 @@ impl NetworkChecker {
             let url = Url::parse(&format!("https://{authority}/")).map_err(|_| "INVALID_TARGET")?;
             let mut fetched = self.fetch(url, policy, &mut result).await;
             if let Err(code) = fetched
-                && policy["allow_http_fallback"].as_bool() == Some(true)
+                && (policy["allow_http_fallback"].as_bool() == Some(true)
+                    || domain_suffix_allowed(host, policy))
                 && [
                     "CONNECT_FAILED",
                     "CONNECT_TIMEOUT",
@@ -137,7 +138,7 @@ impl NetworkChecker {
             {
                 let fallback =
                     Url::parse(&format!("http://{authority}/")).map_err(|_| "INVALID_TARGET")?;
-                result["http"]["note"] = json!("Explicit administrator HTTP fallback");
+                result["http"]["note"] = json!("Administrator-authorized HTTP fallback");
                 fetched = self.fetch(fallback, policy, &mut result).await;
             }
             if tls_port != 443 && !matches!(fetched, Err("TARGET_NOT_ALLOWED" | "INVALID_TARGET")) {
@@ -578,6 +579,7 @@ impl NetworkChecker {
                 if url.scheme() == "https"
                     && next.scheme() == "http"
                     && policy["allow_http_fallback"].as_bool() != Some(true)
+                    && !domain_suffix_allowed(next.host_str().unwrap_or_default(), policy)
                 {
                     return Err("HTTPS_DOWNGRADE_DENIED");
                 }
@@ -908,6 +910,42 @@ fn global(ip: IpAddr) -> bool {
             IpAddr::V4(_) => true,
         }
 }
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DomainSuffixRule {
+    pub root: String,
+}
+
+impl DomainSuffixRule {
+    pub(crate) fn valid(&self) -> bool {
+        self.root.contains('.')
+            && self.root.parse::<IpAddr>().is_err()
+            && crate::domains::canonicalize(&self.root).is_ok_and(|root| root == self.root)
+    }
+}
+
+fn domain_suffix_allowed(host: &str, policy: &Value) -> bool {
+    let Ok(host) = crate::domains::canonicalize(host) else {
+        return false;
+    };
+    if host.parse::<IpAddr>().is_ok() {
+        return false;
+    }
+    policy["domain_suffix_allowlist"]
+        .as_array()
+        .is_some_and(|rules| {
+            rules.iter().any(|value| {
+                serde_json::from_value::<DomainSuffixRule>(value.clone()).is_ok_and(|rule| {
+                    rule.valid()
+                        && (host == rule.root
+                            || host
+                                .strip_suffix(&rule.root)
+                                .is_some_and(|prefix| prefix.ends_with('.')))
+                })
+            })
+        })
+}
+
 pub fn validate_addresses(
     host: &str,
     port: u16,
@@ -918,6 +956,8 @@ pub fn validate_addresses(
     if answers.is_empty() || answers.len() > 64 {
         return Err("DNS_FAILED");
     }
+    let suffix_allowed = domain_suffix_allowed(host, policy)
+        && ((scheme == "https" && port == 443) || (scheme == "http" && port == 80));
     let entries = policy
         .get("private_target_allowlist")
         .and_then(Value::as_array);
@@ -947,7 +987,14 @@ pub fn validate_addresses(
                     })
             })
         });
+        let suffix_address_allowed = suffix_allowed
+            && (global(ip)
+                || match ip {
+                    IpAddr::V4(ip) => ip.is_private(),
+                    IpAddr::V6(ip) => (ip.segments()[0] & 0xfe00) == 0xfc00,
+                });
         if !allowed
+            && !suffix_address_allowed
             && (host_bound
                 || !(global(ip)
                     && ((scheme == "https" && port == 443) || (scheme == "http" && port == 80))))
@@ -1237,6 +1284,200 @@ mod tests {
     }
     fn policy() -> Value {
         json!({"private_target_allowlist":[]})
+    }
+    fn bnpb_policy() -> Value {
+        json!({"private_target_allowlist":[],"domain_suffix_allowlist":[{"root":"bnpb.go.id"}]})
+    }
+    #[test]
+    fn bnpb_suffix_limits_addresses_names_and_ports() {
+        let policy = bnpb_policy();
+        for host in [
+            "bnpb.go.id",
+            "app.bnpb.go.id",
+            "a.app.bnpb.go.id",
+            "APP.BNPB.GO.ID.",
+        ] {
+            for raw in [
+                "10.1.2.3",
+                "172.16.0.1",
+                "192.168.1.1",
+                "fd12::1",
+                "::ffff:10.1.2.3",
+                "8.8.8.8",
+            ] {
+                for (scheme, port) in [("http", 80), ("https", 443)] {
+                    assert!(
+                        validate_addresses(host, port, scheme, &[raw.parse().unwrap()], &policy)
+                            .is_ok(),
+                        "{host} {raw}"
+                    );
+                }
+            }
+        }
+        for host in [
+            "evilbnpb.go.id",
+            "bnpb.go.id.example.com",
+            "10.1.2.3",
+            "user:pass@bnpb.go.id",
+            "other.example",
+        ] {
+            assert!(!domain_suffix_allowed(host, &policy), "{host}");
+            assert!(
+                validate_addresses(host, 443, "https", &["10.1.2.3".parse().unwrap()], &policy)
+                    .is_err()
+            );
+        }
+        for raw in [
+            "127.0.0.1",
+            "::1",
+            "::ffff:127.0.0.1",
+            "169.254.169.254",
+            "100.100.100.200",
+            "168.63.129.16",
+            "fd00:ec2::254",
+            "0.0.0.0",
+            "::",
+            "224.0.0.1",
+            "ff02::1",
+            "fe80::1",
+            "192.0.2.1",
+            "2001:db8::1",
+            "64:ff9b::a01:203",
+        ] {
+            assert!(
+                validate_addresses(
+                    "app.bnpb.go.id",
+                    443,
+                    "https",
+                    &["10.1.2.3".parse().unwrap(), raw.parse().unwrap()],
+                    &policy
+                )
+                .is_err(),
+                "{raw}"
+            );
+        }
+        for (scheme, port) in [("http", 443), ("https", 80), ("https", 8443), ("http", 22)] {
+            assert!(
+                validate_addresses(
+                    "bnpb.go.id",
+                    port,
+                    scheme,
+                    &["10.1.2.3".parse().unwrap()],
+                    &policy
+                )
+                .is_err()
+            );
+        }
+        assert!(validate_addresses("bnpb.go.id", 443, "https", &[], &policy).is_err());
+        assert!(
+            validate_addresses(
+                "bnpb.go.id",
+                443,
+                "https",
+                &["10.1.2.3".parse().unwrap(); 65],
+                &policy
+            )
+            .is_err()
+        );
+        assert!(
+            validate_addresses(
+                "bnpb.go.id",
+                443,
+                "https",
+                &["10.1.2.3".parse().unwrap()],
+                &self::policy()
+            )
+            .is_err()
+        );
+    }
+    #[tokio::test]
+    async fn bnpb_http_fallback_redirect_dns_rotation_and_pinning() {
+        let (mut checker, _, tls_task) = NetworkChecker::test_fixture().await;
+        checker.fixture.as_mut().unwrap().0 = vec!["10.1.2.3".parse().unwrap()];
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        checker.fixture_http = Some(listener.local_addr().unwrap());
+        let requests = Arc::new(AtomicUsize::new(0));
+        let count = requests.clone();
+        let server = tokio::spawn(async move {
+            loop {
+                let (mut tcp, _) = listener.accept().await.unwrap();
+                let mut buffer = [0u8; 4096];
+                let n = tcp.read(&mut buffer).await.unwrap();
+                let request = String::from_utf8_lossy(&buffer[..n]);
+                count.fetch_add(1, Ordering::SeqCst);
+                let response = if request.contains("host: app.bnpb.go.id") {
+                    "HTTP/1.1 302 Found\r\nLocation: http://other.bnpb.go.id/\r\nContent-Length: 0\r\n\r\n"
+                } else if request.contains("host: escape.bnpb.go.id") {
+                    "HTTP/1.1 302 Found\r\nLocation: http://outside.example/\r\nContent-Length: 0\r\n\r\n"
+                } else {
+                    "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
+                };
+                tcp.write_all(response.as_bytes()).await.unwrap();
+            }
+        });
+        let policy = bnpb_policy();
+        checker.admit("app.bnpb.go.id", &policy, 443).await.unwrap();
+        let result = checker
+            .check(
+                "app.bnpb.go.id",
+                &policy,
+                Duration::from_secs(3),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["http"]["online"], true, "{result}");
+        assert_eq!(result["http"]["redirect_count"], 1);
+        assert_eq!(result["evidence"]["approved_ip"], "10.1.2.3");
+        assert_eq!(result["ssl"]["verified"], false);
+        checker.fixture.as_mut().unwrap().0 = vec!["192.168.2.3".parse().unwrap()];
+        let mut result = empty_result("other.bnpb.go.id");
+        checker
+            .fetch(
+                Url::parse("http://other.bnpb.go.id/").unwrap(),
+                &policy,
+                &mut result,
+            )
+            .await
+            .unwrap();
+        assert_eq!(result["evidence"]["approved_ip"], "192.168.2.3");
+        let before = requests.load(Ordering::SeqCst);
+        assert_eq!(
+            checker
+                .fetch(
+                    Url::parse("http://escape.bnpb.go.id/").unwrap(),
+                    &policy,
+                    &mut result
+                )
+                .await
+                .unwrap_err(),
+            "TARGET_NOT_ALLOWED"
+        );
+        assert_eq!(requests.load(Ordering::SeqCst), before + 1);
+        checker.fixture_rebind = true;
+        assert!(
+            checker
+                .plan(&Url::parse("http://other.bnpb.go.id/").unwrap(), &policy)
+                .await
+                .is_err()
+        );
+        assert!(
+            checker
+                .plan(
+                    &Url::parse("http://user:pass@bnpb.go.id/").unwrap(),
+                    &policy
+                )
+                .await
+                .is_err()
+        );
+        assert!(
+            checker
+                .security_port("app.bnpb.go.id", 22, &policy)
+                .await
+                .is_err()
+        );
+        tls_task.abort();
+        server.abort();
     }
     #[test]
     fn address_policy_denies_mixed_mapped_metadata_and_special_use() {

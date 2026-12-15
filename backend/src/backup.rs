@@ -1024,10 +1024,19 @@ async fn restore_new(
             "Restore destination must be a new database",
         ));
     }
-    sqlx::query(&format!("CREATE DATABASE \"{new_db}\" TEMPLATE template0"))
-        .execute(pool)
+    let mut maintenance = pool.acquire().await.map_err(|_| ApiError::storage())?;
+    // CREATE DATABASE can wait for checkpoint IO; never return this session's
+    // maintenance timeouts to the request pool.
+    maintenance.close_on_drop();
+    sqlx::query("SET statement_timeout='600s'")
+        .execute(&mut *maintenance)
         .await
         .map_err(|_| ApiError::storage())?;
+    sqlx::query(&format!("CREATE DATABASE \"{new_db}\" TEMPLATE template0"))
+        .execute(&mut *maintenance)
+        .await
+        .map_err(|_| ApiError::storage())?;
+    drop(maintenance);
     let mut url = url::Url::parse(&raw).map_err(|_| ApiError::validation())?;
     url.set_path(new_db);
     let target = sqlx::postgres::PgPoolOptions::new()

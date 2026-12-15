@@ -1,0 +1,10 @@
+FROM rust:1.100.0-bookworm AS build
+WORKDIR /build
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY backend ./backend
+COPY agent ./agent
+COPY docs/migration/phase-0/fixtures ./docs/migration/phase-0/fixtures
+RUN --mount=type=cache,id=appmon-backend-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-backend-phase9-target,target=/build/target RUSTUP_TOOLCHAIN="1.100.0-$(uname -m)-unknown-linux-gnu" cargo test --locked --release -p app-mon-backend --no-run --message-format=json-render-diagnostics > /tmp/tests.json && mkdir /tests && sed -n 's/.*"executable":"\([^" ]*\)".*/\1/p' /tmp/tests.json | while read file; do cp "$file" /tests/; done
+FROM app-mon-rust-backend:phase10-smokefix-20261208
+COPY --from=build /tests /tests
+ENTRYPOINT ["/bin/sh"]

@@ -1,0 +1,20 @@
+ARG TEST_RUNTIME_IMAGE=appmon-commit-opt:20261211
+FROM appmon-bnpb-toolchain:latest AS build
+WORKDIR /build
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY backend ./backend
+COPY agent ./agent
+COPY docs/migration/phase-0/fixtures ./docs/migration/phase-0/fixtures
+RUN --mount=type=cache,id=appmon-backend-phase9-cargo,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=appmon-phase9-cargo,target=/agent-registry \
+    --mount=type=cache,id=appmon-backend-phase9-target,target=/build/target \
+    cp -an /agent-registry/. /usr/local/cargo/registry/ && \
+    export RUSTUP_TOOLCHAIN="1.100.0-$(uname -m)-unknown-linux-gnu" CARGO_NET_OFFLINE=true && \
+    cargo clippy --locked --workspace --all-targets -- -D warnings && \
+    cargo test --locked --release --workspace --no-run --message-format=json > /tmp/tests.json && \
+    mkdir /tests && \
+    sed -n 's/.*"executable":"\([^" ]*\)".*/\1/p' /tmp/tests.json | \
+    while read file; do cp "$file" /tests/; done
+FROM ${TEST_RUNTIME_IMAGE}
+COPY --from=build /tests /tests
+ENTRYPOINT ["/bin/sh"]

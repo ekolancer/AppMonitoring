@@ -512,3 +512,116 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn bnpb_offline_update_is_audited_idempotent_and_reversible() {
+    use app_mon_backend::configuration::dev_network_policy;
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let (admin, pool, schema, state, token, reader) = isolated().await;
+    let router = app::router(state.clone());
+    let legacy = json!({"private_target_allowlist":[{"host":"legacy.example","cidrs":["10.0.0.0/8"],"ports":[8443],"schemes":["https"]}]});
+    let (status, config) = request(&router,"PATCH","/config",Some(&token),Some(json!({"settings":{"network_policy":legacy},"secrets":{"telegram_bot_token":{"op":"set","value":"preserved-fixture-token"}}})),Some(state.configuration.snapshot().await.revision)).await;
+    assert_eq!(status, StatusCode::OK, "{config}");
+    let (status, _) = request(
+        &router,
+        "POST",
+        "/monitor/domains",
+        Some(&token),
+        Some(json!({"domains":["app.bnpb.go.id"]})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let encrypted: String =
+        sqlx::query_scalar("SELECT value FROM app_config WHERE key='telegram_bot_token'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let generation: i64 = sqlx::query_scalar(
+        "SELECT generation FROM monitored_domains WHERE domain='app.bnpb.go.id'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let before = dev_network_policy(&pool, &state.configuration, &["snapshot".into()])
+        .await
+        .unwrap();
+    let args = ["enable".into(), before["revision"].to_string()];
+    let after = dev_network_policy(&pool, &state.configuration, &args)
+        .await
+        .unwrap();
+    assert_eq!(after["revision"], before["revision"].as_i64().unwrap() + 1);
+    assert_eq!(
+        after["network_policy"]["private_target_allowlist"],
+        legacy["private_target_allowlist"]
+    );
+    assert_eq!(
+        after["network_policy"]["domain_suffix_allowlist"],
+        json!([{"root":"bnpb.go.id"}])
+    );
+    assert!(
+        dev_network_policy(&pool, &state.configuration, &args)
+            .await
+            .is_err()
+    );
+    let unchanged = dev_network_policy(
+        &pool,
+        &state.configuration,
+        &["enable".into(), after["revision"].to_string()],
+    )
+    .await
+    .unwrap();
+    assert_eq!(unchanged, after);
+    let (status, _) = request(
+        &router,
+        "PATCH",
+        "/config",
+        Some(&reader),
+        Some(json!({"settings":{"network_policy":legacy}})),
+        after["revision"].as_i64(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let encoded = STANDARD.encode(before["network_policy"].to_string());
+    let restored = dev_network_policy(
+        &pool,
+        &state.configuration,
+        &["restore".into(), after["revision"].to_string(), encoded],
+    )
+    .await
+    .unwrap();
+    assert_eq!(restored["network_policy"], legacy);
+    assert_eq!(
+        restored["revision"],
+        after["revision"].as_i64().unwrap() + 1
+    );
+    let now_encrypted: String =
+        sqlx::query_scalar("SELECT value FROM app_config WHERE key='telegram_bot_token'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(encrypted, now_encrypted);
+    let now_generation: i64 = sqlx::query_scalar(
+        "SELECT generation FROM monitored_domains WHERE domain='app.bnpb.go.id'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(now_generation, generation + 2);
+    let audits: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit_events WHERE actor='dev-updater' AND action='config.update'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(audits, 2);
+    let lifecycle: i64 = sqlx::query_scalar("SELECT count(*) FROM monitor_lifecycle_events WHERE actor='dev-updater' AND action='config.policy'").fetch_one(&pool).await.unwrap();
+    assert_eq!(lifecycle, 2);
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

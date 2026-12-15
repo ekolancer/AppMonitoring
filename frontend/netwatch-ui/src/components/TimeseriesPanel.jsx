@@ -10,22 +10,30 @@ import { Spinner } from "./ui/Spinner";
 
 export function TimeseriesPanel({ domain, lang }) {
   const t = T[lang];
-  const [trend, setTrend] = useState(null);
-  const [uptime, setUptime] = useState(null);
   const [hours, setHours] = useState(24);
-  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState(null);
+  const current = result?.domain === domain && result?.hours === hours;
+  const loading = !current;
+  const trend = current ? result.trend : null;
+  const uptime = current ? result.uptime : null;
+  const error = current && result.error;
 
   useEffect(() => {
-    setLoading(true);
+    let active = true;
     Promise.all([
       api.getLatencyTrend(domain, hours),
       api.getUptimeWindows(domain),
     ])
-      .then(([tr, up]) => { setTrend(tr); setUptime(up); setLoading(false); })
-      .catch(() => setLoading(false));
+      .then(([trend, uptime]) => {
+        if (active) setResult({ domain, hours, trend, uptime, error: false });
+      })
+      .catch(() => {
+        if (active) setResult({ domain, hours, trend: null, uptime: null, error: true });
+      });
+    return () => { active = false; };
   }, [domain, hours]);
 
-  const latencies = (trend?.points || []).map((p) => p.latency_ms).filter(Boolean);
+  const latencies = (trend?.points || []).map((p) => p.latency_ms).filter((value) => value != null);
 
   return (
     <div className="glass-card rounded-[2.5rem] p-8 border border-white/60 shadow-2xl relative overflow-hidden mt-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
@@ -66,6 +74,8 @@ export function TimeseriesPanel({ domain, lang }) {
              <div className="w-12 h-12 rounded-full border-2 border-dashed border-indigo-400 animate-spin" />
              <p className="text-[10px] font-black text-slate-600 uppercase tracking-widest animate-pulse">Requesting Telemetry Feed...</p>
           </div>
+        ) : error ? (
+          <p role="alert">{lang === "ID" ? "Data time-series gagal dimuat. Pilih rentang waktu untuk mencoba kembali." : "Unable to load time-series data. Select a time range to retry."}</p>
         ) : (
           <div className="space-y-10">
             {trend && (

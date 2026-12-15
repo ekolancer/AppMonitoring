@@ -1,0 +1,13 @@
+ Container appmon-bnpb-rehearsal-frontend-1 Stopping 
+ Container appmon-bnpb-rehearsal-frontend-1 Stopped 
+ Container appmon-bnpb-rehearsal-backend-1 Stopping 
+ Container appmon-bnpb-rehearsal-backend-1 Stopped 
+ Container appmon-bnpb-rehearsal-db-1 Running 
+ Container appmon-bnpb-rehearsal-db-1 Waiting 
+ Container appmon-bnpb-rehearsal-db-1 Healthy 
+ Container appmon-bnpb-rehearsal-backend-1 Starting 
+ Container appmon-bnpb-rehearsal-backend-1 Started 
+ Container appmon-bnpb-rehearsal-frontend-1 Starting 
+ Container appmon-bnpb-rehearsal-frontend-1 Started 
+{"destination": "appmon_restore_dev_1796772188", "source_database_unchanged": true, "restore_report": {"active_database_untouched": true, "pending_jobs_cancelled": true, "pending_outbox_held": true, "restore_audited": true, "restored_database": "appmon_restore_dev_1796772188", "schema_version": 11, "sequences_verified": true, "table_counts_and_checksums_match": true, "verified_tables": 35}, "phase": 10}
+Ready: http://127.0.0.1:3423 (use SSH tunnel from your computer)
