@@ -1,50 +1,60 @@
-# AppMon Rust — paket produksi internal
+# Produksi internal — restore NetWatch melalui UI
 
-Paket ini finalisasi lokal. Tidak ada perintah yang menghentikan NetWatch, mengubah server DEV, memindahkan port produksi, atau menghapus volume NetWatch.
+Paket ini mendukung pemulihan backup NetWatch dengan memilih **satu file .dump**, tanpa membuat atau mengunggah manifest sendiri. Deployment Compose memakai satu backend. File asli tetap berada pada perangkat Anda; server membuat manifest internal dan memverifikasi histori secara otomatis.
 
-## Memeriksa dan menyiapkan
+## Instalasi awal
 
-Gunakan Python3.9+ dan Docker Compose v2 di host Linux AMD64. Semua image disertakan offline dan dipin dengan image ID. Ekstrak paket ke direktori milik operator, bukan di atas appmon-dev atau folder NetWatch.
+Ekstrak paket ke direktori operator baru; jangan menimpa folder NetWatch atau appmon-dev. Gunakan Python3.9+ dan Docker Compose v2 pada LinuxAMD64.
 
 ```
 python3 production.py verify
 python3 production.py load
 python3 production.py init
+python3 production.py setup --admin-username admin
 ```
 
-Init membuat key sekali, private/runtime.env mode0600 dan direktori0700. Jangan hapus file ini sesudah data/secret dienkripsi; pengulangan init ditolak. Paket, backup NetWatch dan environment/key merupakan file terpisah. Simpan file key sesuai kebijakan lokal yang telah dipilih pengguna. Jangan lampirkan private/ atau normalized snapshot ke tiket/repo.
+Setup meminta password admin awal tanpa mencetak atau menyimpannya di paket. Inisialisasi key hanya dilakukan sekali; pengulangan init/setup menolak mengganti instalasi yang sudah ada. Simpan private/runtime.env (mode0600) karena memuat credential dan key pemulihan. Jangan hapus atau menimpa file ini setelah secret dienkripsi.
 
-## Memulihkan backup NetWatch
-
-Backup .dump memuat SQL yang akan dieksekusi pada fixture; gunakan hanya backup NetWatch yang diketahui. prepare-netwatch.py menjalankannya dalam container sementara network-none tanpa mount direktori host (hanya file backup disalin masuk). Jadwal Timescale fixture dinonaktifkan. Role katalog netwatch dibuat NOLOGIN. Decompression scalar dipakai untuk menghindari error bulk decompression pada backup terbaru. Schema asing/unknown config tetap ditolak; tidak ada skip-error saat restore custom dump.
-
-Contoh untuk backup yang diuji:
-
-```
-python3 prepare-netwatch.py --backup /path/netwatch-backup-20261215-065330.dump --output /path/private-netwatch-stream --naive-timezone Asia/Jakarta --captured-at 2026-12-15T06:53:30Z
-python3 production.py restore --snapshot /path/private-netwatch-stream
-```
-
-Timestamp filename backup NetWatch terbaru memakai UTC; kolom timestamp tanpa zona pada backup yang diuji berisi WIB. Jangan menyamakan kedua zona tersebut. Untuk backup lain, gunakan timestamp/checkpoint yang benar, bukan menyalin tanggal contoh. Adapter format2 menggunakan revision kontrak schema legacy yang tetap; bukan mengklaim commit source deployment terbaru. Snapshot normalisasi dibatasi manifest importer (metadata50MiB, history2GiB/10jutarow); hasil di luar budget ditolak.
-
-Restore memerlukan tujuan baru/kosong; existing installation dan proses backend/frontend aktif ditolak. Tidak menimpa history yang sudah dipakai. Setelah migrate/dry-run/apply, seluruh field history dibandingkan dengan stream sumber setelah normalisasi timezone. Indeks partial legacy diterapkan; pending outbox impor tetap hold. Telegram dan backup-on-startup dinonaktifkan khusus target Rust agar tidak mengirim ulang atau langsung bertabrakan saat awal; konfigurasi sumber tidak diubah. File private/installed.json hanya dibuat setelah pemeriksaan lulus. Perintah restore belum menyalakan monitoring/sender.
-
-Kalau restore terputus/gagal, jangan menghapus key atau mencoba memaksa apply ke tujuan berisi data. Pertahankan bukti lokal dan gunakan tujuan DB baru yang ditinjau. Importer menolak target berisi data. Tidak ada opsi reset/delete data otomatis.
-
-## Membuka layanan sesudah verifikasi
-
-Tahap berikut hanya dijalankan operator saat memang akan memakai Rust. Untuk akses kantor, edit hanya APPMON_BIND_IP dan APPMON_HTTP_PORT di private/runtime.env. Misalnya IP host internal dengan port3223; nilai default127.0.0.1. DB dan metrics tidak dipublish ke host. HTTP internal diizinkan sesuai keputusan pengguna; domain publik/TLS/proxy eksternal tidak diwajibkan.
+Untuk akses kantor, ubah APPMON_BIND_IP ke IP internal host dan APPMON_HTTP_PORT sesuai kebutuhan di private/runtime.env. Default127.0.0.1:3223. IP/domain internal dan HTTP diperbolehkan sesuai keputusan pengguna; domain publik, TLS aplikasi, dan proxy eksternal bukan prasyarat. DB/metrics tidak dipublish ke host.
 
 ```
 python3 production.py start
 python3 production.py status
 ```
 
-Start menyalakan namespace appmon-prod saja. Ini tidak menghentikan NetWatch; hindari dua scheduler/sender yang melayani tujuan produksi sama. Peralihan produksi bukan bagian uji lokal yang sudah dilakukan. Login memakai akun/hash password hasil import, tidak mereset akun. Agent registry/data ikut dipindahkan sesuai kontrak, tetapi credential protocol baru mungkin perlu enrollment ulang; itu tidak mempengaruhi kontinuitas history monitoring.
+Buka alamat UI dan masuk memakai admin awal. Tidak ada perintah paket yang menghentikan NetWatch atau mengambil alih port3123.
+
+## Memulihkan dari halaman Backup & pemulihan
+
+1. Bila target monitoring memakai IP private, tinjau izin jaringan di Konfigurasi. Untuk BNPB tersedia checkbox bnpb.go.id/subdomain yang sebelumnya sudah disetujui operator. Restore mempertahankan izin jaringan Rust yang sedang berlaku; file backup tidak memberi akses private baru secara diam-diam.
+2. Pada **Pulihkan backup NetWatch**, pilih file .dump maksimal50MiB, konfirmasikan sumber file yang dipercaya, lalu klik **Periksa dan pulihkan**. Tidak ada input manifest untuk alur ini.
+3. Tunggu pembacaan arsip, penyiapan, import dan verifikasi. Progres tersimpan di server dan dapat dilanjutkan sesudah memuat ulang halaman/masuk kembali. Hanya satu restore yang berjalan pada satu waktu.
+4. Halaman menampilkan jumlah histori/domain/pengguna dan rentang waktu setelah verifikasi lulus. Database aktif belum diganti. Anda dapat membatalkan hasil staging.
+5. Klik **Gunakan data hasil restore** dan konfirmasikan. Backend mengakhiri worker lama secara terkontrol dan memuat ulang ke database terverifikasi. Compose restart policy harus tetap unless-stopped. Masuk kembali dengan akun/password yang ada dalam backup NetWatch; akun admin awal tidak otomatis ditambahkan ke dataset backup.
+6. Histori lama tetap ada dan scheduler menambahkan hasil baru ke dataset tersebut. Telegram tetap nonaktif dan outbox impor ditahan sampai operator meninjau pengiriman. Atur kembali jadwal backup yang diinginkan melalui UI.
+
+Database sebelumnya tidak dihapus. Data yang dibuat setelah checkpoint backup tidak otomatis digabungkan; pemilihan backup adalah keputusan operator. Data yang sudah dibuang retention sumber dan tidak ada dalam backup tidak dapat diciptakan kembali. SLA lama dapat berstatus partial karena lifecycle historis sebelum capture tidak tersedia.
+
+## Apa yang diverifikasi
+
+Arsip hanya diproses untuk admin yang mengonfirmasi sumber tepercaya. Worker membuat database sementara dan tujuan baru. Seluruh job internal Timescale hasil salinan dinonaktifkan sebelum mode restore ditutup; scalar decompression dipakai untuk arsip2.17.2 yang diuji. Jumlah histori dibandingkan dengan count fisik chunk mentah dan _ts_meta_count compressed, sehingga histori terkompresi tidak terlewat.
+
+Adapter menolak schema/config yang belum dikenal, menghasilkan manifest internal, dan menjalankan atomic streaming importer. Seluruh field setiap history dibandingkan sesudah normalisasi timezone. Key target dipertahankan, secret diimport terenkripsi; antrean non-sent tetap hold. Import/validasi gagal tidak mengganti pointer database aktif dan kandidat yang gagal dibersihkan. Tidak ada Docker socket dipasang ke aplikasi; worker memakai tool PostgreSQL dalam image.
+
+Nama file backup NetWatch standar memakai UTC, sedangkan timestamp naive pada backup yang diuji memakai WIB/Asia-Jakarta. UI menangani mapping ini otomatis untuk kontrak NetWatch yang diuji. Manifest internal/history stream/arsip upload sementara dihapus setelah proses; ringkasan job dan pointer database aktif disimpan pada volume backups yang persisten. Pertahankan volume database, backups dan runtime.env bersama instalasi.
+
+## Backup AppMon Rust dan operasi lanjutan
+
+Formulir **Unggah backup AppMon Rust** yang terpisah tetap memakai dump+manifest native Rust. Formulir itu bukan alur migrasi NetWatch. Backup native mempunyai pasangan <nama>.dump.json yang dibuat otomatis oleh Rust. Pemulihan native saat ini tetap memakai maintenance CLI ke database baru.
 
 ```
 python3 production.py stop
 python3 production.py backup
+python3 production.py start
 ```
 
-Backup menghentikan writer Rust sementara dan meninggalkannya berhenti sampai operator menjalankan start. Backup native Rust selanjutnya memakai backup-create/backup-verify/backup-restore ke DB baru dan key yang sama; backup NetWatch masuk melalui prepare+import, bukan dikirim ke backup-restore Rust. Histori yang telah dibuang oleh retention NetWatch dan tidak ada dalam backup tidak dapat diciptakan kembali. SLA lama dapat partial karena rekaman lifecycle lama tidak tersedia; angka coverage tidak dipalsukan.
+Backup CLI memilih database aktif dari pointer yang sama dengan backend, termasuk setelah restore UI. Backup meninggalkan worker berhenti sampai start. Menghapus pointer/volume atau menimpa key bukan cara rollback; simpan database sebelumnya dan tinjau checkpoint sebelum maintenance. Ini bukan mekanisme penggabungan delta kembali ke Python.
+
+Jalur CLI prepare-netwatch.py→production.py restore masih tersedia untuk operator yang memilih migrasi offline sebelum setup UI. Tidak diperlukan untuk pemulihan NetWatch melalui halaman di atas.
+
+Paket berisi image AMD64 dan tooling, tanpa dump pelanggan, runtime.env, password atau key. Pengujian release dilakukan lokal; deployment/peralihan server harus dilakukan secara terpisah atas instruksi pengguna.

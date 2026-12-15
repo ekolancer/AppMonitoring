@@ -5,7 +5,7 @@ from history_integrity import compare_history
 from pathlib import Path
 os.umask(0o077)
 ROOT=Path(__file__).resolve().parent
-p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['verify','load','init','restore','start','stop','status','backup']);p.add_argument('--snapshot',type=Path);a=p.parse_args()
+p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['verify','load','init','setup','restore','start','stop','status','backup']);p.add_argument('--snapshot',type=Path);p.add_argument('--admin-username',default='admin');a=p.parse_args()
 def run(cmd,capture=False):
  x=subprocess.run(cmd,cwd=ROOT,stdout=subprocess.PIPE if capture else None,stderr=subprocess.PIPE)
  if x.returncode:raise SystemExit('Operation failed. Services may remain stopped; data/key retained. Inspect local private logs, never paste secret environment.')
@@ -34,8 +34,23 @@ elif a.action=='init':
  if run(['docker','ps','-aq','--filter','label=com.docker.compose.project=appmon-prod'],True):raise SystemExit('Existing production namespace; initialization refused')
  private=ROOT/'private';private.mkdir(mode=0o700,exist_ok=True);private.chmod(0o700)
  password=secrets.token_hex(24);key=lambda:base64.b64encode(secrets.token_bytes(32)).decode()
- env={'APPMON_DB_PASSWORD':password,'DATABASE_URL':f'postgres://appmon:{password}@db:5432/appmon','JWT_SIGNING_KEYS_JSON':json.dumps({'production':key()},separators=(',',':')),'JWT_ACTIVE_KID':'production','CONFIG_MASTER_KEY_B64':key(),'CONFIG_MASTER_KEY_ID':'production','PASSWORD_HASH_POLICY':'bcrypt','ROLLBACK_WINDOW_CLOSED':'false','BACKUP_DIR':'/var/lib/appmon/backups','APPMON_BACKUPS_ENABLED':'true','BIND_ADDR':'0.0.0.0:8000','METRICS_BIND_ADDR':'0.0.0.0:9000','APPMON_BIND_IP':'127.0.0.1','APPMON_HTTP_PORT':'3223'}
+ env={'APPMON_DB_PASSWORD':password,'DATABASE_URL':f'postgres://appmon:{password}@db:5432/appmon','JWT_SIGNING_KEYS_JSON':json.dumps({'production':key()},separators=(',',':')),'JWT_ACTIVE_KID':'production','CONFIG_MASTER_KEY_B64':key(),'CONFIG_MASTER_KEY_ID':'production','PASSWORD_HASH_POLICY':'bcrypt','ROLLBACK_WINDOW_CLOSED':'false','BACKUP_DIR':'/var/lib/appmon/backups','APPMON_BACKUPS_ENABLED':'true','BIND_ADDR':'0.0.0.0:8000','METRICS_BIND_ADDR':'0.0.0.0:9000','APPMON_BIND_IP':'127.0.0.1','APPMON_HTTP_PORT':'3223','APPMON_UI_RESTORE_ENABLED':'true'}
  (private/'runtime.env').write_text(''.join(k+'='+v+'\n' for k,v in env.items()));print('Keys created once in private/runtime.env; no service started')
+elif a.action=='setup':
+ verify()
+ if (ROOT/'private/installed.json').exists():raise SystemExit('Existing installation retained; setup refused')
+ import getpass
+ password=os.environ.get('BOOTSTRAP_ADMIN_PASSWORD') or getpass.getpass('Password admin awal (minimal 12 karakter): ')
+ compose('up','-d','--wait','db');cli('migrate')
+ if int(sql('SELECT count(*) FROM users')) or int(sql('SELECT count(*) FROM monitored_domains')):raise SystemExit('Setup requires an empty destination; existing data retained')
+ bootstrap_env=dict(os.environ,BOOTSTRAP_ADMIN_USERNAME=a.admin_username,BOOTSTRAP_ADMIN_PASSWORD=password)
+ cmd=['docker','compose','--env-file',str(ROOT/'private/runtime.env'),'-p','appmon-prod','-f','compose.yaml','run','--rm','--no-deps','-T','-e','BOOTSTRAP_ADMIN_USERNAME','-e','BOOTSTRAP_ADMIN_PASSWORD','backend','bootstrap-admin']
+ result=subprocess.run(cmd,cwd=ROOT,env=bootstrap_env,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+ if result.returncode:raise SystemExit('Bootstrap failed; password must meet policy. No credential printed')
+ sql("INSERT INTO app_config(key,value) VALUES('telegram_alerts_enabled','false'),('auto_backup_enabled','false'),('auto_backup_on_startup','false') ON CONFLICT(key) DO UPDATE SET value='false'; UPDATE config_state SET revision=revision+1;")
+ compose('run','--rm','--no-deps','-T','--user','0:0','--cap-add','CHOWN','--entrypoint','chown','backend','65532:65532','/var/lib/appmon/backups')
+ (ROOT/'private/installed.json').write_text(json.dumps({'setup_complete':True,'import_complete':False,'ui_restore_enabled':True},indent=2)+'\n')
+ print('Setup complete. Run start, sign in, then Backup & pemulihan → Pulihkan backup NetWatch. No NetWatch service changed')
 elif a.action=='restore':
  verify()
  if not a.snapshot:raise SystemExit('--snapshot required: prepared NetWatch stream directory')

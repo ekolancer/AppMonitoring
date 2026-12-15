@@ -335,9 +335,9 @@ async fn create(pool: &PgPool, id: Uuid, cancel: CancellationToken) -> Result<Ma
     disk_budget(&dir)?;
     let name = format!("appmon-{}-{id}.dump", Utc::now().format("%Y%m%dT%H%M%SZ"));
     let path = file_path(&dir, &name)?;
-    let connection = Connection::parse(
-        &std::env::var("DATABASE_URL").map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?,
-    )?;
+    let raw = std::env::var("DATABASE_URL").map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
+    let selected = crate::netwatch_restore::selected_database_url(&raw).map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
+    let connection = Connection::parse(&selected)?;
     let mut snapshot_connection = pool.acquire().await.map_err(|_| ApiError::storage())?;
     snapshot_connection.close_on_drop();
     let mut tx = snapshot_connection
@@ -1006,7 +1006,8 @@ async fn restore_new(
     {
         return Err(ApiError::validation());
     }
-    let raw = std::env::var("DATABASE_URL").map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
+    let configured = std::env::var("DATABASE_URL").map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
+    let raw = crate::netwatch_restore::selected_database_url(&configured).map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
     let mut source = Connection::parse(&raw)?;
     if source.database == new_db {
         return Err(ApiError::validation());

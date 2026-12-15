@@ -8,13 +8,15 @@ export function AuthProvider({ children }) {
   const [sessionMessage, setSessionMessage] = useState("");
   const [authNotice, setAuthNotice] = useState("");
   const current = useRef(null);
+  const restoring = useRef(false);
 
   const logout = useCallback((reason = "") => {
     current.current = null;
     setApiToken(null);
     setAuth(null);
     setAuthNotice("");
-    setSessionMessage(typeof reason === "string" ? reason : "");
+    setSessionMessage(restoring.current ? "Data hasil restore sedang diaktifkan. Setelah aplikasi siap, masuk menggunakan akun dari backup NetWatch." : typeof reason === "string" ? reason : "");
+    restoring.current = false;
   }, []);
 
   const login = useCallback((payload) => {
@@ -27,12 +29,21 @@ export function AuthProvider({ children }) {
       role: payload.role,
       expiresAt: Date.now() + payload.expires_in * 1000,
     };
+    restoring.current = false;
     current.current = next;
     setApiToken(next.token);
     setAuth(next);
     setSessionMessage("");
     setAuthNotice("");
   }, []);
+
+  useEffect(() => {
+    const starting = () => { restoring.current = true; setAuthNotice("Data hasil restore sedang diaktifkan. Aplikasi akan dimuat ulang."); };
+    const completed = () => { if (restoring.current) { restoring.current = false; logout("Pemulihan selesai. Masuk menggunakan akun dari backup NetWatch."); } };
+    window.addEventListener("netwatch:restore-starting", starting);
+    window.addEventListener("netwatch:restore-completed", completed);
+    return () => { window.removeEventListener("netwatch:restore-starting", starting); window.removeEventListener("netwatch:restore-completed", completed); };
+  }, [logout]);
 
   useEffect(() => {
     const unauthorized = (event) => {

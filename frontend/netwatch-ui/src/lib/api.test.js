@@ -194,3 +194,18 @@ test('alert state envelope keeps legacy fields and adapts the active reader', as
   globalThis.fetch = async () => json({ states: null });
   await assert.rejects(api.getAlertState(), error => error.code === 'INVALID_RESPONSE');
 });
+
+
+test('NetWatch restore uploads one raw dump without a user manifest and separates activation', async () => {
+  const file = new Blob(['PGDMP-fixture']); Object.defineProperty(file, 'name', { value: 'netwatch-backup-20261215-065330.dump' });
+  let seen;
+  setApiToken('fixture-token');
+  globalThis.fetch = async (url, options) => { seen = {url, options}; return json({job_id:'restore-1',phase:'queued'}, 202); };
+  await api.uploadNetwatchBackup(file, { trusted:true });
+  assert.equal(seen.url, '/api/backup/netwatch'); assert.equal(seen.options.body, file);
+  assert.equal(seen.options.headers['Content-Type'], 'application/octet-stream');
+  assert.equal(seen.options.headers['X-Backup-Trusted'], 'true'); assert.equal(seen.options.headers.Authorization, 'Bearer fixture-token');
+  assert.equal(seen.options.headers['X-Backup-Filename'], file.name);
+  await api.activateNetwatchRestore('restore-1');
+  assert.equal(seen.url, '/api/backup/netwatch/restore-1/activate'); assert.deepEqual(JSON.parse(seen.options.body), {confirmed:true});
+});

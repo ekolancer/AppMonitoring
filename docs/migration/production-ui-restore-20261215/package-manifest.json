@@ -1,0 +1,44 @@
+{
+  "format_version": 2,
+  "release": "production-ui-restore-20261215",
+  "platform": "linux/amd64",
+  "images": {
+    "backend": "sha256:65b6fab751ae59ef781b156cb6610b2071177b52af6d151066de7262da72a4ee",
+    "frontend": "sha256:fbb9688034dd36534e37a31c0556406c5f1281d9ab1f065487ccb0d74c9cb93a",
+    "db": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e",
+    "rebuild_base": "sha256:4a3b8fc45a2db2eb5610ab6a307b77b575386600ca98e3282f04a7e0a38dfad1"
+  },
+  "netwatch_restore": {
+    "ui_single_dump": true,
+    "manual_manifest_required": false,
+    "max_upload_bytes": 52428800,
+    "verified_new_database_before_activation": true,
+    "existing_keys_retained": true
+  },
+  "files": {
+    "production.py": "51e9be0aab06a472f99125f643dceb9ed278a3b1ad9946ec950efcaf1fe9abef",
+    "prepare-netwatch.py": "38463d148064c7f79c7dc526f49784b334f37dbd0e681351f0e2a6d440de91be",
+    "history_integrity.py": "f37a71ebf8bacb0d29fd0c84c9a0ec8ff3b8afc419b2c2e5753a9954f20c737b",
+    "import-schema.json": "1900dea03c7ae6c77fe261e9d60691d9e3fa35c47a52e792ea498f8029d1703d",
+    "legacy-latest-index.sql": "b0e596a1f6ba3e482dd6a26f9448b893955cd857450724b8ffd1f0fe29bcbcdc",
+    "netwatch_ui_restore.py": "dff37b80b6b8322636dc97875397bd78d049b0f3feee1e19e32e3c4da0e6b1a1",
+    "compose.yaml": "88f304bb0cf760d7e248ae93d96367dd729f591cfc9f4cddf58a85df6d446d6a",
+    "README-ID.md": "53be869b6f9d3906620f7e9123e6de61b91016de16d3dc46d6ce0ac29803e2f9",
+    "images.tar": "2b8ec1c43b4b8e0b5ed6daf9c0168f76d4fb758345bdfc1c8f179466bab60601"
+  },
+  "source_sha256": {
+    "backend/Cargo.toml": "e8e157b4fb8592a3811ae90460ce9247145a32ac5140974316f0f46600b93fbd",
+    "Cargo.lock": "8b5161c5152aef55740a82cada0e971dfae112ef341fe4ca8775b1a4a526dae7",
+    "backend/src/netwatch_restore.rs": "19de8b0b09f0010696f24f6b805db4598e00fb07596ceeaed749fd2c77201dbb",
+    "backend/src/backup.rs": "e4bdbdcd889b7c4fbefa79283a97b83dd195853e0131927168ee8b6636f6e606",
+    "backend/src/main.rs": "fd9f5fc1a84101ca8096ce4fddc4e83f3a6538596967a3520c3d03923deb3a8c",
+    "backend/src/app.rs": "92246ca0da3c1a4575155d5b91f52f373f457f4bb4709c1eb203a364b46a877e",
+    "backend/src/config.rs": "6e4ead597346fa748d412e1213fb5331669cc246aadbfcec6eaa56653f078e66",
+    "frontend/netwatch-ui/src/components/NetwatchRestore.jsx": "a7038d16e4e79752f2159341564194a79da37583c025227a15cec08c85d32b05",
+    "frontend/netwatch-ui/src/context/AuthContext.jsx": "32733a76522248c5d27ea80c428ecf83f1d99c76ecfb72c720facb1b2198348a",
+    "frontend/netwatch-ui/src/pages/BackupPage.jsx": "ab5a66fbb01798ebc162fb5ebbfc4b26fbe8f7b2383865d01ce3098142710f59",
+    "frontend/netwatch-ui/src/lib/api.js": "399a6628069066cf2f81abca9cfffbab525225e87c067241f111effef0690ada",
+    "frontend/netwatch-ui/nginx.conf": "114318066fd74a48d502124f522946e0c7a49ab5dcc2436b16dc13a8ea2e1565",
+    "deploy/production/netwatch_ui_restore.py": "dff37b80b6b8322636dc97875397bd78d049b0f3feee1e19e32e3c4da0e6b1a1"
+  }
+}

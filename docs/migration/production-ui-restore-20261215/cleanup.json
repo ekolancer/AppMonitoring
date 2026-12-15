@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "local_fixture_containers_removed": true,
+  "local_fixture_volumes_removed": true,
+  "fixture_keys_removed": true,
+  "uploaded_dump_and_private_work_removed_with_volume": true,
+  "original_netwatch_backup_unchanged": true,
+  "server_accessed": false
+}

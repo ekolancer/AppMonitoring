@@ -23,7 +23,7 @@ export class NotMigratedError extends ApiError {
 }
 
 function abortError() { return new DOMException("Request dibatalkan", "AbortError"); }
-export async function apiRequest(path, { method = "GET", body, signal, headers = {}, auth = true, timeoutMs = 15000, expectedStatus, responseType = "json", token: explicitToken } = {}) {
+export async function apiRequest(path, { method = "GET", body, rawBody, signal, headers = {}, auth = true, timeoutMs = 15000, expectedStatus, responseType = "json", token: explicitToken } = {}) {
   if (signal?.aborted) throw abortError();
   const bearer = auth ? (explicitToken ?? token) : null;
   const controller = new AbortController();
@@ -34,8 +34,8 @@ export async function apiRequest(path, { method = "GET", body, signal, headers =
   try {
     const response = await fetch(`${API_BASE}${path}`, {
       method, signal: controller.signal, credentials: "same-origin", cache: "no-store",
-      headers: { Accept: "application/json", ...headers, ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      headers: { Accept: "application/json", ...headers, ...(body !== undefined ? { "Content-Type": "application/json" } : rawBody !== undefined ? { "Content-Type": "application/octet-stream" } : {}), ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
+      ...(rawBody !== undefined ? { body: rawBody } : body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
     let data;
     try {
@@ -196,6 +196,11 @@ export const api = {
   createBackup: (options = {}) => submit("/backup", {}, options),
   restoreBackup: (filename, options = {}) => apiRequest(`/backup/restore/${enc(filename)}`, { ...options, method: "POST", body: {} }),
   deleteBackup: (filename, options = {}) => apiRequest(`/backup/${enc(filename)}`, { ...options, method: "DELETE" }),
+  uploadNetwatchBackup: (file, { trusted = false, ...options } = {}) => apiRequest("/backup/netwatch", { ...options, method: "POST", rawBody: file, headers: { "X-Backup-Filename": enc(file.name), "X-Backup-Trusted": String(trusted) }, timeoutMs: 120000, expectedStatus: 202 }),
+  currentNetwatchRestore: (options) => apiRequest("/backup/netwatch", options),
+  getNetwatchRestore: (id, options) => apiRequest(`/backup/netwatch/${enc(id)}`, options),
+  activateNetwatchRestore: (id, options = {}) => apiRequest(`/backup/netwatch/${enc(id)}/activate`, { ...options, method: "POST", body: { confirmed: true }, expectedStatus: 202 }),
+  discardNetwatchRestore: (id, options = {}) => apiRequest(`/backup/netwatch/${enc(id)}/discard`, { ...options, method: "POST", body: {} }),
   uploadBackup: (body, options = {}) => apiRequest("/backup/upload", { ...options, method: "POST", body, timeoutMs: 30000 }),
   exportPdf: (domain, options = {}) => apiRequest(`/report/pdf${query({ domain, limit: options.limit ?? 100 })}`, { ...options, responseType: "pdf", timeoutMs: 30000 }),
   exportSslCriticalPdf: (options = {}) => apiRequest("/report/ssl-critical/pdf", { ...options, responseType: "pdf", timeoutMs: 30000 }),

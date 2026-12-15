@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "checks": {
+    "unauthenticated_rejected": true,
+    "non_admin_rejected": true,
+    "trust_confirmation_required": true,
+    "wrong_magic_rejected": true,
+    "broken_archive_failed_safely": true,
+    "failed_restore_activation_rejected": true,
+    "existing_history_untouched": true,
+    "no_active_pointer_on_failure": true,
+    "retry_unblocked_after_failure": true
+  }
+}

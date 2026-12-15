@@ -30,6 +30,7 @@ pub struct AppState {
     pub errors: Arc<AtomicU64>,
     pub backup_worker_running: Arc<AtomicBool>,
     pub started: Instant,
+    pub active_restore_id: Option<String>,
 }
 impl AppState {
     pub fn new(
@@ -47,6 +48,7 @@ impl AppState {
             errors: Arc::default(),
             backup_worker_running: Arc::default(),
             started: Instant::now(),
+            active_restore_id: crate::netwatch_restore::active_restore_id(),
         }
     }
 }
@@ -166,7 +168,7 @@ async fn ready(
         .await
         .unwrap_or(false);
     if ready {
-        Json(Health { status: "ready" }).into_response()
+        Json(serde_json::json!({"status":"ready","restore_id":state.active_restore_id})).into_response()
     } else {
         error(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -201,6 +203,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::analytics::router())
         .merge(crate::reports::router())
         .merge(crate::backup::router())
+        .merge(crate::netwatch_restore::router())
         .merge(crate::security_scanning::router())
         .merge(crate::webshield::router())
         .layer(axum::extract::DefaultBodyLimit::max(1024 * 1024))

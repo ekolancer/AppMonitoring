@@ -1,0 +1,33 @@
+{
+  "status": "PASS_UI_NETWATCH_RESTORE_LOCAL",
+  "ui_restore_implemented": true,
+  "manual_manifest_required": false,
+  "backup_sha256": "8fc92a15df1491a9ba429a79ab3309ff5e2a776e958a4f07d6565c3107ef42f0",
+  "restored_history_rows": 1563984,
+  "browser_new_real_observations": 6,
+  "native_backup_history_rows": 1564066,
+  "server_changed": false,
+  "server_deployed": false,
+  "package": {
+    "status": "PACKAGE_VERIFIED",
+    "file": "appmon-production-ui-restore-20261215.tar.gz",
+    "bytes": 991998642,
+    "sha256": "ace5d49b677d8d1bdba74d2c4dd705b34af8e3817d1830c7e05bb40427cd8763",
+    "images": {
+      "backend": "sha256:65b6fab751ae59ef781b156cb6610b2071177b52af6d151066de7262da72a4ee",
+      "frontend": "sha256:fbb9688034dd36534e37a31c0556406c5f1281d9ab1f065487ccb0d74c9cb93a",
+      "db": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e",
+      "rebuild_base": "sha256:4a3b8fc45a2db2eb5610ab6a307b77b575386600ca98e3282f04a7e0a38dfad1"
+    },
+    "private_data_included": false
+  },
+  "evidence_sha256": {
+    "browser-result.json": "f0eea8915db5538acc89c6e7f67afa9fe8616d88c39dfdbb9260cd7f99c21d60",
+    "guard-results.json": "9931127228fe22eb8882018f8843b50356f266f8054b8f2e3966206379d136c6",
+    "native-after-ui.json": "6b1f59dd52e33038b97c9e989459ff163ed539dc4beeb337d05276ed86629548",
+    "final-http-smoke.json": "1a90c87b6fb3a1c8f5e3b4fe2225358b448bdfac7f4d948d3ac861809e96b6b1",
+    "package-manifest.json": "180f9c973ac5d55f4e430fd1674df42d3db5f1dff1f3cb6cd978f30e2f718d22",
+    "cleanup.json": "479a6e247c760989f49a46bbb6a7109e7350d31e4bc0bd08abcdf2f431d231cd"
+  },
+  "cleanup": "PASS"
+}

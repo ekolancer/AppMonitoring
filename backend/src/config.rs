@@ -18,7 +18,9 @@ impl fmt::Debug for Settings {
 }
 impl Settings {
     pub fn load() -> Result<Self, &'static str> {
-        Self::parse(|key| std::env::var(key).ok())
+        let original = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is required")?;
+        let selected = crate::netwatch_restore::selected_database_url(&original)?;
+        Self::parse(|key| if key == "DATABASE_URL" { Some(selected.clone()) } else { std::env::var(key).ok() })
     }
     pub fn parse(get: impl Fn(&str) -> Option<String>) -> Result<Self, &'static str> {
         let url = get("DATABASE_URL").ok_or("DATABASE_URL is required")?;

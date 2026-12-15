@@ -249,6 +249,7 @@ async fn run() -> Result<(), &'static str> {
             "usage: app-mon-backend [migrate|bootstrap-admin|import-legacy|export-legacy|storage-policy|backup-create|backup-verify|backup-restore]",
         );
     }
+    app_mon_backend::netwatch_restore::recover().await?;
     // An unavailable DB does not take down liveness; readiness retries initialization.
     if !matches!(
         tokio::time::timeout(Duration::from_secs(2), configuration.initialize(&pool)).await,
@@ -289,6 +290,7 @@ async fn run() -> Result<(), &'static str> {
     let completed = tokio::select! {
         result = &mut servers => Some(result),
         _ = signal() => None,
+        _ = state.cancel.cancelled() => None,
     };
     state.cancel.cancel();
     tracing::info!("draining");

@@ -1,3 +1,5 @@
+> **Update15Desember2026: restore NetWatch lewat UI satu file .dump sudah diimplementasikan dan lulus lokal.** Manifest internal otomatis,1.563.984histori pulih, scheduler nyata melanjutkan, backup native35tabel lulus. Paket produksi UI terbaru menggantikan batas CLI-only pada snapshot sebelumnya. [Bukti terbaru](../production-ui-restore-20261215/review.md). Server tidak diubah.
+
 # Finalisasi produksi lokal dan restore NetWatch — 15 Desember 2026
 
 **PASS_LOCAL_PRODUCTION_RESTORE. Tujuan akhir lokal pengguna selesai.** Paket produksi offline disiapkan dan restore backup NetWatch terbaru yang diberikan pengguna lulus. Tidak ada SSH, deployment server DEV, penghentian NetWatch produksi, atau pengalihan layanan pada pekerjaan ini. G10 tetap ditutup sesuai penerimaan pengguna; hasil lokal ini tidak mengarang bahwa server produksi sudah dialihkan.

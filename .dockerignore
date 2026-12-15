@@ -7,3 +7,7 @@ target
 docs
 frontend
 deploy/secrets
+
+artifacts
+netwatch-backup-*.dump
+deploy/production/private

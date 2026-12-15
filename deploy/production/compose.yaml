@@ -60,7 +60,7 @@
       "tmpfs": [
         "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
       ],
-      "image": "sha256:4a3b8fc45a2db2eb5610ab6a307b77b575386600ca98e3282f04a7e0a38dfad1",
+      "image": "sha256:65b6fab751ae59ef781b156cb6610b2071177b52af6d151066de7262da72a4ee",
       "pull_policy": "never",
       "env_file": [
         "private/runtime.env"
@@ -75,6 +75,9 @@
         "db": {
           "condition": "service_healthy"
         }
+      },
+      "environment": {
+        "APPMON_UI_RESTORE_ENABLED": "${APPMON_UI_RESTORE_ENABLED:-true}"
       }
     },
     "frontend": {
@@ -97,7 +100,7 @@
       "tmpfs": [
         "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
       ],
-      "image": "sha256:d5bd26509037d28ce2cacaa859ea0c3248d00f0a96d088cc37c9a65b6d8205fe",
+      "image": "sha256:fbb9688034dd36534e37a31c0556406c5f1281d9ab1f065487ccb0d74c9cb93a",
       "pull_policy": "never",
       "ports": [
         "${APPMON_BIND_IP:-127.0.0.1}:${APPMON_HTTP_PORT:-3223}:8080"
