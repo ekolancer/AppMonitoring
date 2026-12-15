@@ -1,0 +1,21 @@
+{
+  "status": "PASS_LOCAL_PRODUCTION_RESTORE",
+  "local_finalization_complete": true,
+  "server_deployed": false,
+  "netwatch_production_changed": false,
+  "backup_sha256": "8fc92a15df1491a9ba429a79ab3309ff5e2a776e958a4f07d6565c3107ef42f0",
+  "package_sha256": "5cede11a30a33af40d48a803ffa26a8734f31ed96c4be2fb369800755926f713",
+  "history_restored": 1563984,
+  "history_after_synthetic_observation": 1563985,
+  "evidence_sha256": {
+    "final-result.json": "3c28530329df2bd300ac81a182eb032aeba6ab0e567ada53886235a25d343e5c",
+    "continuity-read.json": "3aae3eb5644f1bb4af4eaf2331526daa2c9106a490fb0ef741cfd5ef89c3e2d6",
+    "dry-run.json": "ae25cfadec22e4ce83a9b3fc284f13806da1f50ebd9f0b1db0273a3007f5671b",
+    "apply.json": "6402d11884210f914270bb4ee1c20e436155ab314722721376667e666252242f",
+    "installer-guards.json": "9ba80eb188207873bf7d71ecee513c88ad8ef309c46543bdbac93a253cc65d2f",
+    "prepare-report.json": "6839789be0ec3f656e7962ba1f6f8acaec659255fb561341dfe838539825c8d5",
+    "package-manifest.json": "b8487ce529354d083fe420c61237381fce50d5e4eb0894d33ac41263b942bfae",
+    "cleanup.json": "906345e2a98ddc4ebe8f3f3b3a84ef643467f5fc89b96b3a4ba55eba23121798"
+  },
+  "cleanup": "PASS"
+}

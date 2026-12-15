@@ -1,0 +1,1443 @@
+[
+  {
+    "name": "check_history",
+    "columns": [
+      {
+        "name": "id",
+        "kind": "INTEGER",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "domain",
+        "kind": "VARCHAR(255)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "checked_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "http_online",
+        "kind": "BOOLEAN",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "http_status_code",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "http_latency_ms",
+        "kind": "DOUBLE PRECISION",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "http_version",
+        "kind": "VARCHAR(20)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "http_server",
+        "kind": "VARCHAR(255)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "http_content_type",
+        "kind": "VARCHAR(100)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "http_response_size",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "http_redirect_count",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "http_final_url",
+        "kind": "TEXT",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "http_note",
+        "kind": "TEXT",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "http_error",
+        "kind": "TEXT",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_valid",
+        "kind": "BOOLEAN",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_subject",
+        "kind": "VARCHAR(255)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_issuer",
+        "kind": "VARCHAR(255)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_expiry_date",
+        "kind": "VARCHAR(20)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_issued_date",
+        "kind": "VARCHAR(20)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_days_remaining",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_tls_version",
+        "kind": "VARCHAR(20)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_cipher_suite",
+        "kind": "VARCHAR(100)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_grade",
+        "kind": "VARCHAR(5)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_wildcard",
+        "kind": "BOOLEAN",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_self_signed",
+        "kind": "BOOLEAN",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_verified",
+        "kind": "BOOLEAN",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_note",
+        "kind": "TEXT",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_error",
+        "kind": "TEXT",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "id",
+      "checked_at"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "app_config",
+    "columns": [
+      {
+        "name": "key",
+        "kind": "VARCHAR(100)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "value",
+        "kind": "TEXT",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "key"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "monitored_domains",
+    "columns": [
+      {
+        "name": "domain",
+        "kind": "VARCHAR(255)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "added_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": false,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "tags",
+        "kind": "VARCHAR(500)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "unit_owner",
+        "kind": "VARCHAR(255)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "pic_name",
+        "kind": "VARCHAR(255)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "pic_contact",
+        "kind": "VARCHAR(255)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "description",
+        "kind": "TEXT",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "environment",
+        "kind": "VARCHAR(50)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "is_public",
+        "kind": "BOOLEAN",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "is_active",
+        "kind": "BOOLEAN",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "in_use",
+        "kind": "BOOLEAN",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "service_type",
+        "kind": "VARCHAR(100)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "scan_interval_override",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "public_label",
+        "kind": "VARCHAR(100)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "domain"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "incidents",
+    "columns": [
+      {
+        "name": "id",
+        "kind": "INTEGER",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "domain",
+        "kind": "VARCHAR(255)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "started_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "resolved_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "duration_secs",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "trigger_reason",
+        "kind": "VARCHAR(500)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "resolved",
+        "kind": "BOOLEAN",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "alert_state",
+    "columns": [
+      {
+        "name": "domain",
+        "kind": "VARCHAR(255)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "last_alert_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "last_status",
+        "kind": "VARCHAR(20)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "last_ssl_grade",
+        "kind": "VARCHAR(5)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "last_days_remain",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "alerted_offline",
+        "kind": "BOOLEAN",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "consecutive_failures",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "alerted_ssl_warn",
+        "kind": "BOOLEAN",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "alerted_ssl_crit",
+        "kind": "BOOLEAN",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_warn_last_date",
+        "kind": "DATE",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_crit_last_date",
+        "kind": "DATE",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_exp_last_date",
+        "kind": "DATE",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ssl_digest_last_date",
+        "kind": "DATE",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "offline_since",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "last_escalation_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "last_escalation_step",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "latency_spike_last_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "consecutive_anomalies",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "recovered_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "status_change_count",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "flap_window_start",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "flap_last_alert_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "is_flapping",
+        "kind": "BOOLEAN",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "muted_until",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "muted_until_resolved",
+        "kind": "BOOLEAN",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "domain"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "alert_outbox",
+    "columns": [
+      {
+        "name": "id",
+        "kind": "INTEGER",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "domain",
+        "kind": "VARCHAR(255)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "payload",
+        "kind": "TEXT",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "severity",
+        "kind": "VARCHAR(20)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "event_type",
+        "kind": "VARCHAR(50)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "status",
+        "kind": "VARCHAR(20)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "attempts",
+        "kind": "INTEGER",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "created_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": false,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "sent_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "users",
+    "columns": [
+      {
+        "name": "username",
+        "kind": "VARCHAR(100)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "password_hash",
+        "kind": "VARCHAR(255)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "role",
+        "kind": "VARCHAR(20)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "is_active",
+        "kind": "BOOLEAN",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "created_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "last_login_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": true,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "username"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "security_scans",
+    "columns": [
+      {
+        "name": "id",
+        "kind": "INTEGER",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "domain",
+        "kind": "VARCHAR(255)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "scanned_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "overall_score",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "overall_grade",
+        "kind": "VARCHAR(2)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "result_json",
+        "kind": "JSONB",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "agents",
+    "columns": [
+      {
+        "name": "id",
+        "kind": "UUID",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "name",
+        "kind": "VARCHAR(255)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "server_hostname",
+        "kind": "VARCHAR(255)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "server_ip",
+        "kind": "VARCHAR(45)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "api_key_hash",
+        "kind": "VARCHAR(64)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": true,
+        "foreign_keys": []
+      },
+      {
+        "name": "watch_dirs",
+        "kind": "JSONB",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "status",
+        "kind": "VARCHAR(20)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "agent_version",
+        "kind": "VARCHAR(20)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "last_heartbeat",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "config",
+        "kind": "JSONB",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "created_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "scan_jobs",
+    "columns": [
+      {
+        "name": "id",
+        "kind": "UUID",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "agent_id",
+        "kind": "UUID",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": [
+          "agents.id"
+        ]
+      },
+      {
+        "name": "job_type",
+        "kind": "VARCHAR(20)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "status",
+        "kind": "VARCHAR(20)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "started_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "finished_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "summary",
+        "kind": "JSONB",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "created_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "scan_results",
+    "columns": [
+      {
+        "name": "id",
+        "kind": "UUID",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "agent_id",
+        "kind": "UUID",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": [
+          "agents.id"
+        ]
+      },
+      {
+        "name": "file_path",
+        "kind": "TEXT",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "file_hash",
+        "kind": "VARCHAR(64)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "file_size",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "risk_score",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "risk_level",
+        "kind": "VARCHAR(10)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "threat_type",
+        "kind": "VARCHAR(50)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "yara_matches",
+        "kind": "JSONB",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ast_findings",
+        "kind": "JSONB",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "entropy_score",
+        "kind": "DOUBLE PRECISION",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "ml_confidence",
+        "kind": "DOUBLE PRECISION",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "metadata_json",
+        "kind": "JSONB",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "status",
+        "kind": "VARCHAR(20)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "scanned_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "yara_rules",
+    "columns": [
+      {
+        "name": "id",
+        "kind": "UUID",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "name",
+        "kind": "VARCHAR(255)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": true,
+        "foreign_keys": []
+      },
+      {
+        "name": "content",
+        "kind": "TEXT",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "category",
+        "kind": "VARCHAR(50)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "is_active",
+        "kind": "BOOLEAN",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "version",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "created_by",
+        "kind": "VARCHAR(100)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "created_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "updated_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "file_baselines",
+    "columns": [
+      {
+        "name": "id",
+        "kind": "UUID",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "agent_id",
+        "kind": "UUID",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": [
+          "agents.id"
+        ]
+      },
+      {
+        "name": "file_path",
+        "kind": "TEXT",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "file_hash",
+        "kind": "VARCHAR(64)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "file_size",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "last_seen_clean",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_sets": [
+      [
+        "agent_id",
+        "file_path"
+      ]
+    ]
+  },
+  {
+    "name": "alerts_webshield",
+    "columns": [
+      {
+        "name": "id",
+        "kind": "UUID",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "scan_result_id",
+        "kind": "UUID",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": [
+          "scan_results.id"
+        ]
+      },
+      {
+        "name": "level",
+        "kind": "VARCHAR(10)",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "message",
+        "kind": "TEXT",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "notified_via",
+        "kind": "JSONB",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "notified_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "acknowledged",
+        "kind": "BOOLEAN",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "acknowledged_by",
+        "kind": "VARCHAR(100)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "acknowledged_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_sets": []
+  },
+  {
+    "name": "backup_log",
+    "columns": [
+      {
+        "name": "id",
+        "kind": "INTEGER",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "filename",
+        "kind": "TEXT",
+        "nullable": false,
+        "naive_source": false,
+        "unique": true,
+        "foreign_keys": []
+      },
+      {
+        "name": "size_bytes",
+        "kind": "INTEGER",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "status",
+        "kind": "VARCHAR(20)",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "error",
+        "kind": "TEXT",
+        "nullable": true,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      },
+      {
+        "name": "created_at",
+        "kind": "TIMESTAMPTZ",
+        "nullable": false,
+        "naive_source": false,
+        "unique": false,
+        "foreign_keys": []
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_sets": [
+      [
+        "filename"
+      ]
+    ]
+  }
+]

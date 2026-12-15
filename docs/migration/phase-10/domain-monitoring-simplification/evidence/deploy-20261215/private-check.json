@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "auth_method": "short-lived in-memory operator JWT using unchanged existing key; password login not retested",
+  "checks": [
+    {
+      "path": "/api/check/app.bnpb.go.id",
+      "elapsed_ms": 494.05,
+      "status": 200,
+      "bytes": 1539,
+      "pass": true,
+      "sha256": "197172f7b365b82365c6b01d3c8c7e5021d136a432a4eb3d2226765cffeca913"
+    }
+  ]
+}

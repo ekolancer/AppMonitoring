@@ -1,0 +1,90 @@
+{
+  "status": "FAIL",
+  "auth_method": "short-lived in-memory operator JWT using unchanged existing key; password login not retested",
+  "checks": [
+    {
+      "path": "/",
+      "status": 200,
+      "bytes": 778,
+      "pass": true,
+      "sha256": "996ee0a350ac4e593f55bf30c69568df7d11ebea0c0d9b7367df8357b4653cb6"
+    },
+    {
+      "path": "/api/health/live",
+      "status": 200,
+      "bytes": 17,
+      "pass": true,
+      "sha256": "290f663cc2ed7fec14d831023497265da83974028929bc73c4e9711e949c8780"
+    },
+    {
+      "path": "/api/health/ready",
+      "status": 200,
+      "bytes": 18,
+      "pass": true,
+      "sha256": "31bf75f4c0a97cc1f7b60df824fa390b3be9ba014f29b63c87c698ba63d9a9fd"
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200,
+      "bytes": 96,
+      "pass": true,
+      "sha256": "7eccbec2a18937ab06446e9c8ad7095146d5a0f1192e0889a7076ff73c391ba9"
+    },
+    {
+      "path": "/api/config",
+      "status": 200,
+      "bytes": 2388,
+      "pass": true,
+      "sha256": "2145fde469a32823d8a657fd34181307aedb28790993de5e0a1310939ba47481"
+    },
+    {
+      "path": "/api/monitor/domains",
+      "status": 200,
+      "bytes": 27280,
+      "pass": true,
+      "sha256": "2ab81562c7b6ef78e2e8681b56b0f4c595973ef984bd3d33392ad2af9ce75007"
+    },
+    {
+      "path": "/api/history?domain=app.bnpb.go.id&limit=3",
+      "status": 200,
+      "bytes": 4731,
+      "pass": true,
+      "sha256": "b6bb32ff229c243990721cc9ead69f3003f802694f6e128464f8e7a0eca3336c"
+    },
+    {
+      "path": "/api/monitor/results/app.bnpb.go.id",
+      "status": 503,
+      "bytes": 116,
+      "pass": false,
+      "sha256": "bd82e1fda2da2e29368137923dddf22b8a899f8e91a01e21833f6eae0af21fa7"
+    },
+    {
+      "path": "/api/sla/app.bnpb.go.id?year=2026&month=12",
+      "status": 200,
+      "bytes": 1616,
+      "pass": true,
+      "sha256": "53e1e0bb69d08e1a54e2136af927db4308c4df70ff6cffa89f14356fb9edfbe5"
+    },
+    {
+      "path": "/api/timeseries/app.bnpb.go.id/aggregated?year=2026&month=12",
+      "status": 400,
+      "bytes": 117,
+      "pass": false,
+      "sha256": "e36bddc3730469e7f7746e9b75169b28ef53f4916548732f7b926618bb20508e"
+    },
+    {
+      "path": "/api/report/pdf?domain=app.bnpb.go.id&limit=100",
+      "status": 200,
+      "bytes": 23187,
+      "pass": true,
+      "sha256": "d76dcf459e8c94da0b18ff1e4d796339d18413eb3bf5fbd44bd3adc143aeeabf"
+    },
+    {
+      "path": "/api/report/sla/pdf?domain=app.bnpb.go.id&year=2026&month=12",
+      "status": 200,
+      "bytes": 3464,
+      "pass": true,
+      "sha256": "00ac732ab5338e47566783971199a2fd3f46f18e7485cbc953b69d962bab7856"
+    }
+  ]
+}

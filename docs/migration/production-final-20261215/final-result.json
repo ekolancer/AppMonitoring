@@ -1,0 +1,86 @@
+{
+  "status": "PASS_LOCAL_PRODUCTION_RESTORE",
+  "production_accessed": false,
+  "basis": "verified full installer restore then native backup/restore to isolated DB",
+  "source_backup_sha256": "8fc92a15df1491a9ba429a79ab3309ff5e2a776e958a4f07d6565c3107ef42f0",
+  "installer_restore": {
+    "history_rows": 1563984,
+    "history_content_verified": true,
+    "import_complete": true,
+    "workers_started": false,
+    "sender_enabled": false,
+    "source": {
+      "backup_sha256": "8fc92a15df1491a9ba429a79ab3309ff5e2a776e958a4f07d6565c3107ef42f0",
+      "backup_bytes": 25296904,
+      "history_rows": 1563984,
+      "history_sha256": "de5ff283dfd1c7a997728a196e8d19dbc90a4c4df042d5af262c19bcf002f252",
+      "format": "netwatch-custom",
+      "restored_history_visible": 1563984,
+      "recovered_compressed_rows": 0,
+      "raw_restore_errors": 0,
+      "scalar_decompression": true,
+      "captured_at": "2026-12-15T06:53:30Z",
+      "naive_timezone": "Asia/Jakarta",
+      "source_table_counts": {
+        "check_history": 1563984,
+        "app_config": 52,
+        "monitored_domains": 66,
+        "incidents": 72387,
+        "alert_state": 64,
+        "alert_outbox": 1318,
+        "users": 3,
+        "security_scans": 0,
+        "agents": 1,
+        "scan_jobs": 0,
+        "scan_results": 8119,
+        "yara_rules": 2,
+        "file_baselines": 0,
+        "alerts_webshield": 0,
+        "backup_log": 8
+      },
+      "source_schema_backfill": {},
+      "excluded_obsolete_config_rows": 1
+    }
+  },
+  "continuity": {
+    "actual_names_redacted": true,
+    "history_after_continuity": 1563985,
+    "history_before_continuity": 1563984,
+    "latest_domains_matched": 66,
+    "lifecycle_history_complete": false,
+    "old_history_hash_unchanged": true,
+    "outbound_target_requests": false,
+    "pdf_bytes": 3767,
+    "pdf_sha256": "f751fe711f695fd34fcb424e3d34346ec775ef3b54bbe0c5eadd8b60a71ddd5d",
+    "production_commit_path_used": true,
+    "sample_sla_completeness": "partial",
+    "sample_sla_quality_reasons": [
+      "lifecycle_history_incomplete"
+    ],
+    "sample_sla_raw_checks": 3857,
+    "status": "PASS",
+    "synthetic_observation": true,
+    "worker_started": false
+  },
+  "post_write_restore": {
+    "active_database_untouched": true,
+    "pending_jobs_cancelled": true,
+    "pending_outbox_held": true,
+    "restore_audited": true,
+    "restored_database": "appmon_restore_phase10_final",
+    "schema_version": 11,
+    "sequences_verified": true,
+    "table_counts_and_checksums_match": true,
+    "verified_tables": 35
+  },
+  "restore_to_existing_target_refused": true,
+  "source_history_and_user_data_unchanged": true,
+  "source_backup_audit_added": true,
+  "initial_restore": {
+    "status": "NATIVE_RESTORE_COMPLETED_IN_PRIOR_ATTEMPT",
+    "history_count": 1563984,
+    "note": "Prior attempt passed native restore count/checksum assertions, then verifier DB URL used incorrect role; existing owned restore reused without changing credentials."
+  },
+  "platform": "Linux AMD64 emulation on Mac; not production-server benchmark",
+  "private_continuity_keys_and_rust_backup_removed": true
+}

@@ -1,3 +1,5 @@
+> **Keputusan pengguna15Desember2026: G10 DITUTUP/DITERIMA untuk deployment internal sementara.** appmon-dev sudah aktif pada http://10.224.18.154:3223. Fase11 belum diotorisasi/dimulai; NetWatch produksi tidak diubah. [Rencana dan dampak Fase11](phase-11-plan.md). Status historis di bawah tidak menggantikan keputusan terbaru ini.
+
 # Rencana Implementasi NetWatch Rust
 
 > Keputusan terbaru15Des2026: URL/domain publik, TLS aplikasi dan reverse proxy eksternal dihapus sebagai prasyarat deployment internal sementara melalui IP/domain kantor. Routing API bawaan frontend dipertahankan; validasi sertifikat target monitoring tetap. Readiness deployment internal dinilai siap berdasarkan bukti G10/drill; deployment dan Fase11 belum dijalankan atau diotorisasi oleh keputusan prasyarat ini.

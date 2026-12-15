@@ -1,0 +1,118 @@
+{
+  "name": "appmon-prod",
+  "services": {
+    "db": {
+      "platform": "linux/amd64",
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "image": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e",
+      "pull_policy": "never",
+      "environment": {
+        "POSTGRES_USER": "appmon",
+        "POSTGRES_DB": "appmon",
+        "POSTGRES_PASSWORD": "${APPMON_DB_PASSWORD:?required}"
+      },
+      "volumes": [
+        "database:/var/lib/postgresql/data"
+      ],
+      "cpus": 1.5,
+      "mem_limit": "3g",
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -U appmon -d appmon"
+        ],
+        "interval": "3s",
+        "timeout": "2s",
+        "retries": 40
+      },
+      "command": [
+        "postgres",
+        "-c",
+        "timescaledb.enable_bulk_decompression=off",
+        "-c",
+        "timescaledb.enable_decompression_sorted_merge=off"
+      ]
+    },
+    "backend": {
+      "platform": "linux/amd64",
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "read_only": true,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
+      ],
+      "image": "sha256:4a3b8fc45a2db2eb5610ab6a307b77b575386600ca98e3282f04a7e0a38dfad1",
+      "pull_policy": "never",
+      "env_file": [
+        "private/runtime.env"
+      ],
+      "volumes": [
+        "backups:/var/lib/appmon/backups"
+      ],
+      "cpus": 2,
+      "mem_limit": "1536m",
+      "stop_grace_period": "40s",
+      "depends_on": {
+        "db": {
+          "condition": "service_healthy"
+        }
+      }
+    },
+    "frontend": {
+      "platform": "linux/amd64",
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "read_only": true,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
+      ],
+      "image": "sha256:d5bd26509037d28ce2cacaa859ea0c3248d00f0a96d088cc37c9a65b6d8205fe",
+      "pull_policy": "never",
+      "ports": [
+        "${APPMON_BIND_IP:-127.0.0.1}:${APPMON_HTTP_PORT:-3223}:8080"
+      ],
+      "cpus": 0.25,
+      "mem_limit": "128m",
+      "depends_on": {
+        "backend": {
+          "condition": "service_started"
+        }
+      }
+    }
+  },
+  "volumes": {
+    "database": {},
+    "backups": {}
+  }
+}

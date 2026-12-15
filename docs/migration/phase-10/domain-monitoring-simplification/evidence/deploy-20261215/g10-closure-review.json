@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-15",
+  "status": "CLOSED_ACCEPTED_G10_INTERNAL_TEMPORARY",
+  "g10_can_close": true,
+  "owner_acceptance_recorded": true,
+  "phase11_authorized": false,
+  "phase11_started": false,
+  "production_changed": false,
+  "basis": [
+    "../night-20261212/final-review-20261215.md",
+    "../ops-20261215/review.md",
+    "scheduler-closure-review.md"
+  ],
+  "evidence_sha256": {
+    "scheduler-closure.json": "c74ffc7fef95c602b7d7f2147a9da1cd271ff2e53d7effd6ec9db8c9a63faef4",
+    "smoke-after-index.json": "5e873fe4e7fe75f6e1f736e6292859d2192f2439ebc1eddee6cac84b51b81564"
+  },
+  "owner_acceptance_date": "2026-12-15",
+  "owner_acceptance_source": "explicit user instruction in chat",
+  "owner_acceptance_instruction": "Saya setujui penutupan G10 untuk deployment internal sementara. Perbarui status dan dokumen handoff, lalu jelaskan rencana Fase 11 beserta dampaknya. Jangan jalankan Fase 11 atau mengubah NetWatch produksi dulu.",
+  "accepted_scope": "temporary internal deployment only"
+}

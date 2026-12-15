@@ -1,0 +1,5 @@
+{
+  "key_reinitialization_refused": true,
+  "runtime_env_unchanged": true,
+  "start_before_restore_refused": true
+}

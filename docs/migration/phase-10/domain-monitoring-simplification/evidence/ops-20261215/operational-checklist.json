@@ -6,7 +6,7 @@
     "backend": "sha256:d6f389e30c7b236f410425eaa32736dffeb3bacdec9cec340ea63ee5149b0640",
     "agent": "sha256:e7d3e9f97ec7c793806bbb89e6422f54ee2c525c7641b9612721ad5450af182e"
   },
-  "status": "PENDING",
+  "status": "CLOSED_ACCEPTED_G10_INTERNAL_TEMPORARY",
   "profile_status": "PASS_G10_PROFILE",
   "decision_owner": "user",
   "key_recovery_operator": "pc",
@@ -19,9 +19,7 @@
   "host_observations_accepted_under_revised_storage_policy": true,
   "single_writer_sender_verified_in_isolated_rehearsal": true,
   "https_endpoint_verified": false,
-  "pending": [
-    "Formal consolidated G10 release acceptance has not been recorded; evidence scope/intentional differences remain explicit"
-  ],
+  "pending": [],
   "production_changed": false,
   "cutover_authorized": false,
   "phase11_authorized": false,
@@ -53,9 +51,14 @@
     "temporary_internal_http_allowed": true,
     "builtin_frontend_api_routing_retained": true,
     "monitored_target_tls_verification_unchanged": true,
-    "deploy_executed": false,
+    "deploy_executed": true,
     "phase11_authorized": false
   },
-  "deployment_readiness": "READY_FOR_TEMPORARY_INTERNAL_DEPLOYMENT",
-  "https_endpoint_required_for_internal_deployment": false
+  "deployment_readiness": "DEPLOYED_INTERNAL_TEMPORARY",
+  "https_endpoint_required_for_internal_deployment": false,
+  "owner_acceptance_recorded": true,
+  "owner_acceptance_date": "2026-12-15",
+  "owner_acceptance_instruction": "Saya setujui penutupan G10 untuk deployment internal sementara. Perbarui status dan dokumen handoff, lalu jelaskan rencana Fase 11 beserta dampaknya. Jangan jalankan Fase 11 atau mengubah NetWatch produksi dulu.",
+  "accepted_scope": "temporary internal deployment only",
+  "closure_evidence": "../deploy-20261215/g10-closure-review.json"
 }

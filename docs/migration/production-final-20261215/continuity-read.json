@@ -1,0 +1,20 @@
+{
+  "actual_names_redacted": true,
+  "history_after_continuity": 1563985,
+  "history_before_continuity": 1563984,
+  "latest_domains_matched": 66,
+  "lifecycle_history_complete": false,
+  "old_history_hash_unchanged": true,
+  "outbound_target_requests": false,
+  "pdf_bytes": 3767,
+  "pdf_sha256": "f751fe711f695fd34fcb424e3d34346ec775ef3b54bbe0c5eadd8b60a71ddd5d",
+  "production_commit_path_used": true,
+  "sample_sla_completeness": "partial",
+  "sample_sla_quality_reasons": [
+    "lifecycle_history_incomplete"
+  ],
+  "sample_sla_raw_checks": 3857,
+  "status": "PASS",
+  "synthetic_observation": true,
+  "worker_started": false
+}

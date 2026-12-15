@@ -1,3 +1,7 @@
+> **G10 CLOSED_ACCEPTED_G10_INTERNAL_TEMPORARY — persetujuan pengguna15Desember2026 tercatat.** Fase11 NOT_STARTED dan belum diotorisasi. [Rencana Fase11](phase-11-plan.md).
+
+> Review terbaru: [G10 dapat ditutup dalam scope internal sementara](phase-10/domain-monitoring-simplification/evidence/deploy-20261215/scheduler-closure-review.md). Dua siklus scheduler terbukti; indeks legacy dan32smoke lulus. Fase11 tetap belum diotorisasi.
+
 # Checklist migrasi dan G10 — status 15 Desember 2026
 
 Inventaris ini menggabungkan rencana, matriks60skenario, ledger parity, dan bukti terbaru. Bukan izin deployment atau perubahan hasil run historis. Graphify query dicoba pada repo ini, tetapi graphify-out/graph.json tidak tersedia; penelusuran dilanjutkan terhadap dokumen sumber. Tidak ada graph yang diklaim sudah dibuat.
@@ -8,7 +12,7 @@ Pembaruan keputusan15Desember2026: kandidat siap untuk deployment sementara di j
 
 **URL/domain produksi bukan syarat untuk menyelesaikan profil teknis dan rehearsal G10.** [Gerbang G10 utama](implementation-plan.md) mensyaratkan tes wajib, penjelasan selisih data/perilaku, resource sesuai budget, tidak ada P0/P1 terbuka dalam scope rilis, dan rollback drill. Domain publik tidak diwajibkan.
 
-Untuk deployment sementara di kantor, pengguna menghapus prasyarat URL/TLS/reverse proxy eksternal. IP atau domain internal dapat dipakai; HTTP internal diperbolehkan sementara. HTTPS belum diverifikasi dan tidak diklaim telah lulus. Routing API bawaan frontend tetap dipertahankan. Interpretasi pada laporan operasional sebelumnya yang menjadikannya satu-satunya blocker G10 terlalu luas dan dikoreksi di sini. Status formal G10 belum disahkan; Fase11 tetap belum diotorisasi.
+Untuk deployment sementara di kantor, pengguna menghapus prasyarat URL/TLS/reverse proxy eksternal. IP atau domain internal dapat dipakai; HTTP internal diperbolehkan sementara. HTTPS belum diverifikasi dan tidak diklaim telah lulus. Routing API bawaan frontend tetap dipertahankan. Interpretasi pada laporan operasional sebelumnya yang menjadikannya satu-satunya blocker G10 terlalu luas dan dikoreksi di sini. Review teknis terbaru menyatakan G10 dapat ditutup untuk scope internal sementara; pengguna telah menyetujui penutupan G10 untuk scope ini; izin Fase11 tetap belum diberikan.
 
 Keputusan pengguna mengikat: minimum nominal200GB dibatalkan, salinan key dipilih di direktori lain pada server yang sama, target tetap10.224.18.154. Batas commit250ms, durasi normal/mixed, integritas data dan ruang bebas20% tidak dibatalkan.
 
@@ -26,7 +30,7 @@ Keputusan pengguna mengikat: minimum nominal200GB dibatalkan, salinan key dipili
 | 7/G7 | SLA/time-series/Timescale/PDF/backup/restore | Lulus lokal; History/Timeline/SLA/PDF sampel baru Ubuntu dan restore35tabel ditambah pada Fase10 |
 | 8/G8 | Security scanning/WebShield/registry/rules/protocol | Lulus dalam scope detection/triage; quarantine fisik dan ML tidak diklaim tersedia |
 | 9/G9 | Agent Linux, watcher/YARA/PHP AST, spool/ack/recovery, paket systemd | Lulus lokal;50proses AMD64 native/500hash lulus pada Fase10. Bukan50mesin fisik |
-| 10/G10 | Rehearsal data/parity, normal/mixed, agent, fault dan operasi | Profil teknis12Des dan drill operasional15Des lulus dalam cakupan yang dijelaskan; keputusan penerimaan G10 formal belum dicatat |
+| 10/G10 | Rehearsal data/parity, normal/mixed, agent, fault dan operasi | DITUTUP/DITERIMA pengguna15Des untuk internal sementara; profil, drill, deploy, scheduler dan mitigasi503 lulus; izin Fase11 belum diberikan |
 | 11/G11 | Final freeze/snapshot/import/proxy switch/satu writer-sender/observasi produksi | Belum dimulai; wajib G10 dan konfirmasi pengguna terpisah |
 
 Referensi fase: [indeks migrasi](README.md), [rencana](implementation-plan.md), README masing-masing phase-0 sampai phase-10. Status lokal/historis tidak berarti setiap tes telah diulang pada setiap image kandidat.
@@ -71,7 +75,7 @@ Referensi fase: [indeks migrasi](README.md), [rencana](implementation-plan.md), 
 | OPS-06 | Owner dan anggaran operasi | Pengguna pemilik keputusan;18jam percobaan+6jam pemulihan disetujui; bukan janji RTO produksi5,20s |
 | OPS-07 | Cleanup dan identitas/hash bukti | Profil penuh34/34hash cocok; cleanup profil/drill lulus, resource existing tidak berubah |
 | REL-01 | Tidak ada P0/P1 terbuka dalam scope rilis; selisih dijelaskan | Blocker load/agent/restore yang ditelusuri sudah diselesaikan. Review source dibatasi; tidak mengklaim audit keamanan menyeluruh |
-| REL-02 | Keputusan penerimaan G10 formal | Belum dicatat sebagai persetujuan akhir. PASS_G10_PROFILE tidak otomatis berarti izin produksi |
+| REL-02 | Keputusan penerimaan G10 formal | DITERIMA pengguna15Des2026 khusus internal sementara. Tidak memberi izin Fase11 |
 
 Bukti utama: [profil penuh12Des](phase-10/domain-monitoring-simplification/evidence/night-20261212/final-review-20261215.md), [operasional15Des](phase-10/domain-monitoring-simplification/evidence/ops-20261215/review.md), [ledger parity](phase-10/parity-release-ledger.md), [regresi](phase-10/final-regression.md).
 

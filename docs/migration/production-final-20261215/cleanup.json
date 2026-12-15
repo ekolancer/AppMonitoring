@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "owned_local_containers_and_compose_volumes_removed": true,
+  "private_snapshot_and_fixture_keys_removed": true,
+  "original_backup_retained": true,
+  "server_accessed": false
+}

@@ -1,3 +1,7 @@
+> **Finalisasi lokal15Desember2026 selesai: PASS_LOCAL_PRODUCTION_RESTORE.** Backup NetWatch terbaru1.563.984history dipulihkan dan diverifikasi, observasi baru tersambung di fixture serta backup/restore Rust lulus. Paket produksi offline tersedia. Tidak ada deployment DEV, penghentian NetWatch produksi atau pengalihan layanan. [Bukti akhir](production-final-20261215/review.md). Cakupan terbaru pengguna berhenti pada paket produksi dan uji restore lokal; rencana cutover historis di bawah tidak dijalankan.
+
+> **Keputusan pengguna15Desember2026: G10 DITUTUP/DITERIMA untuk deployment internal sementara.** appmon-dev sudah aktif pada http://10.224.18.154:3223. Fase11 belum diotorisasi/dimulai; NetWatch produksi tidak diubah. [Rencana dan dampak Fase11](phase-11-plan.md). Status historis di bawah tidak menggantikan keputusan terbaru ini.
+
 # Migrasi NetWatch ke Rust
 
 > Pembaruan keputusan15Desember2026: kandidat siap untuk deployment sementara di jaringan internal kantor menggunakan IP atau domain internal. Pengguna menghapus prasyarat URL/domain publik, TLS aplikasi dan reverse proxy eksternal untuk cakupan ini; HTTP internal diperbolehkan sementara. Routing /api bawaan frontend tetap bagian aplikasi, bukan persyaratan memasang proxy eksternal. Keputusan ini tidak mengubah validasi TLS target monitoring, tidak menyatakan HTTPS telah diuji, dan tidak memberi izin menjalankan Fase11/cutover. Bukti G10 historis tidak diubah. Keterangan URL/TLS sebagai blocker di snapshot sebelumnya sudah digantikan oleh keputusan ini.

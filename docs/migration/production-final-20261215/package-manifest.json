@@ -1,0 +1,16 @@
+{
+  "format_version": 1,
+  "release": "20261215",
+  "scope": "local final production package, internal access",
+  "platform": "linux/amd64",
+  "files": {
+    "production.py": "3e6c36d7789f9f258e92f5787600b08f6be4601c4090675232e6873d2adbd688",
+    "prepare-netwatch.py": "38463d148064c7f79c7dc526f49784b334f37dbd0e681351f0e2a6d440de91be",
+    "history_integrity.py": "f37a71ebf8bacb0d29fd0c84c9a0ec8ff3b8afc419b2c2e5753a9954f20c737b",
+    "import-schema.json": "1900dea03c7ae6c77fe261e9d60691d9e3fa35c47a52e792ea498f8029d1703d",
+    "legacy-latest-index.sql": "b0e596a1f6ba3e482dd6a26f9448b893955cd857450724b8ffd1f0fe29bcbcdc",
+    "compose.yaml": "3cd5bcd1bfcb6283cb0c610cb5fecf4e31dd4af3416e4491f7fcda29821eed22",
+    "README-ID.md": "702969aa70a3dd79c7d556be70e9542e73064ae8a1aef7b905ac872199310c0a",
+    "images.tar": "32c8cf564ab7fc8f6f7de89df46a97efc337e9663963ae0ff66d6cf196e7f4bb"
+  }
+}

@@ -1,3 +1,5 @@
+> **Keputusan pengguna15Desember2026: G10 DITUTUP/DITERIMA untuk deployment internal sementara.** appmon-dev sudah aktif pada http://10.224.18.154:3223. Fase11 belum diotorisasi/dimulai; NetWatch produksi tidak diubah. [Rencana dan dampak Fase11](../phase-11-plan.md). Status historis di bawah tidak menggantikan keputusan terbaru ini.
+
 # Penerimaan deployment internal dan batas cutover
 
 Pembaruan 15 Desember 2026: pengguna menetapkan target tetap pada server yang diuji, membatalkan syarat kapasitas nominal 200 GB, dan mengizinkan deployment sementara melalui IP/domain internal tanpa prasyarat URL/TLS/proxy eksternal. Bukti historis tidak diubah. Kapasitas dinilai dari pemakaian aktual, ruang bebas minimal 20% pada peak, dan hasil restore/I/O. Fase 11 tetap belum diotorisasi.
