@@ -29,5 +29,7 @@
     "package-manifest.json": "180f9c973ac5d55f4e430fd1674df42d3db5f1dff1f3cb6cd978f30e2f718d22",
     "cleanup.json": "479a6e247c760989f49a46bbb6a7109e7350d31e4bc0bd08abcdf2f431d231cd"
   },
-  "cleanup": "PASS"
+  "cleanup": "PASS",
+  "http_internal_uuid_fix": "PASS",
+  "latest_package_sha256": "31d1e2e4080bcd88017272b9d17d18b063bbb64279d78dc1194140dacd51b551"
 }

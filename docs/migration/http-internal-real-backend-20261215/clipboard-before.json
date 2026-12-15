@@ -1,0 +1,6 @@
+{
+  "status": "REPRODUCED",
+  "secureContext": false,
+  "clipboard": "undefined",
+  "error": "Cannot read properties of undefined (reading 'writeText')"
+}

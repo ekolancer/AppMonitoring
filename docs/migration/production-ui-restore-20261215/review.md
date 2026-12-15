@@ -37,3 +37,11 @@ Uji LinuxAMD64 pada Mac memakai emulasi, bukan benchmark atau deployment server 
 Ini menyelesaikan scope UI restore dan paket lokal. Penutupan G10 internal sebelumnya tetap berlaku; tidak ada izin atau klaim bahwa NetWatch server telah dialihkan ke Rust.
 
 Cleanup PASS: seluruh container/volume fixture lokal, upload/stream sementara dan key uji dihapus. Backup NetWatch asli tetap ada dan SHA256 tidak berubah. Tidak ada global prune atau operasi server.
+
+## Koreksi akses HTTP internal: UUID pekerjaan
+
+Pemanggilan langsung crypto.randomUUID menyebabkan manual re-scan, Check All Now, Security Scan dan bulk scan gagal sebelum request dikirim pada HTTP origin non-localhost. API client kini memakai crypto.getRandomValues untuk UUID v4 jika randomUUID tidak tersedia; tidak memakai Math.random.
+
+Validasi: 17/17 tes frontend lulus, ESLint file API dan test lulus, build frontend lokal dan image linux/amd64 lulus. Chromium pada http://internal.appmon.test mengonfirmasi isSecureContext=false dan randomUUID=undefined; keempat request menerima respons pending. Respons API pada uji browser disimulasikan, bukan bukti eksekusi scanner/backend. Lihat http-uuid-result.json. Tidak ada perubahan visual atau server. Gate fungsi perbaikan PASS; audit visual menyeluruh tidak diulang karena tidak ada perubahan layout/copy.
+
+Paket produksi dibangun ulang dengan frontend sha256:5b2e0eba4668844706956dfab1eb97f15c51e1dc3643448c380009e4961d48e1. Bukti restore sebelumnya tetap berlaku untuk backend yang tidak berubah; checksum paket terbaru berada pada file .sha256 di artifacts/production.

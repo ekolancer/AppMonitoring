@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test src/lib/api.test.js src/lib/sla-pagination.test.js",
+    "test": "node --test src/lib/api.test.js src/lib/sla-pagination.test.js src/lib/clipboard.test.js",
     "lint:pilot": "node scripts/lint-pilot.mjs"
   },
   "dependencies": {

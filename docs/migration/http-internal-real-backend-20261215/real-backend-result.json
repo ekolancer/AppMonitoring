@@ -1,0 +1,1393 @@
+{
+  "origin": "http://appmon.internal.test:39223",
+  "api_mocked": false,
+  "server_accessed": false,
+  "jobs": [
+    {
+      "action": "re-scan",
+      "id": "9a9510b2-0df3-4f85-848c-c1f8aee1a196",
+      "httpStatus": 202,
+      "result": {
+        "error_code": null,
+        "finished_at": "2026-12-15T13:55:15.999904+00:00",
+        "job_id": "9a9510b2-0df3-4f85-848c-c1f8aee1a196",
+        "kind": "monitoring",
+        "progress": {
+          "completed": 1,
+          "failed": 0,
+          "total": 1
+        },
+        "request_id": "23c65ac1-8a07-4145-86ce-6cb61751f26d",
+        "result": {
+          "checked_at": "2026-12-15T13:55:15.939421Z",
+          "domain": "smoke-http.internal",
+          "error": null,
+          "evidence": {
+            "approved_ip": "192.168.156.5",
+            "body_truncated": false,
+            "encoded_bytes": 40,
+            "error_code": null,
+            "failure_stage": null,
+            "http_attempts": 1,
+            "policy_revision": 5,
+            "total_duration_ms": 7.680759
+          },
+          "history_id": 7,
+          "http": {
+            "content_type": "text/plain",
+            "error": null,
+            "final_url": "http://smoke-http.internal/",
+            "headers": {
+              "content-type": "text/plain",
+              "server": "BaseHTTP/0.6 Python/3.11.2"
+            },
+            "http_version": "HTTP/1.1",
+            "latency_ms": 0.983329,
+            "note": "Administrator-authorized HTTP fallback",
+            "online": true,
+            "reachable": true,
+            "redirect_chain": [],
+            "redirect_count": 0,
+            "resolved_ip": "192.168.156.5",
+            "response_size_bytes": 40,
+            "server": "BaseHTTP/0.6 Python/3.11.2",
+            "status_code": 200,
+            "status_text": "OK"
+          },
+          "job_id": "9a9510b2-0df3-4f85-848c-c1f8aee1a196",
+          "monitoring_paused": false,
+          "observation_seq": 4,
+          "ssl": {
+            "certificate_valid_now": false,
+            "cipher_bits": 256,
+            "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+            "days_remaining": 0,
+            "error": "TLS_VERIFICATION_FAILED",
+            "expiry_date": "2026-12-16",
+            "grade": "F",
+            "issued_date": "2026-12-15",
+            "issuer": "smoke-http.internal",
+            "issuer_detail": {
+              "commonName": "smoke-http.internal"
+            },
+            "not_after": "2026-12-16T13:52:34Z",
+            "note": "Unverified certificate diagnostic only; no content fetched",
+            "san_domains": [],
+            "self_signed": true,
+            "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+            "subject": "smoke-http.internal",
+            "subject_detail": {
+              "commonName": "smoke-http.internal"
+            },
+            "tls_version": "TLSv1.3",
+            "valid": false,
+            "verified": false,
+            "wildcard": false
+          }
+        },
+        "results": [
+          {
+            "domain": "smoke-http.internal",
+            "error_code": null,
+            "result": {
+              "checked_at": "2026-12-15T13:55:15.939421Z",
+              "domain": "smoke-http.internal",
+              "error": null,
+              "evidence": {
+                "approved_ip": "192.168.156.5",
+                "body_truncated": false,
+                "encoded_bytes": 40,
+                "error_code": null,
+                "failure_stage": null,
+                "http_attempts": 1,
+                "policy_revision": 5,
+                "total_duration_ms": 7.680759
+              },
+              "history_id": 7,
+              "http": {
+                "content_type": "text/plain",
+                "error": null,
+                "final_url": "http://smoke-http.internal/",
+                "headers": {
+                  "content-type": "text/plain",
+                  "server": "BaseHTTP/0.6 Python/3.11.2"
+                },
+                "http_version": "HTTP/1.1",
+                "latency_ms": 0.983329,
+                "note": "Administrator-authorized HTTP fallback",
+                "online": true,
+                "reachable": true,
+                "redirect_chain": [],
+                "redirect_count": 0,
+                "resolved_ip": "192.168.156.5",
+                "response_size_bytes": 40,
+                "server": "BaseHTTP/0.6 Python/3.11.2",
+                "status_code": 200,
+                "status_text": "OK"
+              },
+              "job_id": "9a9510b2-0df3-4f85-848c-c1f8aee1a196",
+              "monitoring_paused": false,
+              "observation_seq": 4,
+              "ssl": {
+                "certificate_valid_now": false,
+                "cipher_bits": 256,
+                "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+                "days_remaining": 0,
+                "error": "TLS_VERIFICATION_FAILED",
+                "expiry_date": "2026-12-16",
+                "grade": "F",
+                "issued_date": "2026-12-15",
+                "issuer": "smoke-http.internal",
+                "issuer_detail": {
+                  "commonName": "smoke-http.internal"
+                },
+                "not_after": "2026-12-16T13:52:34Z",
+                "note": "Unverified certificate diagnostic only; no content fetched",
+                "san_domains": [],
+                "self_signed": true,
+                "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+                "subject": "smoke-http.internal",
+                "subject_detail": {
+                  "commonName": "smoke-http.internal"
+                },
+                "tls_version": "TLSv1.3",
+                "valid": false,
+                "verified": false,
+                "wildcard": false
+              }
+            },
+            "result_url": "/api/history?job_id=9a9510b2-0df3-4f85-848c-c1f8aee1a196",
+            "status": "completed"
+          }
+        ],
+        "status": "completed",
+        "submitted_at": "2026-12-15T13:55:15.844978+00:00"
+      }
+    },
+    {
+      "action": "Check All Now",
+      "id": "ba8e804a-049c-4195-9ab7-de2ae967f9e9",
+      "httpStatus": 202,
+      "result": {
+        "finished_at": "2026-12-15T13:55:16.609715+00:00",
+        "job_id": "ba8e804a-049c-4195-9ab7-de2ae967f9e9",
+        "kind": "monitoring",
+        "progress": {
+          "completed": 2,
+          "failed": 0,
+          "total": 2
+        },
+        "request_id": "97f29d38-0cf3-424a-aafa-0d2ab064153e",
+        "results": [
+          {
+            "domain": "smoke-http.internal",
+            "error_code": null,
+            "result": {
+              "checked_at": "2026-12-15T13:55:16.524542Z",
+              "domain": "smoke-http.internal",
+              "error": null,
+              "evidence": {
+                "approved_ip": "192.168.156.5",
+                "body_truncated": false,
+                "encoded_bytes": 40,
+                "error_code": null,
+                "failure_stage": null,
+                "http_attempts": 1,
+                "policy_revision": 5,
+                "total_duration_ms": 7.297927
+              },
+              "history_id": 8,
+              "http": {
+                "content_type": "text/plain",
+                "error": null,
+                "final_url": "http://smoke-http.internal/",
+                "headers": {
+                  "content-type": "text/plain",
+                  "server": "BaseHTTP/0.6 Python/3.11.2"
+                },
+                "http_version": "HTTP/1.1",
+                "latency_ms": 1.189245,
+                "note": "Administrator-authorized HTTP fallback",
+                "online": true,
+                "reachable": true,
+                "redirect_chain": [],
+                "redirect_count": 0,
+                "resolved_ip": "192.168.156.5",
+                "response_size_bytes": 40,
+                "server": "BaseHTTP/0.6 Python/3.11.2",
+                "status_code": 200,
+                "status_text": "OK"
+              },
+              "job_id": "c697a965-c9f3-5e0b-95a7-31bfcd39c516",
+              "monitoring_paused": false,
+              "observation_seq": 5,
+              "ssl": {
+                "certificate_valid_now": false,
+                "cipher_bits": 256,
+                "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+                "days_remaining": 0,
+                "error": "TLS_VERIFICATION_FAILED",
+                "expiry_date": "2026-12-16",
+                "grade": "F",
+                "issued_date": "2026-12-15",
+                "issuer": "smoke-http.internal",
+                "issuer_detail": {
+                  "commonName": "smoke-http.internal"
+                },
+                "not_after": "2026-12-16T13:52:34Z",
+                "note": "Unverified certificate diagnostic only; no content fetched",
+                "san_domains": [],
+                "self_signed": true,
+                "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+                "subject": "smoke-http.internal",
+                "subject_detail": {
+                  "commonName": "smoke-http.internal"
+                },
+                "tls_version": "TLSv1.3",
+                "valid": false,
+                "verified": false,
+                "wildcard": false
+              }
+            },
+            "result_url": "/api/history?job_id=c697a965-c9f3-5e0b-95a7-31bfcd39c516",
+            "status": "completed"
+          },
+          {
+            "domain": "smoke-two.internal",
+            "error_code": null,
+            "result": {
+              "checked_at": "2026-12-15T13:55:16.562653Z",
+              "domain": "smoke-two.internal",
+              "error": null,
+              "evidence": {
+                "approved_ip": "192.168.156.5",
+                "body_truncated": false,
+                "encoded_bytes": 40,
+                "error_code": null,
+                "failure_stage": null,
+                "http_attempts": 1,
+                "policy_revision": 5,
+                "total_duration_ms": 8.714296
+              },
+              "history_id": 9,
+              "http": {
+                "content_type": "text/plain",
+                "error": null,
+                "final_url": "http://smoke-two.internal/",
+                "headers": {
+                  "content-type": "text/plain",
+                  "server": "BaseHTTP/0.6 Python/3.11.2"
+                },
+                "http_version": "HTTP/1.1",
+                "latency_ms": 1.585951,
+                "note": "Administrator-authorized HTTP fallback",
+                "online": true,
+                "reachable": true,
+                "redirect_chain": [],
+                "redirect_count": 0,
+                "resolved_ip": "192.168.156.5",
+                "response_size_bytes": 40,
+                "server": "BaseHTTP/0.6 Python/3.11.2",
+                "status_code": 200,
+                "status_text": "OK"
+              },
+              "job_id": "cd24d0c8-24ea-5b64-ac03-b2718ddeccc7",
+              "monitoring_paused": false,
+              "observation_seq": 3,
+              "ssl": {
+                "certificate_valid_now": false,
+                "cipher_bits": 256,
+                "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+                "days_remaining": 0,
+                "error": "TLS_VERIFICATION_FAILED",
+                "expiry_date": "2026-12-16",
+                "grade": "F",
+                "issued_date": "2026-12-15",
+                "issuer": "smoke-http.internal",
+                "issuer_detail": {
+                  "commonName": "smoke-http.internal"
+                },
+                "not_after": "2026-12-16T13:52:34Z",
+                "note": "Unverified certificate diagnostic only; no content fetched",
+                "san_domains": [],
+                "self_signed": true,
+                "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+                "subject": "smoke-http.internal",
+                "subject_detail": {
+                  "commonName": "smoke-http.internal"
+                },
+                "tls_version": "TLSv1.3",
+                "valid": false,
+                "verified": false,
+                "wildcard": false
+              }
+            },
+            "result_url": "/api/history?job_id=cd24d0c8-24ea-5b64-ac03-b2718ddeccc7",
+            "status": "completed"
+          }
+        ],
+        "status": "completed",
+        "submitted_at": "2026-12-15T13:55:16.465996+00:00"
+      }
+    },
+    {
+      "action": "Security Scan",
+      "id": "f396e0fb-d760-4482-9281-0e6306740e00",
+      "httpStatus": 202,
+      "result": {
+        "claim_count": 1,
+        "completed": 1,
+        "error_code": null,
+        "failed": 0,
+        "job_id": "f396e0fb-d760-4482-9281-0e6306740e00",
+        "job_type": "security",
+        "recovery_count": 0,
+        "results": [
+          {
+            "completeness": "partial",
+            "domain": "smoke-http.internal",
+            "evidence": {
+              "body_bytes_read": 0,
+              "path_assessment": "HTTP status only; existence, exposure and malware require operator verification",
+              "rate_limit_ms": 200,
+              "redirect_policy": "not followed",
+              "score_model": "legacy headers40/tls30/ports30; null on partial coverage",
+              "target_authorization": "active managed domain plus current network policy; nonstandard ports require explicit host/port/CIDR allowlist"
+            },
+            "headers": {
+              "error_code": "TLS_VERIFICATION_FAILED",
+              "grade": null,
+              "headers": {},
+              "issues": [],
+              "score": null
+            },
+            "issues": [],
+            "overall_grade": null,
+            "overall_score": null,
+            "paths": {
+              "exposed": [],
+              "issues": [],
+              "results": [
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/.env",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/.git/HEAD",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/.git/config",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/phpinfo.php",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/wp-admin/",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/wp-login.php",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/admin/",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/admin",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/login",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/.htaccess",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/config.php",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/web.config",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/server-status",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/actuator/health",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/actuator/env",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/api/v1/",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/swagger-ui.html",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/api-docs",
+                  "risk": "unknown",
+                  "status": null
+                },
+                {
+                  "error_code": "TLS_VERIFICATION_FAILED",
+                  "exposed": null,
+                  "path": "/graphql",
+                  "risk": "unknown",
+                  "status": null
+                }
+              ],
+              "scanned": 19
+            },
+            "ports": {
+              "issues": [],
+              "open": [
+                {
+                  "evidence_kind": "tcp_connect_only",
+                  "open": true,
+                  "port": 80,
+                  "risk": "low",
+                  "service": "HTTP fixture",
+                  "vulnerability_proven": false
+                },
+                {
+                  "evidence_kind": "tcp_connect_only",
+                  "open": true,
+                  "port": 443,
+                  "risk": "low",
+                  "service": "TLS fixture",
+                  "vulnerability_proven": false
+                }
+              ],
+              "results": [
+                {
+                  "evidence_kind": "tcp_connect_only",
+                  "open": true,
+                  "port": 80,
+                  "risk": "low",
+                  "service": "HTTP fixture",
+                  "vulnerability_proven": false
+                },
+                {
+                  "evidence_kind": "tcp_connect_only",
+                  "open": true,
+                  "port": 443,
+                  "risk": "low",
+                  "service": "TLS fixture",
+                  "vulnerability_proven": false
+                }
+              ]
+            },
+            "scanned_at": "2026-12-15T13:55:17.172964959Z",
+            "started_at": "2026-12-15T13:55:17.172964959Z",
+            "summary": {
+              "total": 0
+            },
+            "tls": {
+              "certificate_valid_now": false,
+              "cipher_bits": 256,
+              "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+              "days_remaining": 0,
+              "error": "TLS_VERIFICATION_FAILED",
+              "expiry_date": "2026-12-16",
+              "grade": "F",
+              "issued_date": "2026-12-15",
+              "issuer": "smoke-http.internal",
+              "issuer_detail": {
+                "commonName": "smoke-http.internal"
+              },
+              "not_after": "2026-12-16T13:52:34Z",
+              "note": "Unverified certificate diagnostic only; no content fetched",
+              "san_domains": [],
+              "self_signed": true,
+              "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+              "subject": "smoke-http.internal",
+              "subject_detail": {
+                "commonName": "smoke-http.internal"
+              },
+              "tls_version": "TLSv1.3",
+              "valid": false,
+              "verified": false,
+              "wildcard": false
+            }
+          }
+        ],
+        "running": false,
+        "status": "completed",
+        "total": 1
+      }
+    }
+  ],
+  "browserErrors": [],
+  "browserContext": {
+    "secureContext": false,
+    "randomUUID": "undefined",
+    "clipboard": "undefined"
+  },
+  "history_smoke-http.internal": {
+    "has_more": false,
+    "limit": 10,
+    "offset": 0,
+    "results": [
+      {
+        "checked_at": "2026-12-15T13:55:16.524542Z",
+        "domain": "smoke-http.internal",
+        "error": null,
+        "evidence": {
+          "approved_ip": "192.168.156.5",
+          "body_truncated": false,
+          "encoded_bytes": 40,
+          "error_code": null,
+          "failure_stage": null,
+          "http_attempts": 1,
+          "policy_revision": 5,
+          "total_duration_ms": 7.297927
+        },
+        "history_id": 8,
+        "http": {
+          "content_type": "text/plain",
+          "error": null,
+          "final_url": "http://smoke-http.internal/",
+          "headers": {
+            "content-type": "text/plain",
+            "server": "BaseHTTP/0.6 Python/3.11.2"
+          },
+          "http_version": "HTTP/1.1",
+          "latency_ms": 1.189245,
+          "note": "Administrator-authorized HTTP fallback",
+          "online": true,
+          "reachable": true,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "resolved_ip": "192.168.156.5",
+          "response_size_bytes": 40,
+          "server": "BaseHTTP/0.6 Python/3.11.2",
+          "status_code": 200,
+          "status_text": "OK"
+        },
+        "id": 8,
+        "job_id": "c697a965-c9f3-5e0b-95a7-31bfcd39c516",
+        "monitoring_paused": false,
+        "observation_seq": 5,
+        "ssl": {
+          "certificate_valid_now": false,
+          "cipher_bits": 256,
+          "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+          "days_remaining": 0,
+          "error": "TLS_VERIFICATION_FAILED",
+          "expiry_date": "2026-12-16",
+          "grade": "F",
+          "issued_date": "2026-12-15",
+          "issuer": "smoke-http.internal",
+          "issuer_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "not_after": "2026-12-16T13:52:34Z",
+          "note": "Unverified certificate diagnostic only; no content fetched",
+          "san_domains": [],
+          "self_signed": true,
+          "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+          "subject": "smoke-http.internal",
+          "subject_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "tls_version": "TLSv1.3",
+          "valid": false,
+          "verified": false,
+          "wildcard": false
+        }
+      },
+      {
+        "checked_at": "2026-12-15T13:55:15.939421Z",
+        "domain": "smoke-http.internal",
+        "error": null,
+        "evidence": {
+          "approved_ip": "192.168.156.5",
+          "body_truncated": false,
+          "encoded_bytes": 40,
+          "error_code": null,
+          "failure_stage": null,
+          "http_attempts": 1,
+          "policy_revision": 5,
+          "total_duration_ms": 7.680759
+        },
+        "history_id": 7,
+        "http": {
+          "content_type": "text/plain",
+          "error": null,
+          "final_url": "http://smoke-http.internal/",
+          "headers": {
+            "content-type": "text/plain",
+            "server": "BaseHTTP/0.6 Python/3.11.2"
+          },
+          "http_version": "HTTP/1.1",
+          "latency_ms": 0.983329,
+          "note": "Administrator-authorized HTTP fallback",
+          "online": true,
+          "reachable": true,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "resolved_ip": "192.168.156.5",
+          "response_size_bytes": 40,
+          "server": "BaseHTTP/0.6 Python/3.11.2",
+          "status_code": 200,
+          "status_text": "OK"
+        },
+        "id": 7,
+        "job_id": "9a9510b2-0df3-4f85-848c-c1f8aee1a196",
+        "monitoring_paused": false,
+        "observation_seq": 4,
+        "ssl": {
+          "certificate_valid_now": false,
+          "cipher_bits": 256,
+          "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+          "days_remaining": 0,
+          "error": "TLS_VERIFICATION_FAILED",
+          "expiry_date": "2026-12-16",
+          "grade": "F",
+          "issued_date": "2026-12-15",
+          "issuer": "smoke-http.internal",
+          "issuer_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "not_after": "2026-12-16T13:52:34Z",
+          "note": "Unverified certificate diagnostic only; no content fetched",
+          "san_domains": [],
+          "self_signed": true,
+          "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+          "subject": "smoke-http.internal",
+          "subject_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "tls_version": "TLSv1.3",
+          "valid": false,
+          "verified": false,
+          "wildcard": false
+        }
+      },
+      {
+        "checked_at": "2026-12-15T13:54:45.303704Z",
+        "domain": "smoke-http.internal",
+        "error": null,
+        "evidence": {
+          "approved_ip": "192.168.156.5",
+          "body_truncated": false,
+          "encoded_bytes": 40,
+          "error_code": null,
+          "failure_stage": null,
+          "http_attempts": 1,
+          "policy_revision": 4,
+          "total_duration_ms": 10.802246
+        },
+        "history_id": 5,
+        "http": {
+          "content_type": "text/plain",
+          "error": null,
+          "final_url": "http://smoke-http.internal/",
+          "headers": {
+            "content-type": "text/plain",
+            "server": "BaseHTTP/0.6 Python/3.11.2"
+          },
+          "http_version": "HTTP/1.1",
+          "latency_ms": 1.887166,
+          "note": "Administrator-authorized HTTP fallback",
+          "online": true,
+          "reachable": true,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "resolved_ip": "192.168.156.5",
+          "response_size_bytes": 40,
+          "server": "BaseHTTP/0.6 Python/3.11.2",
+          "status_code": 200,
+          "status_text": "OK"
+        },
+        "id": 5,
+        "job_id": "4bf4795b-065f-5ce7-b162-8218e6632f9e",
+        "monitoring_paused": false,
+        "observation_seq": 3,
+        "ssl": {
+          "certificate_valid_now": false,
+          "cipher_bits": 256,
+          "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+          "days_remaining": 0,
+          "error": "TLS_VERIFICATION_FAILED",
+          "expiry_date": "2026-12-16",
+          "grade": "F",
+          "issued_date": "2026-12-15",
+          "issuer": "smoke-http.internal",
+          "issuer_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "not_after": "2026-12-16T13:52:34Z",
+          "note": "Unverified certificate diagnostic only; no content fetched",
+          "san_domains": [],
+          "self_signed": true,
+          "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+          "subject": "smoke-http.internal",
+          "subject_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "tls_version": "TLSv1.3",
+          "valid": false,
+          "verified": false,
+          "wildcard": false
+        }
+      },
+      {
+        "checked_at": "2026-12-15T13:54:44.719353Z",
+        "domain": "smoke-http.internal",
+        "error": null,
+        "evidence": {
+          "approved_ip": "192.168.156.5",
+          "body_truncated": false,
+          "encoded_bytes": 40,
+          "error_code": null,
+          "failure_stage": null,
+          "http_attempts": 1,
+          "policy_revision": 4,
+          "total_duration_ms": 8.098789
+        },
+        "history_id": 4,
+        "http": {
+          "content_type": "text/plain",
+          "error": null,
+          "final_url": "http://smoke-http.internal/",
+          "headers": {
+            "content-type": "text/plain",
+            "server": "BaseHTTP/0.6 Python/3.11.2"
+          },
+          "http_version": "HTTP/1.1",
+          "latency_ms": 2.524582,
+          "note": "Administrator-authorized HTTP fallback",
+          "online": true,
+          "reachable": true,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "resolved_ip": "192.168.156.5",
+          "response_size_bytes": 40,
+          "server": "BaseHTTP/0.6 Python/3.11.2",
+          "status_code": 200,
+          "status_text": "OK"
+        },
+        "id": 4,
+        "job_id": "cbaf47dd-ac56-4e6a-8e89-d28256cae999",
+        "monitoring_paused": false,
+        "observation_seq": 2,
+        "ssl": {
+          "certificate_valid_now": false,
+          "cipher_bits": 256,
+          "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+          "days_remaining": 0,
+          "error": "TLS_VERIFICATION_FAILED",
+          "expiry_date": "2026-12-16",
+          "grade": "F",
+          "issued_date": "2026-12-15",
+          "issuer": "smoke-http.internal",
+          "issuer_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "not_after": "2026-12-16T13:52:34Z",
+          "note": "Unverified certificate diagnostic only; no content fetched",
+          "san_domains": [],
+          "self_signed": true,
+          "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+          "subject": "smoke-http.internal",
+          "subject_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "tls_version": "TLSv1.3",
+          "valid": false,
+          "verified": false,
+          "wildcard": false
+        }
+      },
+      {
+        "checked_at": "2026-12-15T13:53:50.919781Z",
+        "domain": "smoke-http.internal",
+        "error": null,
+        "evidence": {
+          "approved_ip": "192.168.156.5",
+          "body_truncated": false,
+          "encoded_bytes": 40,
+          "error_code": null,
+          "failure_stage": null,
+          "http_attempts": 1,
+          "policy_revision": 3,
+          "total_duration_ms": 93.742464
+        },
+        "history_id": 2,
+        "http": {
+          "content_type": "text/plain",
+          "error": null,
+          "final_url": "http://smoke-http.internal/",
+          "headers": {
+            "content-type": "text/plain",
+            "server": "BaseHTTP/0.6 Python/3.11.2"
+          },
+          "http_version": "HTTP/1.1",
+          "latency_ms": 16.069285,
+          "note": "Administrator-authorized HTTP fallback",
+          "online": true,
+          "reachable": true,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "resolved_ip": "192.168.156.5",
+          "response_size_bytes": 40,
+          "server": "BaseHTTP/0.6 Python/3.11.2",
+          "status_code": 200,
+          "status_text": "OK"
+        },
+        "id": 2,
+        "job_id": "b468b2b2-a01e-4c60-bbe0-cd04bebd6547",
+        "monitoring_paused": false,
+        "observation_seq": 1,
+        "ssl": {
+          "certificate_valid_now": false,
+          "cipher_bits": 256,
+          "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+          "days_remaining": 0,
+          "error": "TLS_VERIFICATION_FAILED",
+          "expiry_date": "2026-12-16",
+          "grade": "F",
+          "issued_date": "2026-12-15",
+          "issuer": "smoke-http.internal",
+          "issuer_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "not_after": "2026-12-16T13:52:34Z",
+          "note": "Unverified certificate diagnostic only; no content fetched",
+          "san_domains": [],
+          "self_signed": true,
+          "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+          "subject": "smoke-http.internal",
+          "subject_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "tls_version": "TLSv1.3",
+          "valid": false,
+          "verified": false,
+          "wildcard": false
+        }
+      }
+    ],
+    "total": 5
+  },
+  "history_smoke-two.internal": {
+    "has_more": false,
+    "limit": 10,
+    "offset": 0,
+    "results": [
+      {
+        "checked_at": "2026-12-15T13:55:16.562653Z",
+        "domain": "smoke-two.internal",
+        "error": null,
+        "evidence": {
+          "approved_ip": "192.168.156.5",
+          "body_truncated": false,
+          "encoded_bytes": 40,
+          "error_code": null,
+          "failure_stage": null,
+          "http_attempts": 1,
+          "policy_revision": 5,
+          "total_duration_ms": 8.714296
+        },
+        "history_id": 9,
+        "http": {
+          "content_type": "text/plain",
+          "error": null,
+          "final_url": "http://smoke-two.internal/",
+          "headers": {
+            "content-type": "text/plain",
+            "server": "BaseHTTP/0.6 Python/3.11.2"
+          },
+          "http_version": "HTTP/1.1",
+          "latency_ms": 1.585951,
+          "note": "Administrator-authorized HTTP fallback",
+          "online": true,
+          "reachable": true,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "resolved_ip": "192.168.156.5",
+          "response_size_bytes": 40,
+          "server": "BaseHTTP/0.6 Python/3.11.2",
+          "status_code": 200,
+          "status_text": "OK"
+        },
+        "id": 9,
+        "job_id": "cd24d0c8-24ea-5b64-ac03-b2718ddeccc7",
+        "monitoring_paused": false,
+        "observation_seq": 3,
+        "ssl": {
+          "certificate_valid_now": false,
+          "cipher_bits": 256,
+          "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+          "days_remaining": 0,
+          "error": "TLS_VERIFICATION_FAILED",
+          "expiry_date": "2026-12-16",
+          "grade": "F",
+          "issued_date": "2026-12-15",
+          "issuer": "smoke-http.internal",
+          "issuer_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "not_after": "2026-12-16T13:52:34Z",
+          "note": "Unverified certificate diagnostic only; no content fetched",
+          "san_domains": [],
+          "self_signed": true,
+          "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+          "subject": "smoke-http.internal",
+          "subject_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "tls_version": "TLSv1.3",
+          "valid": false,
+          "verified": false,
+          "wildcard": false
+        }
+      },
+      {
+        "checked_at": "2026-12-15T13:54:45.315659Z",
+        "domain": "smoke-two.internal",
+        "error": null,
+        "evidence": {
+          "approved_ip": "192.168.156.5",
+          "body_truncated": false,
+          "encoded_bytes": 40,
+          "error_code": null,
+          "failure_stage": null,
+          "http_attempts": 1,
+          "policy_revision": 4,
+          "total_duration_ms": 8.119164
+        },
+        "history_id": 6,
+        "http": {
+          "content_type": "text/plain",
+          "error": null,
+          "final_url": "http://smoke-two.internal/",
+          "headers": {
+            "content-type": "text/plain",
+            "server": "BaseHTTP/0.6 Python/3.11.2"
+          },
+          "http_version": "HTTP/1.1",
+          "latency_ms": 1.203291,
+          "note": "Administrator-authorized HTTP fallback",
+          "online": true,
+          "reachable": true,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "resolved_ip": "192.168.156.5",
+          "response_size_bytes": 40,
+          "server": "BaseHTTP/0.6 Python/3.11.2",
+          "status_code": 200,
+          "status_text": "OK"
+        },
+        "id": 6,
+        "job_id": "84b779e1-7342-51b4-b61c-e05e1948a52f",
+        "monitoring_paused": false,
+        "observation_seq": 2,
+        "ssl": {
+          "certificate_valid_now": false,
+          "cipher_bits": 256,
+          "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+          "days_remaining": 0,
+          "error": "TLS_VERIFICATION_FAILED",
+          "expiry_date": "2026-12-16",
+          "grade": "F",
+          "issued_date": "2026-12-15",
+          "issuer": "smoke-http.internal",
+          "issuer_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "not_after": "2026-12-16T13:52:34Z",
+          "note": "Unverified certificate diagnostic only; no content fetched",
+          "san_domains": [],
+          "self_signed": true,
+          "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+          "subject": "smoke-http.internal",
+          "subject_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "tls_version": "TLSv1.3",
+          "valid": false,
+          "verified": false,
+          "wildcard": false
+        }
+      },
+      {
+        "checked_at": "2026-12-15T13:53:50.956129Z",
+        "domain": "smoke-two.internal",
+        "error": null,
+        "evidence": {
+          "approved_ip": "192.168.156.5",
+          "body_truncated": false,
+          "encoded_bytes": 40,
+          "error_code": null,
+          "failure_stage": null,
+          "http_attempts": 1,
+          "policy_revision": 3,
+          "total_duration_ms": 65.84384999999999
+        },
+        "history_id": 3,
+        "http": {
+          "content_type": "text/plain",
+          "error": null,
+          "final_url": "http://smoke-two.internal/",
+          "headers": {
+            "content-type": "text/plain",
+            "server": "BaseHTTP/0.6 Python/3.11.2"
+          },
+          "http_version": "HTTP/1.1",
+          "latency_ms": 14.195119,
+          "note": "Administrator-authorized HTTP fallback",
+          "online": true,
+          "reachable": true,
+          "redirect_chain": [],
+          "redirect_count": 0,
+          "resolved_ip": "192.168.156.5",
+          "response_size_bytes": 40,
+          "server": "BaseHTTP/0.6 Python/3.11.2",
+          "status_code": 200,
+          "status_text": "OK"
+        },
+        "id": 3,
+        "job_id": "fe5d31e6-894d-43b1-a5c6-9ca3a6060ea4",
+        "monitoring_paused": false,
+        "observation_seq": 1,
+        "ssl": {
+          "certificate_valid_now": false,
+          "cipher_bits": 256,
+          "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+          "days_remaining": 0,
+          "error": "TLS_VERIFICATION_FAILED",
+          "expiry_date": "2026-12-16",
+          "grade": "F",
+          "issued_date": "2026-12-15",
+          "issuer": "smoke-http.internal",
+          "issuer_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "not_after": "2026-12-16T13:52:34Z",
+          "note": "Unverified certificate diagnostic only; no content fetched",
+          "san_domains": [],
+          "self_signed": true,
+          "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+          "subject": "smoke-http.internal",
+          "subject_detail": {
+            "commonName": "smoke-http.internal"
+          },
+          "tls_version": "TLSv1.3",
+          "valid": false,
+          "verified": false,
+          "wildcard": false
+        }
+      }
+    ],
+    "total": 3
+  },
+  "security": {
+    "completeness": "partial",
+    "domain": "smoke-http.internal",
+    "evidence": {
+      "body_bytes_read": 0,
+      "path_assessment": "HTTP status only; existence, exposure and malware require operator verification",
+      "rate_limit_ms": 200,
+      "redirect_policy": "not followed",
+      "score_model": "legacy headers40/tls30/ports30; null on partial coverage",
+      "target_authorization": "active managed domain plus current network policy; nonstandard ports require explicit host/port/CIDR allowlist"
+    },
+    "headers": {
+      "error_code": "TLS_VERIFICATION_FAILED",
+      "grade": null,
+      "headers": {},
+      "issues": [],
+      "score": null
+    },
+    "issues": [],
+    "overall_grade": null,
+    "overall_score": null,
+    "paths": {
+      "exposed": [],
+      "issues": [],
+      "results": [
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/.env",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/.git/HEAD",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/.git/config",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/phpinfo.php",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/wp-admin/",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/wp-login.php",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/admin/",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/admin",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/login",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/.htaccess",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/config.php",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/web.config",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/server-status",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/actuator/health",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/actuator/env",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/api/v1/",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/swagger-ui.html",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/api-docs",
+          "risk": "unknown",
+          "status": null
+        },
+        {
+          "error_code": "TLS_VERIFICATION_FAILED",
+          "exposed": null,
+          "path": "/graphql",
+          "risk": "unknown",
+          "status": null
+        }
+      ],
+      "scanned": 19
+    },
+    "ports": {
+      "issues": [],
+      "open": [
+        {
+          "evidence_kind": "tcp_connect_only",
+          "open": true,
+          "port": 80,
+          "risk": "low",
+          "service": "HTTP fixture",
+          "vulnerability_proven": false
+        },
+        {
+          "evidence_kind": "tcp_connect_only",
+          "open": true,
+          "port": 443,
+          "risk": "low",
+          "service": "TLS fixture",
+          "vulnerability_proven": false
+        }
+      ],
+      "results": [
+        {
+          "evidence_kind": "tcp_connect_only",
+          "open": true,
+          "port": 80,
+          "risk": "low",
+          "service": "HTTP fixture",
+          "vulnerability_proven": false
+        },
+        {
+          "evidence_kind": "tcp_connect_only",
+          "open": true,
+          "port": 443,
+          "risk": "low",
+          "service": "TLS fixture",
+          "vulnerability_proven": false
+        }
+      ]
+    },
+    "scanned_at": "2026-12-15T13:55:17.172964959Z",
+    "started_at": "2026-12-15T13:55:17.172964959Z",
+    "summary": {
+      "total": 0
+    },
+    "tls": {
+      "certificate_valid_now": false,
+      "cipher_bits": 256,
+      "cipher_suite": "TLS13_AES_256_GCM_SHA384",
+      "days_remaining": 0,
+      "error": "TLS_VERIFICATION_FAILED",
+      "expiry_date": "2026-12-16",
+      "grade": "F",
+      "issued_date": "2026-12-15",
+      "issuer": "smoke-http.internal",
+      "issuer_detail": {
+        "commonName": "smoke-http.internal"
+      },
+      "not_after": "2026-12-16T13:52:34Z",
+      "note": "Unverified certificate diagnostic only; no content fetched",
+      "san_domains": [],
+      "self_signed": true,
+      "serial_number": "60BBF12A36BC8F6F587456481714A76FE3D6F380",
+      "subject": "smoke-http.internal",
+      "subject_detail": {
+        "commonName": "smoke-http.internal"
+      },
+      "tls_version": "TLSv1.3",
+      "valid": false,
+      "verified": false,
+      "wildcard": false
+    }
+  },
+  "database": {
+    "monitoring_rows": 3,
+    "monitoring_http_ok": 3,
+    "security_rows": 1,
+    "monitoring_jobs": 6,
+    "failed_manual_jobs": 0
+  },
+  "status": "PASS_REAL_BACKEND_HTTP_SMOKE"
+}

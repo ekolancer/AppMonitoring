@@ -100,7 +100,7 @@
       "tmpfs": [
         "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
       ],
-      "image": "sha256:fbb9688034dd36534e37a31c0556406c5f1281d9ab1f065487ccb0d74c9cb93a",
+      "image": "sha256:5b2e0eba4668844706956dfab1eb97f15c51e1dc3643448c380009e4961d48e1",
       "pull_policy": "never",
       "ports": [
         "${APPMON_BIND_IP:-127.0.0.1}:${APPMON_HTTP_PORT:-3223}:8080"

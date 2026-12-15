@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Server, Activity, Clock, Trash2, ShieldAlert, Plus, FolderOpen, X, Copy, Check } from "lucide-react";
+import { copyText } from "../../lib/clipboard";
 import { wsApi } from "../../lib/webshield_api";
 
 export function AgentsTab() {
@@ -10,6 +11,12 @@ export function AgentsTab() {
   const [registering, setRegistering] = useState(false);
   const [newCredentials, setNewCredentials] = useState(null); // { api_key, agent_id }
   const [copied, setCopied] = useState(null);
+  const [copyError, setCopyError] = useState("");
+  async function copyCredential(kind, value) {
+    setCopied(null); setCopyError("");
+    try { await copyText(value); setCopied(kind); setTimeout(() => setCopied(null), 2000); }
+    catch (error) { setCopyError(error.message); }
+  }
 
   useEffect(() => {
     fetchAgents();
@@ -19,7 +26,7 @@ export function AgentsTab() {
     try {
       const data = await wsApi.getAgents();
       setAgents(data);
-    } catch {} finally {
+    } catch { /* Registry remains available for retry after a failed load. */ } finally {
       setLoading(false);
     }
   };
@@ -68,7 +75,7 @@ export function AgentsTab() {
                   <label className="text-[8px] font-bold text-[#8A99AF] uppercase tracking-widest mb-1 block">API Key</label>
                   <div className="flex items-center gap-3">
                     <code className="flex-1 bg-[#1C2434] border border-[#2E3A47] rounded-sm px-4 py-3 text-xs font-mono text-[#DEE4EE] break-all select-all">{newCredentials.api_key}</code>
-                    <button onClick={() => { navigator.clipboard.writeText(newCredentials.api_key); setCopied("key"); setTimeout(() => setCopied(null), 2000); }} className="p-3 bg-transparent border border-[#2E3A47] rounded-sm text-[#8A99AF] hover:text-[#DEE4EE] transition-colors shrink-0">
+                    <button aria-label="Salin API key" onClick={() => copyCredential("key", newCredentials.api_key)} className="p-3 bg-transparent border border-[#2E3A47] rounded-sm text-[#8A99AF] hover:text-[#DEE4EE] transition-colors shrink-0">
                       {copied === "key" ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
                     </button>
                   </div>
@@ -77,9 +84,7 @@ export function AgentsTab() {
                   <label className="text-[8px] font-bold text-[#8A99AF] uppercase tracking-widest mb-1 block">Agent ID (Identity)</label>
                   <div className="flex items-center gap-3">
                     <code className="flex-1 bg-[#1C2434] border border-[#2E3A47] rounded-sm px-4 py-2 text-[10px] font-mono text-[#8A99AF] break-all select-all">{newCredentials.agent_id}</code>
-                    <button onClick={() => { 
-                      navigator.clipboard.writeText(newCredentials.agent_id); setCopied("id"); setTimeout(() => setCopied(null), 2000); 
-                    }} className="p-2 bg-transparent border border-[#2E3A47] rounded-sm text-[#8A99AF] hover:text-[#DEE4EE] transition-colors shrink-0">
+                    <button aria-label="Salin Agent ID" onClick={() => copyCredential("id", newCredentials.agent_id)} className="p-2 bg-transparent border border-[#2E3A47] rounded-sm text-[#8A99AF] hover:text-[#DEE4EE] transition-colors shrink-0">
                       {copied === "id" ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
                     </button>
                   </div>
@@ -92,6 +97,8 @@ export function AgentsTab() {
           </div>
         </div>
       )}
+
+      {copyError && <p role="alert">{copyError}</p>}
 
       {/* Registration Form */}
       {showRegister && !newCredentials && (

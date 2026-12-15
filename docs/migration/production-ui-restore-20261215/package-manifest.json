@@ -4,7 +4,7 @@
   "platform": "linux/amd64",
   "images": {
     "backend": "sha256:65b6fab751ae59ef781b156cb6610b2071177b52af6d151066de7262da72a4ee",
-    "frontend": "sha256:fbb9688034dd36534e37a31c0556406c5f1281d9ab1f065487ccb0d74c9cb93a",
+    "frontend": "sha256:5b2e0eba4668844706956dfab1eb97f15c51e1dc3643448c380009e4961d48e1",
     "db": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e",
     "rebuild_base": "sha256:4a3b8fc45a2db2eb5610ab6a307b77b575386600ca98e3282f04a7e0a38dfad1"
   },
@@ -22,9 +22,9 @@
     "import-schema.json": "1900dea03c7ae6c77fe261e9d60691d9e3fa35c47a52e792ea498f8029d1703d",
     "legacy-latest-index.sql": "b0e596a1f6ba3e482dd6a26f9448b893955cd857450724b8ffd1f0fe29bcbcdc",
     "netwatch_ui_restore.py": "dff37b80b6b8322636dc97875397bd78d049b0f3feee1e19e32e3c4da0e6b1a1",
-    "compose.yaml": "88f304bb0cf760d7e248ae93d96367dd729f591cfc9f4cddf58a85df6d446d6a",
+    "compose.yaml": "5175a37d7e2956c5d9027d4c1e9a65bc11370f50179b3aadf42f80ee1f17c11a",
     "README-ID.md": "53be869b6f9d3906620f7e9123e6de61b91016de16d3dc46d6ce0ac29803e2f9",
-    "images.tar": "2b8ec1c43b4b8e0b5ed6daf9c0168f76d4fb758345bdfc1c8f179466bab60601"
+    "images.tar": "b20cc2947c4a8a0c139df2e0dae6850f6af4993c893b957e32dc38543005613b"
   },
   "source_sha256": {
     "backend/Cargo.toml": "e8e157b4fb8592a3811ae90460ce9247145a32ac5140974316f0f46600b93fbd",
@@ -37,7 +37,7 @@
     "frontend/netwatch-ui/src/components/NetwatchRestore.jsx": "a7038d16e4e79752f2159341564194a79da37583c025227a15cec08c85d32b05",
     "frontend/netwatch-ui/src/context/AuthContext.jsx": "32733a76522248c5d27ea80c428ecf83f1d99c76ecfb72c720facb1b2198348a",
     "frontend/netwatch-ui/src/pages/BackupPage.jsx": "ab5a66fbb01798ebc162fb5ebbfc4b26fbe8f7b2383865d01ce3098142710f59",
-    "frontend/netwatch-ui/src/lib/api.js": "399a6628069066cf2f81abca9cfffbab525225e87c067241f111effef0690ada",
+    "frontend/netwatch-ui/src/lib/api.js": "ec7eb576301a7a68b41cd3cdb9e60384a33ec979913af317b489bf83faae1a36",
     "frontend/netwatch-ui/nginx.conf": "114318066fd74a48d502124f522946e0c7a49ab5dcc2436b16dc13a8ea2e1565",
     "deploy/production/netwatch_ui_restore.py": "dff37b80b6b8322636dc97875397bd78d049b0f3feee1e19e32e3c4da0e6b1a1"
   }

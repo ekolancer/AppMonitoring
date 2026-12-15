@@ -1,11 +1,11 @@
 {
   "status": "PACKAGE_VERIFIED",
   "file": "appmon-production-ui-restore-20261215.tar.gz",
-  "bytes": 991998642,
-  "sha256": "ace5d49b677d8d1bdba74d2c4dd705b34af8e3817d1830c7e05bb40427cd8763",
+  "bytes": 992022820,
+  "sha256": "31d1e2e4080bcd88017272b9d17d18b063bbb64279d78dc1194140dacd51b551",
   "images": {
     "backend": "sha256:65b6fab751ae59ef781b156cb6610b2071177b52af6d151066de7262da72a4ee",
-    "frontend": "sha256:fbb9688034dd36534e37a31c0556406c5f1281d9ab1f065487ccb0d74c9cb93a",
+    "frontend": "sha256:5b2e0eba4668844706956dfab1eb97f15c51e1dc3643448c380009e4961d48e1",
     "db": "sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e",
     "rebuild_base": "sha256:4a3b8fc45a2db2eb5610ab6a307b77b575386600ca98e3282f04a7e0a38dfad1"
   },

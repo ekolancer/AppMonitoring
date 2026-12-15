@@ -1,7 +1,7 @@
 import os
 import json,os,secrets,shutil,subprocess,hashlib
 from pathlib import Path
-r=Path(__file__).resolve().parents[3];w=Path(os.environ.get('APPMON_UI_TEST_ROOT','/tmp/appmon-ui-restore'))/'install';w.mkdir(mode=0o700,exist_ok=True)
+r=Path(__file__).resolve().parents[3];w=Path(os.environ.get('APPMON_UI_TEST_ROOT','/tmp/appmon-ui-restore'))/'install';w.mkdir(mode=0o700,parents=True,exist_ok=True)
 for n in ['production.py','prepare-netwatch.py','history_integrity.py','import-schema.json','legacy-latest-index.sql','README-ID.md']:shutil.copy2(r/'deploy/production'/n,w/n)
 c=json.loads((r/'deploy/production/compose.yaml').read_text())
 images={k:json.loads(subprocess.check_output(['docker','image','inspect',tag]))[0]['Id'] for k,tag in {'backend':'appmon-production:ui-restore-final-20261215','frontend':'appmon-production-frontend:ui-restore-final-20261215','db':'sha256:8b12100d9633f34465d87d96516757f35966087b10b8e97d9ebafdd7ebd1407e'}.items()}

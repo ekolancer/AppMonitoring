@@ -209,3 +209,26 @@ test('NetWatch restore uploads one raw dump without a user manifest and separate
   await api.activateNetwatchRestore('restore-1');
   assert.equal(seen.url, '/api/backup/netwatch/restore-1/activate'); assert.deepEqual(JSON.parse(seen.options.body), {confirmed:true});
 });
+
+
+test('HTTP internal origins submit all manual jobs without randomUUID', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  const source = globalThis.crypto;
+  const calls = [];
+  Object.defineProperty(globalThis, 'crypto', { configurable: true, value: { getRandomValues: source.getRandomValues.bind(source) } });
+  try {
+    globalThis.fetch = async (url, options) => { calls.push({ url, key: options.headers['Idempotency-Key'] }); return json({ job_id: 'http-job', status: 'pending' }, 202); };
+    await api.checkOne('example.com');
+    await api.triggerNow();
+    await api.securityScan('example.com');
+    await api.securityBulkScan(['example.com']);
+    assert.deepEqual(calls.map(call => call.url), ['/api/jobs/monitoring', '/api/monitor/trigger', '/api/jobs/security', '/api/security/bulk-scan']);
+    for (const { key } of calls) assert.match(key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.equal(new Set(calls.map(call => call.key)).size, 4);
+    await api.checkOne('example.com', { idempotencyKey: 'retry-operation' });
+    assert.equal(calls.at(-1).key, 'retry-operation');
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'crypto', descriptor);
+    else delete globalThis.crypto;
+  }
+});

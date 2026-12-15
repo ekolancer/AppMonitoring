@@ -80,7 +80,16 @@ function query(values) {
   }
   return params.size ? `?${params}` : "";
 }
-function idempotencyKey() { return globalThis.crypto.randomUUID(); }
+function idempotencyKey() {
+  const crypto = globalThis.crypto;
+  if (typeof crypto?.randomUUID === "function") return crypto.randomUUID();
+  // getRandomValues also works on HTTP origins used by internal deployments.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 async function submit(path, body, options = {}) {
   const result = await apiRequest(path, { method: "POST", body, signal: options.signal, expectedStatus: 202, headers: { "Idempotency-Key": options.idempotencyKey || idempotencyKey() } });
   if (!result?.job_id || !["pending", "running", "completed", "failed", "cancelled"].includes(result.status)) {
