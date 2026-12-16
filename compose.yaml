@@ -1,0 +1,298 @@
+# Build from source. Offline distribution remains in deploy/production/compose.yaml.
+{
+  "name": "appmon-repo",
+  "services": {
+    "db": {
+      "platform": "linux/amd64",
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "image": "appmon-repo-db:local",
+      "pull_policy": "never",
+      "environment": {
+        "POSTGRES_USER": "appmon",
+        "POSTGRES_DB": "appmon",
+        "POSTGRES_PASSWORD_FILE": "/run/appmon/credentials/db-password"
+      },
+      "volumes": [
+        "database:/var/lib/postgresql/data",
+        "configuration:/run/appmon:ro"
+      ],
+      "cpus": 1.5,
+      "mem_limit": "3g",
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -U appmon -d appmon"
+        ],
+        "interval": "3s",
+        "timeout": "2s",
+        "retries": 40
+      },
+      "command": [
+        "postgres",
+        "-c",
+        "timescaledb.enable_bulk_decompression=off",
+        "-c",
+        "timescaledb.enable_decompression_sorted_merge=off"
+      ],
+      "depends_on": {
+        "config-init": {
+          "condition": "service_completed_successfully"
+        }
+      },
+      "build": {
+        "context": ".",
+        "dockerfile": "deploy/production/Dockerfile.db"
+      }
+    },
+    "backend": {
+      "platform": "linux/amd64",
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "read_only": true,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
+      ],
+      "image": "appmon-repo-backend:local",
+      "pull_policy": "never",
+      "volumes": [
+        "configuration:/run/appmon:ro",
+        "backups:/var/lib/appmon/backups"
+      ],
+      "cpus": 2,
+      "mem_limit": "1536m",
+      "stop_grace_period": "40s",
+      "depends_on": {
+        "db": {
+          "condition": "service_healthy"
+        },
+        "setup": {
+          "condition": "service_completed_successfully"
+        }
+      },
+      "environment": {
+        "APPMON_UI_RESTORE_ENABLED": "${APPMON_UI_RESTORE_ENABLED:-true}"
+      },
+      "command": [
+        "configured"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "app-mon-backend",
+          "healthcheck"
+        ],
+        "interval": "3s",
+        "timeout": "3s",
+        "retries": 40,
+        "start_period": "10s"
+      },
+      "build": {
+        "context": ".",
+        "dockerfile": "Dockerfile"
+      }
+    },
+    "frontend": {
+      "platform": "linux/amd64",
+      "restart": "unless-stopped",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "read_only": true,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
+      ],
+      "image": "appmon-repo-frontend:local",
+      "pull_policy": "never",
+      "ports": [
+        "${APPMON_BIND_IP:-127.0.0.1}:${APPMON_HTTP_PORT:-3223}:8080"
+      ],
+      "cpus": 0.25,
+      "mem_limit": "128m",
+      "depends_on": {
+        "backend": {
+          "condition": "service_healthy"
+        }
+      },
+      "build": {
+        "context": "./frontend/netwatch-ui"
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:8080/api/health/ready"
+        ],
+        "interval": "3s",
+        "timeout": "3s",
+        "retries": 40,
+        "start_period": "5s"
+      }
+    },
+    "config-init": {
+      "image": "appmon-repo-backend:local",
+      "platform": "linux/amd64",
+      "pull_policy": "never",
+      "restart": "no",
+      "read_only": true,
+      "cap_drop": [
+        "ALL"
+      ],
+      "cap_add": [
+        "CHOWN",
+        "DAC_OVERRIDE",
+        "FOWNER"
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "user": "0:0",
+      "command": [
+        "init-config"
+      ],
+      "volumes": [
+        "configuration:/run/appmon",
+        "backups:/var/lib/appmon/backups"
+      ],
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "cpus": 0.5,
+      "mem_limit": "128m",
+      "build": {
+        "context": ".",
+        "dockerfile": "Dockerfile"
+      }
+    },
+    "setup": {
+      "image": "appmon-repo-backend:local",
+      "platform": "linux/amd64",
+      "pull_policy": "never",
+      "read_only": true,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
+      ],
+      "volumes": [
+        "configuration:/run/appmon:ro",
+        "backups:/var/lib/appmon/backups"
+      ],
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "cpus": 2,
+      "mem_limit": "1536m",
+      "restart": "no",
+      "command": [
+        "configured",
+        "setup-production"
+      ],
+      "depends_on": {
+        "db": {
+          "condition": "service_healthy"
+        }
+      },
+      "build": {
+        "context": ".",
+        "dockerfile": "Dockerfile"
+      }
+    },
+    "maintenance": {
+      "image": "appmon-repo-backend:local",
+      "platform": "linux/amd64",
+      "pull_policy": "never",
+      "read_only": true,
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
+      ],
+      "volumes": [
+        "configuration:/run/appmon:ro",
+        "backups:/var/lib/appmon/backups"
+      ],
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "cpus": 2,
+      "mem_limit": "1536m",
+      "restart": "no",
+      "command": [
+        "configured",
+        "backup-create"
+      ],
+      "depends_on": {
+        "db": {
+          "condition": "service_healthy"
+        }
+      },
+      "profiles": [
+        "maintenance"
+      ],
+      "environment": {
+        "APPMON_MAINTENANCE": "1"
+      },
+      "build": {
+        "context": ".",
+        "dockerfile": "Dockerfile"
+      }
+    }
+  },
+  "volumes": {
+    "database": {},
+    "backups": {},
+    "configuration": {}
+  }
+}

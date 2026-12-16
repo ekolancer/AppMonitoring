@@ -11,3 +11,11 @@ deploy/secrets
 artifacts
 netwatch-backup-*.dump
 deploy/production/private
+
+# Private operator state must never enter a build context.
+**/private
+**/*.dump
+**/*.dump.gz
+**/*.sql.gz
+**/*.pem
+**/*.key

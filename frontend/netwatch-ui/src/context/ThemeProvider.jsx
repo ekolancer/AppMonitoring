@@ -18,7 +18,7 @@ export function ThemeProvider({ children }) {
     try { localStorage.setItem("nw-theme", theme); } catch { /* Theme still works without storage. */ }
     return () => { cancelAnimationFrame(frame); if (nextFrame) cancelAnimationFrame(nextFrame); root.classList.remove("theme-changing"); };
   }, [theme]);
-  return <ThemeContext.Provider value={{ theme, toggleTheme: () => setTheme(value => value === "dark" ? "light" : "dark") }}>{children}</ThemeContext.Provider>;
+  return <ThemeContext.Provider value={{ theme, setTheme, toggleTheme: () => setTheme(value => value === "dark" ? "light" : "dark") }}>{children}</ThemeContext.Provider>;
 }
 // eslint-disable-next-line react-refresh/only-export-components
 export function useTheme() { return useContext(ThemeContext); }

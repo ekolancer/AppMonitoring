@@ -2,7 +2,13 @@
 
 Backend, worker restore NetWatch, verifikasi histori dan inisialisasi produksi memakai Rust. Image produksi tidak memuat Python. PostgreSQL16 tools dan YARA tetap dibundel; frontend React dilayani nginx. Paket offline berisi image Linux AMD64, tanpa dump pelanggan atau key. Mac Apple Silicon dapat menjalankan image melalui emulasi untuk validasi lokal.
 
-## Instalasi baru
+## Build langsung dari repository
+
+Dari root repository App-Mon-Rust, jalankan `docker compose up -d --build` (tambahkan `--wait` untuk menunggu readiness). Jalur ini membangun image dari source dan menggunakan project `appmon-repo`. Paket offline di direktori ini tetap memakai image immutable dan project `appmon-prod`; jangan menukar nama project/volume untuk mencoba berpindah instalasi. Data instalasi lama dapat dibawa melalui alur backup/restore yang terverifikasi.
+
+Untuk pembaruan source, ulangi perintah yang sama pada project dan direktori yang sama. Database, backup dan key berada di named volume, bukan layer image. Jangan gunakan `down -v`. Default URL http://127.0.0.1:3223; bila port sudah dipakai, gunakan `APPMON_HTTP_PORT=3224 docker compose up -d --build`. Build dari repository memerlukan akses registry/dependensi; deployment offline tidak memerlukan build.
+
+## Instalasi baru (paket offline)
 
 Ekstrak paket ke direktori operator baru, terpisah dari NetWatch atau instalasi lama. Periksa checksum arsip, lalu masuk ke direktori hasil ekstrak:
 

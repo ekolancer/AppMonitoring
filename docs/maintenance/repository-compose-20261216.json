@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "project": "appmon-compose-check-20261216",
+  "port": 39224,
+  "source_build": true,
+  "repeated_build_up": true,
+  "force_recreate": true,
+  "history_preserved": true,
+  "backup_volume_preserved": true,
+  "credentials_and_keys_unchanged": true,
+  "login_after_recreate": true,
+  "history_api": true,
+  "production_python_absent": true,
+  "offline_compose_unchanged": true,
+  "server_accessed": false,
+  "active_installation_containers_unchanged": true,
+  "active_installation_credentials_unchanged": true,
+  "offline_package_checksum_unchanged": true,
+  "netwatch_dump_checksum_unchanged": true,
+  "frontend_unit_tests": {
+    "passed": 21,
+    "failed": 0
+  },
+  "fixture_cleanup": "PASS: disposable containers, named volumes and network removed; appmon-prod remains running(3)"
+}

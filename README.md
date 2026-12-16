@@ -13,6 +13,18 @@ Status 15 Desember 2026: implementasi migrasi codebase selesai dan paket produks
 
 Paket lokal terbaru: `artifacts/production/appmon-production-rust-native-20261215.tar.gz` beserta `.sha256`. Paket dan backup privat tidak masuk Git. Ikuti panduan produksi untuk kebutuhan database/key; jangan memakai konfigurasi fixture pengujian untuk deployment.
 
+## Jalankan dari repository
+
+```sh
+docker compose up -d --build
+```
+
+Jalankan dari root repository. Compose membangun backend Rust, frontend React/nginx dan database Timescale tanpa Python produksi. Tunggu siap dengan `docker compose up -d --build --wait`, lalu buka http://127.0.0.1:3223. Baca password awal dengan `docker compose run --rm --no-deps config-init initial-admin-password`; jangan bagikan hasilnya. Restore NetWatch tetap melalui UI dengan satu file `.dump`.
+
+Project default `appmon-repo` memakai volume database, backups dan configuration tersendiri, terpisah dari paket offline `appmon-prod`. Instalasi pertama kosong; menjalankan ulang build/up pada project yang sama mempertahankan data dan key. Jika port 3223 sudah dipakai, jalankan `APPMON_HTTP_PORT=3224 docker compose up -d --build`. Opsi bind/port tersedia di `.env.example`; `.env` bersifat opsional. Jangan memakai `down -v` atau mengubah nama project untuk upgrade instalasi yang sama.
+
+Setelah mengubah source, ulangi `docker compose up -d --build`. Build bukan hot reload. Untuk pengembangan UI, gunakan `npm run dev` di direktori frontend. Build repository memerlukan internet untuk base image dan dependensi; paket offline tetap memakai `docker load -i images.tar` lalu `docker compose up -d` tanpa build. Lihat [panduan deployment](deploy/production/README-ID.md).
+
 ## Pengembangan dan pengujian
 
 Workspace Cargo berisi backend dan agent. Jalankan `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings` dan `cargo test --locked --workspace`. Tes database memerlukan database disposable tersendiri; lihat workflow `.github/workflows/ci.yml`. Jangan arahkan tes ke database produksi.

@@ -4,7 +4,7 @@ import { Search } from "lucide-react";
 import { useRole } from "../context/AuthContext";
 import { cn } from "../lib/utils";
 
-export function CommandPalette({ entries = [], onNavigate, onOpenAdd, onOpenConfig, lang = "EN" }) {
+export function CommandPalette({ entries = [], onNavigate, onOpenAdd, onOpenConfig, lang = "EN", triggerClassName = "" }) {
   const { isAdmin } = useRole();
   const id = lang === "ID";
   const [open, setOpen] = useState(false);
@@ -49,7 +49,7 @@ export function CommandPalette({ entries = [], onNavigate, onOpenAdd, onOpenConf
   useEffect(() => { if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" }); }, [active, listId, open]);
   const choose = item => { if (item) { changeOpen(false); item.run(); } };
   return <Dialog.Root open={open} onOpenChange={changeOpen}>
-    <Dialog.Trigger ref={trigger} aria-controls={open ? `${listId}-dialog` : undefined} className="nw-btn-ghost min-h-10 px-2" aria-label={id ? "Buka perintah" : "Open commands"} title="Ctrl / Cmd + K"><Search size={18} aria-hidden="true" /><span className="hidden xl:inline">{id ? "Perintah" : "Commands"}</span></Dialog.Trigger>
+    <Dialog.Trigger ref={trigger} aria-controls={open ? `${listId}-dialog` : undefined} className={cn("nw-btn-ghost min-h-10 px-2", triggerClassName)} aria-label={id ? "Buka perintah" : "Open commands"} title="Ctrl / Cmd + K"><Search size={18} aria-hidden="true" /><span className="hidden xl:inline">{id ? "Perintah" : "Commands"}</span></Dialog.Trigger>
     <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-[70] bg-black/60" />
       <Dialog.Content id={`${listId}-dialog`} className="fixed z-[71] left-1/2 top-[12dvh] -translate-x-1/2 w-[calc(100vw-24px)] max-w-xl max-h-[80dvh] flex flex-col bg-nw-surface border border-nw-border rounded-md shadow-xl p-4"
         onOpenAutoFocus={event => { event.preventDefault(); input.current?.focus(); }}
