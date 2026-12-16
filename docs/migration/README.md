@@ -4,6 +4,8 @@ Status terkini: [App-Mon-Rust mandiri](../PROJECT-STATUS.md). Implementasi migra
 
 Bukti penutupan yang dipertahankan:
 
+- [Produksi Rust native, Compose dan seluruh image tanpa Python](production-rust-native-20261215/review.md) (terbaru; menggantikan tooling produksi Python pada snapshot sebelumnya)
+
 - [Restore UI satu file dan kelanjutan histori](production-ui-restore-20261215/review.md)
 - [Smoke HTTP internal dengan backend nyata](http-internal-real-backend-20261215/review.md)
 - [Finalisasi restore CLI terdahulu](production-final-20261215/review.md)

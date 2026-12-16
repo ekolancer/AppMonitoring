@@ -21,7 +21,7 @@ async function login(real=true,payload){
  await page.getByRole('button',{name:'Sign In',exact:true}).click();
  const resp=await waiting;check(real?'initial_real_password_login':'restored_fixture_session_accepted',resp.status()===200);
  if(real) {
-    const row=JSON.parse(sql("SELECT json_build_object('sub',username,'user_id',user_id,'role',role,'auth_revision',auth_revision) FROM users WHERE username='local_restore_admin'"));
+    const row=JSON.parse(sql("SELECT json_build_object('sub',username,'user_id',user_id,'role',role,'auth_revision',auth_revision) FROM users WHERE username='admin'"));
     const env=Object.fromEntries(fs.readFileSync(root+'/install/private/runtime.env','utf8').trim().split('\n').map(x=>{const n=x.indexOf('=');return [x.slice(0,n),x.slice(n+1)]}));
     const kid=env.JWT_ACTIVE_KID,key=Buffer.from(JSON.parse(env.JWT_SIGNING_KEYS_JSON)[kid],'base64'),now=Math.floor(Date.now()/1000);
     const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');const data=enc({alg:'HS256',typ:'JWT',kid})+'.'+enc({...row,iat:now,exp:now+3600,iss:'app-mon-rust',aud:'app-mon-dashboard'});

@@ -1,12 +1,7 @@
-# Uji ulang lokal, bukan deployment server
+# Production regression tests
 
-Load paket image produksi terlebih dahulu. Dari root repo:
+The production runtime and deployment path do not require Python. Python and Node in this tests directory are developer-side harnesses only.
 
-```
-docker build --platform linux/amd64 -f deploy/production/tests/Dockerfile.verify -t appmon-production-verify:20261215 .
-python3 deploy/production/tests/validate-local.py --snapshot /path/private-netwatch-stream --output /path/public-evidence
-```
+Use setup-ui-fixture.py with a disposable empty local appmon-prod namespace and APPMON_UI_TEST_ROOT. It runs the actual Compose initializer/setup and stores temporary test credentials privately. Follow UI-RESTORE.md and HTTP-INTERNAL.md for browser tests. ui-restore-guards.py verifies authorization, malformed archives and no active DB overwrite. native-backup-after-ui.py verifies Rust native backup/restore after UI activation. Never run fixture cleanup against an existing installation.
 
-Snapshot dibuat oleh prepare-netwatch.py dengan backup yang dipilih. Helper membuat DB network-none baru, melakukan import/perbandingan seluruh history, menambahkan observasi sintetis melalui commit produksi, memeriksa Latest/SLA/PDF, lalu backup/restore35tabel. Fixture dan key sementara dibersihkan; snapshot input tetap milik operator. Timestamp latest dibandingkan dengan toleransi pembulatan PostgreSQL1µs; integritas baris history impor tetap penuh. Ini bukan benchmark native server atau pengujian jaringan kantor.
-
-Hasil akhir yang sudah dijalankan juga mencakup installer production.py restore penuh, lalu kontinuitas pada salinan hasil restore native. Bukti: docs/migration/production-final-20261215/review.md. Percobaan gagal selama diagnosis tidak ditandai PASS.
+validate-local.py and production_restore_verify.rs are the older prepared-snapshot importer regression, retained for explicit snapshot inputs; no production Python adapter is required or shipped. Historical CLI-only evidence remains in docs/migration/production-final-20261215, superseded by native Rust production evidence.

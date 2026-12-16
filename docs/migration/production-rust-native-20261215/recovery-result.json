@@ -1,0 +1,10 @@
+{
+  "status": "PASS_INTERRUPTED_RESTORE_RECOVERY",
+  "interrupted_job": "332c7ee8-b5e7-498d-8dce-6d27a6303f71",
+  "owned_databases_removed": true,
+  "temporary_files_removed": true,
+  "active_database_retained": true,
+  "imported_history_rows": 1563984,
+  "keys_unchanged": true,
+  "server_accessed": false
+}

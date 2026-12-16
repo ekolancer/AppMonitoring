@@ -1,0 +1,12 @@
+{
+  "status": "PASS_PACKAGE_VERIFICATION",
+  "archive_sha256": "9cccb9cf4eebb36425c8855fe1a03fe1a694304b6ee7ad19981cb97d9aa40619",
+  "members": 7,
+  "source_hashes_match": true,
+  "all_package_files_verified": true,
+  "backup_unchanged": true,
+  "backup_mode": "0600",
+  "private_files_in_archive": false,
+  "production_python_required": false,
+  "server_accessed": false
+}

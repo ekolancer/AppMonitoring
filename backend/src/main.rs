@@ -25,6 +25,16 @@ fn main() -> ExitCode {
         .with_env_filter("info,sqlx=off")
         .with_target(false)
         .init();
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if let Some(result) = app_mon_backend::production::early(&args) {
+        return match result {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(code) => {
+                tracing::error!(code, "production command failed");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .max_blocking_threads(2)
@@ -47,6 +57,16 @@ fn main() -> ExitCode {
 }
 async fn run() -> Result<(), &'static str> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|s| s == "setup-production") {
+        return app_mon_backend::production::setup().await;
+    }
+    if args.first().is_some_and(|s| s == "netwatch-restore-worker") {
+        let id = args
+            .get(1)
+            .and_then(|s| uuid::Uuid::parse_str(s).ok())
+            .ok_or("RESTORE_JOB_INVALID")?;
+        return app_mon_backend::netwatch_restore_worker::restore(id).await;
+    }
     if args.is_empty() && std::env::var("APPMON_MAINTENANCE").as_deref() == Ok("1") {
         return Err("MAINTENANCE_REQUIRES_OFFLINE_COMMAND");
     }

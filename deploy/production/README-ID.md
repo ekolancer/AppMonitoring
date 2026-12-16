@@ -1,60 +1,78 @@
-# Produksi internal — restore NetWatch melalui UI
+# Produksi internal: Rust native dan Docker Compose
 
-Paket ini mendukung pemulihan backup NetWatch dengan memilih **satu file .dump**, tanpa membuat atau mengunggah manifest sendiri. Deployment Compose memakai satu backend. File asli tetap berada pada perangkat Anda; server membuat manifest internal dan memverifikasi histori secara otomatis.
+Backend, worker restore NetWatch, verifikasi histori dan inisialisasi produksi memakai Rust. Image produksi tidak memuat Python. PostgreSQL16 tools dan YARA tetap dibundel; frontend React dilayani nginx. Paket offline berisi image Linux AMD64, tanpa dump pelanggan atau key. Mac Apple Silicon dapat menjalankan image melalui emulasi untuk validasi lokal.
 
-## Instalasi awal
+## Instalasi baru
 
-Ekstrak paket ke direktori operator baru; jangan menimpa folder NetWatch atau appmon-dev. Gunakan Python3.9+ dan Docker Compose v2 pada LinuxAMD64.
+Ekstrak paket ke direktori operator baru, terpisah dari NetWatch atau instalasi lama. Periksa checksum arsip, lalu masuk ke direktori hasil ekstrak:
 
-```
-python3 production.py verify
-python3 production.py load
-python3 production.py init
-python3 production.py setup --admin-username admin
-```
-
-Setup meminta password admin awal tanpa mencetak atau menyimpannya di paket. Inisialisasi key hanya dilakukan sekali; pengulangan init/setup menolak mengganti instalasi yang sudah ada. Simpan private/runtime.env (mode0600) karena memuat credential dan key pemulihan. Jangan hapus atau menimpa file ini setelah secret dienkripsi.
-
-Untuk akses kantor, ubah APPMON_BIND_IP ke IP internal host dan APPMON_HTTP_PORT sesuai kebutuhan di private/runtime.env. Default127.0.0.1:3223. IP/domain internal dan HTTP diperbolehkan sesuai keputusan pengguna; domain publik, TLS aplikasi, dan proxy eksternal bukan prasyarat. DB/metrics tidak dipublish ke host.
-
-```
-python3 production.py start
-python3 production.py status
+```sh
+docker load -i images.tar
+docker compose up -d
+docker compose ps -a
 ```
 
-Buka alamat UI dan masuk memakai admin awal. Tidak ada perintah paket yang menghentikan NetWatch atau mengambil alih port3123.
+Tidak diperlukan Python, init script atau manifest restore manual. Untuk menunggu readiness secara sinkron, gunakan `docker compose up -d --wait`. Docker dan Compose v2 yang mendukung kondisi dependency diperlukan.
 
-## Memulihkan dari halaman Backup & pemulihan
+Compose mengurutkan config-init → database sehat → setup/migration selesai → backend sehat → frontend. config-init/setup yang Exited(0) adalah normal. Konfigurasi/key dibuat sekali secara atomik di volume configuration; startup berikutnya memvalidasi dan mempertahankannya. Migration schema dan bootstrap hanya dijalankan oleh job setup, bukan worker utama. Setup tidak mengganti akun atau settings database yang sudah terisi.
 
-1. Bila target monitoring memakai IP private, tinjau izin jaringan di Konfigurasi. Untuk BNPB tersedia checkbox bnpb.go.id/subdomain yang sebelumnya sudah disetujui operator. Restore mempertahankan izin jaringan Rust yang sedang berlaku; file backup tidak memberi akses private baru secara diam-diam.
-2. Pada **Pulihkan backup NetWatch**, pilih file .dump maksimal50MiB, konfirmasikan sumber file yang dipercaya, lalu klik **Periksa dan pulihkan**. Tidak ada input manifest untuk alur ini.
-3. Tunggu pembacaan arsip, penyiapan, import dan verifikasi. Progres tersimpan di server dan dapat dilanjutkan sesudah memuat ulang halaman/masuk kembali. Hanya satu restore yang berjalan pada satu waktu.
-4. Halaman menampilkan jumlah histori/domain/pengguna dan rentang waktu setelah verifikasi lulus. Database aktif belum diganti. Anda dapat membatalkan hasil staging.
-5. Klik **Gunakan data hasil restore** dan konfirmasikan. Backend mengakhiri worker lama secara terkontrol dan memuat ulang ke database terverifikasi. Compose restart policy harus tetap unless-stopped. Masuk kembali dengan akun/password yang ada dalam backup NetWatch; akun admin awal tidak otomatis ditambahkan ke dataset backup.
-6. Histori lama tetap ada dan scheduler menambahkan hasil baru ke dataset tersebut. Telegram tetap nonaktif dan outbox impor ditahan sampai operator meninjau pengiriman. Atur kembali jadwal backup yang diinginkan melalui UI.
+Buka http://127.0.0.1:3223. Username awal `admin`; baca password awal dengan perintah eksplisit berikut (jangan tempel hasilnya ke chat/log):
 
-Database sebelumnya tidak dihapus. Data yang dibuat setelah checkpoint backup tidak otomatis digabungkan; pemilihan backup adalah keputusan operator. Data yang sudah dibuang retention sumber dan tidak ada dalam backup tidak dapat diciptakan kembali. SLA lama dapat berstatus partial karena lifecycle historis sebelum capture tidak tersedia.
-
-## Apa yang diverifikasi
-
-Arsip hanya diproses untuk admin yang mengonfirmasi sumber tepercaya. Worker membuat database sementara dan tujuan baru. Seluruh job internal Timescale hasil salinan dinonaktifkan sebelum mode restore ditutup; scalar decompression dipakai untuk arsip2.17.2 yang diuji. Jumlah histori dibandingkan dengan count fisik chunk mentah dan _ts_meta_count compressed, sehingga histori terkompresi tidak terlewat.
-
-Adapter menolak schema/config yang belum dikenal, menghasilkan manifest internal, dan menjalankan atomic streaming importer. Seluruh field setiap history dibandingkan sesudah normalisasi timezone. Key target dipertahankan, secret diimport terenkripsi; antrean non-sent tetap hold. Import/validasi gagal tidak mengganti pointer database aktif dan kandidat yang gagal dibersihkan. Tidak ada Docker socket dipasang ke aplikasi; worker memakai tool PostgreSQL dalam image.
-
-Nama file backup NetWatch standar memakai UTC, sedangkan timestamp naive pada backup yang diuji memakai WIB/Asia-Jakarta. UI menangani mapping ini otomatis untuk kontrak NetWatch yang diuji. Manifest internal/history stream/arsip upload sementara dihapus setelah proses; ringkasan job dan pointer database aktif disimpan pada volume backups yang persisten. Pertahankan volume database, backups dan runtime.env bersama instalasi.
-
-## Backup AppMon Rust dan operasi lanjutan
-
-Formulir **Unggah backup AppMon Rust** yang terpisah tetap memakai dump+manifest native Rust. Formulir itu bukan alur migrasi NetWatch. Backup native mempunyai pasangan <nama>.dump.json yang dibuat otomatis oleh Rust. Pemulihan native saat ini tetap memakai maintenance CLI ke database baru.
-
-```
-python3 production.py stop
-python3 production.py backup
-python3 production.py start
+```sh
+docker compose run --rm --no-deps config-init initial-admin-password
 ```
 
-Backup CLI memilih database aktif dari pointer yang sama dengan backend, termasuk setelah restore UI. Backup meninggalkan worker berhenti sampai start. Menghapus pointer/volume atau menimpa key bukan cara rollback; simpan database sebelumnya dan tinjau checkpoint sebelum maintenance. Ini bukan mekanisme penggabungan delta kembali ke Python.
+Masuk lalu ganti password admin melalui pengelolaan pengguna. Password awal tidak berlaku lagi setelah Anda menggantinya atau mengaktifkan database hasil restore. Perintah tersebut hanya membaca password bootstrap yang disimpan, bukan mereset akun.
 
-Jalur CLI prepare-netwatch.py→production.py restore masih tersedia untuk operator yang memilih migrasi offline sebelum setup UI. Tidak diperlukan untuk pemulihan NetWatch melalui halaman di atas.
+Default akses hanya loopback. Untuk kantor, salin `.env.example` menjadi `.env`, isi APPMON_BIND_IP dengan IP internal host serta APPMON_HTTP_PORT bila diperlukan, lalu `docker compose up -d`. Bind 0.0.0.0 membuka seluruh interface host, jadi gunakan hanya bila memang dimaksudkan. DB dan metrics tidak dipublish. IP/domain internal HTTP diperbolehkan; tidak membutuhkan domain publik/TLS aplikasi/proxy eksternal. Verifikasi TLS target monitoring tetap aktif. Ini bukan konfigurasi akses internet publik yang sudah diverifikasi.
 
-Paket berisi image AMD64 dan tooling, tanpa dump pelanggan, runtime.env, password atau key. Pengujian release dilakukan lokal; deployment/peralihan server harus dilakukan secara terpisah atas instruksi pengguna.
+## Restore backup NetWatch lewat UI
+
+1. Tinjau izin jaringan target di Konfigurasi. Izin private tidak diberikan otomatis oleh isi backup. Untuk BNPB, checkbox domain bnpb.go.id/subdomain tersedia sesuai keputusan operator.
+2. Buka Backup & pemulihan → Pulihkan backup NetWatch. Pilih satu `.dump` maksimal50MiB, konfirmasikan sumber backup tepercaya, lalu Periksa dan pulihkan. Arsip database tepercaya diperlukan karena dump SQL dapat menjalankan perintah di database staging.
+3. Worker Rust membuat database terpisah, memulihkan arsip, menonaktifkan job Timescale salinan, menghitung history mentah dan compressed, membuat manifest internal dan menjalankan importer Rust. Seluruh isi histori dibandingkan setelah pemetaan timezone. Arsip/stream sementara dibuang setelah selesai. DB aktif tidak diganti bila pemeriksaan gagal.
+4. Setelah jumlah histori/domain/pengguna dan rentang tanggal tampil terverifikasi, pilih Gunakan data hasil restore dan konfirmasikan. Backend melakukan drain terkontrol lalu restart ke database terverifikasi. Restart policy unless-stopped harus dipertahankan. Database sebelumnya tetap disimpan.
+5. Masuk dengan akun/password dari backup NetWatch, bukan bootstrap admin instalasi baru. Monitoring menambahkan observasi baru ke database yang sama dengan histori impor. Izin jaringan Rust yang sebelumnya disetujui operator dipertahankan. Telegram tetap nonaktif dan outbox impor ditahan; tinjau pengiriman/jadwal backup melalui UI.
+
+File standar NetWatch memakai timestamp filename UTC; timestamp naive pada format backup yang diuji dipetakan sebagai Asia/Jakarta. Schema/config yang belum dikenal ditolak. History yang telah dibuang retention sumber dan tidak ada dalam backup tidak dapat dibuat kembali. SLA historis dapat partial bila lifecycle lama tidak tersedia. Data setelah checkpoint backup tidak digabungkan otomatis.
+
+## Operasi dan backup
+
+```sh
+docker compose up -d
+docker compose logs --tail 100 backend
+docker compose stop frontend backend
+```
+
+Simpan bersama volume database, backups dan configuration. Volume configuration memuat signing key, configuration master key, password DB dan password bootstrap. Jangan menghapus/mengganti key saat upgrade dan jangan memakai `down --volumes` pada instalasi berisi data.
+
+Ekspor konfigurasi ke direktori privat sebagai bagian backup operator:
+
+```sh
+mkdir -p private
+chmod 700 private
+docker compose cp config-init:/run/appmon/credentials private/
+```
+
+Jangan menambahkan ekspor ini ke Git atau paket distribusi. Cadangan volume dan konfigurasi harus bisa dipulihkan bersama.
+
+Backup native offline melalui CLI Rust (menghentikan writer secara eksplisit):
+
+```sh
+docker compose stop frontend backend
+docker compose run --rm --no-deps maintenance configured backup-create
+docker compose up -d
+```
+
+Service maintenance hanya aktif saat dipanggil, bukan ketika up normal. Untuk memverifikasi backup gunakan `docker compose run --rm --no-deps maintenance configured backup-verify NAMA.dump`. Restore native ke database baru menggunakan `configured backup-restore NAMA.dump appmon_restore_recovery_20261215 --trusted-archive`, dengan writer tetap berhenti dan target baru; pengalihan ke hasil restore native tetap tindakan maintenance eksplisit. Backup native menghasilkan pasangan `.dump` dan `.dump.json` otomatis. Form unggah backup native berbeda dari form NetWatch satu file.
+
+## Upgrade dari paket lama yang memakai private/runtime.env
+
+Jangan langsung menjalankan Compose baru pada volume database lama tanpa mengimpor key lama. Buat backup dengan paket lama dan hentikan worker lama terlebih dahulu; pertahankan nama project dan volume database/backups. Load image baru, lalu impor file runtime.env lama menggunakan job Rust:
+
+```sh
+docker compose run --rm --no-deps   -v /PATH/ABSOLUT/private/runtime.env:/input/runtime.env:ro   config-init import-config /input/runtime.env
+docker compose up -d --wait
+```
+
+Impor memvalidasi konfigurasi, menyalin nilai key/password asli dan menolak volume configuration yang sudah diinisialisasi. Tidak mereset akun. Perintah password bootstrap bukan password akun lama. Jangan menghapus database/key lama untuk mengatasi kegagalan startup; periksa logs config-init/setup/backend. Cadangkan sebelum setiap migration/upgrade. Paket ini tidak menjalankan cutover atau menghentikan NetWatch secara otomatis.

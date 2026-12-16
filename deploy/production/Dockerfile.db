@@ -1,0 +1,5 @@
+ARG TIMESCALE_BASE=timescale/timescaledb:2.17.2-pg16@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12
+FROM ${TIMESCALE_BASE}
+RUN apk del --no-network postgresql16-plpython3 py3-re2 py3-re2-pyc py3-pybind11 py3-pybind11-pyc python3 \
+    && ! command -v python3 && ! command -v python \
+    && test -x /usr/local/bin/postgres && test -x /usr/local/bin/timescaledb-tune

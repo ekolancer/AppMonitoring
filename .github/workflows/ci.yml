@@ -27,7 +27,11 @@ jobs:
       - run: docker build -f agent/Dockerfile.test -t appmon-agent:phase10-test-amd64 .
       - run: docker build -f agent/Dockerfile -t appmon-agent:phase10-release-amd64 .
       - run: docker build -t app-mon-rust-backend:phase10-amd64 .
+      - run: docker run --rm --entrypoint sh app-mon-rust-backend:phase10-amd64 -c '! command -v python3 && ! command -v python'
+      - run: docker build -f deploy/production/Dockerfile.db -t appmon-database:ci .
+      - run: docker run --rm --entrypoint sh appmon-database:ci -c '! command -v python3 && ! command -v python'
       - run: docker build -t app-mon-rust-frontend:phase10-amd64 frontend/netwatch-ui
+      - run: docker run --rm --entrypoint sh app-mon-rust-frontend:phase10-amd64 -c '! command -v python3 && ! command -v python'
       - run: python3 docs/migration/phase-10/evidence/linux-package-check.py
       - run: python3 docs/migration/phase-10/evidence/integration-check.py
   frontend:

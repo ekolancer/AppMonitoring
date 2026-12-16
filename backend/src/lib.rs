@@ -39,3 +39,6 @@ pub mod system_health;
 pub mod storage_capacity;
 
 pub mod netwatch_restore;
+
+pub mod netwatch_restore_worker;
+pub mod production;

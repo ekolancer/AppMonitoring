@@ -1,0 +1,9 @@
+{
+  "status": "PASS_CLEANUP",
+  "fixture_containers_removed": true,
+  "fixture_database_backups_configuration_volumes_removed": true,
+  "temporary_configuration_test_volumes_removed": true,
+  "fixture_runtime_keys_passwords_removed": true,
+  "operator_backup_retained": true,
+  "server_accessed": false
+}

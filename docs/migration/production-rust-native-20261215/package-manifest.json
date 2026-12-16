@@ -1,0 +1,39 @@
+{
+  "format_version": 3,
+  "release": "appmon-production-rust-native-20261215",
+  "platform": "linux/amd64",
+  "production_python_required": false,
+  "host_python_required": false,
+  "compose_up_initializes": true,
+  "keys_persisted": true,
+  "netwatch_restore": {
+    "ui_single_dump": true,
+    "manual_manifest_required": false,
+    "worker": "rust",
+    "history_content_verified": true
+  },
+  "images": {
+    "backend": "sha256:fb0bd23f0716577b2449dc2f87599b7289c01cf1144f724929eb35beec5397cb",
+    "frontend": "sha256:5b2e0eba4668844706956dfab1eb97f15c51e1dc3643448c380009e4961d48e1",
+    "db": "sha256:7bf148cf5281f8a514ed987be4c6ac2cf818210e3790ec8fa0c0c580da60d5c9",
+    "rebuild_base": "sha256:4a3b8fc45a2db2eb5610ab6a307b77b575386600ca98e3282f04a7e0a38dfad1"
+  },
+  "files": {
+    "compose.yaml": "c51da0d4d2c9e5f9f3b5826438caa4b63ee002b98e1b306a219f7535bc807d29",
+    "README-ID.md": "0e133d25ed71590c1b61bdf462568a337af38221cea1ae83a02c2f72d36e415f",
+    ".env.example": "75983cfb98b60e01bcf0ba7b68e781ae1d0cc77ee2790c29588a7ac773fb2e77",
+    "images.tar": "1d035bf3acbd4068a5d8728e02364800ce17f496aa15d9df15a027c78de28564"
+  },
+  "source_sha256": {
+    "backend/src/production.rs": "1217f146acc3af6567f69cf4df6cfc86a5b16646b1398cfcda29033bd9560998",
+    "backend/src/netwatch_restore_worker.rs": "36ca31b3d1d975abcc4b70c18b9ef17b2e3a09ae6a30d47508d2e09676910474",
+    "backend/src/netwatch_restore.rs": "b81ef37dd791344c559e08921ff3e0b23927daf82f11729ecb0da99e1409b07f",
+    "backend/src/main.rs": "d89991fd9b036409fd0b7a0b3a527c08f668648240d635bbd2ea1eac05407ce8",
+    "backend/src/import-schema.json": "1900dea03c7ae6c77fe261e9d60691d9e3fa35c47a52e792ea498f8029d1703d",
+    "backend/src/legacy-latest-index.sql": "b0e596a1f6ba3e482dd6a26f9448b893955cd857450724b8ffd1f0fe29bcbcdc",
+    "backend/src/backup.rs": "e4bdbdcd889b7c4fbefa79283a97b83dd195853e0131927168ee8b6636f6e606",
+    "deploy/production/Dockerfile": "0bf9577de53ff9cade7ea6e735f720c2565d20598e2dbfc35ea1a64dbb0f3e52",
+    "deploy/production/Dockerfile.db": "0dd284c603c38eae28b07c96670d6a35d40a51e716fc7190a8c9895271eba897",
+    "Cargo.lock": "8b5161c5152aef55740a82cada0e971dfae112ef341fe4ca8775b1a4a526dae7"
+  }
+}
