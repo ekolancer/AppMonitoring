@@ -67,7 +67,7 @@ export function LoginPage() {
               APPMON<span style={{ color: "#3C50E0" }}>.</span>
             </h1>
             <p className="text-xs font-medium text-nw-text-secondary mt-1.5 tracking-wide">
-              Domain & Infrastructure Monitoring
+              Monitoring Domain & Infrastruktur
             </p>
           </div>
 
@@ -156,12 +156,12 @@ export function LoginPage() {
               {loading ? (
                 <>
                   <RefreshCw size={14} className="animate-spin" />
-                  <span>Authenticating...</span>
+                  <span>Memeriksa akun…</span>
                 </>
               ) : (
                 <>
                   <ShieldCheck size={14} />
-                  <span>Sign In</span>
+                  <span>Masuk</span>
                 </>
               )}
             </button>
@@ -182,7 +182,7 @@ export function LoginPage() {
               </span>
             </div>
             <p className="text-[11px] text-nw-text-secondary">
-              Internal Use Only · Badan Nasional Penanggulangan Bencana
+              Hanya untuk penggunaan internal · Badan Nasional Penanggulangan Bencana
             </p>
           </div>
         </div>

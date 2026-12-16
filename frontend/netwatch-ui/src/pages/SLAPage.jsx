@@ -35,8 +35,8 @@ import {
   TooltipProvider,
 } from "@/components/ui/tooltip";
 
-export function SLAPage({ lang }) {
-  const t = T[lang] || T.EN || {};
+export function SLAPage({ }) {
+  const t = T.ID;
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);

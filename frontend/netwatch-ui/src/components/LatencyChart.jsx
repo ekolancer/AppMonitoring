@@ -7,8 +7,8 @@ import { TrendingUp, Activity, Satellite } from "lucide-react";
 import { T } from "../lib/i18n";
 import { cn } from "@/lib/utils";
 
-export function LatencyChart({ data = [], lang, baseline, config }) {
-  const t = T[lang] || T.EN || {};
+export function LatencyChart({ data = [], baseline, config }) {
+  const t = T.ID;
   
   const multiplier = config?.latency_spike_multiplier || 3.0;
   const spikeThreshold = baseline ? baseline * multiplier : null;

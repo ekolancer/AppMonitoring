@@ -15,8 +15,6 @@ import { IncidentsPage } from "./pages/IncidentsPage";
 import { HelpPage } from "./pages/HelpPage";
 import { Sidebar } from "./components/shell/Sidebar";
 import { Topbar } from "./components/shell/Topbar";
-import { ThemeToggle } from "./components/ThemeToggle";
-import { ThemeProvider } from "./context/ThemeProvider";
 import { ConfigModal } from "./components/modals/ConfigModal";
 import { UserManageModal } from "./components/modals/UserManageModal";
 import { api } from "./lib/api";
@@ -28,17 +26,13 @@ function readJobs(username) {
     return Array.isArray(value) ? value.filter((job) => /^[a-f0-9-]{36}$/i.test(job.id) && Array.isArray(job.domains)).slice(0, 100) : [];
   } catch { return []; }
 }
-function storedLanguage() {
-  try { return localStorage.getItem("nw-lang") || "EN"; } catch { return "EN"; }
-}
 
 function AppInner() {
   const { auth, logout, authNotice } = useAuth();
   const { isAdmin } = useRole();
-  const [lang, setLang] = useState(storedLanguage);
   const [page, setPage] = useState("dashboard");
+  const [addRequest, setAddRequest] = useState(0);
   const [filter, setFilter] = useState("all");
-  const [search, setSearch] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
   const [showUsers, setShowUsers] = useState(false);
@@ -50,8 +44,7 @@ function AppInner() {
   const [submitting, setSubmitting] = useState(false);
   const alive = useRef(false);
   const inFlight = useRef(null);
-  const id = lang === "ID";
-  const text = (en, indonesia) => id ? indonesia : en;
+  const text = (en, indonesia) => indonesia;
 
   const refresh = useCallback(async (signal) => {
     if (inFlight.current) return;
@@ -82,10 +75,6 @@ function AppInner() {
     return () => { alive.current = false; controller.abort(); inFlight.current=null; clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
   }, [refresh]);
 
-  useEffect(() => {
-    document.documentElement.lang=lang==="ID"?"id":"en";
-    try { localStorage.setItem("nw-lang", lang); } catch { /* Language remains usable without storage. */ }
-  }, [lang]);
   useEffect(() => {
     try { sessionStorage.setItem(`appmon:jobs:${auth.username}`, JSON.stringify(jobs.filter((job) => !terminal(job.status)))); } catch { /* Accepted jobs remain durable on the backend. */ }
   }, [jobs, auth.username]);
@@ -131,13 +120,12 @@ function AppInner() {
     environment: domains.get(entry.domain).environment,
   })), [snapshot?.results, domains, jobs, loadError]);
   const activeEntries = useMemo(() => entries.filter((entry) => entry.in_use && entry.is_active), [entries]);
-  const shownEntries = activeEntries.filter((entry) => !search || entry.domain.toLowerCase().includes(search.toLowerCase()));
   const current = entries.find((entry) => entry.domain === page);
   const settings = snapshot?.config.settings;
   const known = activeEntries.filter((entry) => !entry.stale && entry.http?.online !== null && entry.http?.online !== undefined);
   const stats = { all: activeEntries.length, online: known.filter((entry) => entry.http.online).length, offline: known.filter((entry) => !entry.http.online).length, "ssl-warn": activeEntries.filter((entry) => entry.ssl?.days_remaining != null && entry.ssl.days_remaining <= (settings?.ssl_warn_days ?? 30)).length };
 
-  function navigate(next) { setPage(next); setMobileNav(false); setSearch(""); }
+  function navigate(next) { setAddRequest(0); setPage(next); setMobileNav(false); }
   function track(accepted, checkedDomains) {
     setJobs((currentJobs) => {
       const next=[{id:accepted.job_id,status:accepted.status,domains:checkedDomains},...currentJobs.filter((job)=>job.id!==accepted.job_id)];
@@ -176,37 +164,37 @@ function AppInner() {
     refresh();
     return result;
   }
-  const navigation = <Sidebar page={page} filter={filter} stats={stats} lang={lang} isAdmin={isAdmin} auth={auth} loadError={loadError} connected={Boolean(snapshot)} onNavigate={navigate} onFilter={(key) => { setFilter(key); navigate("dashboard"); }} />;
+  const navigation = <Sidebar page={page} filter={filter} stats={stats} isAdmin={isAdmin} auth={auth} loadError={loadError} connected={Boolean(snapshot)} onNavigate={navigate} onFilter={(key) => { setFilter(key); navigate("dashboard"); }} />;
 
   return <div className="flex h-dvh overflow-hidden bg-nw-bg text-nw-text font-sans">
     <aside className="hidden lg:flex w-[var(--nw-shell-sidebar-width)] shrink-0 flex-col nw-sidebar">{navigation}</aside>
     <Dialog.Root open={mobileNav} onOpenChange={setMobileNav}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 lg:hidden" /><Dialog.Content className="fixed left-0 top-0 bottom-0 w-[min(280px,90vw)] z-50 nw-sidebar flex flex-col lg:hidden"><Dialog.Title className="sr-only">{text("Navigation", "Navigasi")}</Dialog.Title><Dialog.Description className="sr-only">{text("Choose a monitoring page", "Pilih halaman monitoring")}</Dialog.Description><Dialog.Close className="absolute right-2 top-2 shell-control shell-drawer-close" aria-label={text("Close navigation", "Tutup navigasi")}>×</Dialog.Close>{navigation}</Dialog.Content></Dialog.Portal></Dialog.Root>
     <div className="flex flex-col min-w-0 flex-1">
-      <Topbar lang={lang} onLanguageChange={setLang} search={search} onSearchChange={(value) => { setSearch(value); setPage("dashboard"); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onLogout={logout} />
+      <Topbar onOpenAdd={() => { setPage("domain-management"); setMobileNav(false); setAddRequest(value => value + 1); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onLogout={logout} />
       {authNotice && <p role="status" className="p-3 text-sm border-b border-nw-border">{authNotice}</p>}
       {loadError && <div role="alert" className="p-3 border-b border-nw-danger/30 bg-nw-danger/10 text-sm flex flex-wrap gap-3 items-center"><span>{loadError} {text("Last loaded data is marked stale.", "Data terakhir ditandai lama.")}</span><button className="underline" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div>}
       {actionError && <div role="alert" className="p-3 text-sm bg-nw-danger/10 border-b border-nw-danger/30 flex gap-3"><span>{actionError}</span><button className="ml-auto" onClick={() => setActionError("")} aria-label={text("Dismiss error", "Tutup pesan error")}>×</button></div>}
       {jobs.length > 0 && <div className="border-b border-nw-border px-4 py-2 space-y-1 max-h-36 overflow-auto" aria-live="polite">{jobs.map((job) => <div key={job.id} className="text-xs flex flex-wrap gap-2 items-center"><RefreshCw size={12} className={!terminal(job.status) ? "animate-spin" : ""} /><span className="break-all">{job.domains.join(", ")}: {job.status}{job.progress ? ` ${job.progress.completed}/${job.progress.total}` : ""}{job.error ? ` · ${job.error}` : ""}</span><span className="text-nw-text-secondary">{job.id}</span>{terminal(job.status) && <button className="underline" onClick={() => setJobs((items) => items.filter((item) => item.id !== job.id))}>{text("Dismiss", "Tutup")}</button>}</div>)}</div>}
       <main className="flex-1 overflow-hidden relative min-h-0" aria-busy={loading || submitting}>
         {loading && !snapshot ? <div role="status" className="p-8 text-sm">{text("Loading monitoring data…", "Memuat data monitoring…")}</div> : !snapshot ? <div className="p-8"><p>{text("Monitoring data could not be loaded.", "Data monitoring belum dapat dimuat.")}</p><button className="nw-btn-secondary mt-4" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div> :
-          page === "domain-management" ? <DomainManagementPage lang={lang} entries={entries} onAdd={isAdmin ? addDomains : null} onRemove={isAdmin ? removeDomain : null} onRecheck={isAdmin ? check : null} /> :
-          page === "incidents" ? <IncidentsPage lang={lang} onSelect={navigate} /> :
+          page === "domain-management" ? <DomainManagementPage key={addRequest} initialAddOpen={addRequest > 0} entries={entries} onAdd={isAdmin ? addDomains : null} onRemove={isAdmin ? removeDomain : null} onRecheck={isAdmin ? check : null} /> :
+          page === "incidents" ? <IncidentsPage onSelect={navigate} /> :
           page === "security" ? <SecurityPage domains={snapshot.domains} username={auth.username} /> :
           page === "webshield" ? <WebShieldPage domains={snapshot.domains} username={auth.username} /> :
           page === "analytics" ? <AnalyticsPage domains={snapshot.domains} /> :
           page === "reports" ? <ReportsPage domains={snapshot.domains} /> :
           page === "backups" && isAdmin ? <BackupPage username={auth.username} /> :
-          page === "help" ? <HelpPage lang={lang} /> :
-          page === "dashboard" ? <DashboardPage entries={shownEntries} onSelect={navigate} onRecheck={isAdmin && !submitting ? check : null} onRemove={isAdmin ? (domain)=>removeDomain(domain).catch(()=>{}) : null} recheckAll={isAdmin && !submitting ? checkAll : null} onAddDomain={isAdmin ? () => navigate("domain-management") : null} filter={filter} search={search} schedStatus={loadError ? null : snapshot.status} config={settings} lang={lang} /> :
-          current ? <DetailPage key={current.domain} entry={current} onBack={() => navigate("dashboard")} onRecheck={isAdmin && !submitting ? () => check(current.domain) : null} onRemove={isAdmin ? () => removeDomain(current.domain).catch(()=>{}) : null} config={settings} lang={lang} /> : <div className="p-8"><p>{text("Domain no longer available.", "Domain tidak lagi tersedia.")}</p><button className="nw-btn-secondary mt-4" onClick={() => navigate("dashboard")}>{text("Dashboard", "Dashboard")}</button></div>}
+          page === "help" ? <HelpPage /> :
+          page === "dashboard" ? <DashboardPage entries={activeEntries} onSelect={navigate} onRecheck={isAdmin && !submitting ? check : null} onRemove={isAdmin ? (domain)=>removeDomain(domain).catch(()=>{}) : null} recheckAll={isAdmin && !submitting ? checkAll : null} onAddDomain={isAdmin ? () => navigate("domain-management") : null} filter={filter} search="" schedStatus={loadError ? null : snapshot.status} config={settings} /> :
+          current ? <DetailPage key={current.domain} entry={current} onBack={() => navigate("dashboard")} onRecheck={isAdmin && !submitting ? () => check(current.domain) : null} onRemove={isAdmin ? () => removeDomain(current.domain).catch(()=>{}) : null} config={settings} /> : <div className="p-8"><p>{text("Domain no longer available.", "Domain tidak lagi tersedia.")}</p><button className="nw-btn-secondary mt-4" onClick={() => navigate("dashboard")}>{text("Dashboard", "Dashboard")}</button></div>}
       </main>
     </div>
-    {showConfig && isAdmin && snapshot && <ConfigModal onClose={() => setShowConfig(false)} config={snapshot.config} schedStatus={snapshot.status} onSave={saveConfig} intervalOptions={snapshot.intervals?.options || []} lang={lang} />}
+    {showConfig && isAdmin && snapshot && <ConfigModal onClose={() => setShowConfig(false)} config={snapshot.config} schedStatus={snapshot.status} onSave={saveConfig} intervalOptions={snapshot.intervals?.options || []} />}
     {showUsers && isAdmin && <UserManageModal onClose={() => setShowUsers(false)} />}
   </div>;
 }
 function AuthGate() {
   const { auth, isAuth } = useAuth();
-  return isAuth ? <AppInner key={auth.username} /> : <><div className="fixed right-4 top-4 z-30"><ThemeToggle /></div><LoginPage /></>;
+  return isAuth ? <AppInner key={auth.username} /> : <LoginPage />;
 }
-export default function App() { return <ThemeProvider><AuthProvider><AuthGate /></AuthProvider></ThemeProvider>; }
+export default function App() { return <AuthProvider><AuthGate /></AuthProvider>; }

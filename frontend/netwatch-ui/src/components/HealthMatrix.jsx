@@ -186,8 +186,8 @@ function Tooltip({ cell, data, x, y, config }) {
   );
 }
 
-export function HealthMatrix({ entry, lang, days = 90, config }) {
-  const t = T[lang] || T.EN || {};
+export function HealthMatrix({ entry, days = 90, config }) {
+  const t = T.ID;
   const [dayMap, setDayMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [dataCount, setDataCount] = useState(0);
@@ -249,13 +249,10 @@ export function HealthMatrix({ entry, lang, days = 90, config }) {
     [dayMap, cols],
   );
 
-  const isID = lang === "ID";
-  const monthNames = useMemo(() => isID ? [
+  const isID = true;
+  const monthNames = useMemo(() => [
     "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
     "Jul", "Agt", "Sep", "Okt", "Nov", "Des"
-  ] : [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", 
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
   ], [isID]);
 
   const { totalChecks, overallUptime } = useMemo(() => {

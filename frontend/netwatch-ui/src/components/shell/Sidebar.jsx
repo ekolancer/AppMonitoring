@@ -2,10 +2,10 @@ import { useId, useState } from "react";
 import { Bell, BarChart3, ChevronDown, Database, FileDown, Globe, HelpCircle, ShieldAlert } from "lucide-react";
 import { cn } from "../../lib/utils";
 
-export function Sidebar({ page, filter, stats, lang, isAdmin, auth, loadError, connected, onNavigate, onFilter }) {
+export function Sidebar({ page, filter, stats, isAdmin, auth, loadError, connected, onNavigate, onFilter }) {
   const [expanded, setExpanded] = useState(true);
   const childrenId = useId();
-  const text = (en, id) => lang === "ID" ? id : en;
+  const text = (en, id) => id;
   const item = (key, Icon, label) => <button type="button" key={key} onClick={() => onNavigate(key)} className={cn("shell-nav-item", page === key && "active")} aria-current={page === key ? "page" : undefined}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>;
   return <>
     <div className="shell-brand"><img src="/NetwatchLogo.png" alt="" /><div><strong>APPMON</strong><p>Domain Monitoring</p></div></div>

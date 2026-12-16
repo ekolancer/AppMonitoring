@@ -23,8 +23,8 @@ function validateDomain(value) {
   } catch { return "invalid"; }
 }
 
-export function AddModal({ onClose, onAdd, lang }) {
-  const t = T[lang] || T.EN;
+export function AddModal({ onClose, onAdd}) {
+  const t = T.ID;
   const [mode, setMode] = useState("single");
   const [val, setVal] = useState("");
   const [error, setError] = useState("");

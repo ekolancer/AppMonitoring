@@ -43,9 +43,8 @@ export function DetailPage({
   onRecheck,
   onRemove,
   config,
-  lang,
-}) {
-  const t = T[lang] || T.EN || {};
+  }) {
+  const t = T.ID;
   const [history, setHistory] = useState(null);
   const [statsSnapshot, setStatsSnapshot] = useState(null);
   const [pagination, setPagination] = useState({ domain: null, offset: 0 });
@@ -83,7 +82,7 @@ export function DetailPage({
     offline: t.offline,
     checking: t.checking,
     never: t.neverChecked,
-    unknown: lang === "ID" ? "Belum diketahui" : "Unknown",
+    unknown: "Belum diketahui",
   }[status];
   const statusPill = {
     online: "green",
@@ -359,7 +358,6 @@ export function DetailPage({
           <div className="animate-in fade-in slide-in-from-top-2 duration-300">
             <LatencyChart
               data={chartData}
-              lang={lang}
               baseline={histStats?.avg_latency}
               config={config}
             />
@@ -368,9 +366,9 @@ export function DetailPage({
 
         {pdfState.error && <p role="alert" className="nw-card p-4 text-sm">{pdfState.error}</p>}
         {timelineDomain === domain && <section ref={timelineRef} tabIndex={-1} id="history-timeline" aria-label={t.visualTimeline} className="nw-card p-5 space-y-4 scroll-mt-4 focus:outline focus:outline-2 focus:outline-nw-primary">
-          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{t.visualTimeline}</h2><button className="nw-btn-secondary" onClick={() => setTimelineDomain(null)}>{lang === "ID" ? "Tutup timeline" : "Close timeline"}</button></div>
-          <p className="text-sm text-nw-text-secondary">{lang === "ID" ? "Sampel pada halaman histori ini, dari terlama ke terbaru. Celah antar sampel tidak membuktikan uptime." : "Samples on this history page, oldest to newest. Gaps between samples do not establish uptime."}</p>
-          {historyError ? <p role="alert">{historyError}</p> : histData == null ? <p role="status">{lang === "ID" ? "Memuat timeline…" : "Loading timeline…"}</p> : histData.length === 0 ? <p>{lang === "ID" ? "Belum ada sampel pada halaman ini." : "No samples on this page."}</p> : <ol className="flex gap-3 overflow-x-auto pb-3" aria-label={lang === "ID" ? "Sampel histori" : "History samples"}>
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{t.visualTimeline}</h2><button className="nw-btn-secondary" onClick={() => setTimelineDomain(null)}>{"Tutup timeline"}</button></div>
+          <p className="text-sm text-nw-text-secondary">{"Sampel pada halaman histori ini, dari terlama ke terbaru. Celah antar sampel tidak membuktikan uptime."}</p>
+          {historyError ? <p role="alert">{historyError}</p> : histData == null ? <p role="status">{"Memuat timeline…"}</p> : histData.length === 0 ? <p>{"Belum ada sampel pada halaman ini."}</p> : <ol className="flex gap-3 overflow-x-auto pb-3" aria-label={"Sampel histori"}>
             {[...histData].reverse().map((sample, index) => <li key={`${sample.checked_at}-${index}`} className="shrink-0 border border-nw-border rounded-md p-3 space-y-2 text-xs">
               <time dateTime={sample.checked_at} className="block">{fmtDt(sample.checked_at)}</time>
               <Pill v={sample.http?.online === true ? "green" : sample.http?.online === false ? "red" : "neutral"}>{sample.http?.online === true ? "Online" : sample.http?.online === false ? "Offline" : "Unknown"}</Pill>

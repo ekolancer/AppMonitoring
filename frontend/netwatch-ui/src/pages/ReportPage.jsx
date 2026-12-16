@@ -10,8 +10,8 @@ import { gradeV, fmtShort } from "../lib/helpers";
 import { Pill } from "../components/ui/Pill";
 import { Spinner } from "../components/ui/Spinner";
 
-export function ReportPage({ entries, lang }) {
-  const t = T[lang] || T.EN || {};
+export function ReportPage({ entries}) {
+  const t = T.ID;
   const [history, setHistory] = useState(null);
   const [loading, setLoading] = useState(true);
 

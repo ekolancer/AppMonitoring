@@ -8,8 +8,8 @@ import { api } from "../lib/api";
 import { Sparkline } from "./ui/Sparkline";
 import { Spinner } from "./ui/Spinner";
 
-export function TimeseriesPanel({ domain, lang }) {
-  const t = T[lang];
+export function TimeseriesPanel({ domain}) {
+  const t = T.ID;
   const [hours, setHours] = useState(24);
   const [result, setResult] = useState(null);
   const current = result?.domain === domain && result?.hours === hours;
@@ -75,7 +75,7 @@ export function TimeseriesPanel({ domain, lang }) {
              <p className="text-[10px] font-black text-slate-600 uppercase tracking-widest animate-pulse">Requesting Telemetry Feed...</p>
           </div>
         ) : error ? (
-          <p role="alert">{lang === "ID" ? "Data time-series gagal dimuat. Pilih rentang waktu untuk mencoba kembali." : "Unable to load time-series data. Select a time range to retry."}</p>
+          <p role="alert">{"Data time-series gagal dimuat. Pilih rentang waktu untuk mencoba kembali."}</p>
         ) : (
           <div className="space-y-10">
             {trend && (

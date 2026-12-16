@@ -18,9 +18,8 @@ import { useTagFilter } from "../components/useTagFilter";
 
 export function DashboardPage({
   entries, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
-  filter, search, schedStatus, config, lang,
-}) {
-  const t = T[lang] || T.EN || {};
+  filter, search, schedStatus, config, }) {
+  const t = T.ID;
   const warnDays = config?.ssl_warn_days || 30;
   const [activeTag, setActiveTag] = useState(null);
   const [trendError, setTrendError] = useState(null);
@@ -401,7 +400,7 @@ export function DashboardPage({
         {/* ── Filter & Discovery ── */}
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-3 duration-500">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-            <TagFilterBar entries={statusFiltered} activeTag={activeTag} onTagChange={setActiveTag} lang={lang} />
+            <TagFilterBar entries={statusFiltered} activeTag={activeTag} onTagChange={setActiveTag} />
             <div className="flex items-center gap-3">
               <span className="text-xs text-nw-text-muted px-3 py-1.5 rounded-sm border border-nw-border bg-nw-surface">
                 {t.filterLabel ? t.filterLabel(filtered.length, filter, search) : `${filtered.length} entries`}

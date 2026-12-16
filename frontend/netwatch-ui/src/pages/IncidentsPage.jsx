@@ -9,7 +9,7 @@ import { Pill } from "../components/ui/Pill";
 const PAGE_SIZE = 25;
 const cell = "px-4 py-3 text-left text-xs border-b border-nw-border";
 const input = "rounded-sm border border-nw-border bg-nw-surface px-3 py-2 text-sm text-nw-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-nw-primary";
-export function IncidentsPage({ lang = "ID", onSelect }) {
+export function IncidentsPage({ onSelect }) {
   const { role } = useRole();
   const [domain, setDomain] = useState("");
   const [status, setStatus] = useState("all");
@@ -48,7 +48,7 @@ export function IncidentsPage({ lang = "ID", onSelect }) {
   const incidents = data?.incidents || [];
   return <ScrollArea className="h-full custom-scrollbar"><div className="p-4 sm:p-6 space-y-6 text-nw-text">
     <div className="flex flex-wrap justify-between gap-4 items-start">
-      <div><h1 className="text-xl font-semibold">{lang === "ID" ? "Insiden dan alert" : "Incidents and alerts"}</h1><p className="text-sm text-nw-text-secondary mt-1">Transisi monitoring tersimpan. Perhitungan SLA tersedia di menu SLA & time-series.</p></div>
+      <div><h1 className="text-xl font-semibold">{"Insiden dan alert"}</h1><p className="text-sm text-nw-text-secondary mt-1">Transisi monitoring tersimpan. Perhitungan SLA tersedia di menu SLA & time-series.</p></div>
       <button className="nw-btn-secondary flex items-center gap-2" onClick={refresh}><RefreshCw size={14} />Muat ulang</button>
     </div>
     <div className="nw-card p-4 flex flex-wrap items-end gap-4">

@@ -3,7 +3,7 @@ import { Server, Activity, ShieldAlert, AlertTriangle, Clock, Wifi, WifiOff } fr
 import { wsApi } from "../../lib/webshield_api";
 import { cn } from "@/lib/utils";
 
-export function OverviewTab({ lang, onNavigate }) {
+export function OverviewTab({ onNavigate }) {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 

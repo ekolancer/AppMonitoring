@@ -1,3 +1,5 @@
+> Pembaruan16Desember2026: [penyederhanaan header](header-simplification-review-20261216.md) menggantikan spesifikasi bahasa/tema dan header dua pencarian di bawah. Bagian lama adalah catatan historis.
+
 # FigCraft shell implementation
 
 Design source: `Appmon-Frontend-Design.figcraft`, `Shell/Topbar` (65187), `Shell/Sidebar` (65186), interactive monitoring filters (134340).

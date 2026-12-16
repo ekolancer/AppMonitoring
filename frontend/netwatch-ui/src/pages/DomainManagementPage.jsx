@@ -232,8 +232,8 @@ function FilterDropdown({ label, options, selected, onChange, colorMap }) {
 
 // ── DeleteConfirmModal ────────────────────────────────────────────────────────
 
-function DeleteConfirmModal({ domain, onConfirm, onCancel, lang, busy, error }) {
-  const t = T[lang] || T.EN;
+function DeleteConfirmModal({ domain, onConfirm, onCancel, busy, error }) {
+  const t = T.ID;
   const dialog = useRef(null);
   useEffect(() => {
     const previous = document.activeElement;
@@ -378,8 +378,8 @@ function ServiceTypeCombobox({ value, onChange, options, inputStyle, focusGlow, 
 
 // ── DomainDetailPanel ─────────────────────────────────────────────────────────
 
-function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, lang, serviceTypeOptions = [] }) {
-  const t = T[lang] || T.EN;
+function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, serviceTypeOptions = [] }) {
+  const t = T.ID;
   const [editing, setEditing]   = useState(false);
   const [form, setForm]         = useState({
     unit_owner:             domain.unit_owner || "",
@@ -866,10 +866,9 @@ function FilterPanel({
   filterUsage, setFilterUsage,
   filterPublics, setFilterPublics,
   filterServiceTypes, setFilterServiceTypes, serviceTypeOptions,
-  totalCount, lang,
-  publicOptions,
+  totalCount, publicOptions,
 }) {
-  const t = T[lang] || T.EN;
+  const t = T.ID;
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const totalActiveFilters =
@@ -972,7 +971,7 @@ function FilterPanel({
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder={t.dmSearchPlaceholder || "Search domains…"}
+            placeholder="Filter daftar domain…"
             className="w-full h-9 pl-9 pr-8 text-xs rounded-sm outline-none transition-colors"
             style={{ background: DT.surface, border: `1px solid ${DT.border}`, color: DT.textPrimary }}
             onFocus={e => { e.currentTarget.style.borderColor = `${DT.accent}80`; }}
@@ -1037,8 +1036,8 @@ function FilterPanel({
 // Desktop grid: 28px 28px 1.5fr 110px 160px 120px 90px 150px 80px 80px 60px
 // ☐ | # | Domain | IP | SSL Issuer | SSL Expiry | Public | Unit Owner | Usage | Monitor | Actions
 
-function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, lang, isSelected, onToggleSelect, onToggleField }) {
-  const t = T[lang] || T.EN;
+function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, isSelected, onToggleSelect, onToggleField }) {
+  const t = T.ID;
   const isActive  = domain.is_active !== false;
   const inUse     = domain.in_use !== false;
   const tags      = domain.tags ? domain.tags.split(",").map(s => s.trim()).filter(Boolean) : [];
@@ -1327,8 +1326,8 @@ function StaticTh({ label, align = "center" }) {
     );
   }
 
-function SortableTableHeader({ sort, onSort, lang, allSelected, someSelected, onSelectAll }) {
-  const t = T[lang] || T.EN;
+function SortableTableHeader({ sort, onSort, allSelected, someSelected, onSelectAll }) {
+  const t = T.ID;
 
 
   return (
@@ -1384,8 +1383,8 @@ function SortableTableHeader({ sort, onSort, lang, allSelected, someSelected, on
 
 // ── DomainManagementPage ──────────────────────────────────────────────────────
 
-export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemove }) {
-  const t = T[lang] || T.EN;
+export function DomainManagementPage({ entries = [], onAdd, onRemove, initialAddOpen = false }) {
+  const t = T.ID;
   const { role } = useRole();
   const isAdmin = role === "admin";
 
@@ -1407,7 +1406,7 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
   // ── UI state ───────────────────────────────────────────────────────────────
   const [selectedDomain, setSelectedDomain] = useState(null);
   const [deleteTarget,   setDeleteTarget]   = useState(null);
-  const [showAdd,        setShowAdd]        = useState(false);
+  const [showAdd,        setShowAdd]        = useState(() => initialAddOpen && isAdmin);
   const [page,           setPage]           = useState(1);
   const [mutationError, setMutationError] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -1618,7 +1617,6 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
               onSaved={handleSaved}
               onDelete={d => setDeleteTarget(d)}
               isAdmin={isAdmin}
-              lang={lang}
               serviceTypeOptions={serviceTypeOptions}
             />
           </div>
@@ -1713,7 +1711,6 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
             serviceTypeOptions={serviceTypeOptions}
             totalCount={filtered.length}
             publicOptions={publicOptions}
-            lang={lang}
           />
         </div>
 
@@ -1796,7 +1793,6 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
                   <SortableTableHeader
                     sort={sort}
                     onSort={setSort}
-                    lang={lang}
                     allSelected={pageDomains.length > 0 && pageDomains.every(d => selectedDomains.has(d.domain))}
                     someSelected={pageDomains.some(d => selectedDomains.has(d.domain)) && !pageDomains.every(d => selectedDomains.has(d.domain))}
                     onSelectAll={() => handleSelectAll(pageDomains)}
@@ -1810,7 +1806,6 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
                       onEdit={handleEdit}
                       onDelete={handleDelete}
                       isAdmin={isAdmin}
-                      lang={lang}
                       isSelected={selectedDomains.has(d.domain)}
                       onToggleSelect={handleToggleSelect}
                       onToggleField={handleToggleField}
@@ -1893,12 +1888,10 @@ export function DomainManagementPage({ lang = "EN", entries = [], onAdd, onRemov
           error={mutationError}
           onConfirm={confirmDelete}
           onCancel={() => { if (!deleteBusy) { setDeleteTarget(null); setMutationError(null); } }}
-          lang={lang}
         />
       )}
       {showAdd && (
         <AddModal
-          lang={lang}
           onClose={() => setShowAdd(false)}
           onAdd={handleAddSuccess}
         />
