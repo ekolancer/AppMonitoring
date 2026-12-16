@@ -7,7 +7,7 @@ if (crypto.createHash('sha256').update(fs.readFileSync(backup)).digest('hex') !=
 const result={status:'RUNNING',server_accessed:false,checks:{},phases:[],browser_errors:[]};
 const started=Date.now(); let browser, page, adminToken, jobId;
 function step(name){console.log(JSON.stringify({step:name,elapsed_s:Math.round((Date.now()-started)/1000)}));}
-function sql(query,db='appmon') {return cp.execFileSync('docker',['exec','appmon-prod-db-1','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','appmon','-d',db,'-c',query],{encoding:'utf8',maxBuffer:4194304}).trim();}
+function sql(query,db='appmon') {return cp.execFileSync('docker',['exec','appmon-restore-test-db-1','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','appmon','-d',db,'-c',query],{encoding:'utf8',maxBuffer:4194304}).trim();}
 function check(key,value){if(!value)throw new Error('Check failed: '+key);result.checks[key]=true;}
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function jsonRequest(path,method='GET',data,token=adminToken,headers={}){

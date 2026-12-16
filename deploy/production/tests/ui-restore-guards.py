@@ -21,7 +21,7 @@ status,v=request('/auth/users',{'username':'local_restore_viewer','password':sec
 # Mint a scoped user JWT using the local fixture's signing key; no source password is touched.
 import base64,hmac
 secret=dict(x.split('=',1) for x in (private/'runtime.env').read_text().splitlines());kid=secret['JWT_ACTIVE_KID'];key=base64.b64decode(json.loads(secret['JWT_SIGNING_KEYS_JSON'])[kid])
-row=json.loads(subprocess.check_output(['docker','exec','appmon-prod-db-1','psql','-X','-qAt','-U','appmon','-d','appmon','-c',"SELECT json_build_object('sub',username,'user_id',user_id,'role',role,'auth_revision',auth_revision) FROM users WHERE username='local_restore_viewer'"]).decode())
+row=json.loads(subprocess.check_output(['docker','exec','appmon-restore-test-db-1','psql','-X','-qAt','-U','appmon','-d','appmon','-c',"SELECT json_build_object('sub',username,'user_id',user_id,'role',role,'auth_revision',auth_revision) FROM users WHERE username='local_restore_viewer'"]).decode())
 row.update(iat=int(time.time()),exp=int(time.time())+3600,iss='app-mon-rust',aud='app-mon-dashboard')
 def enc(x):return base64.urlsafe_b64encode(json.dumps(x,separators=(',',':')).encode()).rstrip(b'=')
 signed=enc({'alg':'HS256','typ':'JWT','kid':kid})+b'.'+enc(row);viewer=(signed+b'.'+base64.urlsafe_b64encode(hmac.new(key,signed,hashlib.sha256).digest()).rstrip(b'=')).decode()
@@ -37,9 +37,9 @@ for _ in range(90):
  time.sleep(1)
 checks['broken_archive_failed_safely']=job['phase']=='failed'
 checks['failed_restore_activation_rejected']=request('/backup/netwatch/'+job['job_id']+'/activate',{'confirmed':True},admin)[0]==409
-count=subprocess.check_output(['docker','exec','appmon-prod-db-1','psql','-X','-qAt','-U','appmon','-d','appmon','-c','SELECT count(*) FROM check_history']).decode().strip()
+count=subprocess.check_output(['docker','exec','appmon-restore-test-db-1','psql','-X','-qAt','-U','appmon','-d','appmon','-c','SELECT count(*) FROM check_history']).decode().strip()
 checks['existing_history_untouched']=count=='1'
-checks['no_active_pointer_on_failure']=subprocess.run(['docker','exec','appmon-prod-backend-1','test','-e','/var/lib/appmon/backups/ui-active-database.json'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode!=0
+checks['no_active_pointer_on_failure']=subprocess.run(['docker','exec','appmon-restore-test-backend-1','test','-e','/var/lib/appmon/backups/ui-active-database.json'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode!=0
 checks['retry_unblocked_after_failure']=request('/backup/netwatch',token=admin)[1]['job'] is None
 assert all(checks.values()),checks
 (root/'guard-results.json').write_text(json.dumps({'status':'PASS','checks':checks},indent=2));print(json.dumps(checks))

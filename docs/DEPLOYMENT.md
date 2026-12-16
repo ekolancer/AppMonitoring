@@ -1,0 +1,72 @@
+# Deployment produksi internal
+
+## Instalasi dari repository
+
+Gunakan Docker dan Compose v2 yang mendukung dependency conditions dan `--wait`. Build mengambil base image dan dependensi dari internet. Jalankan dari root checkout App-Mon-Rust:
+
+```sh
+cp .env.example .env
+# Edit APPMON_BIND_IP dan APPMON_HTTP_PORT sesuai host.
+docker compose up -d --build --wait
+docker compose ps -a
+```
+
+`.env` opsional bila memakai default loopback127.0.0.1:3223. Untuk akses kantor, gunakan IP internal host pada APPMON_BIND_IP. DB dan metrics tidak dipublish. Project default `appmon-repo`; jika mengganti COMPOSE_PROJECT_NAME, tetapkan sejak instalasi pertama dan pertahankan pada setiap operasi. Config-init/setup Exited(0) normal: Compose menjalankan initializer → database sehat → schema/setup → backend sehat → frontend sehat.
+
+Username awal `admin`. Baca password secara privat:
+
+```sh
+docker compose run --rm --no-deps config-init initial-admin-password
+```
+
+Ganti melalui pengelolaan pengguna. Perintah ini membaca password bootstrap, bukan mereset akun. Instalasi pertama kosong. Key dan credential dibuat sekali pada volume configuration; startup berikutnya memvalidasi dan mempertahankannya. Data project/instalasi lama tidak otomatis dipakai oleh project baru.
+
+HTTP internal diizinkan. Izin target monitoring private harus disetujui secara eksplisit di Konfigurasi; pesan “Target is not allowed by network policy” berarti izin target belum sesuai. TLS target monitoring tetap diverifikasi. Panduan ini untuk jaringan internal; akses internet publik memerlukan konfigurasi dan pengujian tersendiri.
+
+## Update
+
+Cadangkan terlebih dahulu, gunakan source yang sudah ditinjau dan diuji, lalu jalankan dari direktori/project yang sama:
+
+```sh
+docker compose up -d --build --wait
+docker compose ps -a
+docker compose logs --tail 100 backend frontend
+```
+
+Build memasukkan perubahan source ke image baru. Volume database, backups dan configuration tetap dipakai; setup tidak mengganti akun/settings yang sudah ada. Migration schema dapat berjalan pada update, jadi rollback binary harus mempertimbangkan kompatibilitas schema. Jangan memakai `down -v`, mengganti key atau nama project untuk mengatasi kegagalan startup.
+
+## Backup
+
+Volume database, backups dan configuration merupakan satu kesatuan pemulihan. Ekspor credential secara privat sebelum maintenance:
+
+```sh
+mkdir -p private
+chmod 700 private
+docker compose cp config-init:/run/appmon/credentials private/
+```
+
+Jangan menambahkan folder private ke Git. Simpan bersama backup database dengan akses terbatas. CLI Rust membuat backup native dengan writer dihentikan:
+
+```sh
+docker compose stop frontend backend
+docker compose run --rm --no-deps maintenance configured backup-create
+docker compose up -d --wait
+```
+
+Backup native menghasilkan pasangan `.dump` dan `.dump.json`. Verifikasi dengan `docker compose run --rm --no-deps maintenance configured backup-verify NAMA.dump`. Jika backup gagal, periksa penyebab dan jalankan kembali layanan secara eksplisit; jangan menghapus database atau configuration.
+
+## Restore NetWatch melalui UI
+
+1. Tinjau izin jaringan target di Konfigurasi; isi backup tidak otomatis mengizinkan target private.
+2. Buka Backup & pemulihan → Pulihkan backup NetWatch. Pilih satu `.dump` tepercaya, maksimal50MiB. Manifest manual tidak dibutuhkan.
+3. Pilih Periksa dan pulihkan. Worker Rust memulihkan database staging terpisah, memverifikasi isi history termasuk compressed chunk dan membuat manifest internal. Database aktif belum diganti saat tahap ini.
+4. Tinjau jumlah domain/pengguna/history dan rentang tanggal. Jika terverifikasi, pilih Gunakan data hasil restore dan konfirmasikan. Backend melakukan drain lalu restart ke database hasil restore; database sebelumnya tetap disimpan.
+5. Login memakai akun/password dari backup NetWatch. Monitoring menambah history pada database hasil restore. Periksa History, Timeline dan SLA serta observasi scheduler baru. Telegram/outbox impor tetap ditahan sampai ditinjau operator.
+
+Gunakan hanya arsip tepercaya karena pemulihan dump mengeksekusi perintah SQL di staging. Schema yang tidak dikenal ditolak. Data setelah checkpoint backup dan history yang sudah dihapus retention sumber tidak dapat dibuat kembali. Format timestamp naive NetWatch yang didukung dipetakan sebagai Asia/Jakarta; SLA lama dapat parsial bila lifecycle tidak tersedia.
+
+Restore native memakai form/pasangan file yang berbeda dari form NetWatch. CLI pemulihan native ke database baru: `docker compose run --rm --no-deps maintenance configured backup-restore NAMA.dump appmon_restore_recovery --trusted-archive`, dengan writer dihentikan. Verifikasi hasil sebelum mengalihkan database aktif; jangan menimpa database aktif secara langsung.
+
+## Instalasi yang sudah berjalan
+
+Gunakan direktori, project, volume dan konfigurasi instalasi tersebut sampai pemindahan data/key direncanakan dan diverifikasi. Compose root tidak otomatis mengambil alih instalasi lain. Jangan menghentikan layanan lama sebelum hasil restore terverifikasi. Perubahan repository tidak menjalankan cutover server.

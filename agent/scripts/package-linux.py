@@ -18,7 +18,7 @@ try:
   command('docker','cp',container+':/usr/local/bin/appmon-agent',str(folder/'appmon-agent'))
   (folder/'appmon-agent').chmod(0o755)
   for file in ['appmon-agent.service','config.example.json']:shutil.copyfile(root/'agent/deploy'/file,folder/file)
-  (folder/'INSTALL.md').write_text('App-Mon WebShield Agent 0.1.0\n\nLinux '+identity['Architecture']+'; detection only.\n\nRead docs/migration/phase-9/packaging.md in the source project before installation. Create a dedicated unprivileged user, use credential_file with mode0600/0640, configure approved readable watch roots, and preserve durable state. This bundle contains no credential and does not install/start a service. Quarantine and remote commands are unavailable.\n')
+  (folder/'INSTALL.md').write_text('App-Mon WebShield Agent 0.1.0\n\nLinux '+identity['Architecture']+'; detection only.\n\nRead docs/AGENT.md in the source project before installation. Create a dedicated unprivileged user, use credential_file with mode0600/0640, configure approved readable watch roots, and preserve durable state. This bundle contains no credential and does not install/start a service. Quarantine and remote commands are unavailable.\n')
   (folder/'release.json').write_text(json.dumps({'version':'0.1.0','os':'linux','architecture':identity['Architecture'],'image_id':identity['Id'],'binary_sha256':digest(folder/'appmon-agent')},indent=2)+'\n')
   (folder/'SHA256SUMS').write_text(''.join(digest(f)+'  '+f.name+'\n' for f in sorted(folder.iterdir())))
   args.output.parent.mkdir(parents=True,exist_ok=True)

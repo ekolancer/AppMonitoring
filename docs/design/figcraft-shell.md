@@ -1,6 +1,5 @@
 # FigCraft shell implementation
 
-Branch: `codex/figcraft-shell-design-system`.
 Design source: `Appmon-Frontend-Design.figcraft`, `Shell/Topbar` (65187), `Shell/Sidebar` (65186), interactive monitoring filters (134340).
 
 ## Implemented
@@ -12,13 +11,3 @@ Design source: `Appmon-Frontend-Design.figcraft`, `Shell/Topbar` (65187), `Shell
 - Existing role guards, API calls, polling, jobs, data filtering and page rendering stay in App.jsx. Language/theme storage keys are unchanged. ThemeToggle retains its compact default for login.
 
 Page body redesigns (Dashboard, Domain Management, SLA, WebShield) are separate work. Current page bodies continue to render the existing implementation.
-
-## Validation (2026-12-16)
-
-- Production build passes. Vite reports its existing bundle size advisory (main JS around 937 KB uncompressed).
-- Existing 21 Node tests pass.
-- ESLint passes on changed JSX/context files; pilot lint passes (48 existing pilot files).
-- Browser: 45 assertions across desktop 1440 dark/light admin, tablet 768 admin, mobile 390 admin/viewer and 320 admin. Checks cover document overflow, role controls, language change, both theme controls, command dialog, collapse/expand, filter selection and no runtime page errors.
-- Screenshots use intercepted local API fixture data and local Outfit font loading in the browser harness. No fixture or authentication bypass is shipped in the app. Live backend integration and every destination page were not exhaustively tested.
-
-Run locally from `frontend/netwatch-ui`: `npm run dev -- --host 127.0.0.1 --port 3224`. Normal authentication/backend configuration still applies.

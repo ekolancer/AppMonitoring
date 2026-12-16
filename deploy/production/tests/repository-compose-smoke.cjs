@@ -1,4 +1,4 @@
-// Disposable repository Compose lifecycle regression. Never targets appmon-prod/appmon-repo.
+// Disposable repository Compose lifecycle regression. Never targets appmon-restore-test/appmon-repo.
 const cp = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,12 +20,10 @@ function keyFingerprint() {
   dc(['exec', '-T', 'backend', 'test', '-s', '/run/appmon/credentials/runtime.env']);
   return dc(['exec', '-T', 'backend', 'sh', '-c', 'find /run/appmon/credentials -type f -exec sha256sum {} + | sort | sha256sum']).split(' ')[0];
 }
-function checksum(file) { return crypto.createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex'); }
 function mounts() {
   return JSON.parse(docker(['inspect', dc(['ps', '-q', 'db'])]))[0].Mounts.filter(m => m.Type === 'volume').map(m => m.Name).sort();
 }
 (async () => {
-  const offlineBefore = checksum('deploy/production/compose.yaml');
   dc(['config', '--quiet']);
   dc(['up', '-d', '--build', '--wait', '--wait-timeout', '180'], {stdio: 'inherit'});
   const beforeKeys = keyFingerprint(), beforeMounts = mounts();
@@ -55,8 +53,7 @@ function mounts() {
   assert.deepEqual(mounts(), beforeMounts);
   assert.equal(dc(['exec', '-T', 'backend', 'cat', '/var/lib/appmon/backups/compose-smoke-marker.txt']), 'compose-backup-marker');
   for (const service of ['backend', 'db', 'frontend']) dc(['exec', '-T', service, 'sh', '-c', '! command -v python3 && ! command -v python']);
-  assert.equal(checksum('deploy/production/compose.yaml'), offlineBefore);
-  const report = {status: 'PASS', project, port: Number(port), source_build: true, repeated_build_up: true, force_recreate: true, history_preserved: true, backup_volume_preserved: true, credentials_and_keys_unchanged: true, login_after_recreate: true, history_api: true, production_python_absent: true, offline_compose_unchanged: true, server_accessed: false};
+  const report = {status: 'PASS', project, port: Number(port), source_build: true, repeated_build_up: true, force_recreate: true, history_preserved: true, backup_volume_preserved: true, credentials_and_keys_unchanged: true, login_after_recreate: true, history_api: true, production_python_absent: true, server_accessed: false};
   fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
   console.log('Fixture retained. Clean up only this disposable project: docker compose -p ' + project + ' down --volumes');

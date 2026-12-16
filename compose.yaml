@@ -1,4 +1,4 @@
-# Build from source. Offline distribution remains in deploy/production/compose.yaml.
+# Main development and internal production deployment: docker compose up -d --build.
 {
   "name": "appmon-repo",
   "services": {

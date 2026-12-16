@@ -1,0 +1,27 @@
+# Pengembangan lokal
+
+Untuk menjalankan seluruh stack, gunakan Compose root yang sama dengan deployment internal:
+
+```sh
+docker compose up -d --build --wait
+```
+
+Setelah mengedit source, ulangi perintah tersebut. Agar dev terpisah dari data produksi, gunakan checkout dan project tersendiri; misalnya tetapkan `COMPOSE_PROJECT_NAME=appmon-dev` serta port berbeda di `.env` dev. Jangan mengganti project sebuah instalasi yang berisi data dengan harapan data ikut berpindah.
+
+## Frontend dengan hot reload
+
+Jalankan backend melalui stack Compose pada port3224 (`APPMON_HTTP_PORT=3224` di `.env`), lalu:
+
+```sh
+cd frontend/netwatch-ui
+npm ci --ignore-scripts
+APPMON_DEV_PROXY_TARGET=http://127.0.0.1:3224/api npm run dev
+```
+
+Buka http://127.0.0.1:3223. Proxy Vite meneruskan API melalui nginx stack lokal; tidak perlu membuka port database/backend ke jaringan kantor. Mode hot reload ini hanya untuk pengembangan. Compose menyajikan bundle produksi yang dibangun dari source.
+
+## Rust
+
+Workspace Cargo berisi backend dan agent. Gunakan toolchain pada `rust-toolchain.toml`, lalu jalankan format, clippy dan tes sesuai [panduan pengujian](TESTING.md). Pengembangan langsung dengan Cargo memerlukan database disposable dan environment sendiri; contoh field tersedia di `.env.example`. Secret Compose dibuat oleh initializer dan tidak dibaca dari placeholder Cargo pada file contoh tersebut.
+
+Hasil tes/log/build masuk `artifacts/` atau direktori temporary, bukan dokumentasi historis di repository. Runtime produksi tidak memakai Python; beberapa harness pengujian developer masih memakai Python/Node.

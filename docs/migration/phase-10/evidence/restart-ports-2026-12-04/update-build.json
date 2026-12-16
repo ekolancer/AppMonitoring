@@ -1,8 +1,0 @@
-{
-  "old_manifest_sha256": "654154dc247f890322d6fe75d526989b0e17df14fcc8fcea4ee267360d732860",
-  "manifest_sha256": "94a1f8313d2479e244833a202f79cd7c63f1422def02f5e78f737fc6086ba2c8",
-  "update": "/Users/yodhi/Project Odin/App-Mon-Rust/artifacts/devserver-validation/UPDATE-G10-RESTARTFIX-20261204.py",
-  "sha256": "3e30ea2564d94219d85302c27aa3bb42ac9492e5ed93d519891e437bebd07e76",
-  "size": 110088,
-  "images_changed": false
-}

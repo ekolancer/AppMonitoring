@@ -158,10 +158,8 @@ async fn shadow_replay_preserves_legacy_snapshot_and_pending_sent_outbox() {
         .execute(&target)
         .await
         .unwrap();
-    let timeline: Value = serde_json::from_str(include_str!(
-        "../../docs/migration/phase-0/fixtures/incidents-sla.json"
-    ))
-    .unwrap();
+    let timeline: Value =
+        serde_json::from_str(include_str!("fixtures/incidents-sla.json")).unwrap();
     let events = timeline["cases"][0]["events"].as_array().unwrap();
     let mut committed = Vec::new();
     for (i, event) in events.iter().enumerate() {

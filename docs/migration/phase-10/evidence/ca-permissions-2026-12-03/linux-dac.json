@@ -1,7 +1,0 @@
-{
-  "status": "PASS_LINUX_CA_DAC",
-  "public_ca_0600_denied": true,
-  "public_ca_0644_readable_uid65532": true,
-  "private_key_0600_denied": true,
-  "cleanup": true
-}

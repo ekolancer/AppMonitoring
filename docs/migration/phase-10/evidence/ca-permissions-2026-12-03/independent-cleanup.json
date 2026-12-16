@@ -1,9 +1,0 @@
-{
-  "status": "PASS",
-  "run": "appmon-dev-cafix-20261203072040-fdd17a",
-  "remaining": {
-    "container": [],
-    "network": [],
-    "volume": []
-  }
-}

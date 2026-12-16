@@ -1,5 +1,5 @@
 const cp=require('child_process'),fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto');
-const image='appmon-production:rust-native-final-20261215',root=process.env.APPMON_UI_TEST_ROOT || '/tmp/appmon-ui-restore',source=root+'/install/private/runtime.env';
+const image='appmon-repo-backend:local',root=process.env.APPMON_UI_TEST_ROOT || '/tmp/appmon-ui-restore',source=root+'/install/private/runtime.env';
 const common=['run','--rm','--platform','linux/amd64','--read-only','--user','0:0','--cap-drop','ALL','--cap-add','CHOWN','--cap-add','DAC_OVERRIDE','--cap-add','FOWNER','-v','appmon-rust-config-test:/run/appmon','-v','appmon-rust-config-backups-test:/var/lib/appmon/backups','-v',source+':/input/runtime.env:ro'];
 function command(args,ok=true){const p=cp.spawnSync('docker',[...common,image,...args],{encoding:'utf8'});if(ok)assert.equal(p.status,0,'fixture config command failed');else assert.notEqual(p.status,0,'unsafe configuration accepted');return p;}
 function hash(){return cp.execFileSync('docker',['run','--rm','--platform','linux/amd64','-v','appmon-rust-config-test:/run/appmon:ro','--entrypoint','sha256sum',image,'/run/appmon/credentials/runtime.env'],{encoding:'utf8'}).split(' ')[0];}

@@ -1,0 +1,44 @@
+# Pengujian
+
+## Pemeriksaan source
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cd frontend/netwatch-ui
+npm ci --ignore-scripts
+npm run lint:pilot
+npm test
+npm run build
+```
+
+Tes database ignored membutuhkan PostgreSQL/TimescaleDB disposable, TEST_DATABASE_URL dan TEST_IMPORT_DATABASE_URL terpisah; lihat `.github/workflows/ci.yml`. Jangan memakai database produksi. Fixture SLA yang dikompilasi berada di `backend/tests/fixtures`. Laporan lint ditulis ke `artifacts/tests` yang diabaikan Git.
+
+## Lifecycle Compose
+
+Dari root: `node deploy/production/tests/repository-compose-smoke.cjs`. Runner membangun source, menguji login/history, build ulang dan force-recreate container, lalu membandingkan history, file backup, credential/key fingerprint dan volume. Project memakai prefix `appmon-compose-check-`, default port39224; APPMON_TEST_PORT dapat diganti. Nama project produksi ditolak. Hasil JSON default `/tmp/appmon-repository-compose-result.json`; fixture dibiarkan untuk inspeksi dan runner mencetak cleanup khusus project tersebut. Jangan mengganti cleanup dengan project instalasi aktif.
+
+## Restore NetWatch melalui UI
+
+Siapkan Docker lokal, Node, Python untuk harness, playwright-core dan Chromium headless. Set `APPMON_UI_TEST_ROOT` ke direktori temporary baru, `APPMON_TEST_BACKUP` ke dump NetWatch tepercaya, dan `PLAYWRIGHT_MODULE`/`PLAYWRIGHT_BROWSERS_PATH` bila diperlukan.
+
+```sh
+node deploy/production/tests/setup-compose-fixture.cjs
+python3 deploy/production/tests/ui-restore-guards.py
+node deploy/production/tests/ui-netwatch-restore.cjs
+python3 deploy/production/tests/native-backup-after-ui.py
+node deploy/production/tests/native-config-check.cjs
+```
+
+Setup membangun source dari Compose root dalam project khusus `appmon-restore-test`, loopback39223, dan menolak existing container/volume. Jangan menjalankan pada instalasi aktif. Semua helper restore memakai namespace fixture ini. Test UI terikat fixture backup15Desember2026, SHA256 `8fc92a15df1491a9ba429a79ab3309ff5e2a776e958a4f07d6565c3107ef42f0`, expected1563984history; dump privat tidak disertakan repository. Sesuaikan ekspektasi secara terverifikasi untuk dataset lain, bukan sekadar mengganti angka agar lulus.
+
+Tes memeriksa arsip buruk tanpa mengganti DB aktif, unggah file asli, verifikasi staging sebelum aktivasi, history sesudah aktivasi, lalu monitoring baru dan backup native. Setelah aktivasi, runner menggunakan sesi fixture bertanda tangan karena password asli backup tidak diketahui; ini bukan pengujian password NetWatch asli. API restore/aktivasi dan data tetap nyata. Drill interruption tersedia melalui `APPMON_LOCAL_FIXTURE_ACK=1 node deploy/production/tests/interrupted-restore-check.cjs` pada fixture yang sama.
+
+HTTP action smoke menggunakan `http-internal-smoke.cjs`, fixture dua host HTTP/TLS pada network `appmon-restore-test_default` dan credential fixture setup. Target `http-smoke-target.py` dijalankan dari image Python khusus tes dengan cert.pem/key.pem self-signed pada mount `/fixture`, network aliases smoke-http.internal dan smoke-two.internal, nama container appmon-http-smoke-target. Set APPMON_HTTP_TEST_ROOT sama dengan APPMON_UI_TEST_ROOT. TLS yang tidak tepercaya harus menghasilkan hasil partial. `http-clipboard-smoke.cjs` menguji fallback clipboard HTTP secara terpisah.
+
+Credential/screenshot/laporan disimpan lokal; jangan commit secret. Setelah inspeksi, bersihkan hanya container target, project appmon-restore-test dan direktori temporary milik tes. Jangan memakai cleanup terhadap project lain.
+
+## Agent
+
+`agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

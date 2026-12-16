@@ -1,7 +1,7 @@
 import os
 import json,subprocess,hashlib
 from pathlib import Path
-r=Path(os.environ.get('APPMON_UI_TEST_ROOT','/tmp/appmon-ui-restore'))/'install';c=['docker','compose','--env-file',str(r/'private/runtime.env'),'-p','appmon-prod','-f',str(r/'compose.yaml')]
+r=Path(os.environ.get('APPMON_UI_TEST_ROOT','/tmp/appmon-ui-restore'))/'install';c=['docker','compose','--env-file',str(r/'private/runtime.env'),'-p','appmon-restore-test','-f',str(r/'compose.yaml')]
 def run(args):
  p=subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
  if p.returncode:raise RuntimeError('Native post-UI verification failed; details withheld')

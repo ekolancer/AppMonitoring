@@ -1,8 +1,0 @@
-{
-  "old_manifest_sha256": "032d2f25d1830eeb857e240a288a4570a6d0da13429ee7a9308d6417b97ad6ff",
-  "manifest_sha256": "1e138ec6590af985b6aef5016337b3589129c9f1f8940e7c31c752f2b5640518",
-  "update": "/Users/yodhi/Project Odin/App-Mon-Rust/artifacts/devserver-validation/UPDATE-G10-BACKUPGUARD-20261205.py",
-  "sha256": "0753516a3c902a6137d8f70e5e6e8c727ab913e11e66063300892c57bb05fbb3",
-  "size": 112921,
-  "images_changed": false
-}

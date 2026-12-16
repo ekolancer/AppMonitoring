@@ -1,8 +1,0 @@
-{
-  "status": "PASS_MAINTENANCE_COMPOSE",
-  "native_backup_verified_via_maintenance": true,
-  "runtime_keys_match_initial_hash": true,
-  "key_file_mode": "600:65532",
-  "repeated_up_after_restore_preserves_active_database": true,
-  "server_accessed": false
-}

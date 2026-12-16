@@ -1,9 +1,0 @@
-{
-  "status": "PASS_NATIVE_CONFIGURATION",
-  "import_preserves_exact_runtime_env": true,
-  "repeated_init_preserves_keys": true,
-  "import_refuses_existing_configuration": true,
-  "password_mismatch_fails_closed": true,
-  "no_secret_printed": true,
-  "server_accessed": false
-}

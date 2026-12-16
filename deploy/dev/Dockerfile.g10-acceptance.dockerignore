@@ -1,6 +1,0 @@
-.git
-artifacts
-target
-**/node_modules
-**/dist
-.env*

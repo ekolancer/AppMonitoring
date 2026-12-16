@@ -1,7 +1,0 @@
-{
-  "status": "PASS_COMPOSE_UP",
-  "repeated_up_preserves_keys": true,
-  "initial_admin": "admin",
-  "runtime_env_sha256": "cba7d36a6d2270d2bb2b627c0f25227e556fb359950316b30fb9328c59177b9c",
-  "server_accessed": false
-}

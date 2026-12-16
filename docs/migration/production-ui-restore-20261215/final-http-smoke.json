@@ -1,9 +1,0 @@
-{
-  "status": "PASS_FINAL_RUNTIME_HTTP",
-  "backend_image": "sha256:65b6fab751ae59ef781b156cb6610b2071177b52af6d151066de7262da72a4ee",
-  "active_restore_id": "d68cc893-186b-4caf-83ce-7a0b31ae957a",
-  "completed_restore_visible": true,
-  "keys_from_existing_fixture": true,
-  "auth": "fixture-signed restored admin; data APIs real",
-  "server_accessed": false
-}
