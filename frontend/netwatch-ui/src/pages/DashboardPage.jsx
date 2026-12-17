@@ -1,6 +1,6 @@
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useId } from "react";
 import {
-  ShieldAlert, RefreshCw, Satellite, Activity, Zap, ArrowDownAZ, ArrowUpAZ, LayoutGrid, List, SlidersHorizontal
+  RefreshCw, Satellite, Zap, LayoutGrid, List, SlidersHorizontal
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
@@ -10,9 +10,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { T } from "../lib/i18n";
 import { api } from "../lib/api";
-import { StatCard } from "../components/ui/StatCard";
+import { GlobalTrend } from "../components/GlobalTrend";
 import { MonitorRow } from "../components/MonitorRow";
-import { LivePulseRing } from "../components/LivePulse";
 import { TagFilterBar } from "../components/TagFilter";
 import { useTagFilter } from "../components/useTagFilter";
 
@@ -57,31 +56,15 @@ export function DashboardPage({
   const observed = stats.online + stats.offline;
   const unknown = stats.total - observed;
   const uptime = observed > 0 ? (stats.online / observed) * 100 : null;
-  const [animatedUptime, setAnimatedUptime] = useState(0);
-
-  useEffect(() => {
-    let start = 0;
-    const end = uptime ?? 0;
-    const duration = 800; // 800ms
-    const startTime = performance.now();
-
-    let frameId;
-    const animate = (now) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      const easeProgress = progress * (2 - progress);
-      setAnimatedUptime(start + (end - start) * easeProgress);
-
-      if (progress < 1) {
-        frameId = requestAnimationFrame(animate);
-      }
-    };
-
-    frameId = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frameId);
-  }, [uptime]);
-
-  const uptimeDisplay = uptime === null ? "—" : `${uptime.toFixed(2)}%`;
+  const latencyGradientId = useId();
+  const [healthLabel, healthTone] = uptime === null ? ["Belum ada data", "unknown"]
+    : uptime > 90 ? ["Healthy", "healthy"]
+    : uptime > 75 ? ["Degraded", "degraded"]
+    : uptime > 50 ? ["Unstable", "unstable"]
+    : ["Critical / Major Outage", "critical"];
+  const autoScanStatus = schedStatus?.enabled == null ? "Status belum diketahui"
+    : schedStatus.enabled ? "Jadwal aktif" : "Jadwal dijeda";
+  const uptimeDisplay = uptime === null ? "—" : `${uptime.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
   const avgLat = useMemo(() => {
     let sum = 0;
     let count = 0;
@@ -168,240 +151,102 @@ export function DashboardPage({
           )}
         </div>
 
-        {/* ── Combined Grid Layout (matches the reference image) ── */}
         {stats.total > 0 && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-
-            {/* Left Column (spans 2 columns on lg, containing Stat Cards and Average Latency Card) */}
-            <div className="lg:col-span-2 flex flex-col gap-4 animate-in fade-in slide-in-from-left-4 duration-500">
-
-              {/* Row 1: Stat Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <StatCard
-                  label={t.autoScanCard || "Auto Scanner"}
-                  value={schedStatus == null ? "Belum diketahui" : schedStatus.enabled ? "Jadwal aktif" : "Jadwal dijeda"}
-                  icon={RefreshCw}
-                  iconBg="bg-purple-500/15"
-                  iconColor="text-purple-400"
-                  badge={{ text: "Konfigurasi jadwal", type: "muted" }}
-                  subtext={schedStatus ? `Interval: ${schedStatus.interval_label} · Worker: ${schedStatus.worker?.responsive ? (schedStatus.worker.error_code ? `${schedStatus.worker.failure_stage}: ${schedStatus.worker.error_code}` : "berjalan") : "belum terkonfirmasi"}` : "Status jadwal belum tersedia"}
-                />
-                <StatCard
-                  label={t.sslCritical || "SSL Warning"}
-                  value={stats.sslWarn}
-                  icon={ShieldAlert}
-                  iconBg="bg-nw-warning/15"
-                  iconColor="text-nw-warning"
-                  badge={stats.sslWarn > 0 ? { text: t.needsAction, type: "warning" } : stats.sslOk === stats.total ? { text: t.secured, type: "success" } : { text: "Data belum lengkap", type: "muted" }}
-                  subtext={t.requireRenewal}
-                />
+          <div className="dashboard-overview">
+            <section className="dashboard-spotlight" aria-label="Status monitoring domain">
+              <div className="dashboard-spotlight-domains">
+                <p>Domain dipantau</p>
+                <strong>{stats.total}</strong>
+                <div className="dashboard-domain-statuses">
+                  <span>{stats.online} Online</span><span>{stats.offline} Offline</span>
+                </div>
+                {unknown > 0 && <p>{unknown} tanpa hasil terkini</p>}
               </div>
+              <div className="dashboard-spotlight-gauge">
+                <svg viewBox="0 0 520 270" aria-hidden="true">
+                  {Array.from({ length: 47 }, (_, index) => {
+                    const angle = Math.PI * index / 46;
+                    const filled = uptime !== null && uptime > 0 && index / 46 <= uptime / 100;
+                    return (index % 5 === 0 ? [252, 242, 232, 222] : [252, 242, 232]).map(radius => (
+                      <circle key={`${index}-${radius}`}
+                        cx={260 - radius * Math.cos(angle)} cy={259 - radius * Math.sin(angle)}
+                        r={radius === 222 ? 2.4 : 3}
+                        className={filled ? "dashboard-gauge-filled" : "dashboard-gauge-track"} />
+                    ));
+                  })}
+                </svg>
+                <div className="dashboard-gauge-reading">
+                  <h2 className="dashboard-gauge-status" data-health={healthTone}>{healthLabel}</h2>
+                  <strong aria-label={uptime === null ? "Persentase online belum tersedia" : `${uptimeDisplay} online dari hasil pemeriksaan yang masih berlaku`}>{uptimeDisplay}</strong>
+                  <p className="dashboard-gauge-scan" data-running={schedStatus?.enabled === true}>Auto Scan · {autoScanStatus}</p>
+                </div>
+                <div className="dashboard-gauge-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
+              </div>
+              <div className="dashboard-spotlight-schedule">
+                <p>Peringatan SSL</p>
+                <strong className={stats.sslWarn > 0 ? "dashboard-ssl-warning" : undefined}>{stats.sslWarn}</strong>
+                <p>{stats.sslWarn > 0 ? `Masa berlaku ≤ ${warnDays} hari` : stats.sslOk === stats.total ? t.secured : "Data SSL belum lengkap"}</p>
+                {schedStatus && <p className="dashboard-worker mt-3">
+                  Interval: {schedStatus.interval_label} · Worker: {schedStatus.worker?.responsive
+                    ? (schedStatus.worker.error_code ? `${schedStatus.worker.failure_stage}: ${schedStatus.worker.error_code}` : "berjalan")
+                    : "belum terkonfirmasi"}
+                </p>}
+              </div>
+            </section>
 
-              {/* Row 2: Average Latency Card */}
-              <div className="bg-[#24303F] border border-[#2E3A47] p-6 rounded-sm text-[#DEE4EE] flex flex-col justify-between min-h-[280px] flex-1">
-                <div className="flex items-start justify-between">
+            <div className="dashboard-insights">
+              <section className="dashboard-latency" aria-label="Latensi domain">
+                <header className="dashboard-latency-header">
                   <div>
-                    <h3 className="text-sm font-bold uppercase tracking-widest text-[#DEE4EE]">{t.avgLatency}</h3>
+                    <h2>Latensi rata-rata</h2>
+                    <strong className="dashboard-latency-current">{avgLat === null ? "—" : `${avgLat} ms`}</strong>
+                    <p>Hasil terakhir tersimpan</p>
                   </div>
-                  {/* Legend */}
-                  <div className="flex items-center gap-3 text-[9px] font-bold uppercase tracking-wider text-[#8A99AF] mt-1 select-none">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-1.5 bg-[#3C50E0] rounded-sm" />
-                      <span>{t.latencyLegend}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-1.5 bg-nw-success/60 rounded-sm" />
-                      <span>{"Histori sampel"}</span>
-                    </div>
+                  <div className="dashboard-latency-history">
+                    <p>Histori pemeriksaan{hasTrend ? ` · ${chartData.length} interval` : ""}</p>
                   </div>
-                </div>
-
-                {/* Value display */}
-                <div className="flex items-center mt-3">
-                  <div className="relative flex h-3 w-3 mr-3">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-nw-success opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-nw-success"></span>
+                </header>
+                {hasTrend ? (
+                  <div className="dashboard-latency-chart">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id={latencyGradientId} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#86dfff" stopOpacity={0.24} />
+                            <stop offset="100%" stopColor="#86dfff" stopOpacity={0.04} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid vertical={false} stroke="#2c4259" />
+                        <XAxis dataKey="ts" type="number" domain={["dataMin", "dataMax"]} tickCount={5}
+                          tickFormatter={value => new Date(value).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" })}
+                          tickLine={false} minTickGap={32} tick={{ fill: "#bed0e3", fontSize: 11 }} />
+                        <YAxis width={58} domain={[0, "auto"]} tickFormatter={value => `${value} ms`}
+                          axisLine={false} tickLine={false} tick={{ fill: "#bed0e3", fontSize: 11 }} />
+                        <Tooltip
+                          contentStyle={{ background: "#172638", border: "1px solid #42627f", borderRadius: 8 }}
+                          labelStyle={{ color: "#e8f3ff" }} itemStyle={{ color: "#a8ecff" }}
+                          formatter={value => [`${value} ms`, "Rata-rata interval"]}
+                          labelFormatter={value => `${new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB`} />
+                        <Area type="linear" dataKey="latency_ms" stroke="#86dfff" strokeWidth={2}
+                          fill={`url(#${latencyGradientId})`} dot={chartData.length === 1}
+                          isAnimationActive={false} />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                    <p className="dashboard-chart-timezone">Waktu pemeriksaan (WIB)</p>
                   </div>
-                  <span className="text-3xl font-bold text-[#DEE4EE] tracking-tight">{avgLat ?? "—"}</span>
-                  <span className="text-xs text-[#8A99AF] ml-1.5 font-medium">ms <span className="text-nw-text-secondary ml-1.5 font-bold uppercase tracking-wider text-[9px]">• hasil tersimpan</span></span>
-                </div>
-
-                {/* Spline Chart using Recharts — real fleet trend only */}
-                <div className="w-full h-[140px] my-3 relative z-10">
-                  {hasTrend ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={chartData} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="dashboardLatencyGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#3C50E0" stopOpacity="0.3" />
-                          <stop offset="95%" stopColor="#3C50E0" stopOpacity="0" />
-                        </linearGradient>
-                      </defs>
-
-                      <XAxis
-                        dataKey="ts"
-                        fontSize={8}
-                        fontFamily="'Outfit', sans-serif"
-                        fontWeight={600}
-                        tick={{ fill: "#8A99AF" }}
-                        axisLine={{ stroke: "#2E3A47" }}
-                        tickLine={false}
-                        tickFormatter={(v) => {
-                          try {
-                            const d = new Date(v);
-                            return d.toLocaleTimeString([], { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
-                          } catch { return "" }
-                        }}
-                        minTickGap={40}
-                        dy={10}
-                      />
-
-                      <YAxis
-                        fontSize={8}
-                        fontFamily="'Outfit', sans-serif"
-                        fontWeight={600}
-                        tick={{ fill: "#8A99AF" }}
-                        axisLine={false}
-                        tickLine={false}
-                        tickFormatter={(v) => `${v}ms`}
-                      />
-
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#2E3A47" />
-
-                      <Tooltip
-                        cursor={{ stroke: '#3C50E0', strokeWidth: 1, strokeDasharray: '2 2' }}
-                        content={({ active, payload }) => {
-                          if (active && payload && payload.length) {
-                            const val = payload[0].value;
-                            if (val == null) return null;
-
-                            const ts = payload[0].payload.ts;
-                            const timeStr = new Date(ts).toLocaleTimeString([], { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
-                            const dateStr = new Date(ts).toLocaleString([], { timeZone: 'Asia/Jakarta', month: 'short', day: '2-digit' });
-
-                            return (
-                              <div className="nw-card p-3 shadow-xl bg-[#24303F] border border-[#2E3A47] flex flex-col gap-2 min-w-[140px]">
-                                <div className="flex items-center justify-between border-b border-[#2E3A47] pb-1.5">
-                                  <span className="text-[9px] font-bold text-[#8A99AF] uppercase tracking-widest">{dateStr} {timeStr}</span>
-                                  <div className="w-1.5 h-1.5 rounded-full bg-[#3C50E0]/20" />
-                                </div>
-                                <div className="flex items-end justify-between">
-                                  <div className="flex flex-col">
-                                    <span className="text-[8px] font-bold text-[#8A99AF] uppercase tracking-widest">{t.avgLatency}</span>
-                                    <span className="text-base font-bold tabular-nums mt-0.5 text-[#DEE4EE]">
-                                      {val}ms
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          }
-                          return null;
-                        }}
-                      />
-
-
-
-                      <Area
-                        type="monotone"
-                        dataKey="latency_ms"
-                        stroke="#3C50E0"
-                        strokeWidth={2}
-                        fillOpacity={1}
-                        fill="url(#dashboardLatencyGradient)"
-                        animationDuration={800}
-                        activeDot={{ r: 4, strokeWidth: 0, fill: '#3C50E0' }}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <span className="text-[10px] font-bold text-[#8A99AF] uppercase tracking-widest">
-                        {trendError ? `Histori gagal dimuat: ${trendError}` : trend === null ? (t.loadingLabel || "Loading…") : (t.noTrendData || "No trend data yet")}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Footer 3 columns — real min/avg/peak from the fleet trend */}
-                <div className="border-t border-[#2E3A47] pt-4 grid grid-cols-3 text-center">
-                  <div className="border-r border-[#2E3A47]">
-                    <span className="block text-base font-bold text-[#DEE4EE]">{latStats ? `${latStats.min} ms` : "—"}</span>
-                    <span className="block text-[9px] font-bold text-[#8A99AF] uppercase tracking-wider mt-1">{t.latMin}</span>
-                  </div>
-                  <div className="border-r border-[#2E3A47]">
-                    <span className="block text-base font-bold text-[#DEE4EE]">{latStats ? `${latStats.avg} ms` : "—"}</span>
-                    <span className="block text-[9px] font-bold text-[#8A99AF] uppercase tracking-wider mt-1">{t.latAvg}</span>
-                  </div>
-                  <div>
-                    <span className="block text-base font-bold text-[#DEE4EE]">{latStats ? `${latStats.peak} ms` : "—"}</span>
-                    <span className="block text-[9px] font-bold text-[#8A99AF] uppercase tracking-wider mt-1">{t.latPeak}</span>
-                  </div>
-                </div>
-              </div>
+                ) : (
+                  <p className="dashboard-latency-message" role="status">
+                    {trendError ? `Histori gagal dimuat: ${trendError}` : trend === null ? t.loadingLabel : t.noTrendData}
+                  </p>
+                )}
+                <dl className="dashboard-latency-stats">
+                  {[["Minimum", latStats?.min], ["Rata-rata", latStats?.avg], ["Puncak", latStats?.peak]].map(([label, value]) => (
+                    <div key={label}><dt>{label}</dt><dd>{value == null ? "—" : `${value} ms`}</dd></div>
+                  ))}
+                </dl>
+              </section>
+              <GlobalTrend />
             </div>
-
-            {/* Right Column: Availability Gauge Card */}
-            <div className="lg:col-span-1 bg-[#24303F] border border-[#2E3A47] p-6 rounded-sm text-[#DEE4EE] flex flex-col justify-between h-full min-h-[430px] animate-in fade-in slide-in-from-right-4 duration-500">
-              <div>
-                <h3 className="text-sm font-bold uppercase tracking-widest text-[#DEE4EE]">{"Status online terkini"}</h3>
-                <p className="text-[10px] font-bold text-[#8A99AF] uppercase tracking-[0.2em] mt-1">Persentase hasil terbaru yang masih berlaku; bukan SLA</p>
-              </div>
-
-              <div className="flex flex-col items-center justify-center relative my-8 flex-1">
-                <div className="relative w-full max-w-[300px] aspect-[300/170] mx-auto">
-                  <svg className="w-full h-auto" viewBox="0 0 200 115">
-                    <path
-                      d="M 15 105 A 85 85 0 0 1 185 105"
-                      fill="none"
-                      stroke="#2E3A47"
-                      strokeWidth="8"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M 15 105 A 85 85 0 0 1 185 105"
-                      fill="none"
-                      stroke={uptime === null ? "#8A99AF" : uptime >= 95 ? "#10b981" : uptime >= 80 ? "#f59e0b" : "#ef4444"}
-                      strokeWidth="8"
-                      strokeLinecap="round"
-                      strokeDasharray={`${(animatedUptime / 100) * (Math.PI * 85)} ${Math.PI * 85}`}
-                      className="transition-all duration-1000 ease-out"
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-end pb-4">
-                    <span className="text-4xl font-bold text-[#DEE4EE] tracking-tight">{uptimeDisplay}</span>
-                    <span className={cn(
-                      "text-[10px] font-extrabold px-3 py-1 rounded-full mt-2 tracking-wider border leading-none",
-                      uptime === 100 ? "bg-nw-success/15 text-nw-success-ink border-nw-success/20"
-                        : uptime >= 90 ? "bg-nw-warning/15 text-nw-warning border-nw-warning/20"
-                          : "bg-nw-danger/15 text-nw-danger-ink border-nw-danger/20"
-                    )}>
-                      {uptime === null ? "Belum ada observasi" : "Hasil tersimpan"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <p className="text-xs text-[#8A99AF] text-center max-w-[260px] mx-auto leading-relaxed mt-2 mb-6">
-                {`${unknown} domain belum memiliki hasil terkini. SLA berbasis waktu tersedia di menu SLA & time-series.`}
-              </p>
-
-              <div className="border-t border-[#2E3A47] pt-4 grid grid-cols-3 text-center">
-                <div className="border-r border-[#2E3A47]">
-                  <span className="block text-[9px] font-bold text-[#8A99AF] uppercase tracking-wider">{t.total}</span>
-                  <span className="block text-sm font-bold text-[#DEE4EE] mt-0.5">{stats.total}</span>
-                </div>
-                <div className="border-r border-[#2E3A47]">
-                  <span className="block text-[9px] font-bold text-[#8A99AF] uppercase tracking-wider">{t.activeLabel}</span>
-                  <span className="block text-sm font-bold text-nw-success-ink mt-0.5">{stats.online}</span>
-                </div>
-                <div>
-                  <span className="block text-[9px] font-bold text-[#8A99AF] uppercase tracking-wider">{t.downLabel}</span>
-                  <span className={cn("block text-sm font-bold mt-0.5", stats.offline > 0 ? "text-nw-danger-ink" : "text-[#8A99AF]")}>{stats.offline}</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         )}
 

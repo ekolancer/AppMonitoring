@@ -674,6 +674,67 @@ async fn daily(
     let days:Vec<Value>=rows.into_iter().map(|r|{let total:i64=r.get("total");let online:i64=r.get("online");let latency:Option<f64>=r.get("latency");json!({"date":r.get::<NaiveDate,_>("day").to_string(),"total":total,"online":online,"offline":total-online,"uptime_pct":round(online as f64/total as f64*100.0),"avg_latency_ms":round(latency.unwrap_or(0.0))})}).collect();
     Ok(Json(json!({"domain":domain,"year":year,"days":days})))
 }
+#[derive(Deserialize)]
+struct GlobalTrendFilter {
+    year: i32,
+    month: Option<u32>,
+}
+
+async fn global_trend(
+    State(state): State<AppState>,
+    _: Principal,
+    q: Result<Query<GlobalTrendFilter>, axum::extract::rejection::QueryRejection>,
+) -> Result<Json<Value>, ApiError> {
+    let Query(q) = q.map_err(|_| ApiError::validation())?;
+    if !(1970..=9998).contains(&q.year) {
+        return Err(ApiError::validation());
+    }
+    let start = chrono_tz::Asia::Jakarta
+        .with_ymd_and_hms(q.year, q.month.unwrap_or(1), 1, 0, 0, 0)
+        .single()
+        .ok_or_else(ApiError::validation)?;
+    let (next_year, next_month) = match q.month {
+        None | Some(12) => (q.year + 1, 1),
+        Some(month) => (q.year, month + 1),
+    };
+    let end = chrono_tz::Asia::Jakarta
+        .with_ymd_and_hms(next_year, next_month, 1, 0, 0, 0)
+        .single()
+        .ok_or_else(ApiError::validation)?;
+
+    let rows = sqlx::query(
+        "SELECT (h.checked_at AT TIME ZONE 'Asia/Jakarta')::date AS day,
+                count(*) AS samples,
+                count(*) FILTER (WHERE h.http_online IS TRUE) AS online
+         FROM check_history h
+         WHERE h.checked_at >= $1 AND h.checked_at < $2
+           AND h.http_online IS NOT NULL
+           AND EXISTS (
+               SELECT 1 FROM monitored_domains d
+               WHERE d.retired_at IS NULL AND d.managed AND d.domain = h.domain
+                 AND (h.domain_id IS NULL OR h.domain_id = d.domain_id)
+           )
+         GROUP BY day ORDER BY day",
+    )
+    .bind(start.with_timezone(&Utc))
+    .bind(end.with_timezone(&Utc))
+    .fetch_all(&state.pool)
+    .await
+    .map_err(ApiError::storage_from)?;
+
+    let days: Vec<Value> = rows
+        .into_iter()
+        .map(|row| {
+            json!({
+                "date": row.get::<NaiveDate, _>("day").to_string(),
+                "samples": row.get::<i64, _>("samples"),
+                "online": row.get::<i64, _>("online"),
+            })
+        })
+        .collect();
+    Ok(Json(json!({ "year": q.year, "month": q.month, "days": days })))
+}
+
 async fn latest(pool: &PgPool) -> Result<Vec<Value>, ApiError> {
     let rows=sqlx::query("SELECT d.domain,d.in_use,d.generation,l.generation AS result_generation,COALESCE(l.result_json,h.row) AS result FROM monitored_domains d LEFT JOIN monitor_latest_results l ON l.domain_id=d.domain_id LEFT JOIN LATERAL (SELECT to_jsonb(h) AS row FROM check_history h WHERE h.domain=d.domain AND h.result_json IS NULL ORDER BY h.checked_at DESC,h.id DESC LIMIT 1) h ON l.domain_id IS NULL WHERE d.retired_at IS NULL AND d.managed ORDER BY d.domain LIMIT 1001").fetch_all(pool).await.map_err(ApiError::storage_from)?;
     if rows.len() > 1000 {
@@ -730,6 +791,7 @@ pub fn router() -> Router<AppState> {
         .route("/history", get(history))
         .route("/history/stats", get(stats))
         .route("/history/daily-summary", get(daily))
+        .route("/history/global-trend", get(global_trend))
         .route("/monitor/results", get(results))
         .route("/monitor/results/summary", get(summary))
         .route("/monitor/results/{domain}", get(detail))
