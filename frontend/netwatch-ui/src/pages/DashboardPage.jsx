@@ -453,6 +453,7 @@ export function DashboardPage({
                 <MonitorRow
                   key={e.domain}
                   entry={e}
+                  layout={layout}
                   index={i}
                   onSelect={onSelect}
                   onRecheck={onRecheck}
