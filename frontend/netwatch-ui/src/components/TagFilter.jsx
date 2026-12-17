@@ -5,8 +5,6 @@ import { domainTags, useTagFilter } from "./useTagFilter";
 export function TagFilterBar({ entries, activeTag, onTagChange }) {
   const { allTags } = useTagFilter(entries, activeTag);
 
-  if (allTags.length <= 2) return null; 
-
   const tagCount = (tag) => {
     if (tag === "All") return entries.length;
     return entries.filter((e) => {
@@ -16,9 +14,10 @@ export function TagFilterBar({ entries, activeTag, onTagChange }) {
   };
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <Tag size={14} className="text-slate-600 flex-shrink-0" />
-      {allTags.map((tag) => {
+    <div className="dashboard-tag-filter" aria-label="Filter tags">
+      <span className="dashboard-tag-heading"><Tag size={14} aria-hidden="true" /> Tags</span>
+      <div className="dashboard-tag-options">
+      {allTags.length === 1 ? <span className="dashboard-tag-empty">Semua tag</span> : allTags.map((tag) => {
         const active = activeTag === tag || (!activeTag && tag === "All");
         const count = tagCount(tag);
         return (
@@ -36,7 +35,7 @@ export function TagFilterBar({ entries, activeTag, onTagChange }) {
                   }
             }
           >
-            {tag}
+            {tag === "All" ? "Semua" : tag}
             <span
               className="px-1.5 py-0.5 rounded-full text-xs font-black"
               style={{
@@ -50,6 +49,7 @@ export function TagFilterBar({ entries, activeTag, onTagChange }) {
           </button>
         );
       })}
+      </div>
     </div>
   );
 }

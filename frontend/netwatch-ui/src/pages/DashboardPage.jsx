@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import {
-  ShieldAlert, RefreshCw, Satellite, Activity, Zap
+  ShieldAlert, RefreshCw, Satellite, Activity, Zap, ArrowDownAZ, ArrowUpAZ, LayoutGrid, List, SlidersHorizontal
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
@@ -18,10 +18,12 @@ import { useTagFilter } from "../components/useTagFilter";
 
 export function DashboardPage({
   entries, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
-  filter, search, schedStatus, config, }) {
+  filter, schedStatus, config, }) {
   const t = T.ID;
   const warnDays = config?.ssl_warn_days || 30;
   const [activeTag, setActiveTag] = useState(null);
+  const [layout, setLayout] = useState(() => { try { return localStorage.getItem("appmon-dashboard-layout") === "list" ? "list" : "cards"; } catch { return "cards"; } });
+  const [sortOrder, setSortOrder] = useState(() => { try { return localStorage.getItem("appmon-dashboard-sort") === "desc" ? "desc" : "asc"; } catch { return "asc"; } });
   const [trendError, setTrendError] = useState(null);
   const [trend, setTrend] = useState(null); // null = loading, [] = no data, [...] = real points
 
@@ -33,7 +35,13 @@ export function DashboardPage({
     return list;
   }, [entries, filter, warnDays]);
 
-  const { filtered } = useTagFilter(statusFiltered, activeTag);
+  const { filtered: tagFiltered } = useTagFilter(statusFiltered, activeTag);
+  const filtered = useMemo(() => [...tagFiltered].sort((a, b) => {
+    const result = a.domain.localeCompare(b.domain, undefined, { numeric: true, sensitivity: "base" });
+    return sortOrder === "asc" ? result : -result;
+  }), [tagFiltered, sortOrder]);
+  const setDashboardLayout = (value) => { setLayout(value); try { localStorage.setItem("appmon-dashboard-layout", value); } catch { /* Layout still works for this session. */ } };
+  const setDashboardSort = (value) => { setSortOrder(value); try { localStorage.setItem("appmon-dashboard-sort", value); } catch { /* Sort still works for this session. */ } };
 
   const stats = useMemo(() => {
     const next = { total: entries.length, online: 0, offline: 0, sslWarn: 0, sslOk: 0 };
@@ -399,12 +407,14 @@ export function DashboardPage({
 
         {/* ── Filter & Discovery ── */}
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-3 duration-500">
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-            <TagFilterBar entries={statusFiltered} activeTag={activeTag} onTagChange={setActiveTag} />
-            <div className="flex items-center gap-3">
-              <span className="text-xs text-nw-text-muted px-3 py-1.5 rounded-sm border border-nw-border bg-nw-surface">
-                {t.filterLabel ? t.filterLabel(filtered.length, filter, search) : `${filtered.length} entries`}
-              </span>
+          <div className="dashboard-toolbar">
+            <div className="dashboard-toolbar-tags"><TagFilterBar entries={statusFiltered} activeTag={activeTag} onTagChange={setActiveTag} /></div>
+            <div className="dashboard-toolbar-actions">
+              <label className="dashboard-sort"><SlidersHorizontal size={15} aria-hidden="true" /><span>{t.sortLabel || "Urutkan"}</span><select aria-label="Urutkan domain" value={sortOrder} onChange={(event) => setDashboardSort(event.target.value)}><option value="asc">Nama domain A–Z</option><option value="desc">Nama domain Z–A</option></select></label>
+              <div className="dashboard-layout-toggle" role="group" aria-label="Layout domain">
+                <button type="button" aria-pressed={layout === "cards"} onClick={() => setDashboardLayout("cards")}><LayoutGrid size={16} aria-hidden="true" /><span>Kartu</span></button>
+                <button type="button" aria-pressed={layout === "list"} onClick={() => setDashboardLayout("list")}><List size={16} aria-hidden="true" /><span>List</span></button>
+              </div>
             </div>
           </div>
 
@@ -438,7 +448,7 @@ export function DashboardPage({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className={cn("dashboard-domain-results", layout === "list" ? "is-list" : "is-cards")}>
               {filtered.map((e, i) => (
                 <MonitorRow
                   key={e.domain}

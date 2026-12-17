@@ -1,0 +1,103 @@
+/* Dashboard discovery toolbar and alternate domain list layout. */
+.dashboard-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
+.dashboard-toolbar-tags{min-width:0;flex:1}
+.dashboard-tag-filter{display:flex;align-items:center;gap:12px;min-width:0}
+.dashboard-tag-heading{display:inline-flex;align-items:center;gap:7px;flex-shrink:0;color:var(--nw-text-secondary);font-size:12px;font-weight:600}
+.dashboard-tag-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dashboard-tag-options button{min-height:36px;border-radius:8px!important}
+.dashboard-tag-empty{color:var(--nw-text-muted);font-size:13px}
+.dashboard-toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-shrink:0}
+.dashboard-sort{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 10px;border:1px solid var(--nw-border-muted);border-radius:8px;background:var(--nw-surface);color:var(--nw-text-secondary);font-size:12px}
+.dashboard-sort select{max-width:154px;background:transparent;color:var(--nw-text);font-size:12px;outline:none}
+.dashboard-sort option{background:var(--nw-surface);color:var(--nw-text)}
+.dashboard-layout-toggle{display:flex;gap:3px;padding:3px;border:1px solid var(--nw-border-muted);border-radius:10px;background:var(--nw-surface)}
+.dashboard-layout-toggle button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 10px;border-radius:7px;color:var(--nw-text-secondary);font-size:12px;font-weight:500}
+.dashboard-layout-toggle button[aria-pressed=true]{background:var(--nw-primary);color:white}
+.dashboard-domain-results.is-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+
+
+
+
+
+@media(max-width:1279px){.dashboard-domain-results.is-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1023px){.dashboard-domain-results.is-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:639px){.dashboard-toolbar{align-items:stretch;flex-direction:column;gap:12px}.dashboard-toolbar-tags{overflow-x:auto}.dashboard-tag-filter{align-items:flex-start;flex-direction:column;gap:8px}.dashboard-tag-options{flex-wrap:nowrap;width:max-content}.dashboard-toolbar-actions{justify-content:space-between}.dashboard-sort{flex:1;min-width:0}.dashboard-sort select{max-width:none;min-width:0;flex:1}.dashboard-layout-toggle button{padding:0 8px}.dashboard-domain-results.is-cards{grid-template-columns:1fr}}
+
+.dashboard-domain-results.is-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(340px, 50% - 6px)), 1fr));
+  gap: 8px 12px;
+  container-type: inline-size;
+}
+
+.is-list .monitor-domain-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 68px;
+  height: auto;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+
+.is-list .monitor-domain-card:hover { transform: none; box-shadow: none; }
+
+.is-list .monitor-domain-identity {
+  grid-column: 1 / -1;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+}
+
+.is-list .monitor-domain-identity > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.is-list .monitor-domain-identity button {
+  min-width: 0;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.is-list .monitor-domain-identity > div:first-child > div { flex-shrink: 0; }
+.is-list .monitor-domain-latency { min-width: 0; margin: 0; align-items: flex-start; }
+
+.is-list .monitor-domain-latency > div:first-child {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.is-list .monitor-domain-latency .tabular-nums { font-size: 13px; }
+.is-list .monitor-domain-latency .uppercase {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 11px;
+}
+
+.is-list .monitor-domain-footer {
+  margin: 0;
+  padding: 0;
+  gap: 4px;
+  border: 0;
+  flex-wrap: wrap;
+}
+
+.is-list .monitor-domain-actions { opacity: 1; }
+.is-list .monitor-domain-actions button { width: 32px; height: 32px; }
+
+@media (pointer: coarse) {
+  .is-list .monitor-domain-actions button { width: 44px; height: 44px; }
+}
+
+@container (max-width: 360px) {
+  .is-list .monitor-domain-latency,
+  .is-list .monitor-domain-footer { grid-column: 1 / -1; }
+}

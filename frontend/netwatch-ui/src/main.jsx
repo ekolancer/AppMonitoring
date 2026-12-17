@@ -4,6 +4,7 @@ import './index.css'
 import "./globals.css"
 import "./theme.css"
 import "./shell.css"
+import "./dashboard.css"
 import App from './App.jsx'
 
 createRoot(document.getElementById('root')).render(
