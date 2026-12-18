@@ -1,4 +1,8 @@
 .monitoring-detail {
+  --monitoring-cyan: #72cdea;
+  --monitoring-green: #63d9ac;
+  --monitoring-tile: #192434;
+  --monitoring-edge: #2b394b;
   container: monitoring-detail / inline-size;
   height: 100%;
   min-height: 0;
@@ -150,12 +154,19 @@
   border-radius: 16px;
   background: var(--nw-surface);
 }
+.monitoring-summary,
+.monitoring-panel.health-matrix,
+.monitoring-panel.monitoring-chart {
+  border-color: var(--monitoring-edge);
+  background: linear-gradient(125deg, #152131, #111928);
+}
 .monitoring-summary {
   display: grid;
-  grid-template-columns: minmax(0, calc(55% - 44px)) minmax(0, 1fr);
-  gap: 24px;
-  min-height: 128px;
-  padding: 20px 20px 12px;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 22px;
+  padding: 14px 15px 14px 22px;
+  margin-bottom: -8px;
 }
 .monitoring-identity {
   min-width: 0;
@@ -168,7 +179,7 @@
 }
 .monitoring-domain-heading > svg {
   flex-shrink: 0;
-  color: var(--nw-text-secondary);
+  color: var(--monitoring-cyan);
 }
 .monitoring-domain-heading h1 {
   min-width: 0;
@@ -183,8 +194,8 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px 16px;
-  margin-top: 8px;
+  gap: 6px 8px;
+  margin-top: 10px;
 }
 .monitoring-identity-badges {
   display: flex;
@@ -241,61 +252,74 @@
   border-radius: 50%;
   background: currentColor;
 }
-.monitoring-identity-badges > .monitoring-badge:first-child {
-  min-width: 84px;
-}
-.monitoring-identity-badges > .monitoring-badge:last-child {
-  min-width: 86px;
+.monitoring-detail .monitoring-identity .monitoring-badge,
+.monitoring-checked-at {
+  min-height: 28px;
+  border-radius: 999px;
+  padding: 3px 10px;
 }
 .monitoring-checked-at {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   color: var(--nw-text-secondary);
   font-size: 12px;
-  line-height: 20px;
+  line-height: 18px;
+  background: var(--monitoring-tile);
+  border: 1px solid var(--monitoring-edge);
 }
 .monitoring-checked-at svg {
   flex-shrink: 0;
 }
-.monitoring-summary-stats {
-  position: relative;
-  min-width: 0;
-  padding-left: 24px;
-}
-.monitoring-summary-stats::before {
-  position: absolute;
-  top: 0;
-  bottom: 8px;
-  left: 0;
-  width: 1px;
-  background: var(--nw-border);
-  content: "";
-}
-.monitoring-summary-stats dl {
+.monitoring-summary-stats dl,
+.monitoring-chart-stats,
+.health-matrix-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  gap: 10px;
+}
+.monitoring-summary-stats dl > div,
+.monitoring-chart-stats > div,
+.health-matrix-stats > div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--monitoring-edge);
+  border-radius: 9px;
+  background: var(--monitoring-tile);
 }
 .monitoring-summary-stats dt {
   color: var(--nw-text-secondary);
   font-size: 12px;
-  line-height: 18px;
 }
 .monitoring-summary-stats dd {
-  margin-top: 8px;
   color: var(--nw-text);
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 40px;
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.monitoring-summary-stats > p {
-  margin-top: 8px;
+.monitoring-summary-stats dl > :first-child dd:first-of-type {
+  color: var(--monitoring-green);
+}
+.monitoring-summary-stats dl > :nth-child(2) dd:first-of-type,
+.monitoring-chart-stats > :nth-child(2) dd {
+  color: var(--monitoring-cyan);
+}
+.monitoring-summary-stats .monitoring-summary-note {
+  margin-top: 5px;
+  color: var(--nw-text-secondary);
+  font-size: 11px;
+  font-weight: 400;
+}
+.monitoring-strip {
+  margin-top: 10px;
+  padding: 4px 12px;
+  border: 1px solid var(--monitoring-edge);
+  border-radius: 7px;
+  background: var(--monitoring-tile);
   color: var(--nw-text-secondary);
   font-size: 12px;
-  line-height: 18px;
 }
 .monitoring-technical-grid {
   display: grid;
@@ -685,22 +709,7 @@
   }
   .monitoring-summary {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    min-height: 216px;
-  }
-  .monitoring-summary-stats {
-    margin-top: 16px;
-    padding: 16px 0 0;
-  }
-  .monitoring-summary-stats::before {
-    top: 0;
-    right: 0;
-    bottom: auto;
-    width: 100%;
-    height: 1px;
-  }
-  .monitoring-summary-stats > p {
-    display: none;
+    gap: 16px;
   }
   .monitoring-field {
     grid-template-columns: minmax(0, 100px) minmax(0, 1fr);
@@ -727,32 +736,37 @@
     padding: 10px 8px;
   }
   .monitoring-summary {
-    min-height: 232px;
-    padding: 16px;
+    padding: 14px;
   }
   .monitoring-domain-heading h1 {
     font-size: 24px;
     line-height: 36px;
   }
   .monitoring-identity-meta {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 12px;
+    align-items: flex-start;
+    gap: 6px;
   }
   .monitoring-identity-badges {
     gap: 8px;
   }
-  .monitoring-identity-badges > .monitoring-badge:first-child,
-  .monitoring-identity-badges > .monitoring-badge:last-child {
-    min-width: 0;
+  .monitoring-summary-stats dl,
+  .monitoring-chart-stats,
+  .health-matrix-stats {
+    gap: 6px;
   }
-  .monitoring-summary-stats dl {
-    gap: 12px;
+  .monitoring-summary-stats dl > div,
+  .monitoring-chart-stats > div,
+  .health-matrix-stats > div {
+    padding: 8px;
+  }
+  .monitoring-summary-stats dt {
+    min-height: 2lh;
   }
   .monitoring-summary-stats dd {
-    font-size: 24px;
-    line-height: 32px;
-    white-space: normal;
+    font-size: 17px;
+  }
+  .monitoring-summary-stats .monitoring-summary-note {
+    font-size: 10px;
   }
   .monitoring-technical-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -931,7 +945,7 @@
   border-radius: 16px;
 }
 .monitoring-chart {
-  padding: 16px 24px;
+  padding: 18px 22px;
 }
 .monitoring-chart h2 {
   color: var(--nw-text);
@@ -956,25 +970,32 @@
 .monitoring-chart-reference {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
+  gap: 6px 8px;
   margin-top: 8px;
   color: var(--nw-text-secondary);
   font-size: 12px;
   line-height: 20px;
 }
+.monitoring-chart-reference > span {
+  padding: 2px 8px;
+  border: 1px solid var(--monitoring-edge);
+  border-radius: 7px;
+  background: #392832;
+  color: #ffada8;
+}
 .monitoring-chart-reference > :first-child {
-  min-width: 172px;
-  color: rgb(var(--nw-primary-ink-rgb));
+  background: #17334b;
+  color: var(--monitoring-cyan);
 }
 .monitoring-chart-plot {
   position: relative;
-  height: 152px;
-  margin-top: 4px;
+  height: 116px;
+  margin-top: 10px;
 }
 .monitoring-chart-unit {
   position: absolute;
-  top: -4px;
-  left: 0;
+  top: 0;
+  left: 44px;
   color: var(--nw-text-secondary);
   font-size: 10px;
   line-height: 16px;
@@ -986,23 +1007,7 @@
   line-height: 16px;
 }
 .monitoring-chart-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
   margin-top: 8px;
-}
-.monitoring-chart-stats > div {
-  position: relative;
-  min-width: 0;
-}
-.monitoring-chart-stats > div + div::before {
-  position: absolute;
-  content: "";
-  width: 1px;
-  top: 4px;
-  bottom: 4px;
-  left: -12px;
-  background: var(--nw-border);
 }
 .monitoring-chart-stats dt {
   color: var(--nw-text-secondary);
@@ -1010,11 +1015,11 @@
   line-height: 16px;
 }
 .monitoring-chart-stats dd {
-  margin-top: 8px;
+  margin-top: 2px;
   color: var(--nw-text);
-  font-weight: 600;
-  font-size: 20px;
-  line-height: 28px;
+  font-weight: 650;
+  font-size: 17px;
+  line-height: 24px;
   overflow-wrap: anywhere;
 }
 .monitoring-chart-tooltip {
@@ -1024,21 +1029,39 @@
   .monitoring-chart {
     padding: 16px;
   }
-  .monitoring-chart-reference {
-    gap: 8px 16px;
-    margin-top: 20px;
-  }
-  .monitoring-chart-reference > :first-child {
-    min-width: 148px;
-  }
   .monitoring-chart-plot {
-    height: 156px;
-    margin-top: 24px;
+    height: 144px;
   }
-  .monitoring-chart-stats {
-    margin-top: 16px;
+}
+
+.monitoring-metric-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.monitoring-metric-value > span {
+  min-width: 0;
+}
+.monitoring-sparkline {
+  flex: 0 1 58px;
+  min-width: 24px;
+  width: 58px;
+  height: 24px;
+}
+.monitoring-sparkline.tone-green {
+  color: var(--monitoring-green);
+}
+.monitoring-sparkline.tone-cyan {
+  color: var(--monitoring-cyan);
+}
+@container monitoring-detail (max-width: 639px) {
+  .monitoring-metric-value {
+    gap: 2px;
   }
-  .monitoring-chart-stats dd {
-    font-size: 20px;
+  .monitoring-sparkline {
+    flex-basis: 34px;
+    width: 34px;
+    height: 18px;
   }
 }

@@ -246,15 +246,22 @@ export function HealthMatrix({ entry, config }) {
     );
   };
   const startOffset = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
+  const daysInYear = MONTHS.reduce((total, _, index) => total + monthLength(year, index), 0);
   const footer = [
     ["Total observasi", summary.total ? format(summary.total) : "—"],
     [
       "Sampel online",
       summary.uptime == null ? "—" : `${format(summary.uptime, 2)}%`,
+      !loading && !error && summary.uptime != null && (
+        <span className="health-uptime-ring" style={{ "--health-uptime": `${summary.uptime}%` }} aria-hidden="true" />
+      ),
     ],
     [
       "Hari dengan data",
       summary.activeDays ? `${format(summary.activeDays)} hari` : "—",
+      !loading && !error && summary.activeDays > 0 && (
+        <small>dari {daysInYear} hari</small>
+      ),
     ],
   ];
 
@@ -433,13 +440,17 @@ export function HealthMatrix({ entry, config }) {
         </>
       )}
       <dl className="health-matrix-stats">
-        {footer.map(([label, value]) => (
+        {footer.map(([label, value, detail]) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{loading || error ? "—" : value}</dd>
+            <dd>
+              {loading || error ? "—" : value}
+              {detail}
+            </dd>
           </div>
         ))}
       </dl>
+      <p className="monitoring-strip">Periode tahunan · Rekap pemeriksaan domain · WIB</p>
       {active && !loading && !error && (
         <div
           id={tooltipId}

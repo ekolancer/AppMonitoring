@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   Globe,
+  LockKeyhole,
   Shield,
   ArrowLeft,
   ChevronRight,
@@ -88,6 +89,48 @@ function MonitoringFields({ rows }) {
           </div>
         ))}
     </dl>
+  );
+}
+
+function MetricSparkline({ values, tone, label, percent = false }) {
+  const samples = values.filter((value) => value !== null);
+  if (samples.length < 2) return null;
+
+  const minimum = percent ? 0 : Math.min(...samples);
+  const maximum = percent ? 100 : Math.max(...samples);
+  const points = values.map((value, index) => {
+    if (value === null) return null;
+    const ratio = maximum === minimum ? 0.5 : (value - minimum) / (maximum - minimum);
+    return [3 + (index / (values.length - 1)) * 58, 24 - ratio * 20];
+  });
+  const path = points
+    .map((point, index) =>
+      point ? `${points[index - 1] ? "L" : "M"}${point.join(" ")}` : "",
+    )
+    .join(" ");
+
+  return (
+    <svg
+      className={`monitoring-sparkline tone-${tone}`}
+      viewBox="0 0 64 28"
+      role="img"
+      aria-label={label}
+    >
+      <title>{label}</title>
+      <path
+        d={path}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {points.map((point, index) =>
+        point && !points[index - 1] && !points[index + 1] ? (
+          <circle key={index} cx={point[0]} cy={point[1]} r="1.6" fill="currentColor" />
+        ) : null,
+      )}
+    </svg>
   );
 }
 
@@ -283,10 +326,36 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
     }
   }
 
+  // Keep the sparklines in the same period as the visible observation list.
+  const chronologicalHistory = (histData || [])
+    .filter((sample) => Number.isFinite(Date.parse(sample.checked_at)))
+    .sort((a, b) => Date.parse(a.checked_at) - Date.parse(b.checked_at));
+  const onlineChecks = chronologicalHistory.map((sample) => sample.http?.online);
+  const onlineTrend = onlineChecks.map((online, index) => {
+    if (typeof online !== "boolean") return null;
+    const window = onlineChecks
+      .slice(Math.max(0, index - 4), index + 1)
+      .filter((value) => typeof value === "boolean");
+    return (100 * window.filter(Boolean).length) / window.length;
+  });
+  const latencyTrend = chronologicalHistory.map((sample) => {
+    const latency = sample.http?.latency_ms;
+    return Number.isFinite(latency) && latency >= 0 ? latency : null;
+  });
+
   const totalHistory = currentHistory?.total;
   const metrics = [
     {
       label: "Sampel online",
+      note: "Persentase dari observasi tersimpan",
+      sparkline: (
+        <MetricSparkline
+          values={onlineTrend}
+          tone="green"
+          percent
+          label="Tren online pada halaman histori ini, rata-rata hingga lima pemeriksaan"
+        />
+      ),
       value:
         histStats?.uptime_pct == null
           ? "—"
@@ -294,12 +363,20 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
     },
     {
       label: "Rata-rata latency",
+      note: "Rata-rata waktu respons",
+      sparkline: (
+        <MetricSparkline
+          values={latencyTrend}
+          tone="cyan"
+          label="Tren latency pada halaman histori ini"
+        />
+      ),
       value:
         histStats?.avg_latency == null
           ? "—"
           : `${displayNumber(histStats.avg_latency)} ms`,
     },
-    { label: "Total observasi", value: displayNumber(histStats?.total) },
+    { label: "Total observasi", value: displayNumber(histStats?.total), note: "Observasi tersimpan" },
   ];
 
   const paginationControls = (
@@ -448,7 +525,7 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
           >
             <div className="monitoring-identity">
               <div className="monitoring-domain-heading">
-                <Globe size={20} aria-hidden="true" />
+                <Globe size={28} aria-hidden="true" />
                 <h1>{domain}</h1>
               </div>
               <div className="monitoring-identity-meta">
@@ -463,7 +540,8 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
                     </MonitoringBadge>
                   )}
                   {ssl?.valid != null && (
-                    <MonitoringBadge tone={ssl.valid ? "green" : "red"}>
+                    <MonitoringBadge tone={ssl.valid ? "green" : "red"} dot={false}>
+                      <LockKeyhole size={13} aria-hidden="true" />
                       {ssl.valid ? t.sslValidLabel : t.sslWarningLabel}
                     </MonitoringBadge>
                   )}
@@ -474,7 +552,7 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
                   )}
                 </div>
                 <p className="monitoring-checked-at">
-                  <Clock size={20} aria-hidden="true" />
+                  <Clock size={13} aria-hidden="true" />
                   <span>
                     {status === "never" ? (
                       t.neverChecked
@@ -496,11 +574,14 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
                 {metrics.map((metric) => (
                   <div key={metric.label}>
                     <dt>{metric.label}</dt>
-                    <dd>{metric.value}</dd>
+                    <dd className="monitoring-metric-value">
+                      <span>{metric.value}</span>
+                      {metric.sparkline}
+                    </dd>
+                    <dd className="monitoring-summary-note">{metric.note}</dd>
                   </div>
                 ))}
               </dl>
-              <p>Persentase dari observasi tersimpan</p>
             </div>
           </section>
 

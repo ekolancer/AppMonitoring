@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
-  LineChart,
+  ComposedChart,
+  Area,
   Line,
   XAxis,
   YAxis,
@@ -22,6 +23,7 @@ export function LatencyChart({
   observationCount = data.length,
   onClose,
 }) {
+  const fillId = useId();
   const [plotWidth, setPlotWidth] = useState(0);
   const format = (value) =>
     value == null
@@ -83,15 +85,14 @@ export function LatencyChart({
         )}
       </div>
       <p className="monitoring-section-description">
-        {sampleCount} sampel latency dari {observationCount ?? 0} observasi pada
-        halaman ini
+        {sampleCount} sampel latency · {observationCount ?? 0} observasi · halaman ini
       </p>
       {!loading && !error && validBaseline != null && (
         <div className="monitoring-chart-reference">
           <span title="Rata-rata seluruh histori domain">
-            Baseline {format(validBaseline)} ms
+            Baseline: {format(validBaseline)} ms
           </span>
-          <span>Ambang {format(spikeThreshold)} ms</span>
+          <span>Ambang: {format(spikeThreshold)} ms</span>
         </div>
       )}
       {loading ? (
@@ -123,10 +124,16 @@ export function LatencyChart({
               debounce={50}
               onResize={(width) => setPlotWidth(width)}
             >
-              <LineChart
+              <ComposedChart
                 data={series}
                 margin={{ top: 16, right: 12, left: 0, bottom: 4 }}
               >
+                <defs>
+                  <linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stopColor="var(--monitoring-cyan)" stopOpacity={0.24} />
+                    <stop offset="100%" stopColor="var(--monitoring-cyan)" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid vertical={false} stroke="var(--nw-border)" />
                 <XAxis
                   dataKey="time"
@@ -231,10 +238,20 @@ export function LatencyChart({
                     }}
                   />
                 ) : null}
+                <Area
+                  type="linear"
+                  dataKey="latency_ms"
+                  stroke="none"
+                  fill={`url(#${fillId})`}
+                  baseValue={0}
+                  tooltipType="none"
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
                 <Line
                   type="linear"
                   dataKey="latency_ms"
-                  stroke="rgb(var(--nw-primary-ink-rgb))"
+                  stroke="var(--monitoring-cyan)"
                   strokeWidth={2}
                   dot={{ r: 2.5, fill: "var(--nw-surface)", strokeWidth: 2 }}
                   connectNulls={false}
@@ -242,14 +259,14 @@ export function LatencyChart({
                   activeDot={{
                     r: 4,
                     strokeWidth: 0,
-                    fill: "rgb(var(--nw-primary-ink-rgb))",
+                    fill: "var(--monitoring-cyan)",
                   }}
                 />
-              </LineChart>
+              </ComposedChart>
             </ResponsiveContainer>
           </div>
           <p className="monitoring-chart-caption">
-            WIB · Celah = tidak ada nilai latency
+            WIB · Celah menandakan nilai latency tidak tersedia
           </p>
         </>
       )}
@@ -271,6 +288,11 @@ export function LatencyChart({
           </div>
         ))}
       </dl>
+      {!loading && !error && sampleCount > 0 && (
+        <p className="monitoring-strip">
+          Rentang latency pada halaman ini · {format(peak - minimum)} ms
+        </p>
+      )}
     </section>
   );
 }

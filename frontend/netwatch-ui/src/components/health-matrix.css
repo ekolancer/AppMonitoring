@@ -3,10 +3,13 @@
   min-width: 0;
   padding: 20px 24px;
   isolation: isolate;
+  margin-bottom: -8px;
 }
 .health-matrix-header {
   position: relative;
-  min-height: 104px;
+  padding-bottom: 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--monitoring-edge);
 }
 .health-matrix-title {
   display: flex;
@@ -24,8 +27,8 @@
   line-height: 28px;
 }
 .health-matrix-description {
-  max-width: min(560px, 52%);
-  margin-top: 8px;
+  max-width: calc(100% - 104px);
+  margin-top: 2px;
   color: var(--nw-text-secondary);
   font-size: 12px;
   line-height: 20px;
@@ -48,15 +51,11 @@
   font-size: 14px;
 }
 .health-legend {
-  position: absolute;
-  top: 52px;
-  right: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px 12px;
-  width: min(440px, 48%);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
   padding: 0;
-  margin: 0;
+  margin: 10px 0 0;
   list-style: none;
 }
 .health-legend li {
@@ -112,19 +111,10 @@
 }
 .health-day-shape {
   position: absolute;
-  inset: 1px;
+  inset: 2px max(0px, calc((100% - 10px) / 2));
+  border-radius: 5px;
   background: var(--health-color);
   opacity: var(--health-opacity);
-  clip-path: polygon(
-    28% 0,
-    72% 0,
-    100% 28%,
-    100% 72%,
-    72% 100%,
-    28% 100%,
-    0 72%,
-    0 28%
-  );
 }
 .health-day:hover:not(:disabled) .health-day-shape {
   filter: brightness(1.15);
@@ -139,25 +129,28 @@
   cursor: default;
 }
 .health-matrix-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--nw-border);
+  margin-top: 16px;
 }
-.health-matrix-stats > div {
-  position: relative;
-  min-width: 0;
+.health-matrix-stats dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
 }
-.health-matrix-stats > div + div::before {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: -12px;
-  width: 1px;
-  content: "";
-  background: var(--nw-border);
+.health-matrix-stats small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--nw-text-secondary);
+}
+.health-uptime-ring {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  margin-inline-start: auto;
+  align-self: center;
+  background: conic-gradient(var(--monitoring-green) var(--health-uptime), var(--monitoring-edge) 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), black 0);
 }
 .health-matrix-stats dt {
   color: var(--nw-text-secondary);
@@ -286,13 +279,6 @@
   outline-offset: 2px;
 }
 @container monitoring-detail (max-width: 1100px) {
-  .health-matrix-description {
-    max-width: 46%;
-  }
-  .health-legend {
-    width: min(332px, 50%);
-    gap: 4px 8px;
-  }
   .health-grid-row {
     min-height: 20px;
   }
@@ -305,9 +291,6 @@
   .health-matrix {
     padding: 16px 16px 28px;
   }
-  .health-matrix-header {
-    min-height: 144px;
-  }
   .health-matrix-title {
     padding-top: 4px;
     padding-right: 108px;
@@ -316,8 +299,7 @@
     white-space: nowrap;
   }
   .health-matrix-description {
-    width: 112px;
-    max-width: 37%;
+    max-width: calc(100% - 105px);
     margin-top: 8px;
   }
   .health-description-wide {
@@ -330,10 +312,7 @@
     top: 0;
   }
   .health-legend {
-    top: 56px;
-    width: min(196px, 61%);
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px 8px;
+    gap: 4px 10px;
   }
   .health-legend li {
     font-size: 10px;
@@ -402,6 +381,7 @@
   }
   .health-month-grid .health-day-shape {
     inset: 4px;
+    border-radius: 8px;
   }
   .health-day-number {
     position: relative;
@@ -419,11 +399,13 @@
     line-height: 20px;
   }
   .health-matrix-stats {
-    gap: 24px;
-    margin-top: 8px;
+    margin-top: 12px;
   }
   .health-matrix-stats dt {
     font-size: 10px;
+  }
+  .health-uptime-ring {
+    display: none;
   }
   .health-matrix-stats dd {
     font-size: 18px;
