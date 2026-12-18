@@ -348,7 +348,7 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
   const totalHistory = currentHistory?.total;
   const metrics = [
     {
-      label: "Sampel online",
+      label: "Service Level Agreement (SLA)",
       note: "Persentase dari observasi tersimpan",
       sparkline: (
         <MetricSparkline

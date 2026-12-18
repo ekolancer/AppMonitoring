@@ -100,7 +100,6 @@ export function GlobalTrend() {
       <div className="dashboard-trend-summary">
         <div>
           <strong>{display(average)}</strong>
-          <span>Rata-rata dari {observed.length} bulan</span>
         </div>
         {active && <div className="dashboard-trend-detail" aria-live="polite">
             <div>

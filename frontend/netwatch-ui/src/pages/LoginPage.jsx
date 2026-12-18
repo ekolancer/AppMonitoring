@@ -72,7 +72,7 @@ export function LoginPage() {
           </div>
 
           <p className="mb-5 text-xs text-nw-text-secondary leading-relaxed">
-            Sesi disimpan selama halaman ini terbuka. Muat ulang halaman mengharuskan Anda masuk kembali.
+            Selamat Datang kembali,  <strong>Silahkan login</strong> untuk melanjutkan ke dashboard monitoring.
           </p>
           {sessionMessage && <p role="status" className="mb-4 rounded-sm border border-nw-border p-3 text-sm text-nw-text">{sessionMessage}</p>}
           <form onSubmit={handleSubmit} className="space-y-5" aria-busy={loading}>
@@ -182,7 +182,7 @@ export function LoginPage() {
               </span>
             </div>
             <p className="text-[11px] text-nw-text-secondary">
-              Hanya untuk penggunaan internal · Badan Nasional Penanggulangan Bencana
+              © {new Date().getFullYear()} Badan Nasional Penanggulangan Bencana
             </p>
           </div>
         </div>

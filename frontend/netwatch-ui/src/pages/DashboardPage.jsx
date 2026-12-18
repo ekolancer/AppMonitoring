@@ -61,8 +61,8 @@ export function DashboardPage({
     : uptime > 75 ? ["Degraded", "degraded"]
     : uptime > 50 ? ["Unstable", "unstable"]
     : ["Critical / Major Outage", "critical"];
-  const autoScanStatus = schedStatus?.enabled == null ? "Status belum diketahui"
-    : schedStatus.enabled ? "Jadwal aktif" : "Jadwal dijeda";
+  const autoScanStatus = schedStatus?.enabled == null ? "Null"
+    : schedStatus.enabled ? "Aktif" : "Dijeda";
   const uptimeDisplay = uptime === null ? "—" : `${uptime.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
   const avgLat = useMemo(() => {
     let sum = 0;
@@ -165,7 +165,7 @@ export function DashboardPage({
           <div className="dashboard-overview">
             <section className="dashboard-spotlight" aria-label="Status monitoring domain">
               <div className="dashboard-spotlight-domains">
-                <p>Domain dipantau</p>
+                <p>Total Domain</p>
                 <strong>{stats.total}</strong>
                 <div className="dashboard-domain-statuses">
                   <span>{stats.online} Online</span><span>{stats.offline} Offline</span>
@@ -189,6 +189,11 @@ export function DashboardPage({
                   <h2 className="dashboard-gauge-status" data-health={healthTone}>{healthLabel}</h2>
                   <strong aria-label={uptime === null ? "Persentase online belum tersedia" : `${uptimeDisplay} online dari hasil pemeriksaan yang masih berlaku`}>{uptimeDisplay}</strong>
                   <p className="dashboard-gauge-scan" data-running={schedStatus?.enabled === true}>Auto Scan · {autoScanStatus}</p>
+                  {schedStatus && <p className="dashboard-worker mt-3">
+                  Interval: {schedStatus.interval_label} · Worker: {schedStatus.worker?.responsive
+                    ? (schedStatus.worker.error_code ? `${schedStatus.worker.failure_stage}: ${schedStatus.worker.error_code}` : "berjalan")
+                    : "belum terkonfirmasi"}
+                </p>}
                 </div>
                 <div className="dashboard-gauge-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
               </div>
@@ -196,11 +201,6 @@ export function DashboardPage({
                 <p>Peringatan SSL</p>
                 <strong className={stats.sslWarn > 0 ? "dashboard-ssl-warning" : undefined}>{stats.sslWarn}</strong>
                 <p>{stats.sslWarn > 0 ? `Masa berlaku ≤ ${warnDays} hari` : stats.sslOk === stats.total ? t.secured : "Data SSL belum lengkap"}</p>
-                {schedStatus && <p className="dashboard-worker mt-3">
-                  Interval: {schedStatus.interval_label} · Worker: {schedStatus.worker?.responsive
-                    ? (schedStatus.worker.error_code ? `${schedStatus.worker.failure_stage}: ${schedStatus.worker.error_code}` : "berjalan")
-                    : "belum terkonfirmasi"}
-                </p>}
               </div>
             </section>
 
@@ -210,7 +210,6 @@ export function DashboardPage({
                   <div>
                     <h2>Latensi rata-rata</h2>
                     <strong className="dashboard-latency-current">{avgLat === null ? "—" : `${avgLat} ms`}</strong>
-                    <p>Hasil terakhir tersimpan</p>
                   </div>
                   <div className="dashboard-latency-history">
                     <p>Histori pemeriksaan{hasTrend ? ` · ${chartData.length} interval` : ""}</p>
@@ -247,7 +246,6 @@ export function DashboardPage({
                           isAnimationActive={false} />
                       </AreaChart>
                     </ResponsiveContainer>
-                    <p className="dashboard-chart-timezone">Waktu pemeriksaan (WIB)</p>
                   </div>
                 ) : (
                   <p className="dashboard-latency-message" role="status">
