@@ -1,14 +1,222 @@
-import { useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { AlertTriangle, Check, Clock3, Mail, RefreshCw, Search } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { api } from "../lib/api";
 import { useRole } from "../context/AuthContext";
 import { fmtDt, fmtSecs } from "../lib/helpers";
-import { Pill } from "../components/ui/Pill";
+import "./incidents.css";
 
 const PAGE_SIZE = 25;
-const cell = "px-4 py-3 text-left text-xs border-b border-nw-border";
-const input = "rounded-sm border border-nw-border bg-nw-surface px-3 py-2 text-sm text-nw-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-nw-primary";
+const filters = [["all", "Semua"], ["open", "Terbuka"], ["resolved", "Pulih"]];
+const deliveryStatuses = {
+  failed: { label: "Gagal", color: "danger" },
+  pending: { label: "Menunggu", color: "warning" },
+  sent: { label: "Terkirim", color: "success" },
+};
+const eventLabels = { offline: "Gangguan HTTP", recovery: "Pemulihan" };
+
+function Badge({ children, tone = "neutral" }) {
+  return <span className="inc-badge" data-tone={tone}><span aria-hidden="true" />{children}</span>;
+}
+
+function SummaryMetric({ icon: Icon, label, value, unit, tone, children }) {
+  return (
+    <div className="inc-summary-metric" data-tone={tone}>
+      <dt>{label}<span className="inc-summary-icon"><Icon size={17} aria-hidden="true" /></span></dt>
+      <dd>
+        <div className="inc-summary-value">
+          <strong>{value}</strong>
+          {unit && <span>{unit}</span>}
+        </div>
+        <div className="inc-summary-detail">{children}</div>
+      </dd>
+    </div>
+  );
+}
+
+function OperationsSummary({ data, outbox, errors }) {
+  const open = data?.incidents.filter(item => !item.resolved);
+  const firstOpen = open?.[0];
+  const failed = outbox?.items?.find(item => item.status === "failed");
+  const failedCount = outbox?.counts?.failed;
+  const delivery = outbox?.delivery_enabled;
+  return (
+    <dl className="inc-summary" aria-label="Ringkasan operasional">
+      <SummaryMetric icon={AlertTriangle} label="Insiden terbuka" value={open?.length ?? "—"}
+        unit={data ? "pada halaman ini" : undefined} tone={open?.length > 0 ? "danger" : "neutral"}>
+        {firstOpen ? <>
+          <b>{firstOpen.domain}</b>
+          <span>{firstOpen.trigger_reason === "HTTP unavailable" ? "HTTP tidak tersedia" : firstOpen.trigger_reason}</span>
+        </> : <span>{data ? "Tidak ada insiden terbuka" : errors.incidents ? "Gagal dimuat" : "Memuat data"}</span>}
+      </SummaryMetric>
+      <SummaryMetric icon={Mail} label="Notifikasi gagal" value={failedCount ?? "—"}
+        unit={failedCount != null ? "notifikasi" : undefined} tone={failedCount > 0 ? "danger" : "neutral"}>
+        {failed ? <>
+          <b>#{failed.id} · {eventLabels[failed.event_type] ?? failed.event_type ?? "Event"}</b>
+          <span>{failed.attempts} percobaan</span>
+        </> : <span>{outbox ? (failedCount > 0 ? "Tidak ada di daftar terbaru" : "Tidak ada notifikasi gagal")
+          : errors.outbox ? "Gagal dimuat" : "Memuat data"}</span>}
+      </SummaryMetric>
+      <SummaryMetric icon={delivery ? Check : Mail} label="Pengiriman notifikasi"
+        value={outbox ? (delivery ? "Aktif" : "Nonaktif") : "—"}
+        tone={outbox ? (delivery ? "success" : "warning") : "neutral"}>
+        {outbox ? <>
+          <b className="inc-summary-count" data-tone="warning">{outbox.counts?.pending ?? 0} menunggu</b>
+          <b className="inc-summary-count" data-tone="success">{outbox.counts?.sent ?? 0} terkirim</b>
+          <span className="inc-summary-held">{outbox.held_import} event impor ditahan</span>
+        </> : <span>{errors.outbox ? "Gagal dimuat" : "Memuat data"}</span>}
+      </SummaryMetric>
+    </dl>
+  );
+}
+
+function IncidentTable({ incidents, onSelect }) {
+  const maxDuration = Math.max(0, ...incidents.map(item => item.duration_seconds ?? 0));
+  const scaleSeconds = Math.max(1800, Math.ceil(maxDuration / 1800) * 1800);
+  return (
+    <div className="inc-table-scroll" role="region" aria-label="Tabel insiden" tabIndex={0}>
+      <table className="inc-table">
+        <thead><tr>
+          <th scope="col">Domain</th><th scope="col">Status</th>
+          <th scope="col">Mulai (WIB)</th><th scope="col">Pulih (WIB)</th>
+          <th scope="col"><span className="inc-duration-heading">Durasi tercatat <small>Skala 0–{fmtSecs(scaleSeconds)}</small></span></th>
+        </tr></thead>
+        <tbody>{incidents.map(item => (
+          <tr key={item.incident_id} data-open={!item.resolved}>
+            <th scope="row">
+              {onSelect ? <button type="button" className="inc-domain-link" onClick={() => onSelect(item.domain)}>{item.domain}</button> : item.domain}
+              <small className="inc-secondary">{item.trigger_reason === "HTTP unavailable" ? "HTTP tidak tersedia" : item.trigger_reason}</small>
+            </th>
+            <td><Badge tone={item.resolved ? "success" : "danger"}>{item.resolved ? "Pulih" : "Terbuka"}</Badge></td>
+            <td>{fmtDt(item.opened_at)}</td>
+            <td>{fmtDt(item.resolved_at)}</td>
+            <td>{item.duration_seconds == null ? <small className="inc-muted">Belum diketahui{!item.resolved && " · insiden terbuka"}</small> : (
+              <div className="inc-duration">
+                <span className="inc-duration-track" aria-hidden="true">
+                  <span style={{ width: `${item.duration_seconds / scaleSeconds * 100}%` }} />
+                </span>
+                <strong>{fmtSecs(item.duration_seconds)}</strong>
+              </div>
+            )}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
+
+function ConfirmAction({ label, title, target, description, busy, pending, onConfirm }) {
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger className="inc-button" disabled={busy}>{pending ? "Menyimpan…" : label}</Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="inc-dialog-scrim" />
+        <Dialog.Content className="inc-dialog">
+          <Dialog.Title>{title}</Dialog.Title>
+          <p className="inc-dialog-target">{target}</p>
+          <Dialog.Description>{description}</Dialog.Description>
+          <div className="inc-dialog-actions">
+            <Dialog.Close className="inc-button">Batal</Dialog.Close>
+            <Dialog.Close className="inc-button inc-button-confirm" disabled={busy} onClick={onConfirm}>{label}</Dialog.Close>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function AlertStates({ alerts, error, admin, busy, onReset }) {
+  return (
+    <section className="inc-panel" aria-labelledby="inc-alert-title">
+      <header className="inc-panel-heading">
+        <h2 id="inc-alert-title">Status alert</h2>
+        <p>Kegagalan beruntun dan jeda notifikasi per domain.</p>
+      </header>
+      {error ? <p role="alert" className="inc-error">Status alert gagal dimuat: {error}</p>
+        : alerts === null ? <p role="status" className="inc-muted">Memuat status alert…</p>
+        : alerts.length === 0 ? <p className="inc-muted">Belum ada status alert.</p>
+        : <ul className="inc-list">{alerts.map(item => {
+          const tone = item.status === "online" ? "success" : item.status === "offline" ? "danger" : "neutral";
+          return <li key={item.domain}>
+            <div className="inc-row-heading">
+              <h3>{item.domain}</h3>
+              <Badge tone={tone}>{item.status === "online" ? "Online" : item.status === "offline" ? "Offline" : item.status || "Belum diketahui"}</Badge>
+            </div>
+            <div className="inc-alert-meta">
+              <span>{item.consecutive_failures} kegagalan berturut-turut</span>
+              <span className={item.flapping ? "inc-warning" : undefined}>{item.flapping ? "Status sering berubah" : "Tidak terdeteksi flapping"}</span>
+            </div>
+            <div className="inc-row-actions">
+              <span className="inc-mute">
+                {(item.muted_until || item.muted_until_resolved) && <Clock3 size={14} aria-hidden="true" />}
+                <span>
+                  {item.muted_until && <span>Dijeda sampai {fmtDt(item.muted_until)} WIB</span>}
+                  {item.muted_until_resolved && <span>Dijeda hingga pulih</span>}
+                </span>
+              </span>
+              {admin && <ConfirmAction label="Reset kontrol alert" title="Reset kontrol alert" target={item.domain}
+                description="Reset kontrol notifikasi domain ini? Insiden yang masih terbuka tetap dipertahankan."
+                busy={busy !== null} pending={busy === `reset:${item.domain}`} onConfirm={() => onReset(item.domain)} />}
+            </div>
+          </li>;
+        })}</ul>}
+    </section>
+  );
+}
+
+function NotificationQueue({ outbox, error, admin, busy, onRetry }) {
+  const counts = outbox?.counts ?? {};
+  const states = [...new Set([...Object.keys(deliveryStatuses), ...Object.keys(counts)])].map(status => ({
+    status, count: counts[status] ?? 0, label: deliveryStatuses[status]?.label ?? status,
+    color: deliveryStatuses[status]?.color ?? "neutral",
+  }));
+  const items = outbox?.items ?? [];
+  return (
+    <section className="inc-panel" aria-labelledby="inc-queue-title">
+      <header className="inc-panel-heading">
+        <h2 id="inc-queue-title">Antrean notifikasi</h2>
+        {outbox && <p>Maksimal {outbox.limit} event terbaru</p>}
+      </header>
+      {error ? <p role="alert" className="inc-error">Antrean gagal dimuat: {error}</p>
+        : outbox === null ? <p role="status" className="inc-muted">Memuat antrean…</p>
+        : <>
+          <div className="inc-queue-bar" aria-hidden="true">
+            {states.filter(({ count }) => count > 0).map(({ status, count, color }) => (
+              <span key={status} data-tone={color} style={{ flexGrow: count }} />
+            ))}
+          </div>
+          <ul className="inc-queue-stats" aria-label="Jumlah notifikasi menurut status">
+            {states.map(({ status, count, label, color }) => (
+              <li key={status} data-tone={color}>
+                <strong>{count} {label.toLowerCase()}</strong>
+              </li>
+            ))}
+          </ul>
+          {items.length === 0 ? <p className="inc-muted">Antrean kosong.</p> : <ul className="inc-list">{items.map(item => (
+            <li key={item.id}>
+              <div className="inc-row-heading">
+                <h3>#{item.id} · {item.domain}</h3>
+                <Badge tone={deliveryStatuses[item.status]?.color}>{deliveryStatuses[item.status]?.label ?? item.status}</Badge>
+              </div>
+              <p className="inc-muted">{eventLabels[item.event_type] ?? (item.event_type || "Event")} · {item.attempts} percobaan</p>
+              {(item.last_error_code || (admin && item.status === "failed")) && (
+                <div className="inc-row-actions">
+                  <span className="inc-error">{item.last_error_code}</span>
+                  {admin && item.status === "failed" && (
+                    <ConfirmAction label="Antrekan ulang" title="Antrekan ulang notifikasi" target={`#${item.id} · ${item.domain}`}
+                      description="Notifikasi akan dikirim ketika pengiriman aktif."
+                      busy={busy !== null} pending={busy === `retry:${item.id}`} onConfirm={() => onRetry(item.id)} />
+                  )}
+                </div>
+              )}
+            </li>
+          ))}</ul>}
+        </>}
+    </section>
+  );
+}
+
 export function IncidentsPage({ onSelect }) {
   const { role } = useRole();
   const [domain, setDomain] = useState("");
@@ -20,6 +228,7 @@ export function IncidentsPage({ onSelect }) {
   const [outbox, setOutbox] = useState(null);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(null);
+  const actionInFlight = useRef(false);
   const [actionError, setActionError] = useState(null);
   const [notice, setNotice] = useState(null);
   const refresh = () => setRevision(value => value + 1);
@@ -39,37 +248,73 @@ export function IncidentsPage({ onSelect }) {
     return () => controller.abort();
   }, [domain, status, offset, revision]);
   async function action(key, operation) {
-    if (busy) return;
+    if (role !== "admin" || actionInFlight.current) return;
+    actionInFlight.current = true;
     setBusy(key); setActionError(null); setNotice(null);
     try { await operation(); setNotice("Perubahan tersimpan. Status dimuat ulang."); refresh(); }
     catch (error) { setActionError(error.message); }
-    finally { setBusy(null); }
+    finally { actionInFlight.current = false; setBusy(null); }
   }
-  const incidents = data?.incidents || [];
-  return <ScrollArea className="h-full custom-scrollbar"><div className="p-4 sm:p-6 space-y-6 text-nw-text">
-    <div className="flex flex-wrap justify-between gap-4 items-start">
-      <div><h1 className="text-xl font-semibold">{"Insiden dan alert"}</h1><p className="text-sm text-nw-text-secondary mt-1">Transisi monitoring tersimpan. Perhitungan SLA tersedia di menu SLA & time-series.</p></div>
-      <button className="nw-btn-secondary flex items-center gap-2" onClick={refresh}><RefreshCw size={14} />Muat ulang</button>
-    </div>
-    <div className="nw-card p-4 flex flex-wrap items-end gap-4">
-      <label className="flex flex-col gap-1 text-xs text-nw-text-secondary">Domain<input className={input} value={domain} onChange={event => { setDomain(event.target.value); setOffset(0); }} placeholder="Semua domain" maxLength={253} /></label>
-      <label className="flex flex-col gap-1 text-xs text-nw-text-secondary">Status<select className={input} value={status} onChange={event => { setStatus(event.target.value); setOffset(0); }}><option value="all">Semua</option><option value="open">Terbuka</option><option value="resolved">Pulih</option></select></label>
-    </div>
-    {actionError && <p role="alert" className="text-sm text-nw-danger-ink">{actionError}</p>}
-    {notice && <p role="status" className="text-sm text-nw-success-ink">{notice}</p>}
-    <section className="nw-card overflow-hidden" aria-label="Daftar insiden">
-      {errors.incidents ? <p role="alert" className="p-4 text-sm text-nw-danger-ink">Insiden gagal dimuat: {errors.incidents}</p> : data === null ? <p role="status" className="p-4 text-sm text-nw-text-secondary">Memuat insiden…</p> : incidents.length === 0 ? <p className="p-6 text-sm text-nw-text-secondary">Tidak ada insiden pada filter dan halaman ini.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[660px]"><thead className="text-nw-text-secondary"><tr>{["Domain", "Status", "Mulai (WIB)", "Pulih (WIB)", "Durasi tercatat"].map(label => <th key={label} className={cell}>{label}</th>)}</tr></thead><tbody>{incidents.map(item => <tr key={item.incident_id}><td className={cell}>{onSelect ? <button className="text-nw-primary-ink hover:underline" onClick={() => onSelect(item.domain)}>{item.domain}</button> : item.domain}<p className="mt-1 text-nw-text-muted">{item.trigger_reason}</p></td><td className={cell}><Pill v={item.resolved ? "green" : "red"}>{item.resolved ? "Pulih" : "Terbuka"}</Pill></td><td className={cell}>{fmtDt(item.opened_at)}</td><td className={cell}>{fmtDt(item.resolved_at)}</td><td className={cell}>{item.duration_seconds == null ? "Belum diketahui" : fmtSecs(item.duration_seconds)}</td></tr>)}</tbody></table></div>}
-      <div className="p-4 flex flex-wrap gap-3 items-center text-xs text-nw-text-secondary">
-        <button className="nw-btn-secondary disabled:opacity-40" disabled={offset === 0 || data === null} onClick={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}>Sebelumnya</button>
-        <span>Halaman {Math.floor(offset / PAGE_SIZE) + 1}{data ? ` · ${data.total} insiden` : ""}</span>
-        <button className="nw-btn-secondary disabled:opacity-40" disabled={data === null || offset + PAGE_SIZE >= data.total || offset + PAGE_SIZE > 100000} onClick={() => setOffset(value => value + PAGE_SIZE)}>Berikutnya</button>
+  const incidents = data?.incidents ?? [];
+  const admin = role === "admin";
+
+  return (
+    <ScrollArea className="h-full custom-scrollbar">
+      <div className="inc-page">
+        <header className="inc-header">
+          <div><h1>Insiden &amp; Alert</h1><p>Tinjau gangguan layanan, status alert, dan pengiriman notifikasi.</p></div>
+          <button type="button" className="inc-button" onClick={refresh}><RefreshCw size={15} aria-hidden="true" />Muat ulang</button>
+        </header>
+
+        <OperationsSummary data={data} outbox={outbox} errors={errors} />
+        {actionError && <p role="alert" className="inc-feedback inc-error">{actionError}</p>}
+        {notice && <p role="status" className="inc-feedback inc-success">{notice}</p>}
+
+        <section className="inc-panel" aria-labelledby="inc-list-title">
+          <div className="inc-table-top">
+            <header className="inc-panel-heading">
+              <h2 id="inc-list-title">Daftar insiden</h2><p>Status dan waktu kejadian dalam WIB.</p>
+            </header>
+            <div className="inc-filters">
+              <label className="inc-domain-filter">
+                <span>Domain</span>
+                <span><Search size={15} aria-hidden="true" /><input type="text" placeholder="Semua domain" maxLength={253} value={domain}
+                  onChange={event => { setDomain(event.target.value); setOffset(0); }} /></span>
+              </label>
+              <fieldset className="inc-status-filter">
+                <legend>Status insiden</legend>
+                <div>{filters.map(([value, label]) => <label key={value}>
+                  <input type="radio" className="sr-only" name="incident-status" value={value} checked={status === value}
+                    onChange={() => { setStatus(value); setOffset(0); }} />
+                  <span>{label}</span>
+                </label>)}</div>
+              </fieldset>
+            </div>
+          </div>
+
+          {errors.incidents ? <p role="alert" className="inc-error">Insiden gagal dimuat: {errors.incidents}</p>
+            : data === null ? <p role="status" className="inc-muted">Memuat insiden…</p>
+            : incidents.length === 0 ? <p className="inc-muted">Tidak ada insiden pada filter dan halaman ini.</p>
+            : <IncidentTable incidents={incidents} onSelect={onSelect} />}
+
+          <footer className="inc-pagination">
+            <span>Halaman {Math.floor(offset / PAGE_SIZE) + 1}{data ? ` · ${data.total} insiden` : ""}</span>
+            <div>
+              <button type="button" className="inc-button" disabled={offset === 0 || data === null}
+                onClick={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}>Sebelumnya</button>
+              <button type="button" className="inc-button" disabled={data === null || offset + PAGE_SIZE >= data.total || offset + PAGE_SIZE > 100000}
+                onClick={() => setOffset(value => value + PAGE_SIZE)}>Berikutnya</button>
+            </div>
+          </footer>
+        </section>
+
+        <div className="inc-support-grid">
+          <AlertStates alerts={alerts} error={errors.alerts} admin={admin} busy={busy}
+            onReset={target => action(`reset:${target}`, () => api.resetAlert(target))} />
+          <NotificationQueue outbox={outbox} error={errors.outbox} admin={admin} busy={busy}
+            onRetry={id => action(`retry:${id}`, () => api.retryAlert(id))} />
+        </div>
       </div>
-    </section>
-    <section className="nw-card p-4 space-y-3"><h2 className="text-sm font-semibold">State alert</h2>
-      {errors.alerts ? <p role="alert" className="text-sm text-nw-danger-ink">{errors.alerts}</p> : alerts === null ? <p role="status" className="text-sm text-nw-text-secondary">Memuat state alert…</p> : alerts.length === 0 ? <p className="text-sm text-nw-text-secondary">Belum ada state alert.</p> : <ul className="divide-y divide-nw-border">{alerts.map(item => <li key={item.domain} className="py-3 flex flex-wrap items-center justify-between gap-3"><div className="text-sm"><span>{item.domain}</span><p className="mt-1 text-xs text-nw-text-secondary">{item.status || "Belum diketahui"} · {item.consecutive_failures} kegagalan berturut · {item.flapping ? "Flapping" : "Tidak flapping"}{item.muted_until ? ` · Mute sampai ${fmtDt(item.muted_until)}` : ""}{item.muted_until_resolved ? " · Mute hingga pulih" : ""}</p></div>{role === "admin" && <button disabled={busy !== null} className="nw-btn-secondary text-xs disabled:opacity-40" onClick={() => { if (window.confirm(`Reset kontrol notifikasi ${item.domain}? Insiden terbuka tetap dipertahankan.`)) action(`reset:${item.domain}`, () => api.resetAlert(item.domain)); }}>{busy === `reset:${item.domain}` ? "Menyimpan…" : "Reset kontrol alert"}</button>}</li>)}</ul>}
-    </section>
-    <section className="nw-card p-4 space-y-3"><h2 className="text-sm font-semibold">Antrean notifikasi</h2>
-      {errors.outbox ? <p role="alert" className="text-sm text-nw-danger-ink">{errors.outbox}</p> : outbox === null ? <p role="status" className="text-sm text-nw-text-secondary">Memuat antrean…</p> : <><p className="text-xs text-nw-text-secondary">Pengiriman {outbox.delivery_enabled ? "diaktifkan" : "belum diaktifkan"}. {outbox.held_import} event impor ditahan. Menampilkan maksimal {outbox.limit} event terbaru.</p><div className="flex flex-wrap gap-3 text-xs">{Object.entries(outbox.counts || {}).map(([label, count]) => <span key={label}>{label}: {count}</span>)}</div>{outbox.items?.length === 0 ? <p className="text-sm text-nw-text-secondary">Antrean kosong.</p> : <ul className="divide-y divide-nw-border">{outbox.items?.map(item => <li key={item.id} className="flex flex-wrap justify-between items-center gap-3 py-3"><div className="text-sm">#{item.id} · {item.domain}<p className="mt-1 text-xs text-nw-text-secondary">{item.event_type || "Event"} · {item.status} · {item.attempts} percobaan{item.last_error_code ? ` · ${item.last_error_code}` : ""}</p></div>{role === "admin" && item.status === "failed" && <button disabled={busy !== null} className="nw-btn-secondary text-xs disabled:opacity-40" onClick={() => { if (window.confirm(`Antrekan ulang notifikasi #${item.id}? Sender akan mengirimnya saat pengiriman aktif.`)) action(`retry:${item.id}`, () => api.retryAlert(item.id)); }}>{busy === `retry:${item.id}` ? "Menyimpan…" : "Antrekan ulang"}</button>}</li>)}</ul>}</>}
-    </section>
-  </div></ScrollArea>;
+    </ScrollArea>
+  );
 }
