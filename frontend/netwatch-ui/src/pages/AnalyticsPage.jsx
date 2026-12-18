@@ -1,9 +1,113 @@
 import { useEffect, useState } from "react";
 import { jakartaMonth } from "../lib/period";
 import { api } from "../lib/api";
+import { Activity, AlertCircle } from "lucide-react";
+import { AnalyticsMonthPicker, AnalyticsSelect } from "../components/AnalyticsFilters";
+import "../analytics.css";
 
 const number = (value, suffix = "") => value == null ? "Tidak ada data" : `${Number(value).toLocaleString("id-ID", { maximumFractionDigits: 4 })}${suffix}`;
 const cell = "px-3 py-3 text-left border-b border-nw-border whitespace-nowrap";
+
+const sourceOptions = [
+  { value: "raw", label: "Raw" },
+  { value: "hourly", label: "Continuous aggregate hourly" },
+];
+const windowLabels = { "1h": "1 jam", "6h": "6 jam", "24h": "24 jam", "7d": "7 hari", "30d": "30 hari" };
+
+function MetricBar({ value, coverage, partial }) {
+  if (value == null) return number(value);
+  return (
+    <div className={`sla-meter${partial ? " is-partial" : coverage ? " is-coverage" : ""}`}>
+      <div><strong>{number(value, "%")}</strong>{partial && <span>Parsial</span>}</div>
+      <span className="sla-meter-track" aria-hidden="true">
+        <span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+      </span>
+    </div>
+  );
+}
+
+function MonthlySla({ records, domain, onDomainChange }) {
+  const downtimeCount = records.filter(row => row.downtime_secs > 0).length;
+  const partialCount = records.filter(row => row.completeness === "partial").length;
+
+  return (
+    <section className="sla-panel" aria-labelledby="sla-monthly-title">
+      <div className="sla-panel-heading">
+        <h2 id="sla-monthly-title">SLA bulanan per domain</h2>
+        <div className="sla-status-group">
+          {downtimeCount > 0 && <span className="sla-tag is-danger">{downtimeCount} domain · downtime</span>}
+          {partialCount > 0 && <span className="sla-tag is-warning">{partialCount} domain · riwayat parsial</span>}
+        </div>
+      </div>
+      {records.length === 0 ? <p className="sla-muted">Belum ada domain terkelola.</p> : (
+        <div className="sla-table-scroll" role="region" aria-label="Tabel perbandingan SLA" tabIndex={0}>
+          <table className="sla-monthly-table">
+            <thead><tr>{["Domain", "Availability", "Coverage", "Uptime sampel", "Downtime", "MTTR", "MTBF"].map(label =>
+              <th scope="col" key={label}>{label}</th>,
+            )}</tr></thead>
+            <tbody>{records.map(row => (
+              <tr key={row.domain} className={row.domain === domain ? "is-selected" : undefined}>
+                <th scope="row">
+                  <button type="button" aria-pressed={row.domain === domain} onClick={() => onDomainChange(row.domain)}>
+                    {row.domain}
+                  </button>
+                </th>
+                <td><MetricBar value={row.availability_time_pct} /></td>
+                <td>
+                  <MetricBar coverage value={row.coverage_pct} partial={row.completeness === "partial"} />
+                  <span className={row.coverage_pct == null ? "sla-quality-note" : "sr-only"}>
+                    {row.completeness === "partial" ? "Riwayat parsial" : "Riwayat lengkap"}
+                  </span>
+                  {row.incident_metrics_complete === false && <span className="sla-quality-note">Insiden perlu rekonsiliasi</span>}
+                  {row.sample_identity_complete === false && <span className="sla-quality-note">Timestamp sampel ganda</span>}
+                </td>
+                <td>{number(row.uptime_pct, "%")}</td>
+                <td className={row.downtime_secs > 0 ? "sla-downtime" : undefined}>{number(row.downtime_secs, " s")}</td>
+                <td>{number(row.mttr_secs, " s")}</td>
+                <td>{number(row.mtbf_secs, " s")}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SeriesSummary({ domain, latency, windows }) {
+  return (
+    <section className="sla-panel sla-series" aria-labelledby="sla-series-title">
+      <div className="sla-series-latency">
+        <h2 id="sla-series-title"><Activity size={17} aria-hidden="true" /> Time-series · 24 jam</h2>
+        <p className="sla-muted break-all">{domain}</p>
+        <dl className="sla-latency-metrics">
+          <div><dt>Latency rata-rata</dt><dd>{number(latency.avg_ms, " ms")}</dd></div>
+          <div><dt>Latency P95</dt><dd>{number(latency.p95_ms, " ms")}</dd></div>
+        </dl>
+        <span className={`sla-tag${latency.spike_count > 0 ? " is-warning" : ""}`}>
+          {latency.spike_count > 0 && <AlertCircle size={13} aria-hidden="true" />}
+          {latency.spike_count == null ? "Anomali: tidak ada data" : number(latency.spike_count, " anomali")}
+        </span>
+        {latency.anomalies?.length > 0 && (
+          <ul className="sla-anomaly-list">{latency.anomalies.map(item => <li key={item}>{item}</li>)}</ul>
+        )}
+      </div>
+      <div>
+        <h3>Ketersediaan menurut jendela</h3>
+        {windows.length > 0 ? <ul className="sla-window-grid">{windows.map(window => (
+          <li className="sla-window" key={window.window}>
+            <h4>{windowLabels[window.window] ?? window.window}</h4>
+            <dl>
+              <div className="sla-window-primary"><dt>Availability</dt><dd>{number(window.availability_time_pct, "%")}</dd></div>
+              <div><dt>Uptime sampel</dt><dd>{number(window.uptime_pct, "%")}</dd></div>
+              <div><dt>Coverage</dt><dd>{number(window.coverage_pct, "%")}</dd></div>
+            </dl>
+          </li>
+        ))}</ul> : <p className="sla-muted">Belum ada jendela yang tersedia.</p>}
+      </div>
+    </section>
+  );
+}
 
 export function AnalyticsPage({ domains = [] }) {
   const [period, setPeriod] = useState(jakartaMonth);
@@ -37,16 +141,49 @@ export function AnalyticsPage({ domains = [] }) {
   const series = seriesSnapshot?.domain === domain && seriesSnapshot?.source === source && seriesSnapshot?.reload === reload ? seriesSnapshot : null;
   const seriesError = series?.error;
   const records = data?.domains || [];
-  return <div className="h-full overflow-y-auto p-4 sm:p-8 space-y-6 min-w-0">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-xl font-semibold">SLA & time-series</h1><p className="text-sm text-nw-text-secondary mt-2">Bulan Asia/Jakarta. Sampel unknown dan waktu paused tidak dihitung sebagai uptime.</p></div><label className="text-sm">Bulan laporan<input aria-label="Bulan laporan" type="month" value={period} min="1970-01"  onChange={e => { if (e.target.value) setPeriod(e.target.value); }} className="nw-input block mt-2" /></label></header>
-    {error ? <div role="alert" className="nw-card p-4"><p>{error}</p><button className="nw-btn-secondary mt-3" onClick={() => setReload(v => v + 1)}>Coba lagi</button></div> : !data ? <p role="status">Memuat perhitungan SLA…</p> : <section className="nw-card overflow-hidden" aria-label="SLA bulanan"><div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-nw-text-secondary"><tr>{["Domain", "Uptime sampel", "Availability waktu", "Coverage", "Downtime (s)", "MTTR (s)", "MTBF (s)"].map(label => <th scope="col" className={cell} key={label}>{label}</th>)}</tr></thead><tbody>{records.map(row => <tr key={row.domain}><th scope="row" className={cell}><button className="text-nw-primary-ink underline break-all" onClick={() => setDomain(row.domain)}>{row.domain}</button></th><td className={cell}>{number(row.uptime_pct, "%")}</td><td className={cell}>{number(row.availability_time_pct, "%")}</td><td className={cell}>{number(row.coverage_pct, "%")}<span className="block text-xs text-nw-text-secondary">{row.completeness === "partial" ? "Riwayat parsial" : "Riwayat lengkap"}</span>{row.incident_metrics_complete === false && <span className="block text-xs text-nw-text-secondary">Incident perlu rekonsiliasi</span>}{row.sample_identity_complete === false && <span className="block text-xs text-nw-text-secondary">Timestamp sampel ganda</span>}</td><td className={cell}>{number(row.downtime_secs)}</td><td className={cell}>{number(row.mttr_secs)}</td><td className={cell}>{number(row.mtbf_secs)}</td></tr>)}</tbody></table></div>{records.length === 0 && <p className="p-5">Belum ada domain terkelola.</p>}</section>}
-    <p className="text-xs text-nw-text-secondary">Uptime = rasio sampel up terhadap sampel known. Availability = rasio waktu known-up terhadap waktu known. Coverage = waktu known terhadap waktu eligible. MTTR hanya incident resolved yang dipotong ke periode; MTBF memakai known-up dibagi jumlah incident yang dimulai pada periode. Data historis yang tidak lengkap ditandai pada detail.</p>
-    <section className="space-y-4" aria-label="Time-series domain"><div className="flex flex-wrap gap-4"><label className="text-sm min-w-0">Domain time-series<select aria-label="Domain time-series" className="nw-input block mt-2 max-w-full" value={domain} onChange={e => setDomain(e.target.value)}><option value="">Pilih domain</option>{domains.map(d => <option key={d.domain} value={d.domain}>{d.domain}</option>)}</select></label><label className="text-sm">Sumber bucket<select aria-label="Sumber bucket" className="nw-input block mt-2" value={source} onChange={e => setSource(e.target.value)}><option value="raw">Raw</option><option value="hourly">Continuous aggregate hourly</option></select></label></div>
-      {!domain ? <p className="text-nw-text-secondary text-sm">Pilih domain untuk melihat latency 24 jam, anomaly dan uptime window.</p> : seriesError ? <p role="alert">{seriesError} <button className="underline" onClick={() => setReload(v => v + 1)}>Coba lagi</button></p> : series?.domain !== domain ? <p role="status">Memuat time-series…</p> : <>
-        <div className="nw-card p-4 text-sm space-y-2"><h2 className="font-semibold break-all">{domain} · 24 jam</h2><p>Latency rata-rata {number(series.latency.avg_ms, " ms")} · p95 {number(series.latency.p95_ms, " ms")} · anomaly {number(series.latency.spike_count)}</p><p className="text-nw-text-secondary">Anomaly tampilan memakai baseline sampel online sebelumnya dengan median/MAD, multiplier dan floor; status alert memakai evaluator tersendiri.</p>{series.latency.anomalies?.length > 0 && <ul className="list-disc pl-5 text-nw-text-secondary">{series.latency.anomalies.map(item => <li key={item}>{item}</li>)}</ul>}</div>
-        <div className="nw-card overflow-x-auto"><table className="w-full text-sm"><caption className="text-left p-4 font-semibold">Uptime window</caption><thead><tr>{["Window", "Uptime sampel", "Coverage", "Availability waktu"].map(s => <th scope="col" className={cell} key={s}>{s}</th>)}</tr></thead><tbody>{series.uptime.windows.map(w => <tr key={w.window}><th scope="row" className={cell}>{w.window}</th><td className={cell}>{number(w.uptime_pct, "%")}</td><td className={cell}>{number(w.coverage_pct, "%")}</td><td className={cell}>{number(w.availability_time_pct, "%")}</td></tr>)}</tbody></table></div>
+  const domainOptions = [
+    { value: "none", label: "Pilih domain" },
+    ...domains.map(item => ({ value: `domain:${item.domain}`, label: item.domain })),
+  ];
+  if (domain && !domains.some(item => item.domain === domain)) {
+    domainOptions.push({ value: `domain:${domain}`, label: domain });
+  }
+
+  return <div className="sla-page">
+    <header className="sla-page-header">
+      <div>
+        <h1>SLA &amp; time-series</h1>
+        <p className="sla-muted">Bandingkan ketersediaan layanan dan kelengkapan riwayat per domain.</p>
+      </div>
+      <AnalyticsMonthPicker value={period} onChange={setPeriod} />
+    </header>
+
+    {error ? <div role="alert" className="sla-panel"><p>{error}</p><button className="nw-btn-secondary mt-3" onClick={() => setReload(v => v + 1)}>Coba lagi</button></div>
+      : !data ? <p role="status">Memuat perhitungan SLA…</p>
+      : <MonthlySla records={records} domain={domain} onDomainChange={setDomain} />}
+
+    <section className="sla-detail" aria-label="Time-series domain">
+      <div className="sla-series-filters">
+        <AnalyticsSelect label="Domain time-series" value={domain ? `domain:${domain}` : "none"}
+          onChange={value => setDomain(value === "none" ? "" : value.slice("domain:".length))} options={domainOptions} />
+        <AnalyticsSelect label="Sumber bucket" value={source} onChange={setSource} options={sourceOptions} />
+      </div>
+      {!domain ? <p className="sla-muted">Pilih domain untuk melihat latency, anomali, dan ketersediaan.</p>
+        : seriesError ? <p role="alert">{seriesError} <button className="underline" onClick={() => setReload(v => v + 1)}>Coba lagi</button></p>
+        : series?.domain !== domain ? <p role="status">Memuat time-series…</p> : <>
+          <SeriesSummary domain={domain} latency={series.latency} windows={series.uptime.windows} />
         <div className="nw-card overflow-x-auto"><p className="px-4 pt-4 text-sm text-nw-text-secondary">Kelengkapan bucket: {series.aggregate.completeness === "complete" ? "lengkap untuk observasi tersedia" : series.aggregate.completeness === "partial" ? "parsial" : "belum dapat dipastikan"}.{source === "hourly" && " Aggregate historis bergantung pada refresh; bandingkan Raw bila masih tersedia."}{series.aggregate.quality_reasons?.includes("raw_retention_boundary") && " Sebagian raw pada rentang ini dapat sudah dihapus oleh retention."}</p><table className="w-full text-sm"><caption className="text-left p-4">Bucket 60 menit · {series.aggregate.source} · jumlah observasi, bukan SLA lifecycle</caption><thead><tr>{["Waktu WIB", "Sampel", "Up", "Down", "Rata-rata (ms)"].map(s => <th scope="col" className={cell} key={s}>{s}</th>)}</tr></thead><tbody>{series.aggregate.buckets.map(b => <tr key={b.bucket}><th scope="row" className={cell}>{new Date(b.bucket).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}</th><td className={cell}>{b.total}</td><td className={cell}>{b.online}</td><td className={cell}>{b.offline}</td><td className={cell}>{number(b.avg_ms)}</td></tr>)}</tbody></table>{series.aggregate.buckets.length === 0 && <p className="p-4">Tidak ada bucket yang tersedia untuk sumber ini.</p>}</div>
-      </>}
+        </>}
     </section>
+
+    <details className="sla-method">
+      <summary>Cara metrik dihitung</summary>
+      <ul>
+        <li>Uptime adalah persentase sampel online di antara sampel yang statusnya diketahui. Sampel <i>unknown</i> dan waktu <i>paused</i> tidak dihitung sebagai uptime.</li>
+        <li>Availability adalah persentase waktu online dari waktu terpantau. Coverage adalah persentase waktu terpantau dari waktu yang memenuhi syarat.</li>
+        <li>MTTR memakai insiden yang sudah selesai dengan durasi dibatasi pada periode laporan. MTBF membagi waktu terpantau online dengan jumlah insiden yang dimulai dalam periode laporan.</li>
+        <li>Anomali tampilan memakai baseline sampel online sebelumnya dengan median/MAD, multiplier, dan floor. Status alert memakai evaluator tersendiri.</li>
+      </ul>
+    </details>
   </div>;
 }
