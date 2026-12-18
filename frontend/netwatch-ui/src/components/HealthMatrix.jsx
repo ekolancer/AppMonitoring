@@ -1,451 +1,506 @@
-import { useMemo, useState, useEffect } from "react";
-import { createPortal } from "react-dom";
-import { Activity } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  Activity,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { api } from "../lib/api";
-import { T } from "../lib/i18n";
-import { cn } from "../lib/utils";
+import {
+  HEALTH_LEVELS,
+  dateKey,
+  dayHealth,
+  jakartaDateKey,
+  monthLength,
+  summarizeHealth,
+} from "../lib/health-matrix";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
+import "./health-matrix.css";
 
-// ─── Aggregation ──────────────────────────────────────────────────────────────
-/**
- * Transform daily-summary API response (array of per-day aggregates) into the
- * dayMap format consumed by the grid renderer.  This replaces the old
- * buildDayMap(rawRecords) approach that required fetching 50k+ raw rows.
- *
- * Input:  [{ date, total, online, offline, uptime_pct, avg_latency_ms }, ...]
- * Output: { 'YYYY-MM-DD': { online, offline, total, latSum, latCount, uptimePct, avgLat } }
- */
-function buildDayMapFromSummary(days) {
-  const map = {};
-  for (const d of days) {
-    if (!d.date) continue;
-    map[d.date] = {
-      online:    d.online,
-      offline:   d.offline,
-      total:     d.total,
-      latSum:    d.avg_latency_ms * (d.total > 0 ? d.total : 0),
-      latCount:  d.avg_latency_ms > 0 ? d.total : 0,
-      uptimePct: d.uptime_pct,
-      avgLat:    Math.round(d.avg_latency_ms),
-    };
-  }
-  return map;
-}
-
-const COLOR_LEVELS = [
-  { minUptime: 0, maxLat: Infinity, color: "#EF4444" },
-  { minUptime: 0, maxLat: Infinity, color: "#F87171" },
-  { minUptime: 50, maxLat: Infinity, color: "#FB923C" },
-  { minUptime: 75, maxLat: Infinity, color: "#FBBF24" },
-  { minUptime: 90, maxLat: 1200, color: "#A3E635" },
-  { minUptime: 95, maxLat: 800, color: "#34D399" },
-  { minUptime: 99, maxLat: 400, color: "#2EE5B5" },
+const MONTHS = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
 ];
-
-function getDayColor(cell, config) {
-  if (!cell || cell.total === 0) return "#2E3A47"; // Dark empty slot color matching border
-  const { uptimePct, avgLat } = cell;
-
-  // Dynamic threshold based on multiplier
-  const multiplier = config?.latency_spike_multiplier || 3.0;
-  const slowThreshold = 200 * multiplier;
-  const criticalThreshold = 400 * multiplier;
-
-  if (uptimePct === 0) return COLOR_LEVELS[0].color;
-  if (uptimePct < 50) return COLOR_LEVELS[1].color;
-  if (uptimePct < 75) return COLOR_LEVELS[2].color;
-  if (uptimePct < 90) return COLOR_LEVELS[3].color;
-
-  if (uptimePct < 95 || avgLat > criticalThreshold) return COLOR_LEVELS[4].color;
-  if (uptimePct < 99 || avgLat > slowThreshold) return COLOR_LEVELS[5].color;
-
-  return COLOR_LEVELS[6].color;
-}
-
-function getDayOpacity(cell, config) {
-  if (!cell || cell.total === 0) return 0.3; // Make empty cells less prominent
-  const multiplier = config?.latency_spike_multiplier || 3.0;
-  const severeThreshold = 600 * multiplier;
-
-  if (cell.avgLat > severeThreshold) return 0.65;
-  if (cell.avgLat > (severeThreshold / 2)) return 0.80;
-  return 1;
-}
-
-function isLeapYear(year) {
-  return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
-}
-
-function buildGrid() {
-  const cols = [];
-  const now = new Date();
-  const jktTodayStr = now.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
-  const [currentYear, currentMonth, currentDay] = jktTodayStr.split("-").map(Number);
-  
-  const todayUTC = new Date(Date.UTC(currentYear, currentMonth - 1, currentDay, 12, 0, 0));
-
-  for (let d = 1; d <= 31; d++) {
-    const col = [];
-    for (let m = 0; m < 12; m++) {
-      let isValid = true;
-      if (m === 1) { // February
-        const maxFebDays = isLeapYear(currentYear) ? 29 : 28;
-        if (d > maxFebDays) isValid = false;
-      } else if ([3, 5, 8, 10].includes(m)) { // Apr, Jun, Sep, Nov
-        if (d > 30) isValid = false;
-      }
-
-      const date = isValid ? new Date(Date.UTC(currentYear, m, d, 12, 0, 0)) : null;
-      
-      let isFuture = false;
-      if (isValid && date) {
-        isFuture = date > todayUTC;
-      }
-
-      const key = isValid && date ? date.toISOString().split("T")[0] : null;
-      col.push({
-        key,
-        date,
-        isValid,
-        isFuture,
-        month: m,
-        day: d,
-      });
-    }
-    cols.push(col);
-  }
-  return cols;
-}
-
-function Tooltip({ cell, data, x, y, config }) {
-  const d = data[cell.key];
-  const label = cell.date.toLocaleDateString("id-ID", {
-    weekday: "short", day: "numeric", month: "short", year: "numeric",
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agt",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
+const format = (value, decimals = 0) =>
+  value == null
+    ? "—"
+    : new Intl.NumberFormat("id-ID", {
+        maximumFractionDigits: decimals,
+      }).format(value);
+const fullDate = (key) =>
+  new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
     timeZone: "Asia/Jakarta",
-  });
-  const color = getDayColor(d, config);
+  }).format(new Date(`${key}T05:00:00Z`));
 
-  // Dynamic boundary-aware position calculation
-  const tooltipWidth = 240;
-  const tooltipHeight = 180;
-  
-  const isRightSide = window.innerWidth - x < tooltipWidth + 20;
-  const isBottomSide = window.innerHeight - y < tooltipHeight + 20;
-
-  const leftPos = isRightSide ? x - tooltipWidth - 15 : x + 15;
-  const topPos = isBottomSide ? y - tooltipHeight - 15 : y + 15;
-
-  return (
-    <div
-      className="fixed z-[9999] pointer-events-none animate-in fade-in zoom-in-95 duration-200"
-      style={{
-        left: leftPos,
-        top: topPos
-      }}
-    >
-      <div className="nw-card p-5 shadow-2xl bg-[#24303F] border border-[#2E3A47] w-[240px]">
-        <p className="font-bold mb-4 text-[11px] text-[#8A99AF] uppercase tracking-widest border-b border-[#2E3A47] pb-2.5 flex items-center justify-between">
-          <span>{label}</span>
-          <div className="w-1.5 h-1.5 rounded-full bg-[#3C50E0]/20" />
-        </p>
-        {d && d.total > 0 ? (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-[#8A99AF] uppercase tracking-widest">Efficiency Rate</span>
-              <span className="text-sm font-black tabular-nums" style={{ color }}>{d.uptimePct.toFixed(1)}%</span>
-            </div>
-            <div className="h-2 rounded-sm overflow-hidden bg-[#1C2434] border border-[#2E3A47] p-0.5">
-              <div className="h-full rounded-full transition-all duration-700 shadow-sm" style={{ width: `${d.uptimePct}%`, background: color }} />
-            </div>
-            <div className="flex justify-between items-center bg-[#1C2434] p-2 rounded-sm border border-[#2E3A47]">
-              <div className="flex flex-col">
-                <span className="text-[8px] font-bold text-[#8A99AF] uppercase">Checks</span>
-                <span className="text-[11px] font-semibold text-[#DEE4EE]">{d.total}</span>
-              </div>
-              {d.avgLat > 0 && (
-                <div className="flex flex-col items-end">
-                  <span className="text-[8px] font-bold text-[#8A99AF] uppercase">Latency</span>
-                  <span className="text-[11px] font-semibold text-[#3C50E0] tabular-nums">{d.avgLat}ms</span>
-                </div>
-              )}
-            </div>
-            {d.offline > 0 && (
-              <div className="flex items-center gap-2 px-1 text-red-500">
-                <div className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                <span className="text-[9px] font-bold uppercase tracking-widest">{d.offline} Drop Signals Detected</span>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center py-4 gap-2">
-            <div className="w-1 h-1 rounded-full bg-[#2E3A47]" />
-            <p className="text-[10px] font-bold text-[#8A99AF] uppercase tracking-widest">Zero Telemetry Signal</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export function HealthMatrix({ entry, days = 90, config }) {
-  const t = T.ID;
-  const [dayMap, setDayMap] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [dataCount, setDataCount] = useState(0);
-  const [tooltip, setTooltip] = useState({ visible: false, cell: null, x: 0, y: 0 });
+export function HealthMatrix({ entry, config }) {
+  const today = jakartaDateKey();
+  const [currentYear, currentMonth] = today.split("-").map(Number);
+  const [year, setYear] = useState(currentYear);
+  const [month, setMonth] = useState(currentMonth - 1);
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState(null);
+  const [active, setActive] = useState(null);
+  const [focusDate, setFocusDate] = useState(null);
+  const root = useRef(null),
+    lastTrigger = useRef(null);
+  const skipFocus = useRef(false);
+  const tooltipId = useId();
+  const { domain, checked_at: checkedAt } = entry;
 
   useEffect(() => {
-    if (!entry?.domain) return;
-    setLoading(true);
-
-    const currentYear = new Date().getFullYear();
-
-    api.getDailySummary(entry.domain, currentYear)
-      .then((d) => {
-        const summaryDays = d.days || [];
-        const map = buildDayMapFromSummary(summaryDays);
-        const totalChecks = summaryDays.reduce((acc, day) => acc + day.total, 0);
-        setDayMap(map);
-        setDataCount(totalChecks);
-        setLoading(false);
+    const controller = new AbortController();
+    api
+      .getDailySummary(domain, year, { signal: controller.signal })
+      .then((data) => {
+        if (!Array.isArray(data.days))
+          throw new Error("Ringkasan harian tidak valid.");
+        if (!controller.signal.aborted)
+          setResult({ domain, year, checkedAt, retry, days: data.days });
       })
-      .catch(() => {
-        // Fallback: fetch raw history with a reasonable limit
-        const intervalSecs = config?.scheduler_interval || 300;
-        const checksPerDay = Math.ceil(86400 / intervalSecs);
-        const fallbackLimit = Math.min(checksPerDay * 30 + 100, 10000); // 30 days fallback
-        api.getHistory(entry.domain, fallbackLimit)
-          .then((d) => {
-            const results = d.results || [];
-            // Build map from raw records using legacy approach
-            const map = {};
-            for (const h of results) {
-              const dt = h.checked_at ? new Date(h.checked_at) : null;
-              if (!dt) continue;
-              const key = dt.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
-              if (!map[key]) map[key] = { online: 0, offline: 0, total: 0, latSum: 0, latCount: 0 };
-              map[key].total++;
-              if (h.http?.online) map[key].online++;
-              else map[key].offline++;
-              if (h.http?.latency_ms > 0) { map[key].latSum += h.http.latency_ms; map[key].latCount++; }
-            }
-            for (const k of Object.keys(map)) {
-              const d = map[k];
-              d.uptimePct = d.total > 0 ? (d.online / d.total) * 100 : 0;
-              d.avgLat = d.latCount > 0 ? Math.round(d.latSum / d.latCount) : 0;
-            }
-            const totalChecks = results.length;
-            setDayMap(map);
-            setDataCount(totalChecks);
-            setLoading(false);
-          })
-          .catch(() => setLoading(false));
+      .catch((error) => {
+        if (!controller.signal.aborted)
+          setResult({ domain, year, checkedAt, retry, error: error.message });
       });
-  }, [entry?.domain, entry?.checked_at, config?.scheduler_interval]);
+    return () => controller.abort();
+  }, [domain, year, checkedAt, retry]);
 
-  const cols = useMemo(() => buildGrid(), []);
-  
-  const daysWithData = useMemo(
-    () => cols.flatMap((col) => col).filter((c) => c.isValid && !c.isFuture && dayMap[c.key]?.total > 0).length,
-    [dayMap, cols],
-  );
-
-  const isID = true;
-  const monthNames = useMemo(() => [
-    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
-    "Jul", "Agt", "Sep", "Okt", "Nov", "Des"
-  ], [isID]);
-
-  const { totalChecks, overallUptime } = useMemo(() => {
-    let checks = 0;
-    let online = 0;
-    for (const d of Object.values(dayMap)) {
-      checks += d.total;
-      online += d.online;
-    }
-    return {
-      totalChecks: checks,
-      overallUptime: checks > 0 ? (online / checks * 100).toFixed(2) : "0.00",
+  useEffect(() => {
+    const closeOutside = (event) => {
+      if (!root.current?.contains(event.target)) setActive(null);
     };
-  }, [dayMap]);
+    const escape = (event) => {
+      if (event.key === "Escape") setActive(null);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
+
+  const snapshot =
+    result?.domain === domain &&
+    result.year === year &&
+    result.checkedAt === checkedAt &&
+    result.retry === retry
+      ? result
+      : null;
+  const loading = !snapshot,
+    error = snapshot?.error;
+  const summary = summarizeHealth(snapshot?.days, year, today);
+  const activeDay = active && summary.byDate.get(active.key);
+  const activeHealth = dayHealth(activeDay, config);
+  const annualFocus =
+    focusDate ?? (year === currentYear ? today : dateKey(year, 0, 1));
+  const monthStart = dateKey(year, month, 1),
+    monthEnd = dateKey(year, month, monthLength(year, month));
+  const calendarFocus =
+    focusDate && focusDate >= monthStart && focusDate <= monthEnd
+      ? focusDate
+      : today >= monthStart && today <= monthEnd
+        ? today
+        : monthStart;
+  const changeMonth = (value) => {
+    setMonth(value);
+    setActive(null);
+    setFocusDate(null);
+  };
+  const moveFocus = (event, key, calendar) => {
+    const [y, m, d] = key.split("-").map(Number);
+    let next;
+    if (["ArrowLeft", "ArrowRight"].includes(event.key)) {
+      const date = new Date(
+        Date.UTC(y, m - 1, d + (event.key === "ArrowLeft" ? -1 : 1)),
+      );
+      next = date.toISOString().slice(0, 10);
+    } else if (["ArrowUp", "ArrowDown"].includes(event.key)) {
+      const direction = event.key === "ArrowUp" ? -1 : 1;
+      next = calendar
+        ? new Date(Date.UTC(y, m - 1, d + 7 * direction))
+            .toISOString()
+            .slice(0, 10)
+        : dateKey(
+            y,
+            m - 1 + direction,
+            Math.min(d, monthLength(y, m - 1 + direction)),
+          );
+    } else if (event.key === "Home") next = dateKey(y, m - 1, 1);
+    else if (event.key === "End")
+      next = dateKey(y, m - 1, monthLength(y, m - 1));
+    else return;
+    event.preventDefault();
+    const target = event.currentTarget
+      .closest(calendar ? ".health-month-grid" : ".health-annual-grid")
+      ?.querySelector(`button[data-date="${next}"]:not(:disabled)`);
+    target?.focus();
+  };
+  const showDay = (event, key, pinned = false) => {
+    if (!pinned && active?.pinned) return;
+    const box = event.currentTarget.getBoundingClientRect(),
+      bounds = root.current.getBoundingClientRect();
+    lastTrigger.current = event.currentTarget;
+    setActive((previous) =>
+      pinned && previous?.pinned && previous.key === key
+        ? null
+        : {
+            key,
+            pinned,
+            left: Math.max(
+              16,
+              Math.min(box.left - bounds.left - 140, bounds.width - 300 - 16),
+            ),
+            top: Math.max(
+              16,
+              Math.min(
+                box.top - bounds.top > 290
+                  ? box.top - bounds.top - 280
+                  : box.bottom - bounds.top + 12,
+                bounds.height - 280 - 16,
+              ),
+            ),
+          },
+    );
+  };
+  const cell = (m, day, calendar = false) => {
+    const key = dateKey(year, m, day),
+      future = key > today,
+      data = summary.byDate.get(key),
+      health = dayHealth(data, config);
+    const selected = active?.key === key;
+    const label = `${fullDate(key)} · ${future ? "Hari mendatang" : health.label}${data ? ` · ${format(data.uptimePct, 2)}% online · ${format(data.avgLat, 2)} ms` : ""}`;
+    return (
+      <button
+        key={key}
+        type="button"
+        className={`health-day${selected ? " is-selected" : ""}`}
+        data-date={key}
+        data-health={health.key}
+        disabled={future || loading || Boolean(error)}
+        tabIndex={key === (calendar ? calendarFocus : annualFocus) ? 0 : -1}
+        style={{
+          "--health-color": health.color,
+          "--health-opacity": future ? 0.3 : health.opacity,
+        }}
+        aria-label={label}
+        aria-pressed={Boolean(selected && active.pinned)}
+        aria-describedby={selected ? tooltipId : undefined}
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse") showDay(event, key);
+        }}
+        onPointerLeave={() =>
+          setActive((previous) => (previous?.pinned ? previous : null))
+        }
+        onFocus={(event) => {
+          setFocusDate(key);
+          if (skipFocus.current) skipFocus.current = false;
+          else showDay(event, key);
+        }}
+        onBlur={() =>
+          setActive((previous) => (previous?.pinned ? previous : null))
+        }
+        onClick={(event) => showDay(event, key, true)}
+        onKeyDown={(event) => moveFocus(event, key, calendar)}
+      >
+        <span className="health-day-shape" aria-hidden="true" />
+        {calendar && (
+          <span className="health-day-number" aria-hidden="true">
+            {day}
+          </span>
+        )}
+      </button>
+    );
+  };
+  const startOffset = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
+  const footer = [
+    ["Total observasi", summary.total ? format(summary.total) : "—"],
+    [
+      "Sampel online",
+      summary.uptime == null ? "—" : `${format(summary.uptime, 2)}%`,
+    ],
+    [
+      "Hari dengan data",
+      summary.activeDays ? `${format(summary.activeDays)} hari` : "—",
+    ],
+  ];
 
   return (
-    <div className="nw-card p-6 sm:p-8 relative overflow-hidden group/matrix animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="absolute right-0 top-0 w-48 h-48 bg-[#3C50E0]/5 rounded-full blur-[80px] -mr-16 -mt-16 pointer-events-none" />
-
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 flex-wrap gap-6 relative z-10">
-        <div className="flex items-center gap-4">
-          <div className="w-10 h-10 rounded-sm bg-[#3C50E0]/15 border border-[#3C50E0]/30 flex items-center justify-center transition-transform duration-500">
-            <Activity size={20} className="text-[#3C50E0]" />
-          </div>
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2.5">
-              <span className="text-sm font-semibold tracking-wider text-[#DEE4EE] uppercase leading-none">
-                {t.healthMatrix}
-              </span>
-            </div>
-            <span className="text-[10px] font-semibold text-[#8A99AF] uppercase tracking-widest mt-2 flex items-center gap-1.5">
-              Performance Persistence Map
-            </span>
-          </div>
+    <section
+      ref={root}
+      className="monitoring-panel health-matrix"
+      aria-label="Health Matrix"
+      aria-busy={loading}
+    >
+      <header className="health-matrix-header">
+        <div className="health-matrix-title">
+          <Activity size={20} aria-hidden="true" />
+          <h2>Health Matrix</h2>
         </div>
-
-        <div className="flex items-center gap-2 p-1.5 bg-[#1C2434] rounded-sm border border-[#2E3A47]">
-          {[
-            { c: "#2EE5B5", l: "Healthy" },
-            { c: "#A3E635", l: "Stable" },
-            { c: "#FBBF24", l: "Slow" },
-            { c: "#FB923C", l: "Degraded" },
-            { c: "#EF4444", l: "Offline" },
-          ].map(({ c, l }) => (
-            <div key={l} className="group/leg flex items-center gap-1.5 px-2 py-1 rounded-sm hover:bg-white/5 transition-all cursor-default">
-              <span className="w-2 h-2 rounded-full shadow-sm group-hover/leg:scale-125 transition-transform" style={{ background: c }} />
-              <span className="text-[8px] font-bold text-[#8A99AF] group-hover/leg:text-[#DEE4EE] uppercase tracking-widest hidden lg:block transition-colors">{l}</span>
-            </div>
-          ))}
-          <div className="w-px h-4 bg-[#2E3A47] mx-1" />
-          <div className="flex items-center gap-1.5 px-2">
-            <span className="w-2 h-2 rounded-full border border-[#2E3A47] bg-[#24303F]" />
-            <span className="text-[8px] font-bold text-[#8A99AF] uppercase tracking-widest hidden lg:block">Empty</span>
-          </div>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="flex flex-col items-center justify-center py-12 gap-4">
-          <div className="flex gap-1.5">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="w-2 h-2 rounded-full animate-bounce bg-[#3C50E0]"
-                style={{ animationDelay: `${i * 150}ms` }} />
+        <p className="health-matrix-description">
+          <span className="health-description-wide">
+            Kesehatan harian berdasarkan uptime dan rata-rata latency
+          </span>
+          <span className="health-description-mobile">
+            Kesehatan harian · uptime dan latency
+          </span>
+        </p>
+        <Select
+          value={String(year)}
+          onValueChange={(value) => {
+            setYear(Number(value));
+            setMonth(Number(value) === currentYear ? currentMonth - 1 : 11);
+            setFocusDate(null);
+            setActive(null);
+          }}
+        >
+          <SelectTrigger
+            aria-label="Tahun Health Matrix"
+            className="health-year-trigger"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end" className="health-select-menu">
+            {Array.from(
+              { length: currentYear - 1969 },
+              (_, i) => currentYear - i,
+            ).map((value) => (
+              <SelectItem key={value} value={String(value)}>
+                {value}
+              </SelectItem>
             ))}
-          </div>
-          <span className="text-[9px] font-bold text-[#8A99AF] uppercase tracking-[0.4em]">Aggregating History...</span>
+          </SelectContent>
+        </Select>
+        <ul className="health-legend" aria-label="Legenda Health Matrix">
+          {HEALTH_LEVELS.map((level) => (
+            <li key={level.key}>
+              <i style={{ background: level.color }} aria-hidden="true" />
+              {level.label}
+            </li>
+          ))}
+        </ul>
+      </header>
+      {error ? (
+        <div role="alert" className="health-state">
+          <h3>Health Matrix belum tersedia</h3>
+          <p>{error}</p>
+          <button
+            className="monitoring-button"
+            onClick={() => {
+              setActive(null);
+              setRetry((value) => value + 1);
+            }}
+          >
+            <RefreshCw size={16} />
+            Coba lagi
+          </button>
         </div>
-      ) : dataCount === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12 px-6 rounded-sm border border-dashed border-[#2E3A47] bg-[#1C2434]">
-          <Activity size={32} className="text-[#8A99AF] mb-4" />
-          <p className="text-[11px] font-bold text-[#8A99AF] uppercase tracking-widest text-center">No telemetry data detected for this period</p>
-          <p className="text-[9px] font-bold text-[#8A99AF] uppercase tracking-widest mt-2">{t.noData}</p>
+      ) : loading ? (
+        <div className="health-state health-state-loading" role="status">
+          <RefreshCw size={20} className="animate-spin" />
+          <p>Memuat Health Matrix…</p>
         </div>
       ) : (
-        <div className="relative">
-          <div className="relative flex">
-            {/* Months Labels (Vertical) */}
-            <div className="flex flex-col gap-1.5 pr-2 pt-[22px] text-[9px] font-bold text-[#8A99AF] uppercase tracking-wider select-none justify-start">
-              {monthNames.map((month, idx) => (
-                <div key={idx} className="h-5 flex items-center justify-end min-w-[24px]">
-                  {month}
-                </div>
+        <>
+          {!summary.activeDays && (
+            <p role="status" className="health-empty">
+              Belum ada observasi pada tahun {year}.
+            </p>
+          )}
+          <div
+            className="health-annual-grid"
+            role="group"
+            aria-label={`Kalender kesehatan tahunan ${year}. Gunakan tombol panah untuk berpindah tanggal.`}
+          >
+            <div
+              className="health-grid-row health-day-labels"
+              aria-hidden="true"
+            >
+              <span>HARI</span>
+              {Array.from({ length: 31 }, (_, i) => (
+                <span key={i}>{i + 1}</span>
               ))}
             </div>
-
-            {/* Scrollable Grid */}
-            <div className="overflow-x-auto pb-4 custom-scrollbar flex-1 w-full">
-              {/* Day numbers at the top (Horizontal) */}
-              <div className="relative mb-1.5 flex justify-between w-full px-1 text-[9px] font-bold text-[#8A99AF] uppercase tracking-widest h-4">
-                {cols.map((col, ci) => {
-                  const dayNum = ci + 1;
-                  const isLabel = true;
-                  return (
-                    <div key={ci} className="flex-1 relative flex items-center justify-center">
-                      {isLabel && (
-                        <span className="absolute bottom-0 text-[8px] font-bold text-[#8A99AF]">
-                          {dayNum}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
+            {MONTHS.map((name, m) => (
+              <div className="health-grid-row" key={name}>
+                <span className="health-month-label" aria-hidden="true">
+                  {SHORT_MONTHS[m]}
+                </span>
+                {Array.from({ length: monthLength(year, m) }, (_, i) =>
+                  cell(m, i + 1),
+                )}
               </div>
-
-              {/* Grid of Dots */}
-              <div className="flex justify-between w-full px-1">
-                {cols.map((col, ci) => (
-                  <div key={ci} className="flex flex-col gap-1.5 flex-1 items-center">
-                    {col.map((cell) => {
-                      const cellData = (!cell.isValid || cell.isFuture) ? null : dayMap[cell.key];
-                      const color = cell.isValid ? getDayColor(cellData, config) : "transparent";
-                      const opacity = cell.isValid ? (cell.isFuture ? 0.15 : getDayOpacity(cellData, config)) : 0;
-                      const hasData = cell.isValid && !cell.isFuture && cellData?.total > 0;
-                      const borderBg = cell.isFuture ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.12)";
-                      return (
-                        <div
-                          key={cell.month + "-" + cell.day}
-                          className={cn(
-                            "w-5 h-5 transition-all duration-300 relative group/cell",
-                            cell.isValid ? "hover:scale-[1.3] hover:z-20 cursor-crosshair" : "pointer-events-none opacity-0"
-                          )}
-                          style={{
-                            background: borderBg,
-                            clipPath: cell.isValid ? "polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)" : "none",
-                          }}
-                          onMouseEnter={(e) => {
-                            if (!cell.isValid || cell.isFuture) return;
-                            setTooltip({ visible: true, cell, x: e.clientX, y: e.clientY });
-                          }}
-                          onMouseMove={(e) => {
-                            if (!cell.isValid || cell.isFuture) return;
-                            setTooltip((p) => ({ ...p, x: e.clientX, y: e.clientY }));
-                          }}
-                          onMouseLeave={() => setTooltip({ visible: false, cell: null, x: 0, y: 0 })}
-                        >
-                          {/* Inner Fill */}
-                          {cell.isValid && (
-                            <div
-                              className="absolute inset-[1px] transition-all duration-300"
-                              style={{
-                                background: color,
-                                opacity: cell.isFuture ? 0.15 : (hasData ? opacity : 0.25),
-                                clipPath: "polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)"
-                              }}
-                            />
-                          )}
-                          {hasData && (
-                            <div
-                              className="absolute inset-[1px] bg-white opacity-0 group-hover/cell:opacity-20 transition-opacity"
-                              style={{
-                                clipPath: "polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)"
-                              }}
-                            />
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </div>
+            ))}
           </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-between mt-8 pt-6 border-t border-[#2E3A47] gap-4">
-            <div className="flex items-center gap-6">
-              <div className="flex flex-col">
-                <span className="text-[8px] font-bold text-[#8A99AF] uppercase tracking-widest mb-1">Total Observations</span>
-                <span className="text-sm font-semibold text-[#DEE4EE] tabular-nums">{totalChecks.toLocaleString()} <span className="text-[9px] text-[#8A99AF]">Samples</span></span>
-              </div>
-              <div className="w-px h-8 bg-[#2E3A47]" />
-              <div className="flex flex-col">
-                <span className="text-[8px] font-bold text-[#8A99AF] uppercase tracking-widest mb-1">Period Uptime</span>
-                <span className={cn(
-                  "text-sm font-semibold tabular-nums transition-colors",
-                  parseFloat(overallUptime) >= 99 ? "text-emerald-500" : "text-amber-500"
-                )}>{overallUptime}%</span>
-              </div>
+          <div className="health-month-calendar">
+            <div className="health-month-controls">
+              <Select
+                value={String(month)}
+                onValueChange={(value) => changeMonth(Number(value))}
+              >
+                <SelectTrigger
+                  className="health-month-trigger"
+                  aria-label="Bulan Health Matrix"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="health-select-menu">
+                  {MONTHS.map((name, i) => (
+                    <SelectItem
+                      key={name}
+                      value={String(i)}
+                      disabled={year === currentYear && i >= currentMonth}
+                    >
+                      {name} {year}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <button
+                className="health-month-arrow"
+                aria-label="Bulan sebelumnya"
+                disabled={month === 0}
+                onClick={() => changeMonth(month - 1)}
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                className="health-month-arrow"
+                aria-label="Bulan berikutnya"
+                disabled={
+                  month === 11 ||
+                  (year === currentYear && month >= currentMonth - 1)
+                }
+                onClick={() => changeMonth(month + 1)}
+              >
+                <ChevronRight size={18} />
+              </button>
             </div>
-
-            <div className="flex items-center gap-4 bg-[#1C2434] px-4 py-2 rounded-sm border border-[#2E3A47]">
-              <span className="text-[9px] font-bold text-[#8A99AF] uppercase tracking-widest">{daysWithData} Active Days Analyzed</span>
-              <div className="flex gap-0.5">
-                {[0, 1, 2, 3].map(i => <div key={i} className="w-1 h-1 rounded-full bg-[#2E3A47]" />)}
-              </div>
+            <div className="health-weekdays" aria-hidden="true">
+              {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((day) => (
+                <span key={day}>{day}</span>
+              ))}
             </div>
+            <div
+              className="health-month-grid"
+              role="group"
+              aria-label={`Kalender ${MONTHS[month]} ${year}`}
+            >
+              {Array.from({ length: startOffset }, (_, i) => (
+                <span key={`blank-${i}`} />
+              ))}
+              {Array.from({ length: monthLength(year, month) }, (_, i) =>
+                cell(month, i + 1, true),
+              )}
+            </div>
+            <p className="health-calendar-hint">
+              Pilih tanggal untuk rincian pemeriksaan
+            </p>
           </div>
+        </>
+      )}
+      <dl className="health-matrix-stats">
+        {footer.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{loading || error ? "—" : value}</dd>
+          </div>
+        ))}
+      </dl>
+      {active && !loading && !error && (
+        <div
+          id={tooltipId}
+          role={active.pinned ? "group" : "tooltip"}
+          aria-label={`Rincian ${fullDate(active.key)}`}
+          className="health-day-detail"
+          style={{ left: active.left, top: active.top }}
+        >
+          <h3>{fullDate(active.key)}</h3>
+          <p
+            style={{
+              color: activeDay
+                ? activeHealth.color
+                : "var(--nw-text-secondary)",
+            }}
+          >
+            {activeHealth.label}
+          </p>
+          {active.pinned && (
+            <button
+              className="health-detail-close"
+              aria-label="Tutup rincian tanggal"
+              onClick={() => {
+                setActive(null);
+                skipFocus.current = true;
+                lastTrigger.current?.focus({ preventScroll: true });
+              }}
+            >
+              <X size={16} />
+            </button>
+          )}
+          {activeDay ? (
+            <>
+              <dl>
+                <div>
+                  <dt>Sampel online</dt>
+                  <dd>{format(activeDay.uptimePct, 2)}%</dd>
+                </div>
+                <div>
+                  <dt>Rata-rata latency</dt>
+                  <dd>
+                    {format(activeDay.avgLat, 2)}
+                    {activeDay.avgLat != null && " ms"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Total observasi</dt>
+                  <dd>{format(activeDay.total)}</dd>
+                </div>
+              </dl>
+              <p>
+                {format(activeDay.online)} online · {format(activeDay.offline)}{" "}
+                offline
+              </p>
+            </>
+          ) : (
+            <p>Belum ada observasi pada tanggal ini.</p>
+          )}
+          <small>Agregat harian · WIB</small>
         </div>
       )}
-
-      {tooltip.visible && tooltip.cell && createPortal(
-        <Tooltip cell={tooltip.cell} data={dayMap} x={tooltip.x} y={tooltip.y} config={config} />,
-        document.body
-      )}
-    </div>
+    </section>
   );
 }

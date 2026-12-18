@@ -1,185 +1,276 @@
-import { 
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, 
-  Tooltip, ResponsiveContainer, ReferenceLine 
+import { useState } from "react";
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  ReferenceLine,
 } from "recharts";
-import { TrendingUp, Activity, Satellite } from "lucide-react";
-
-import { T } from "../lib/i18n";
+import { TrendingUp, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { fmtShort, fmtDt } from "../lib/helpers";
 
-export function LatencyChart({ data = [], baseline, config }) {
-  const t = T.ID;
-  
+export function LatencyChart({
+  data = [],
+  baseline,
+  config,
+  loading = false,
+  error = null,
+  observationCount = data.length,
+  onClose,
+}) {
+  const [plotWidth, setPlotWidth] = useState(0);
+  const format = (value) =>
+    value == null
+      ? "—"
+      : new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(
+          value,
+        );
   const multiplier = config?.latency_spike_multiplier || 3.0;
-  const spikeThreshold = baseline ? baseline * multiplier : null;
+  const validBaseline =
+    Number.isFinite(baseline) && baseline >= 0 ? baseline : null;
+  const spikeThreshold =
+    validBaseline != null ? validBaseline * multiplier : null;
+  const series = data
+    .map((sample) => ({
+      ...sample,
+      time: Date.parse(sample.ts),
+      latency_ms:
+        Number.isFinite(sample.latency_ms) && sample.latency_ms >= 0
+          ? sample.latency_ms
+          : null,
+    }))
+    .filter((sample) => Number.isFinite(sample.time))
+    .sort((a, b) => a.time - b.time);
+  const values = series
+    .filter((sample) => sample.latency_ms != null)
+    .map((sample) => sample.latency_ms);
+  const sampleCount = values.length;
+  const minimum = sampleCount ? Math.min(...values) : null;
+  const peak = sampleCount ? Math.max(...values) : null;
+  const average = sampleCount
+    ? values.reduce((sum, value) => sum + value, 0) / sampleCount
+    : null;
+  const oneTime = series.length > 0 && series[0].time === series.at(-1).time;
 
+  const times = [...new Set(series.map((sample) => sample.time))];
+  const tickCount = Math.min(times.length, plotWidth < 500 ? 3 : 6);
+  const timeTicks =
+    tickCount < 2
+      ? times
+      : Array.from(
+          { length: tickCount },
+          (_, i) =>
+            times[Math.round((i * (times.length - 1)) / (tickCount - 1))],
+        );
   return (
-    <div className="nw-card p-6 sm:p-8 relative overflow-hidden group/chart animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="absolute right-0 top-0 w-48 h-48 bg-[#3C50E0]/5 rounded-full blur-[80px] -mr-16 -mt-16 pointer-events-none" />
-      
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 relative z-10">
-        <div className="flex items-center gap-4">
-           <div className="w-10 h-10 rounded-sm bg-[#3C50E0]/15 border border-[#3C50E0]/30 flex items-center justify-center transition-transform duration-500">
-              <Activity size={20} className="text-[#3C50E0]" />
-           </div>
-           <div className="flex flex-col">
-              <div className="flex items-center gap-2.5">
-                <span className="text-sm font-semibold tracking-wider text-[#DEE4EE] uppercase leading-none">
-                  {t.latencyTrend}
-                </span>
-                <span className="text-[9px] px-2 py-0.5 rounded-sm font-semibold bg-[#3C50E0]/15 text-[#3C50E0] uppercase tracking-widest border border-[#3C50E0]/30">
-                  Live Analysis
-                </span>
-              </div>
-              <span className="text-[10px] font-semibold text-[#8A99AF] uppercase tracking-widest mt-2 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Real-time Response Telemetry
-              </span>
-           </div>
-        </div>
-        
-        <div className="flex items-center gap-3">
-           {baseline && (
-              <div className="flex items-center gap-3 px-3 py-1.5 rounded-sm bg-[#1C2434] border border-[#2E3A47]">
-                 <div className="flex flex-col items-end">
-                    <span className="text-[8px] font-bold text-[#8A99AF] uppercase tracking-widest leading-none mb-1">Baseline</span>
-                    <span className="text-xs font-semibold text-[#DEE4EE] tabular-nums leading-none">{baseline}ms</span>
-                 </div>
-                 <div className="w-px h-6 bg-[#2E3A47]" />
-                 <div className="flex flex-col items-start">
-                    <span className="text-[8px] font-bold text-amber-500 uppercase tracking-widest leading-none mb-1">Spike Limit</span>
-                    <span className="text-xs font-semibold text-amber-500 tabular-nums leading-none">{spikeThreshold?.toFixed(0)}ms</span>
-                 </div>
-              </div>
-           )}
-           <div className="flex flex-col items-end px-3 py-1.5 rounded-sm bg-[#3C50E0]/10 border border-[#3C50E0]/20">
-              <span className="text-[8px] font-bold text-[#8A99AF] uppercase tracking-widest leading-none mb-1">Signals</span>
-              <span className="text-xs font-semibold text-[#DEE4EE] tabular-nums leading-none">{data.length} pts</span>
-           </div>
-        </div>
+    <section
+      className="monitoring-panel monitoring-chart"
+      aria-label="Tren latency"
+    >
+      <div className="monitoring-chart-topline">
+        <h2>Tren latency</h2>
+        {onClose && (
+          <button
+            className="monitoring-button monitoring-chart-close"
+            onClick={onClose}
+          >
+            Tutup
+          </button>
+        )}
       </div>
-
-      <div className="h-[220px] w-full mt-2 relative z-10">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
-            <defs>
-              <linearGradient id="latencyGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#3C50E0" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#3C50E0" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            
-            <XAxis 
-              dataKey="ts" 
-              fontSize={9} 
-              fontFamily="'Outfit', sans-serif"
-              fontWeight={600}
-              tick={{ fill: "#8A99AF" }}
-              axisLine={{ stroke: "#2E3A47" }}
-              tickLine={false}
-              tickFormatter={(v) => {
-                try {
-                  const d = new Date(v);
-                  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-                } catch { return "" }
-              }}
-              minTickGap={50}
-              dy={10}
-            />
-            
-            <YAxis 
-              fontSize={9}
-              fontFamily="'Outfit', sans-serif"
-              fontWeight={600}
-              tick={{ fill: "#8A99AF" }}
-              axisLine={false}
-              tickLine={false}
-              tickFormatter={(v) => `${v}ms`}
-            />
-            
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#2E3A47" />
-
-            <Tooltip
-              cursor={{ stroke: '#3C50E0', strokeWidth: 1, strokeDasharray: '2 2' }}
-              content={({ active, payload }) => {
-                if (active && payload && payload.length) {
-                  const val = payload[0].value;
-                  if (val == null) return null;
-                  
-                  const ts = payload[0].payload.ts;
-                  const dateStr = new Date(ts).toLocaleString([], { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
-                  const diff = baseline ? val - baseline : 0;
-                  const isSpike = spikeThreshold && val >= spikeThreshold;
-                  
-                  return (
-                    <div className={cn(
-                      "nw-card p-4 shadow-xl flex flex-col gap-3 min-w-[180px]",
-                      isSpike ? "border-amber-500/50 bg-[#24303F]" : "bg-[#24303F]"
-                    )}>
-                      <div className="flex items-center justify-between border-b border-[#2E3A47] pb-2">
-                        <span className="text-[10px] font-bold text-[#8A99AF] uppercase tracking-widest">{dateStr}</span>
-                        {isSpike ? (
-                          <span className="text-[8px] font-bold px-1.5 py-0.5 rounded-sm bg-amber-500 text-white animate-pulse uppercase tracking-widest">SPIKE</span>
-                        ) : (
-                          <div className="w-1.5 h-1.5 rounded-full bg-[#3C50E0]/20" />
+      <p className="monitoring-section-description">
+        {sampleCount} sampel latency dari {observationCount ?? 0} observasi pada
+        halaman ini
+      </p>
+      {!loading && !error && validBaseline != null && (
+        <div className="monitoring-chart-reference">
+          <span title="Rata-rata seluruh histori domain">
+            Baseline {format(validBaseline)} ms
+          </span>
+          <span>Ambang {format(spikeThreshold)} ms</span>
+        </div>
+      )}
+      {loading ? (
+        <p role="status" className="monitoring-empty">
+          Memuat analitik latency…
+        </p>
+      ) : error ? (
+        <p role="alert" className="monitoring-notice tone-red">
+          Analitik belum tersedia: {error}
+        </p>
+      ) : sampleCount === 0 ? (
+        <p className="monitoring-empty">
+          Belum ada sampel latency pada halaman ini.
+        </p>
+      ) : (
+        <>
+          <div
+            className="monitoring-chart-plot"
+            role="img"
+            aria-label={`Grafik ${sampleCount} sampel latency dalam milidetik`}
+          >
+            <span className="monitoring-chart-unit" aria-hidden="true">
+              ms
+            </span>
+            <ResponsiveContainer
+              width="100%"
+              height="100%"
+              minWidth={0}
+              debounce={50}
+              onResize={(width) => setPlotWidth(width)}
+            >
+              <LineChart
+                data={series}
+                margin={{ top: 16, right: 12, left: 0, bottom: 4 }}
+              >
+                <CartesianGrid vertical={false} stroke="var(--nw-border)" />
+                <XAxis
+                  dataKey="time"
+                  type="number"
+                  domain={
+                    oneTime
+                      ? [series[0].time - 60000, series[0].time + 60000]
+                      : ["dataMin", "dataMax"]
+                  }
+                  scale="time"
+                  ticks={timeTicks}
+                  padding={{ left: 4, right: 4 }}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: "var(--nw-text-secondary)", fontSize: 11 }}
+                  tickFormatter={(value) =>
+                    fmtShort(new Date(value).toISOString()).split(", ").pop()
+                  }
+                  minTickGap={44}
+                  dy={8}
+                />
+                <YAxis
+                  width={40}
+                  domain={[
+                    0,
+                    (maximum) => Math.max(200, Math.ceil(maximum / 100) * 100),
+                  ]}
+                  tickCount={3}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: "var(--nw-text-secondary)", fontSize: 11 }}
+                  tickFormatter={(value) => `${value}`}
+                  unit=""
+                />
+                <Tooltip
+                  cursor={{
+                    stroke: "var(--nw-primary)",
+                    strokeDasharray: "3 3",
+                  }}
+                  content={({ active, payload }) => {
+                    const point = payload?.find((item) => item.value != null);
+                    if (!active || !point) return null;
+                    const value = Number(point.value);
+                    if (!Number.isFinite(value)) return null;
+                    const diff =
+                      validBaseline != null ? value - validBaseline : 0;
+                    const isSpike = spikeThreshold && value >= spikeThreshold;
+                    const Icon = diff > 0 ? TrendingUp : TrendingDown;
+                    return (
+                      <div className="monitoring-chart-tooltip">
+                        <time>{fmtDt(point.payload.ts)} WIB</time>
+                        <strong className={cn(isSpike && "text-nw-warning")}>
+                          {format(value)} ms
+                        </strong>
+                        {isSpike && (
+                          <span className="text-nw-warning">
+                            Lonjakan latency
+                          </span>
                         )}
+                        {validBaseline != null ? (
+                          <span
+                            className={cn(
+                              "monitoring-tooltip-diff",
+                              diff > 0
+                                ? "text-nw-danger-ink"
+                                : "text-nw-success-ink",
+                            )}
+                          >
+                            <Icon size={14} />
+                            {format(Math.abs(diff))} ms{" "}
+                            {diff > 0
+                              ? "di atas"
+                              : diff < 0
+                                ? "di bawah"
+                                : "dari"}{" "}
+                            baseline
+                          </span>
+                        ) : null}
                       </div>
-                      <div className="flex items-end justify-between">
-                         <div className="flex flex-col">
-                            <span className="text-[9px] font-bold text-[#8A99AF] uppercase tracking-widest">Latency</span>
-                            <span className={cn("text-lg font-bold tabular-nums mt-0.5", isSpike ? "text-amber-500" : "text-[#DEE4EE]")}>
-                               {val.toFixed(1)}<span className="text-xs ml-0.5 opacity-60">ms</span>
-                            </span>
-                         </div>
-                         {baseline && (
-                           <div className="flex flex-col items-end">
-                              <span className={cn("text-xs font-bold tabular-nums flex items-center", diff > 0 ? "text-red-500" : "text-emerald-500")}>
-                                 {diff > 0 ? "↑" : "↓"}{Math.abs(diff).toFixed(1)}ms
-                              </span>
-                              <span className="text-[8px] font-bold text-[#8A99AF] uppercase tracking-widest mt-0.5">vs Base</span>
-                           </div>
-                         )}
-                      </div>
-                    </div>
-                  );
-                }
-                return null;
-              }}
-            />
-            
-            {baseline && (
-              <ReferenceLine y={baseline} stroke="#10b981" strokeDasharray="4 4" strokeWidth={1} />
-            )}
-            
-            {spikeThreshold && (
-              <ReferenceLine y={spikeThreshold} stroke="#f59e0b" strokeDasharray="6 2" strokeWidth={1.5} label={{ position: 'right', value: 'SPIKE ZONE', fill: '#f59e0b', fontSize: 8, fontWeight: 700, fontFamily: 'Outfit, sans-serif' }} />
-            )}
-            
-            <Area
-              type="monotone"
-              dataKey="latency_ms"
-              stroke="#3C50E0"
-              strokeWidth={2.5}
-              fillOpacity={1}
-              fill="url(#latencyGradient)"
-              animationDuration={800}
-              activeDot={{ r: 5, strokeWidth: 0, fill: '#3C50E0' }}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
-      
-      <div className="flex items-center justify-between pt-4 mt-6 border-t border-[#2E3A47] opacity-60 group-hover/chart:opacity-100 transition-opacity">
-         <div className="flex items-center gap-2">
-           <Satellite size={14} className="text-[#3C50E0]" />
-           <p className="text-[8px] font-bold text-[#8A99AF] uppercase tracking-widest">Signal Node 01 · Active Precision Map</p>
-         </div>
-         <div className="flex gap-1">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="w-1 h-1 rounded-full bg-[#2E3A47]" />
-            ))}
-         </div>
-      </div>
-    </div>
+                    );
+                  }}
+                />
+                {validBaseline != null ? (
+                  <ReferenceLine
+                    y={validBaseline}
+                    stroke="var(--nw-text-secondary)"
+                    strokeDasharray="4 4"
+                    strokeWidth={1}
+                  />
+                ) : null}
+                {spikeThreshold ? (
+                  <ReferenceLine
+                    y={spikeThreshold}
+                    stroke="var(--nw-warning)"
+                    strokeDasharray="6 2"
+                    strokeWidth={1.5}
+                    label={{
+                      position: "insideTopRight",
+                      value: "Ambang lonjakan",
+                      fill: "var(--nw-warning)",
+                      fontSize: 11,
+                    }}
+                  />
+                ) : null}
+                <Line
+                  type="linear"
+                  dataKey="latency_ms"
+                  stroke="rgb(var(--nw-primary-ink-rgb))"
+                  strokeWidth={2}
+                  dot={{ r: 2.5, fill: "var(--nw-surface)", strokeWidth: 2 }}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                  activeDot={{
+                    r: 4,
+                    strokeWidth: 0,
+                    fill: "rgb(var(--nw-primary-ink-rgb))",
+                  }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="monitoring-chart-caption">
+            WIB · Celah = tidak ada nilai latency
+          </p>
+        </>
+      )}
+      <dl className="monitoring-chart-stats">
+        {[
+          ["Minimum", minimum],
+          ["Rata-rata", average],
+          ["Puncak", peak],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              {loading || error
+                ? "—"
+                : value == null
+                  ? "—"
+                  : `${format(value)} ms`}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
