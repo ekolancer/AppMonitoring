@@ -675,6 +675,143 @@ async fn daily(
     Ok(Json(json!({"domain":domain,"year":year,"days":days})))
 }
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LatencyTrendFilter {
+    domain: String,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+}
+
+async fn latency_trend(
+    State(state): State<AppState>,
+    _: Principal,
+    q: Result<Query<LatencyTrendFilter>, axum::extract::rejection::QueryRejection>,
+) -> Result<Json<Value>, ApiError> {
+    let Query(q) = q.map_err(|_| ApiError::validation())?;
+    let domain = canonicalize(&q.domain)?;
+    if q.start >= q.end || !(1970..=9998).contains(&q.start.year()) || q.end.year() > 9998 {
+        return Err(ApiError::validation());
+    }
+    let duration = q.end - q.start;
+    if duration <= chrono::Duration::hours(1) {
+        let points = sqlx::query_scalar::<_, Value>(
+            r#"
+            SELECT jsonb_build_object(
+                'ts', checked_at,
+                'latency_ms', latency_ms,
+                'sample_count', CASE WHEN latency_ms IS NULL THEN 0 ELSE 1 END
+            )
+            FROM (
+                SELECT id, checked_at,
+                       CASE WHEN http_latency_ms >= 0
+                                  AND http_latency_ms < 'Infinity'::double precision
+                            THEN http_latency_ms END AS latency_ms
+                FROM check_history
+                WHERE domain = $1 AND checked_at >= $2 AND checked_at <= $3
+            ) AS observations
+            ORDER BY checked_at, id
+            "#,
+        )
+        .bind(&domain)
+        .bind(q.start)
+        .bind(q.end)
+        .fetch_all(&state.pool)
+        .await
+        .map_err(ApiError::storage_from)?;
+        return Ok(Json(json!({"points": points, "resolution": "raw", "bucket_minutes": null})));
+    }
+
+    let minutes = duration.num_minutes();
+    let adaptive = duration <= chrono::Duration::hours(24);
+    let calendar_months = (90 * 1440..=730 * 1440).contains(&minutes);
+    let bucket_minutes = if adaptive {
+        // Use all check timestamps so failed checks do not inflate the observed cadence.
+        let median_gap: Option<f64> = sqlx::query_scalar(
+            r#"
+            SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY gap_minutes)
+            FROM (
+                SELECT extract(epoch FROM checked_at - lag(checked_at) OVER (ORDER BY checked_at))
+                       ::double precision / 60 AS gap_minutes
+                FROM (
+                    SELECT DISTINCT checked_at FROM check_history
+                    WHERE domain = $1 AND checked_at >= $2 AND checked_at <= $3
+                ) AS checks
+            ) AS gaps
+            "#,
+        )
+        .bind(&domain)
+        .bind(q.start)
+        .bind(q.end)
+        .fetch_one(&state.pool)
+        .await
+        .map_err(ApiError::storage_from)?;
+        let cadence = median_gap.unwrap_or(60.0);
+        [5, 10, 15, 30, 60]
+            .into_iter()
+            .find(|step| cadence <= *step as f64)
+            .unwrap_or(60)
+    } else {
+        match minutes {
+            0..=4320 => 60,
+            4321..=129600 => 1440,
+            _ => ((minutes + 1440 * 120 - 1) / (1440 * 120)) * 1440,
+        }
+    };
+    let points = sqlx::query_scalar::<_, Value>(
+        r#"
+        WITH bounds AS (
+            SELECT $2::timestamptz AT TIME ZONE 'Asia/Jakarta' AS start_at,
+                   $3::timestamptz AT TIME ZONE 'Asia/Jakarta' AS end_at,
+                   CASE WHEN $4 THEN interval '1 month'
+                        ELSE make_interval(mins => $5) END AS step
+        ), bins AS (
+            SELECT *, CASE WHEN $6 THEN date_trunc('day', start_at)
+                           ELSE start_at END AS origin
+            FROM bounds
+        ), samples AS (
+            SELECT CASE WHEN $4 THEN date_trunc('month', checked_at AT TIME ZONE 'Asia/Jakarta')
+                        ELSE date_bin(step, checked_at AT TIME ZONE 'Asia/Jakarta', origin)
+                   END AS bucket,
+                   avg(http_latency_ms) AS latency_ms,
+                   count(http_latency_ms) AS sample_count
+            FROM check_history CROSS JOIN bins
+            WHERE domain = $1 AND checked_at >= $2 AND checked_at <= $3
+              AND http_latency_ms >= 0
+              AND http_latency_ms < 'Infinity'::double precision
+            GROUP BY 1
+        )
+        SELECT jsonb_build_object(
+            'ts', greatest(start_at, buckets.bucket) AT TIME ZONE 'Asia/Jakarta',
+            'latency_ms', samples.latency_ms,
+            'sample_count', coalesce(samples.sample_count, 0)
+        )
+        FROM bins
+        CROSS JOIN LATERAL generate_series(
+            CASE WHEN $4 THEN date_trunc('month', start_at)
+                 ELSE date_bin(step, start_at, origin) END,
+            end_at, step
+        ) AS buckets(bucket)
+        LEFT JOIN samples ON samples.bucket = buckets.bucket
+        ORDER BY buckets.bucket
+        "#,
+    )
+    .bind(domain)
+    .bind(q.start)
+    .bind(q.end)
+    .bind(calendar_months)
+    .bind(bucket_minutes as i32)
+    .bind(adaptive)
+    .fetch_all(&state.pool)
+    .await
+    .map_err(ApiError::storage_from)?;
+    Ok(Json(json!({
+        "points": points,
+        "resolution": if calendar_months { "month" } else { "bucket" },
+        "bucket_minutes": if calendar_months { None } else { Some(bucket_minutes) }
+    })))
+}
+
+#[derive(Deserialize)]
 struct GlobalTrendFilter {
     year: i32,
     month: Option<u32>,
@@ -791,6 +928,7 @@ pub fn router() -> Router<AppState> {
         .route("/history", get(history))
         .route("/history/stats", get(stats))
         .route("/history/daily-summary", get(daily))
+        .route("/history/latency-trend", get(latency_trend))
         .route("/history/global-trend", get(global_trend))
         .route("/monitor/results", get(results))
         .route("/monitor/results/summary", get(summary))

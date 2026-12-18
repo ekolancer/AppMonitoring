@@ -296,11 +296,6 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
   const dSsl = detail.ssl;
   const failure = detail.evidence?.error_code || detail.error || dHttp?.error;
 
-  const chartData = (histData || [])
-    .map((h) => ({ ts: h.checked_at, latency_ms: h.http?.latency_ms ?? null }))
-    .slice(0, 50)
-    .reverse();
-
   /* ── helpers ── */
   const latColor = (ms) =>
     ms == null
@@ -602,12 +597,11 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
               className="monitoring-chart-anchor"
             >
               <LatencyChart
-                data={chartData}
+                key={domain}
+                domain={domain}
+                checkedAt={checked_at}
                 baseline={histStats?.avg_latency}
                 config={config}
-                loading={!historyError && histData === null}
-                error={historyError}
-                observationCount={histData?.length}
                 onClose={() => setShowTs(false)}
               />
             </div>

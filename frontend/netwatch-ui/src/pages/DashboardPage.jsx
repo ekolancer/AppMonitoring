@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useId } from "react";
+import { useMemo, useState, useEffect } from "react";
 import {
   RefreshCw, Satellite, Zap, LayoutGrid, List, SlidersHorizontal
 } from "lucide-react";
@@ -56,7 +56,6 @@ export function DashboardPage({
   const observed = stats.online + stats.offline;
   const unknown = stats.total - observed;
   const uptime = observed > 0 ? (stats.online / observed) * 100 : null;
-  const latencyGradientId = useId();
   const [healthLabel, healthTone] = uptime === null ? ["Belum ada data", "unknown"]
     : uptime > 90 ? ["Healthy", "healthy"]
     : uptime > 75 ? ["Degraded", "degraded"]
@@ -87,7 +86,7 @@ export function DashboardPage({
         const res = await api.getHistory(null, 500, { signal: controller.signal });
         if (dead) return;
         const stamped = (res?.results || [])
-          .filter((r) => r.http?.latency_ms != null)
+          .filter((r) => Number.isFinite(r.http?.latency_ms))
           .map((r) => ({ ts: new Date(r.checked_at).getTime(), lat: r.http.latency_ms }))
           .filter((x) => Number.isFinite(x.ts));
         if (!stamped.length) { setTrend([]); return; }
@@ -99,14 +98,19 @@ export function DashboardPage({
         const buckets = new Map();
         for (const { ts, lat } of stamped) {
           const idx = span > 0 ? Math.min(NB - 1, Math.floor((ts - minTs) / bucketMs)) : 0;
-          const b = buckets.get(idx) || { sum: 0, count: 0, ts: minTs + idx * bucketMs };
+          const b = buckets.get(idx) || { sum: 0, count: 0 };
           b.sum += lat;
           b.count += 1;
           buckets.set(idx, b);
         }
-        const points = [...buckets.values()]
-          .sort((a, b) => a.ts - b.ts)
-          .map((b) => ({ ts: b.ts, latency_ms: Math.round(b.sum / b.count) }));
+        const lastBucket = Math.max(...buckets.keys());
+        const points = Array.from({ length: lastBucket + 1 }, (_, index) => {
+          const bucket = buckets.get(index);
+          return {
+            ts: minTs + index * bucketMs,
+            latency_ms: bucket ? Math.round(bucket.sum / bucket.count) : null,
+          };
+        });
         setTrend(points);
       } catch (error) {
         if (!dead) { setTrendError(error.message); setTrend([]); }
@@ -116,12 +120,18 @@ export function DashboardPage({
   }, []);
 
   const chartData = trend || [];
-  const hasTrend = Array.isArray(trend) && trend.length > 0;
+  const hasTrend = chartData.some((point) => Number.isFinite(point.latency_ms));
+  const singleTime = chartData.length === 1 ? chartData[0].ts : null;
+  const axisTime = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta", day: "numeric", month: "short",
+    hour: "2-digit", minute: "2-digit",
+  });
 
   // Real min/avg/peak derived from the fleet trend series (replaces fabricated multipliers)
   const latStats = useMemo(() => {
     if (!trend || !trend.length) return null;
-    const vals = trend.map((p) => p.latency_ms);
+    const vals = trend.map((p) => p.latency_ms).filter(Number.isFinite);
+    if (!vals.length) return null;
     const sum = vals.reduce((a, b) => a + b, 0);
     return {
       min: Math.min(...vals),
@@ -210,25 +220,30 @@ export function DashboardPage({
                   <div className="dashboard-latency-chart">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                        <defs>
-                          <linearGradient id={latencyGradientId} x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#86dfff" stopOpacity={0.24} />
-                            <stop offset="100%" stopColor="#86dfff" stopOpacity={0.04} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid vertical={false} stroke="#2c4259" />
-                        <XAxis dataKey="ts" type="number" domain={["dataMin", "dataMax"]} tickCount={5}
-                          tickFormatter={value => new Date(value).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" })}
+                        <CartesianGrid syncWithTicks stroke="#a6bbda26" />
+                        <XAxis dataKey="ts" type="number" scale="time"
+                          domain={singleTime == null ? ["dataMin", "dataMax"] : [singleTime - 60000, singleTime + 60000]}
+                          ticks={singleTime == null ? undefined : [singleTime]} tickCount={5}
+                          tickFormatter={value => axisTime.format(value)} axisLine={false}
                           tickLine={false} minTickGap={32} tick={{ fill: "#bed0e3", fontSize: 11 }} />
                         <YAxis width={58} domain={[0, "auto"]} tickFormatter={value => `${value} ms`}
                           axisLine={false} tickLine={false} tick={{ fill: "#bed0e3", fontSize: 11 }} />
                         <Tooltip
                           contentStyle={{ background: "#172638", border: "1px solid #42627f", borderRadius: 8 }}
-                          labelStyle={{ color: "#e8f3ff" }} itemStyle={{ color: "#a8ecff" }}
+                          labelStyle={{ color: "#e8f3ff" }} itemStyle={{ color: "#aacbff" }}
                           formatter={value => [`${value} ms`, "Rata-rata interval"]}
                           labelFormatter={value => `${new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB`} />
-                        <Area type="linear" dataKey="latency_ms" stroke="#86dfff" strokeWidth={2}
-                          fill={`url(#${latencyGradientId})`} dot={chartData.length === 1}
+                        <Area type="linear" dataKey="latency_ms"
+                          stroke="var(--dashboard-latency-series)" strokeWidth={2.5}
+                          fill="var(--dashboard-latency-series)" fillOpacity={0.15}
+                          baseValue={0} connectNulls={false}
+                          dot={({ cx, cy, index }) => {
+                            if (!Number.isFinite(cx) || !Number.isFinite(cy) ||
+                              !Number.isFinite(chartData[index]?.latency_ms) ||
+                              Number.isFinite(chartData[index - 1]?.latency_ms) ||
+                              Number.isFinite(chartData[index + 1]?.latency_ms)) return null;
+                            return <circle cx={cx} cy={cy} r={2.5} fill="var(--dashboard-latency-series)" />;
+                          }}
                           isAnimationActive={false} />
                       </AreaChart>
                     </ResponsiveContainer>

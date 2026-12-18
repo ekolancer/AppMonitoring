@@ -158,6 +158,8 @@ export const api = {
   getHistory: (domain, limit = 100, options = {}) => apiRequest(`/history${query({ domain, limit, offset: options.offset, with_total: options.with_total ?? true, job_id: options.job_id })}`, options),
   getStats: (domain, options) => apiRequest(`/history/stats${query({ domain })}`, options),
   getGlobalTrend: (year, options = {}) => apiRequest(`/history/global-trend${query({ year, month: options.month })}`, options),
+  getDomainLatencyHistory: (domain, { start, end }, options) =>
+    apiRequest(`/history/latency-trend${query({ domain, start, end })}`, options),
   getDailySummary: (domain, year, options) => apiRequest(`/history/daily-summary${query({ domain, year })}`, options),
   getIncidents: (domain, options = {}) => apiRequest(`/incidents${query({ domain, limit: options.limit ?? 100, offset: options.offset ?? 0, resolved: options.resolved, status: options.status })}`, options),
   getAlertState: async (domain, options) => {

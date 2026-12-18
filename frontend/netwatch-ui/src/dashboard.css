@@ -219,11 +219,12 @@
 .dashboard-gauge-scale { display: flex; justify-content: space-between; padding-inline: 5px; }
 
 .dashboard-latency {
+  --dashboard-latency-series: #5596fa;
   min-width: 0;
   padding: clamp(16px, 2vw, 24px);
   border: 1px solid #2b4159;
   border-radius: 16px;
-  background: #152436;
+  background: #23303f;
   color: #f2f7ff;
 }
 
