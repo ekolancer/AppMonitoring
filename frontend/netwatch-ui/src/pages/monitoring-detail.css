@@ -273,15 +273,13 @@
   flex-shrink: 0;
 }
 .monitoring-summary-stats dl,
-.monitoring-chart-stats,
-.health-matrix-stats {
+.monitoring-chart-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .monitoring-summary-stats dl > div,
-.monitoring-chart-stats > div,
-.health-matrix-stats > div {
+.monitoring-chart-stats > div {
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--monitoring-edge);
@@ -750,13 +748,11 @@
     gap: 8px;
   }
   .monitoring-summary-stats dl,
-  .monitoring-chart-stats,
-  .health-matrix-stats {
+  .monitoring-chart-stats {
     gap: 6px;
   }
   .monitoring-summary-stats dl > div,
-  .monitoring-chart-stats > div,
-  .health-matrix-stats > div {
+  .monitoring-chart-stats > div {
     padding: 8px;
   }
   .monitoring-summary-stats dt {

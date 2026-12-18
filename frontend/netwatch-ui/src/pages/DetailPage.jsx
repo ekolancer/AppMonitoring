@@ -134,9 +134,50 @@ function MetricSparkline({ values, tone, label, percent = false }) {
   );
 }
 
+function useObservationPage(domain, checkedAt, offset, pageSize) {
+  const [history, setHistory] = useState(null);
+  useEffect(() => {
+    if (offset === null) return;
+    const controller = new AbortController();
+    api
+      .getHistory(domain, pageSize, {
+        offset,
+        with_total: true,
+        signal: controller.signal,
+      })
+      .then((data) => {
+        if (!controller.signal.aborted)
+          setHistory({
+            domain,
+            offset,
+            checkedAt,
+            data: data.results || [],
+            total: data.total,
+          });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted)
+          setHistory({
+            domain,
+            offset,
+            checkedAt,
+            data: null,
+            error: error.message,
+          });
+      });
+    return () => controller.abort();
+  }, [domain, checkedAt, offset, pageSize]);
+
+  return offset !== null &&
+    history?.domain === domain &&
+    history.offset === offset &&
+    history.checkedAt === checkedAt
+    ? history
+    : null;
+}
+
 export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
   const t = T.ID;
-  const [history, setHistory] = useState(null);
   const [statsSnapshot, setStatsSnapshot] = useState(null);
   const [pagination, setPagination] = useState({ domain: null, offset: 0 });
   const pageSize = 30;
@@ -165,12 +206,9 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
           ? update(previous.domain === domain ? previous.offset : 0)
           : update,
     }));
-  const currentHistory =
-    history?.domain === domain &&
-    history?.offset === offset &&
-    history?.checkedAt === checked_at
-      ? history
-      : null;
+  const latestHistory = useObservationPage(domain, checked_at, 0, pageSize);
+  const olderHistory = useObservationPage(domain, checked_at, offset || null, pageSize);
+  const currentHistory = offset === 0 ? latestHistory : olderHistory;
   const historyError = currentHistory?.error;
   const currentStats =
     statsSnapshot?.domain === domain && statsSnapshot?.checkedAt === checked_at
@@ -209,36 +247,6 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
     unknown: "neutral",
   }[status];
 
-  useEffect(() => {
-    const controller = new AbortController();
-    api
-      .getHistory(domain, pageSize, {
-        offset,
-        with_total: true,
-        signal: controller.signal,
-      })
-      .then((data) => {
-        if (!controller.signal.aborted)
-          setHistory({
-            domain,
-            offset,
-            checkedAt: checked_at,
-            data: data.results || [],
-            total: data.total,
-          });
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted)
-          setHistory({
-            domain,
-            offset,
-            checkedAt: checked_at,
-            data: null,
-            error: error.message,
-          });
-      });
-    return () => controller.abort();
-  }, [domain, checked_at, offset]);
   useEffect(() => {
     const controller = new AbortController();
     api
@@ -326,8 +334,7 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
     }
   }
 
-  // Keep the sparklines in the same period as the visible observation list.
-  const chronologicalHistory = (histData || [])
+  const chronologicalHistory = (latestHistory?.data || [])
     .filter((sample) => Number.isFinite(Date.parse(sample.checked_at)))
     .sort((a, b) => Date.parse(a.checked_at) - Date.parse(b.checked_at));
   const onlineChecks = chronologicalHistory.map((sample) => sample.http?.online);
@@ -353,7 +360,7 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
           values={onlineTrend}
           tone="green"
           percent
-          label="Tren online pada halaman histori ini, rata-rata hingga lima pemeriksaan"
+          label="Tren online dari 30 pemeriksaan terbaru, rata-rata hingga lima pemeriksaan"
         />
       ),
       value:
@@ -368,7 +375,7 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
         <MetricSparkline
           values={latencyTrend}
           tone="cyan"
-          label="Tren latency pada halaman histori ini"
+          label="Tren latency dari 30 pemeriksaan terbaru"
         />
       ),
       value:

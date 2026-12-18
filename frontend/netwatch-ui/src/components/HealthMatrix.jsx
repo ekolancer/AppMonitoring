@@ -52,6 +52,14 @@ const SHORT_MONTHS = [
   "Nov",
   "Des",
 ];
+const DAYS_PER_COLUMN = 6;
+const MONTH_COLUMNS = 5;
+
+function dayPosition(day) {
+  const column = Math.min(MONTH_COLUMNS - 1, Math.floor((day - 1) / DAYS_PER_COLUMN));
+  return { column, row: day - 1 - column * DAYS_PER_COLUMN };
+}
+
 const format = (value, decimals = 0) =>
   value == null
     ? "—"
@@ -142,28 +150,34 @@ export function HealthMatrix({ entry, config }) {
   };
   const moveFocus = (event, key, calendar) => {
     const [y, m, d] = key.split("-").map(Number);
+    const monthIndex = m - 1;
+    const lastDay = monthLength(y, monthIndex);
     let next;
-    if (["ArrowLeft", "ArrowRight"].includes(event.key)) {
-      const date = new Date(
-        Date.UTC(y, m - 1, d + (event.key === "ArrowLeft" ? -1 : 1)),
-      );
-      next = date.toISOString().slice(0, 10);
-    } else if (["ArrowUp", "ArrowDown"].includes(event.key)) {
-      const direction = event.key === "ArrowUp" ? -1 : 1;
-      next = calendar
-        ? new Date(Date.UTC(y, m - 1, d + 7 * direction))
-            .toISOString()
-            .slice(0, 10)
-        : dateKey(
-            y,
-            m - 1 + direction,
-            Math.min(d, monthLength(y, m - 1 + direction)),
-          );
-    } else if (event.key === "Home") next = dateKey(y, m - 1, 1);
-    else if (event.key === "End")
-      next = dateKey(y, m - 1, monthLength(y, m - 1));
-    else return;
+    if (event.key === "Home") next = dateKey(y, monthIndex, 1);
+    else if (event.key === "End") next = dateKey(y, monthIndex, lastDay);
+    else {
+      const { column, row } = dayPosition(d);
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        const day = d + (event.key === "ArrowUp" ? 1 : -1);
+        if (day >= 1 && day <= lastDay && dayPosition(day).column === column)
+          next = dateKey(y, monthIndex, day);
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const step = event.key === "ArrowLeft" ? -1 : 1;
+        const adjacentColumn = column + step;
+        if (adjacentColumn >= 0 && adjacentColumn < MONTH_COLUMNS) {
+          const day = adjacentColumn * DAYS_PER_COLUMN + row + 1;
+          if (day <= lastDay) next = dateKey(y, monthIndex, day);
+        } else if (!calendar) {
+          const adjacentMonth = monthIndex + step;
+          if (adjacentMonth >= 0 && adjacentMonth < MONTHS.length) {
+            const day = step > 0 ? row + 1 : (MONTH_COLUMNS - 1) * DAYS_PER_COLUMN + row + 1;
+            next = dateKey(y, adjacentMonth, Math.min(day, monthLength(y, adjacentMonth)));
+          }
+        }
+      } else return;
+    }
     event.preventDefault();
+    if (!next) return;
     const target = event.currentTarget
       .closest(calendar ? ".health-month-grid" : ".health-annual-grid")
       ?.querySelector(`button[data-date="${next}"]:not(:disabled)`);
@@ -184,24 +198,28 @@ export function HealthMatrix({ entry, config }) {
               16,
               Math.min(box.left - bounds.left - 140, bounds.width - 300 - 16),
             ),
-            top: Math.max(
-              16,
-              Math.min(
-                box.top - bounds.top > 290
-                  ? box.top - bounds.top - 280
-                  : box.bottom - bounds.top + 12,
-                bounds.height - 280 - 16,
-              ),
-            ),
+            top: bounds.height < 300
+              ? box.bottom - bounds.top + 8
+              : Math.max(
+                  16,
+                  Math.min(
+                    box.top - bounds.top > 290
+                      ? box.top - bounds.top - 280
+                      : box.bottom - bounds.top + 12,
+                    bounds.height - 280 - 16,
+                  ),
+                ),
           },
     );
   };
+  const mobileRows = monthLength(year, month) === 31 ? DAYS_PER_COLUMN + 1 : DAYS_PER_COLUMN;
   const cell = (m, day, calendar = false) => {
     const key = dateKey(year, m, day),
       future = key > today,
       data = summary.byDate.get(key),
       health = dayHealth(data, config);
     const selected = active?.key === key;
+    const { column, row } = dayPosition(day);
     const label = `${fullDate(key)} · ${future ? "Hari mendatang" : health.label}${data ? ` · ${format(data.uptimePct, 2)}% online · ${format(data.avgLat, 2)} ms` : ""}`;
     return (
       <button
@@ -213,6 +231,8 @@ export function HealthMatrix({ entry, config }) {
         disabled={future || loading || Boolean(error)}
         tabIndex={key === (calendar ? calendarFocus : annualFocus) ? 0 : -1}
         style={{
+          gridColumn: column + 1,
+          gridRow: (calendar ? mobileRows : DAYS_PER_COLUMN + 1) - row,
           "--health-color": health.color,
           "--health-opacity": future ? 0.3 : health.opacity,
         }}
@@ -237,34 +257,9 @@ export function HealthMatrix({ entry, config }) {
         onKeyDown={(event) => moveFocus(event, key, calendar)}
       >
         <span className="health-day-shape" aria-hidden="true" />
-        {calendar && (
-          <span className="health-day-number" aria-hidden="true">
-            {day}
-          </span>
-        )}
       </button>
     );
   };
-  const startOffset = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
-  const daysInYear = MONTHS.reduce((total, _, index) => total + monthLength(year, index), 0);
-  const footer = [
-    ["Total observasi", summary.total ? format(summary.total) : "—"],
-    [
-      "Sampel online",
-      summary.uptime == null ? "—" : `${format(summary.uptime, 2)}%`,
-      !loading && !error && summary.uptime != null && (
-        <span className="health-uptime-ring" style={{ "--health-uptime": `${summary.uptime}%` }} aria-hidden="true" />
-      ),
-    ],
-    [
-      "Hari dengan data",
-      summary.activeDays ? `${format(summary.activeDays)} hari` : "—",
-      !loading && !error && summary.activeDays > 0 && (
-        <small>dari {daysInYear} hari</small>
-      ),
-    ],
-  ];
-
   return (
     <section
       ref={root}
@@ -352,23 +347,16 @@ export function HealthMatrix({ entry, config }) {
             role="group"
             aria-label={`Kalender kesehatan tahunan ${year}. Gunakan tombol panah untuk berpindah tanggal.`}
           >
-            <div
-              className="health-grid-row health-day-labels"
-              aria-hidden="true"
-            >
-              <span>HARI</span>
-              {Array.from({ length: 31 }, (_, i) => (
-                <span key={i}>{i + 1}</span>
-              ))}
-            </div>
             {MONTHS.map((name, m) => (
-              <div className="health-grid-row" key={name}>
+              <div className="health-annual-month" role="group" aria-label={name} key={name}>
+                <div className="health-month-dots">
+                  {Array.from({ length: monthLength(year, m) }, (_, i) =>
+                    cell(m, i + 1),
+                  )}
+                </div>
                 <span className="health-month-label" aria-hidden="true">
                   {SHORT_MONTHS[m]}
                 </span>
-                {Array.from({ length: monthLength(year, m) }, (_, i) =>
-                  cell(m, i + 1),
-                )}
               </div>
             ))}
           </div>
@@ -416,19 +404,12 @@ export function HealthMatrix({ entry, config }) {
                 <ChevronRight size={18} />
               </button>
             </div>
-            <div className="health-weekdays" aria-hidden="true">
-              {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((day) => (
-                <span key={day}>{day}</span>
-              ))}
-            </div>
             <div
-              className="health-month-grid"
+              className="health-month-grid health-month-dots"
               role="group"
               aria-label={`Kalender ${MONTHS[month]} ${year}`}
+              style={{ "--health-month-rows": mobileRows }}
             >
-              {Array.from({ length: startOffset }, (_, i) => (
-                <span key={`blank-${i}`} />
-              ))}
               {Array.from({ length: monthLength(year, month) }, (_, i) =>
                 cell(month, i + 1, true),
               )}
@@ -439,18 +420,6 @@ export function HealthMatrix({ entry, config }) {
           </div>
         </>
       )}
-      <dl className="health-matrix-stats">
-        {footer.map(([label, value, detail]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>
-              {loading || error ? "—" : value}
-              {detail}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <p className="monitoring-strip">Periode tahunan · Rekap pemeriksaan domain · WIB</p>
       {active && !loading && !error && (
         <div
           id={tooltipId}
