@@ -23,7 +23,7 @@ function validateDomain(value) {
   } catch { return "invalid"; }
 }
 
-export function AddModal({ onClose, onAdd}) {
+export function AddModal({ onClose, onAdd, className }) {
   const t = T.ID;
   const [mode, setMode] = useState("single");
   const [val, setVal] = useState("");
@@ -77,7 +77,7 @@ export function AddModal({ onClose, onAdd}) {
 
   return (
     <Dialog open onOpenChange={(open)=>{if(!open && !saving)onClose();}}>
-      <DialogContent className="max-w-md p-6 bg-[#24303F] border border-[#2E3A47] rounded-sm shadow-2xl text-[#DEE4EE]">
+      <DialogContent className={cn("max-w-md p-6 bg-[#24303F] border border-[#2E3A47] rounded-sm shadow-2xl text-[#DEE4EE]", className)}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3 text-lg font-semibold text-[#DEE4EE] uppercase tracking-tight">
             <div className="w-9 h-9 rounded-sm bg-[#3C50E0]/15 border border-[#3C50E0]/30 flex items-center justify-center">
@@ -111,7 +111,9 @@ export function AddModal({ onClose, onAdd}) {
           {/* Input */}
           {mode === "single" ? (
             <div className="space-y-1.5">
+              <label className="dm-input-label" htmlFor="add-domain-hostname">Hostname domain</label>
               <Input
+                id="add-domain-hostname"
                 aria-label={t.singleDomain || "Domain"}
                 disabled={saving}
                 aria-describedby={error ? "add-domain-error" : undefined}
@@ -140,7 +142,8 @@ export function AddModal({ onClose, onAdd}) {
             </div>
           ) : (
             <div className="space-y-1.5">
-              <Textarea aria-label={t.bulkDomain || "Bulk domains"} disabled={saving} aria-describedby={error ? "add-domain-error" : undefined}
+              <label className="dm-input-label" htmlFor="add-domain-hostnames">Daftar hostname domain</label>
+              <Textarea id="add-domain-hostnames" aria-label={t.bulkDomain || "Bulk domains"} disabled={saving} aria-describedby={error ? "add-domain-error" : undefined}
                 autoFocus
                 className={cn(
                   "w-full bg-[#1C2434] rounded-sm p-4 text-sm text-[#DEE4EE] focus:ring-0 transition-all font-mono min-h-[120px] resize-none outline-none",

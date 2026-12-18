@@ -1,4 +1,11 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  useId,
+} from "react";
 import {
   Globe,
   RefreshCw,
@@ -18,14 +25,36 @@ import {
   User,
   Tag,
   FileText,
-  Shield,
   Clock,
   Activity,
   AlertCircle,
   SlidersHorizontal,
   Server,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuCheckboxItem,
+  DropdownMenuSeparator,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import "./domain-management.css";
 import { api } from "../lib/api";
 import { useRole } from "../context/AuthContext";
 import { T } from "../lib/i18n";
@@ -37,32 +66,23 @@ import { AddModal } from "../components/modals/AddModal";
 const PAGE_SIZE = 20;
 
 const INTERVAL_OPTIONS = [
-  { value: null,  label: "Global" },
-  { value: 60,    label: "1 min"  },
-  { value: 300,   label: "5 min"  },
-  { value: 600,   label: "10 min" },
-  { value: 900,   label: "15 min" },
-  { value: 1800,  label: "30 min" },
-  { value: 3600,  label: "1 hr"   },
+  { value: null, label: "Global" },
+  { value: 60, label: "1 min" },
+  { value: 300, label: "5 min" },
+  { value: 600, label: "10 min" },
+  { value: 900, label: "15 min" },
+  { value: 1800, label: "30 min" },
+  { value: 3600, label: "1 hr" },
 ];
 
 // Design tokens
 const DT = {
-  surface:       "var(--nw-surface)",
-  surfaceDark:   "var(--nw-bg)",
-  border:        "var(--nw-border)",
-  textPrimary:   "var(--nw-text)",
-  textSecondary: "var(--nw-text-secondary)",
-  textMuted:     "var(--nw-text-muted)",
-  textTertiary:  "var(--nw-text-tertiary)",
-  accent:        "#3C50E0",
-  accentInk:     "rgb(var(--nw-primary-ink-rgb))",
-  success:       "var(--nw-success)",
-  warning:       "var(--nw-warning)",
-  danger:        "var(--nw-danger)",
-  shadow:        "rgba(60,80,224,0.3) 0px 2px 12px 0px",
+  textMuted: "var(--nw-text-muted)",
+  textTertiary: "var(--nw-text-secondary)",
+  success: "var(--nw-success)",
+  warning: "var(--nw-warning)",
+  danger: "var(--nw-danger)",
 };
-const tint = (color, opacity) => `color-mix(in srgb, ${color} ${Math.round(parseInt(opacity, 16) / 255 * 100)}%, transparent)`;
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
 
@@ -70,24 +90,25 @@ function Muted({ children }) {
   return <span style={{ color: DT.textTertiary }}>{children}</span>;
 }
 
-function FieldRow(props) {
-  const { icon: Icon, label, children } = props;
+function FieldRow({ icon: Icon, label, children }) {
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5">
-        <Icon size={11} style={{ color: DT.textTertiary }} />
-        <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: DT.textMuted }}>
-          {label}
-        </span>
+    <div className="dm-field">
+      <div className="dm-field-label">
+        <Icon size={13} aria-hidden="true" />
+        <span>{label}</span>
       </div>
       {children}
     </div>
   );
 }
 
-// ── Toggle ────────────────────────────────────────────────────────────────────
-
-function Toggle({ value, onChange, disabled = false, label = "Ubah status", colorOn = DT.success }) {
+function Toggle({
+  value,
+  onChange,
+  disabled = false,
+  label = "Ubah status",
+  colorOn = DT.success,
+}) {
   return (
     <button
       type="button"
@@ -96,19 +117,39 @@ function Toggle({ value, onChange, disabled = false, label = "Ubah status", colo
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!value)}
-      className="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-nw-primary disabled:opacity-40"
-      style={{ background: value ? colorOn : "rgba(255,255,255,0.15)" }}
+      className="dm-switch"
+      style={{ "--dm-switch-color": colorOn }}
     >
-      <span
-        className="pointer-events-none inline-flex h-4 w-4 items-center justify-center transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
-        style={{ transform: value ? "translateX(16px)" : "translateX(0px)" }}
-      >
-        {value
-          ? <Check size={9} strokeWidth={3} style={{ color: colorOn }} />
-          : <X size={9} strokeWidth={3} style={{ color: "rgba(0,0,0,0.3)" }} />
-        }
+      <span className="dm-switch-track" aria-hidden="true">
+        <span className="dm-switch-thumb">
+          {value ? <Check size={10} strokeWidth={3} /> : <X size={10} />}
+        </span>
       </span>
     </button>
+  );
+}
+
+function DomainCheckbox({ checked, mixed = false, onChange, label }) {
+  return (
+    <label className="dm-checkbox">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        aria-label={label}
+        aria-checked={mixed ? "mixed" : checked}
+        ref={(node) => {
+          if (node) node.indeterminate = mixed;
+        }}
+      />
+      <span aria-hidden="true">
+        {checked ? (
+          <Check size={12} strokeWidth={3} />
+        ) : mixed ? (
+          <span className="dm-checkbox-mixed" />
+        ) : null}
+      </span>
+    </label>
   );
 }
 
@@ -124,251 +165,200 @@ function sslDaysColor(days) {
 // ── FilterDropdown ────────────────────────────────────────────────────────────
 
 function FilterDropdown({ label, options, selected, onChange, colorMap }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const h = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, [open]);
-
-  const activeCount = selected.length;
-
-  const toggle = (val) => {
-    if (selected.includes(val)) {
-      onChange(selected.filter(v => v !== val));
-    } else {
-      onChange([...selected, val]);
-    }
-  };
-
   return (
-    <div ref={ref} className="relative">
-      <button
-        className="flex items-center gap-1.5 h-8 px-3 text-xs rounded-sm border transition-colors"
-        style={{
-          borderColor: activeCount > 0 ? DT.accent : DT.border,
-          color:       activeCount > 0 ? DT.accent : DT.textMuted,
-          background:  activeCount > 0 ? `${DT.accent}10` : "transparent",
-        }}
-        onClick={() => setOpen(v => !v)}
-      >
-        {label}
-        {activeCount > 0 && (
-          <span
-            className="w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center text-white"
-            style={{ background: DT.accent }}
-          >
-            {activeCount}
-          </span>
-        )}
-        <ChevronDown
-          size={11}
-          style={{
-            transform:  open ? "rotate(180deg)" : "rotate(0)",
-            transition: "transform 0.15s",
-          }}
-        />
-      </button>
-
-      {open && (
-        <div
-          className="absolute top-full left-0 mt-1 z-50 min-w-[160px] rounded-sm border shadow-lg"
-          style={{ background: DT.surface, borderColor: DT.border }}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          className="dm-button dm-filter-trigger"
+          data-active={selected.length > 0}
         >
-          {options.map(opt => (
-            <label
-              key={String(opt.value)}
-              className="flex items-center gap-2.5 px-3 py-2 hover:bg-white/5 cursor-pointer select-none"
-            >
-              <div
-                className="w-3.5 h-3.5 rounded-sm border flex items-center justify-center flex-shrink-0"
-                style={{
-                  borderColor: selected.includes(opt.value) ? DT.accent : DT.border,
-                  background:  selected.includes(opt.value) ? DT.accent : "transparent",
-                }}
-              >
-                {selected.includes(opt.value) && (
-                  <Check size={9} className="text-white" strokeWidth={3} />
-                )}
-              </div>
-              {colorMap?.[opt.value] && (
-                <span
-                  className="w-2 h-2 rounded-full flex-shrink-0"
-                  style={{ background: colorMap[opt.value] }}
-                />
-              )}
-              <span className="text-xs" style={{ color: DT.textSecondary }}>
-                {opt.label}
-              </span>
-              <input
-                type="checkbox"
-                className="sr-only"
-                checked={selected.includes(opt.value)}
-                onChange={() => toggle(opt.value)}
-              />
-            </label>
-          ))}
+          {label}
           {selected.length > 0 && (
-            <div className="px-3 py-2 border-t" style={{ borderColor: DT.border }}>
-              <button
-                className="text-[10px]"
-                style={{ color: DT.danger }}
-                onClick={() => onChange([])}
-              >
-                Clear
-              </button>
-            </div>
+            <span className="dm-filter-count">{selected.length}</span>
           )}
-        </div>
-      )}
-    </div>
+          <ChevronDown size={13} aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={6} className="dm-menu">
+        {options.map((option) => (
+          <DropdownMenuCheckboxItem
+            key={String(option.value)}
+            checked={selected.includes(option.value)}
+            onSelect={(event) => event.preventDefault()}
+            onCheckedChange={(checked) =>
+              onChange(
+                checked
+                  ? [...selected, option.value]
+                  : selected.filter((value) => value !== option.value),
+              )
+            }
+          >
+            {colorMap?.[option.value] && (
+              <span
+                className="dm-status-dot"
+                style={{ background: colorMap[option.value] }}
+              />
+            )}
+            {option.label}
+          </DropdownMenuCheckboxItem>
+        ))}
+        {selected.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onChange([])}>
+              Hapus pilihan
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-// ── DeleteConfirmModal ────────────────────────────────────────────────────────
-
 function DeleteConfirmModal({ domain, onConfirm, onCancel, busy, error }) {
-  const t = T.ID;
-  const dialog = useRef(null);
-  useEffect(() => {
-    const previous = document.activeElement;
-    dialog.current?.querySelector("button")?.focus();
-    const keydown = event => {
-      if (event.key === "Escape" && !busy) onCancel();
-      if (event.key === "Tab") {
-        const controls = [...(dialog.current?.querySelectorAll("button:not(:disabled),input:not(:disabled)") || [])];
-        if (!controls.length) return;
-        const first = controls[0], last = controls[controls.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-      }
-    };
-    document.addEventListener("keydown", keydown);
-    return () => { document.removeEventListener("keydown", keydown); previous?.focus?.(); };
-  }, [busy, onCancel]);
   const domainName = typeof domain === "string" ? domain : domain?.domain || "";
-
   return (
-    <>
-      <div
-        className="fixed inset-0 z-[90] animate-in fade-in duration-150"
-        style={{ background: "rgba(0,0,0,0.6)" }}
-        onClick={() => { if (!busy) onCancel(); }}
-      />
-      <div
-        ref={dialog} role="dialog" aria-modal="true" aria-label="Hapus domain"
-        className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[100] w-full max-w-sm animate-in fade-in zoom-in-95 duration-150 rounded-sm shadow-2xl"
-        style={{ background: DT.surface, border: `1px solid ${DT.border}` }}
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onCancel();
+      }}
+    >
+      <DialogContent
+        className="dm-dialog dm-delete-dialog"
+        onEscapeKeyDown={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        onPointerDownOutside={(event) => {
+          if (busy) event.preventDefault();
+        }}
       >
-        {/* Header */}
-        <div
-          className="flex items-start justify-between px-5 py-4"
-          style={{ borderBottom: `1px solid ${DT.border}` }}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className="w-9 h-9 rounded-sm flex items-center justify-center flex-shrink-0"
-              style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.25)" }}
-            >
-              <Trash2 size={16} style={{ color: DT.danger }} />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold" style={{ color: DT.textPrimary }}>
-                {t.dmDeleteConfirm || "Remove Domain"}
-              </h3>
-              <p className="text-[11px] mt-0.5 font-mono truncate max-w-[200px]" style={{ color: DT.textMuted }}>
-                {domainName}
-              </p>
-            </div>
+        <DialogHeader>
+          <div className="dm-dialog-heading">
+            <span className="dm-dialog-icon">
+              <Trash2 size={20} />
+            </span>
+            <DialogTitle>Hapus Domain</DialogTitle>
           </div>
-          <button
-            disabled={busy}
-            onClick={() => { if (!busy) onCancel(); }}
-            className="p-1 rounded transition-colors"
-            style={{ color: DT.textMuted }}
-            onMouseEnter={e => { e.currentTarget.style.color = DT.textPrimary; e.currentTarget.style.background = "rgba(255,255,255,0.05)"; }}
-            onMouseLeave={e => { e.currentTarget.style.color = DT.textMuted; e.currentTarget.style.background = "transparent"; }}
-          >
-            <X size={15} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="px-5 py-4 space-y-4">
-          <p className="text-sm" style={{ color: DT.textSecondary }}>
-            Domain dikeluarkan dari daftar monitoring. Histori tetap tersimpan; tambah domain kembali untuk mengaktifkannya.
+          <DialogDescription>
+            Domain <strong>{domainName}</strong> akan dikeluarkan dari
+            pemantauan. Histori tetap tersimpan dan dapat diakses setelah domain
+            ditambahkan kembali.
+          </DialogDescription>
+        </DialogHeader>
+        {error && (
+          <p role="alert" className="dm-feedback dm-feedback-error">
+            <AlertCircle size={16} />
+            {error}
           </p>
-          <p className="text-xs" style={{ color: DT.textMuted }}>Histori dipertahankan. Purge data belum tersedia pada pilot ini.</p>
-          {error && <p role="alert" className="text-sm" style={{ color: DT.danger }}>{error}</p>}
-        </div>
-
-        {/* Footer */}
-        <div className="px-5 py-4 flex items-center justify-end gap-2" style={{ borderTop: `1px solid ${DT.border}` }}>
-          <button
-            disabled={busy}
-            onClick={() => { if (!busy) onCancel(); }}
-            className="px-4 py-2 text-xs font-medium rounded-sm border transition-colors"
-            style={{ borderColor: DT.border, color: DT.textMuted }}
-            onMouseEnter={e => { e.currentTarget.style.color = DT.textPrimary; e.currentTarget.style.borderColor = `${DT.accent}66`; }}
-            onMouseLeave={e => { e.currentTarget.style.color = DT.textMuted; e.currentTarget.style.borderColor = DT.border; }}
-          >
-            {t.cancel || "Cancel"}
+        )}
+        <DialogFooter>
+          <button className="dm-button" disabled={busy} onClick={onCancel}>
+            Batal
           </button>
           <button
+            className="dm-button dm-button-danger"
             disabled={busy}
-            onClick={() => onConfirm(false)}
-            className="px-4 py-2 text-xs font-semibold rounded-sm text-white flex items-center gap-1.5 transition-all active:scale-[0.98]"
-            style={{ background: DT.danger }}
-            onMouseEnter={e => { e.currentTarget.style.opacity = "0.9"; }}
-            onMouseLeave={e => { e.currentTarget.style.opacity = "1"; }}
+            onClick={onConfirm}
           >
-            <Trash2 size={12} />
-            {busy ? "Menghapus…" : t.deleteBtn || "Delete Domain"}
+            {busy ? (
+              <RefreshCw size={16} className="animate-spin" />
+            ) : (
+              <Trash2 size={16} />
+            )}
+            {busy ? "Menghapus…" : "Hapus Domain"}
           </button>
-        </div>
-      </div>
-    </>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 // ── ServiceTypeCombobox ───────────────────────────────────────────────────────
 
-function ServiceTypeCombobox({ value, onChange, options, inputStyle, focusGlow, blurGlow }) {
+function ServiceTypeCombobox({ value, onChange, options }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    const h = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [open]);
-  const filtered = options.filter(o => !value || o.toLowerCase().includes(value.toLowerCase()));
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const listId = useId();
+  const filtered = options.filter(
+    (option) => !value || option.toLowerCase().includes(value.toLowerCase()),
+  );
   return (
-    <div ref={ref} className="relative">
+    <div
+      className="dm-combobox"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <input
+        className="dm-input"
+        role="combobox"
+        aria-label="Service Type"
+        aria-autocomplete="list"
+        aria-expanded={open && filtered.length > 0}
+        aria-controls={listId}
+        aria-activedescendant={
+          open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined
+        }
         value={value}
-        onChange={e => { onChange(e.target.value); setOpen(true); }}
-        onFocus={e => { setOpen(true); focusGlow(e); }}
-        onBlur={blurGlow}
-        placeholder="e.g. Website, API, Database…" aria-label="Service type"
-        className="w-full px-3 py-2 text-sm rounded-sm border focus:outline-none transition-colors"
-        style={inputStyle}
+        onFocus={() => setOpen(true)}
+        placeholder="Contoh: Website, API, Database"
+        onChange={(event) => {
+          onChange(event.target.value);
+          setOpen(true);
+          setActiveIndex(-1);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            setOpen(false);
+            setActiveIndex(-1);
+          }
+          if (["ArrowDown", "ArrowUp"].includes(event.key) && filtered.length) {
+            event.preventDefault();
+            setOpen(true);
+            setActiveIndex((index) =>
+              event.key === "ArrowDown"
+                ? (index + 1) % filtered.length
+                : index < 0
+                  ? filtered.length - 1
+                  : (index - 1 + filtered.length) % filtered.length,
+            );
+          }
+          if (
+            event.key === "Enter" &&
+            open &&
+            activeIndex >= 0 &&
+            filtered[activeIndex]
+          ) {
+            event.preventDefault();
+            onChange(filtered[activeIndex]);
+            setOpen(false);
+            setActiveIndex(-1);
+          }
+        }}
       />
       {open && filtered.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-0.5 z-50 rounded-sm border shadow-lg max-h-40 overflow-y-auto"
-          style={{ background: DT.surface, borderColor: DT.border }}>
-          {filtered.map(opt => (
-            <button key={opt}
-              className="w-full text-left px-3 py-2 text-xs hover:bg-white/5 transition-colors"
-              style={{ color: DT.textSecondary }}
-              onMouseDown={e => { e.preventDefault(); onChange(opt); setOpen(false); }}>
-              {opt}
-            </button>
+        <div
+          id={listId}
+          role="listbox"
+          aria-label="Service Type"
+          className="dm-combobox-options"
+        >
+          {filtered.map((option, index) => (
+            <div
+              key={option}
+              id={`${listId}-${index}`}
+              role="option"
+              aria-selected={index === activeIndex}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                onChange(option);
+                setOpen(false);
+                setActiveIndex(-1);
+              }}
+            >
+              {option}
+            </div>
           ))}
         </div>
       )}
@@ -378,41 +368,86 @@ function ServiceTypeCombobox({ value, onChange, options, inputStyle, focusGlow, 
 
 // ── DomainDetailPanel ─────────────────────────────────────────────────────────
 
-function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, serviceTypeOptions = [] }) {
+function DomainDetailPanel({
+  domain,
+  entry,
+  onBack,
+  onSaved,
+  isAdmin,
+  serviceTypeOptions = [],
+}) {
   const t = T.ID;
-  const [editing, setEditing]   = useState(false);
-  const [form, setForm]         = useState({
-    unit_owner:             domain.unit_owner || "",
-    pic_name:               domain.pic_name || "",
-    pic_contact:            domain.pic_contact || "",
-    description:            domain.description || "",
-    environment:            domain.environment || "",  // kept for API compat, hidden from UI
-    is_public:              domain.is_public ?? true,
-    public_label:           domain.public_label || "",
-    is_active:              domain.is_active ?? true,
-    in_use:                 domain.in_use ?? true,
-    tags:                   domain.tags || "",
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({
+    unit_owner: domain.unit_owner || "",
+    pic_name: domain.pic_name || "",
+    pic_contact: domain.pic_contact || "",
+    description: domain.description || "",
+    environment: domain.environment || "", // kept for API compat, hidden from UI
+    is_public: domain.is_public ?? true,
+    public_label: domain.public_label || "",
+    is_active: domain.is_active ?? true,
+    in_use: domain.in_use ?? true,
+    tags: domain.tags || "",
     scan_interval_override: domain.scan_interval_override ?? null,
-    service_type:           domain.service_type || "",
+    service_type: domain.service_type || "",
   });
-  const [saving,  setSaving]    = useState(false);
-  const [error,   setError]     = useState(null);
-  const [success, setSuccess]   = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(false);
 
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   const save = async () => {
     setSaving(true);
     setError(null);
     try {
-      const body = Object.fromEntries(Object.entries({ ...form, environment: form.environment || null }).filter(([key,value]) => !(value === domain[key] || (value === "" && domain[key] == null))));
-      const maximum = { tags: 500, unit_owner: 255, pic_name: 255, pic_contact: 255, description: 10000, environment: 50, public_label: 100, service_type: 100 };
+      const body = Object.fromEntries(
+        Object.entries({
+          ...form,
+          environment: form.environment || null,
+        }).filter(
+          ([key, value]) =>
+            !(value === domain[key] || (value === "" && domain[key] == null)),
+        ),
+      );
+      const maximum = {
+        tags: 500,
+        unit_owner: 255,
+        pic_name: 255,
+        pic_contact: 255,
+        description: 10000,
+        environment: 50,
+        public_label: 100,
+        service_type: 100,
+      };
       for (const [field, limit] of Object.entries(maximum)) {
         const value = body[field];
-        if (value != null && (new TextEncoder().encode(value).length > limit || value.includes("\0"))) throw new Error(`${field}: maksimal ${limit} byte dan tidak boleh mengandung karakter NUL.`);
+        if (
+          value != null &&
+          (new TextEncoder().encode(value).length > limit ||
+            value.includes("\0"))
+        )
+          throw new Error(
+            `${field}: maksimal ${limit} byte dan tidak boleh mengandung karakter NUL.`,
+          );
       }
-      if (body.environment !== undefined && body.environment !== null && !["production", "staging", "development"].includes(body.environment)) throw new Error("Environment harus production, staging, development atau kosong.");
-      if (body.scan_interval_override !== undefined && body.scan_interval_override !== null && (!Number.isInteger(body.scan_interval_override) || body.scan_interval_override < 60 || body.scan_interval_override > 86400)) throw new Error("Interval harus bilangan bulat 60–86400 detik.");
+      if (
+        body.environment !== undefined &&
+        body.environment !== null &&
+        !["production", "staging", "development"].includes(body.environment)
+      )
+        throw new Error(
+          "Environment harus production, staging, development atau kosong.",
+        );
+      if (
+        body.scan_interval_override !== undefined &&
+        body.scan_interval_override !== null &&
+        (!Number.isInteger(body.scan_interval_override) ||
+          body.scan_interval_override < 60 ||
+          body.scan_interval_override > 86400)
+      )
+        throw new Error("Interval harus bilangan bulat 60–86400 detik.");
       const updated = await api.updateDomainMeta(domain.domain, body);
       onSaved(updated);
       setEditing(false);
@@ -428,432 +463,295 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, serviceTyp
   const cancelEdit = () => {
     setEditing(false);
     setForm({
-      unit_owner:             domain.unit_owner || "",
-      pic_name:               domain.pic_name || "",
-      pic_contact:            domain.pic_contact || "",
-      description:            domain.description || "",
-      environment:            domain.environment || "",
-      is_public:              domain.is_public ?? true,
-      public_label:           domain.public_label || "",
-      is_active:              domain.is_active ?? true,
-      in_use:                 domain.in_use ?? true,
-      tags:                   domain.tags || "",
+      unit_owner: domain.unit_owner || "",
+      pic_name: domain.pic_name || "",
+      pic_contact: domain.pic_contact || "",
+      description: domain.description || "",
+      environment: domain.environment || "",
+      is_public: domain.is_public ?? true,
+      public_label: domain.public_label || "",
+      is_active: domain.is_active ?? true,
+      in_use: domain.in_use ?? true,
+      tags: domain.tags || "",
       scan_interval_override: domain.scan_interval_override ?? null,
-      service_type:           domain.service_type || "",
+      service_type: domain.service_type || "",
     });
     setError(null);
   };
 
-  const currentActive  = editing ? form.is_active  : domain.is_active;
-  const currentInUse   = editing ? form.in_use      : (domain.in_use ?? true);
-
-
+  const currentActive = (editing ? form.is_active : domain.is_active) !== false;
+  const currentInUse = (editing ? form.in_use : domain.in_use) !== false;
+  const intervalValue = editing
+    ? form.scan_interval_override
+    : domain.scan_interval_override;
   const intervalLabel =
-    INTERVAL_OPTIONS.find(o =>
-      o.value === (editing ? form.scan_interval_override : domain.scan_interval_override)
-    )?.label || "Interval global";
-
-  // Resolved IP from entry
+    INTERVAL_OPTIONS.find((option) => option.value === (intervalValue ?? null))
+      ?.label || `${intervalValue} detik`;
+  const intervalOptions =
+    INTERVAL_OPTIONS.some((option) => option.value === intervalValue) ||
+    intervalValue == null
+      ? INTERVAL_OPTIONS
+      : [...INTERVAL_OPTIONS, { value: intervalValue, label: intervalLabel }];
   const resolvedIP = entry?.http?.resolved_ip || domain.last_ip || null;
-
-  const inputStyle = {
-    background:  "rgba(255,255,255,0.04)",
-    borderColor: DT.border,
-    color:       DT.textPrimary,
-  };
-  const focusGlow = e => {
-    e.currentTarget.style.borderColor = `${DT.accent}99`;
-    e.currentTarget.style.boxShadow   = "0 0 0 2px rgba(60,80,224,0.2)";
-  };
-  const blurGlow = e => {
-    e.currentTarget.style.borderColor = DT.border;
-    e.currentTarget.style.boxShadow   = "none";
-  };
+  const fields = [
+    {
+      key: "unit_owner",
+      label: t.dmUnitOwner,
+      icon: Building2,
+      placeholder: t.dmUnitOwnerPlaceholder,
+    },
+    {
+      key: "pic_name",
+      label: t.dmPicName,
+      icon: User,
+      placeholder: t.dmPicNamePlaceholder,
+    },
+    {
+      key: "pic_contact",
+      label: t.dmPicContact,
+      icon: Globe,
+      placeholder: t.dmPicContactPlaceholder,
+    },
+  ];
 
   return (
-    <div className="animate-in fade-in slide-in-from-right-3 duration-300">
-
-      {/* ── Hero band ─────────────────────────────────────────────────────── */}
-      <div className="rounded-sm overflow-hidden mb-5" style={{ border: `1px solid ${DT.border}` }}>
-        {/* Gradient header */}
-        <div
-          className="px-5 py-5"
-          style={{
-            background:   `linear-gradient(to right, ${DT.surfaceDark}, ${DT.surface})`,
-            borderBottom: `1px solid ${DT.border}`,
-          }}
-        >
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-1.5 mb-3">
-            <button
-              onClick={onBack}
-              className="flex items-center gap-1 text-[11px] transition-colors"
-              style={{ color: DT.textTertiary }}
-              onMouseEnter={e => { e.currentTarget.style.color = DT.textSecondary; }}
-              onMouseLeave={e => { e.currentTarget.style.color = DT.textTertiary; }}
-            >
-              <ArrowLeft size={11} />
-              {t.dmDomains || "Domains"}
+    <div className="dm-detail" aria-busy={saving}>
+      <section className="dm-detail-hero">
+        <div className="dm-detail-heading">
+          <nav aria-label="Breadcrumb" className="dm-breadcrumb">
+            <button onClick={onBack} disabled={saving}>
+              <ArrowLeft size={13} />
+              Domain
             </button>
-            <ChevronRight size={10} style={{ color: DT.textTertiary }} />
-            <span className="text-[11px]" style={{ color: DT.textMuted }}>Detail</span>
-          </div>
-
-          {/* Domain name + badges row */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <h2 className="text-xl font-bold font-mono truncate" style={{ color: DT.textPrimary }}>
-              {domain.domain}
-            </h2>
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Active badge */}
+            <ChevronRight size={12} />
+            <span>{editing ? "Edit" : "Detail"}</span>
+          </nav>
+          <div className="dm-detail-title-row">
+            <h2>{domain.domain}</h2>
+            <div className="dm-detail-badges">
               <span
-                className="text-[10px] font-semibold px-2.5 py-1 rounded-sm uppercase tracking-wide"
-                style={{
-                  color:      currentActive ? DT.success : DT.textMuted,
-                  background: currentActive ? tint(DT.success, "18") : "rgba(255,255,255,0.06)",
-                  border:     `1px solid ${currentActive ? tint(DT.success, "44") : DT.border}`,
-                }}
+                className="dm-badge"
+                data-tone={currentActive ? "success" : "neutral"}
               >
                 {currentActive ? "Active" : "Paused"}
               </span>
-              {/* Service Type badge */}
-              <span
-                className="text-[10px] font-semibold px-2.5 py-1 rounded-sm uppercase tracking-wide"
-                style={{
-                  color: DT.accentInk,
-                  background: `${DT.accent}18`,
-                  border:     `1px solid ${DT.accent}44`,
-                }}
-              >
-                {editing ? (form.service_type || "No Service Type") : (domain.service_type || "No Service Type")}
+              <span className="dm-badge dm-service-badge">
+                {(editing ? form.service_type : domain.service_type) ||
+                  "Belum diatur"}
               </span>
-              {/* In Use badge */}
               <span
-                className="text-[10px] font-semibold px-2.5 py-1 rounded-sm uppercase tracking-wide"
-                style={{
-                  color:      currentInUse ? DT.warning : DT.textTertiary,
-                  background: currentInUse ? tint(DT.warning, "18") : "rgba(255,255,255,0.05)",
-                  border:     `1px solid ${currentInUse ? tint(DT.warning, "33") : DT.border}`,
-                }}
+                className="dm-badge"
+                data-tone={currentInUse ? "warning" : "neutral"}
               >
-                {currentInUse ? (t.dmStatInUse || "In Use") : (t.dmStatUnused || "Unused")}
+                {currentInUse ? t.dmStatInUse : t.dmStatUnused}
               </span>
-              {/* Edit button */}
               {isAdmin && !editing && (
-                <button
-                  onClick={() => setEditing(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-widest rounded-sm border transition-colors"
-                  style={{ borderColor: DT.border, color: DT.textMuted }}
-                  onMouseEnter={e => { e.currentTarget.style.color = DT.textPrimary; e.currentTarget.style.borderColor = `${DT.accent}66`; }}
-                  onMouseLeave={e => { e.currentTarget.style.color = DT.textMuted; e.currentTarget.style.borderColor = DT.border; }}
-                >
-                  <Edit2 size={12} />
-                  {t.edit || "Edit"}
+                <button className="dm-button" onClick={() => setEditing(true)}>
+                  <Edit2 size={15} />
+                  Edit
                 </button>
               )}
             </div>
           </div>
         </div>
-
-        {/* ── Hero stat cards ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-3" style={{ background: DT.surface }}>
-          {/* Monitor status */}
-          <div className="p-4 flex items-center gap-3" style={{ borderRight: `1px solid ${DT.border}` }}>
-            <div
-              className="w-10 h-10 rounded-sm flex items-center justify-center flex-shrink-0"
-              style={{
-                background: currentActive ? tint(DT.success, "18") : "rgba(255,255,255,0.06)",
-                border:     `1px solid ${currentActive ? tint(DT.success, "33") : DT.border}`,
-              }}
+        <div className="dm-detail-summary">
+          <div className="dm-summary-item">
+            <span
+              className="dm-summary-icon"
+              data-tone={currentActive ? "success" : "neutral"}
             >
-              <Activity size={18} style={{ color: currentActive ? DT.success : DT.textTertiary }} />
-            </div>
+              <Activity size={18} />
+            </span>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: DT.textMuted }}>
-                {t.dmMonitorStatus || "Monitor"}
-              </p>
-              {editing ? (
-                <div className="flex items-center gap-2">
-                  <Toggle label="Domain active" value={form.is_active} onChange={v => set("is_active", v)} colorOn={DT.success} />
-                  <span className="text-xs font-semibold" style={{ color: form.is_active ? DT.success : DT.textMuted }}>
-                    {form.is_active ? "Active" : "Paused"}
-                  </span>
-                </div>
-              ) : (
-                <p className="text-sm font-semibold" style={{ color: currentActive ? DT.success : DT.textMuted }}>
-                  {currentActive ? "Active" : "Paused"}
-                </p>
-              )}
+              <span className="dm-field-label">{t.dmMonitorStatus}</span>
+              <div
+                className="dm-summary-value"
+                data-tone={currentActive ? "success" : "neutral"}
+              >
+                {editing && (
+                  <Toggle
+                    label={`Monitoring ${domain.domain}`}
+                    value={form.is_active}
+                    disabled={saving}
+                    onChange={(value) => set("is_active", value)}
+                  />
+                )}
+                <span>{currentActive ? "Active" : "Paused"}</span>
+              </div>
             </div>
           </div>
-
-
-          {/* Scan interval */}
-          <div className="p-4 flex items-center gap-3" style={{ borderRight: `1px solid ${DT.border}` }}>
-            <div
-              className="w-10 h-10 rounded-sm flex items-center justify-center flex-shrink-0"
-              style={{ background: tint(DT.warning, "18"), border: `1px solid ${tint(DT.warning, "33")}` }}
-            >
-              <Clock size={18} style={{ color: DT.warning }} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: DT.textMuted }}>
-                {t.dmScanInterval || "Scan Interval"}
-              </p>
+          <div className="dm-summary-item">
+            <span className="dm-summary-icon" data-tone="warning">
+              <Clock size={18} />
+            </span>
+            <div className="dm-interval-field">
+              <span className="dm-field-label">{t.dmScanInterval}</span>
               {editing ? (
-                <select
-                  aria-label="Interval check"
-                  value={form.scan_interval_override ?? ""}
-                  onChange={e => set("scan_interval_override", e.target.value === "" ? null : Number(e.target.value))}
-                  className="w-full text-xs rounded-sm border px-2 py-1 focus:outline-none"
-                  style={inputStyle}
+                <Select
+                  value={String(form.scan_interval_override ?? "global")}
+                  disabled={saving}
+                  onValueChange={(value) =>
+                    set(
+                      "scan_interval_override",
+                      value === "global" ? null : Number(value),
+                    )
+                  }
                 >
-                  {INTERVAL_OPTIONS.map(o => (
-                    <option key={String(o.value)} value={o.value ?? ""}>{o.label}</option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    className="dm-select-trigger"
+                    aria-label="Interval Scan"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="dm-select-menu">
+                    {intervalOptions.map((option) => (
+                      <SelectItem
+                        key={String(option.value)}
+                        value={String(option.value ?? "global")}
+                      >
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               ) : (
-                <p className="text-sm font-semibold truncate" style={{ color: DT.warning }}>
+                <p className="dm-summary-value" data-tone="warning">
                   {intervalLabel}
                 </p>
               )}
             </div>
           </div>
-
-          {/* In Use */}
-          <div className="p-4 flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-sm flex items-center justify-center flex-shrink-0"
-              style={{
-                background: currentInUse ? `${DT.accent}18` : "rgba(255,255,255,0.06)",
-                border:     `1px solid ${currentInUse ? `${DT.accent}33` : DT.border}`,
-              }}
-            >
-              <Globe size={18} style={{ color: currentInUse ? DT.accentInk : DT.textTertiary }} />
-            </div>
+          <div className="dm-summary-item">
+            <span className="dm-summary-icon" data-tone="primary">
+              <Globe size={18} />
+            </span>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: DT.textMuted }}>
-                {t.dmInUse || "Usage"}
-              </p>
-              {editing ? (
-                <div className="flex items-center gap-2">
-                  <Toggle label="Domain in use" value={form.in_use} onChange={v => set("in_use", v)} colorOn={DT.accent} />
-                  <span className="text-xs font-semibold" style={{ color: form.in_use ? DT.accentInk : DT.textMuted }}>
-                    {form.in_use ? (t.dmStatInUse || "In Use") : (t.dmStatUnused || "Unused")}
-                  </span>
-                </div>
-              ) : (
-                <p className="text-sm font-semibold" style={{ color: currentInUse ? DT.accentInk : DT.textTertiary }}>
-                  {currentInUse ? (t.dmStatInUse || "In Use") : (t.dmStatUnused || "Unused")}
-                </p>
-              )}
+              <span className="dm-field-label">{t.dmInUse}</span>
+              <div className="dm-summary-value" data-tone="primary">
+                {editing && (
+                  <Toggle
+                    label={`Penggunaan ${domain.domain}`}
+                    value={form.in_use}
+                    disabled={saving}
+                    onChange={(value) => set("in_use", value)}
+                    colorOn={DT.warning}
+                  />
+                )}
+                <span>{currentInUse ? t.dmStatInUse : t.dmStatUnused}</span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-
-      {/* ── Success toast ── */}
+      </section>
       {success && (
-        <div
-          className="flex items-center gap-2 px-4 py-2.5 rounded-sm mb-4 animate-in fade-in slide-in-from-top-2 duration-200"
-          style={{ background: tint(DT.success, "18"), border: `1px solid ${tint(DT.success, "44")}` }}
-        >
-          <Check size={14} className="flex-shrink-0" style={{ color: DT.success }} />
-          <span className="text-xs font-medium" style={{ color: DT.success }}>
-            {t.dmSaveSuccess || "Metadata saved successfully"}
-          </span>
-        </div>
+        <p role="status" className="dm-feedback dm-feedback-success">
+          <Check size={16} />
+          Metadata domain berhasil disimpan.
+        </p>
       )}
-
-      {/* ── Metadata card ── */}
-      <div className="rounded-sm overflow-hidden" style={{ background: DT.surface, border: `1px solid ${DT.border}` }}>
-        {/* Card header */}
-        <div
-          className="px-5 py-2.5"
-          style={{ background: DT.surfaceDark, borderBottom: `1px solid ${DT.border}` }}
-        >
-          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: DT.textMuted }}>
-            Domain Metadata
-          </p>
-        </div>
-
-        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-5">
-          {/* Unit Owner */}
-          <FieldRow icon={Building2} label={t.dmUnitOwner || "Unit Owner"}>
+      <section className="dm-metadata">
+        <h3>Metadata Domain</h3>
+        <fieldset className="dm-metadata-fields" disabled={saving}>
+          <legend className="sr-only">Metadata {domain.domain}</legend>
+          {fields.map(({ key, label, icon: Icon, placeholder }) => (
+            <FieldRow key={key} icon={Icon} label={label}>
+              {editing ? (
+                <input
+                  className="dm-input"
+                  aria-label={label}
+                  value={form[key]}
+                  onChange={(event) => set(key, event.target.value)}
+                  placeholder={placeholder}
+                />
+              ) : (
+                <span>{domain[key] || <Muted>—</Muted>}</span>
+              )}
+            </FieldRow>
+          ))}
+          <FieldRow icon={Server} label="Alamat IP">
+            <span className="dm-mono">{resolvedIP || <Muted>—</Muted>}</span>
+          </FieldRow>
+          <FieldRow icon={Tag} label="Tags">
             {editing ? (
               <input
-                value={form.unit_owner}
-                onChange={e => set("unit_owner", e.target.value)}
-                placeholder="e.g. IT Division" aria-label="Unit owner"
-                className="w-full px-3 py-2 text-sm rounded-sm border focus:outline-none transition-colors"
-                style={inputStyle}
-                onFocus={focusGlow}
-                onBlur={blurGlow}
-              />
-            ) : (
-              <span className="text-sm" style={{ color: DT.textPrimary }}>
-                {domain.unit_owner || <Muted>—</Muted>}
-              </span>
-            )}
-          </FieldRow>
-
-          {/* PIC Name */}
-          <FieldRow icon={User} label={t.dmPicName || "PIC Name"}>
-            {editing ? (
-              <input
-                value={form.pic_name}
-                onChange={e => set("pic_name", e.target.value)}
-                placeholder="Person in charge" aria-label="PIC name"
-                className="w-full px-3 py-2 text-sm rounded-sm border focus:outline-none transition-colors"
-                style={inputStyle}
-                onFocus={focusGlow}
-                onBlur={blurGlow}
-              />
-            ) : (
-              <span className="text-sm" style={{ color: DT.textPrimary }}>
-                {domain.pic_name || <Muted>—</Muted>}
-              </span>
-            )}
-          </FieldRow>
-
-          {/* PIC Contact */}
-          <FieldRow icon={Globe} label={t.dmPicContact || "PIC Contact"}>
-            {editing ? (
-              <input
-                value={form.pic_contact}
-                onChange={e => set("pic_contact", e.target.value)}
-                placeholder="Email / phone" aria-label="PIC contact"
-                className="w-full px-3 py-2 text-sm rounded-sm border focus:outline-none transition-colors"
-                style={inputStyle}
-                onFocus={focusGlow}
-                onBlur={blurGlow}
-              />
-            ) : (
-              <span className="text-sm" style={{ color: DT.textPrimary }}>
-                {domain.pic_contact || <Muted>—</Muted>}
-              </span>
-            )}
-          </FieldRow>
-
-          {/* IP Address (read-only, from monitoring entry) */}
-          <FieldRow icon={Server} label="IP Address">
-            <span className="text-sm font-mono" style={{ color: resolvedIP ? DT.textPrimary : DT.textTertiary }}>
-              {resolvedIP || <Muted>—</Muted>}
-            </span>
-          </FieldRow>
-
-          {/* Tags */}
-          <FieldRow icon={Tag} label={t.dmTags || "Tags"}>
-            {editing ? (
-              <input
+                className="dm-input"
+                aria-label="Tags"
                 value={form.tags}
-                onChange={e => set("tags", e.target.value)}
-                placeholder="Comma-separated: portal, api, gov" aria-label="Tags"
-                className="w-full px-3 py-2 text-sm rounded-sm border focus:outline-none transition-colors"
-                style={inputStyle}
-                onFocus={focusGlow}
-                onBlur={blurGlow}
+                onChange={(event) => set("tags", event.target.value)}
+                placeholder={t.dmTagsPlaceholder}
               />
             ) : (
-              <div className="flex gap-1.5 flex-wrap">
+              <div className="dm-tags">
                 {domain.tags
-                  ? domain.tags.split(",").filter(Boolean).map(tag => (
-                      <span
-                        key={tag.trim()}
-                        className="text-[11px] px-2 py-0.5 rounded-sm"
-                        style={{ color: DT.textSecondary, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)" }}
-                      >
-                        {tag.trim()}
-                      </span>
-                    ))
-                  : <Muted>—</Muted>
-                }
+                  ?.split(",")
+                  .map((tag) => tag.trim())
+                  .filter(Boolean)
+                  .map((tag, index) => (
+                    <span key={`${tag}-${index}`}>{tag}</span>
+                  )) || <Muted>—</Muted>}
               </div>
             )}
           </FieldRow>
-
-          {/* Service Type */}
           <FieldRow icon={Server} label="Service Type">
             {editing ? (
               <ServiceTypeCombobox
                 value={form.service_type}
-                onChange={v => set("service_type", v)}
+                onChange={(value) => set("service_type", value)}
                 options={serviceTypeOptions}
-                inputStyle={inputStyle}
-                focusGlow={focusGlow}
-                blurGlow={blurGlow}
               />
             ) : (
-              <span className="text-sm" style={{ color: DT.textPrimary }}>
-                {domain.service_type || <Muted>—</Muted>}
-              </span>
+              <span>{domain.service_type || <Muted>—</Muted>}</span>
             )}
           </FieldRow>
-
-          {/* Description — full width */}
-          <div className="sm:col-span-2">
-            <FieldRow icon={FileText} label={t.dmDescription || "Description"}>
+          <div className="dm-description">
+            <FieldRow icon={FileText} label={t.dmDescription}>
               {editing ? (
                 <textarea
+                  className="dm-input"
+                  aria-label={t.dmDescription}
+                  rows={4}
                   value={form.description}
-                  onChange={e => set("description", e.target.value)}
-                  rows={3}
-                  placeholder="Brief description of this domain…" aria-label="Description"
-                  className="w-full px-3 py-2 text-sm rounded-sm border focus:outline-none transition-colors resize-none"
-                  style={inputStyle}
-                  onFocus={focusGlow}
-                  onBlur={blurGlow}
+                  onChange={(event) => set("description", event.target.value)}
+                  placeholder={t.dmDescPlaceholder}
                 />
               ) : (
-                <span className="text-sm leading-relaxed" style={{ color: DT.textPrimary }}>
-                  {domain.description || <Muted>No description</Muted>}
-                </span>
+                <p>
+                  {domain.description || <Muted>Belum ada keterangan.</Muted>}
+                </p>
               )}
             </FieldRow>
           </div>
-        </div>
-
-        {/* Error banner */}
+        </fieldset>
         {error && (
-          <div
-            className="mx-5 mb-4 px-3 py-2 rounded-sm text-xs flex items-center gap-2"
-            style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", color: DT.danger }}
-          >
-            <AlertCircle size={12} />
+          <p role="alert" className="dm-feedback dm-feedback-error">
+            <AlertCircle size={16} />
             {error}
-          </div>
+          </p>
         )}
-
-        {/* Edit action bar */}
         {editing && (
-          <div
-            className="px-5 py-4 flex items-center gap-3 sticky bottom-0 z-10"
-            style={{ borderTop: `1px solid ${DT.border}`, background: DT.surface }}
-          >
+          <div className="dm-edit-actions">
             <button
-              onClick={cancelEdit}
+              className="dm-button"
               disabled={saving}
-              className="px-4 py-2 text-xs font-medium rounded-sm border transition-colors disabled:opacity-50"
-              style={{ borderColor: DT.border, color: DT.textMuted }}
-              onMouseEnter={e => { e.currentTarget.style.color = DT.textPrimary; e.currentTarget.style.borderColor = `${DT.accent}66`; }}
-              onMouseLeave={e => { e.currentTarget.style.color = DT.textMuted; e.currentTarget.style.borderColor = DT.border; }}
+              onClick={cancelEdit}
             >
-              {t.cancel || "Cancel"}
+              {t.cancel}
             </button>
             <button
-              onClick={save}
+              className="dm-button dm-button-primary"
               disabled={saving}
-              className="px-5 py-2 text-xs font-semibold rounded-sm text-white flex items-center gap-2 transition-all active:scale-[0.98] disabled:opacity-50"
-              style={{ background: DT.accent, boxShadow: saving ? "none" : DT.shadow }}
-              onMouseEnter={e => { if (!saving) e.currentTarget.style.opacity = "0.9"; }}
-              onMouseLeave={e => { e.currentTarget.style.opacity = "1"; }}
+              onClick={save}
             >
-              {saving ? <RefreshCw size={12} className="animate-spin" /> : <Check size={12} />}
-              {saving ? t.dmSaving || "Saving…" : t.save || "Save Changes"}
+              {saving ? (
+                <RefreshCw size={16} className="animate-spin" />
+              ) : (
+                <Check size={16} />
+              )}
+              {saving ? t.dmSaving : "Simpan Perubahan"}
             </button>
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }
@@ -861,21 +759,27 @@ function DomainDetailPanel({ domain, entry, onBack, onSaved, isAdmin, serviceTyp
 // ── FilterPanel ───────────────────────────────────────────────────────────────
 
 function FilterPanel({
-  search, setSearch,
-  filterStatuses, setFilterStatuses,
-  filterUsage, setFilterUsage,
-  filterPublics, setFilterPublics,
-  filterServiceTypes, setFilterServiceTypes, serviceTypeOptions,
-  totalCount, publicOptions,
+  search,
+  setSearch,
+  filterStatuses,
+  setFilterStatuses,
+  filterUsage,
+  setFilterUsage,
+  filterPublics,
+  setFilterPublics,
+  filterServiceTypes,
+  setFilterServiceTypes,
+  serviceTypeOptions,
+  totalCount,
+  publicOptions,
 }) {
-  const t = T.ID;
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  const totalActiveFilters =
-    filterStatuses.length + filterUsage.length + filterPublics.length + filterServiceTypes.length;
-
-  const hasActiveFilters = search.trim() !== "" || totalActiveFilters > 0;
-
+  const filterId = useId();
+  const count =
+    filterStatuses.length +
+    filterUsage.length +
+    filterPublics.length +
+    filterServiceTypes.length;
   function clearAll() {
     setSearch("");
     setFilterStatuses([]);
@@ -883,507 +787,342 @@ function FilterPanel({
     setFilterPublics([]);
     setFilterServiceTypes([]);
   }
-
-  const statusOptions = [
-    { value: "active", label: "Active" },
-    { value: "paused", label: "Paused" },
-  ];
-  const statusColorMap = {
-    active: DT.success,
-    paused: DT.textMuted,
-  };
-
-  const usageOptions = [
-    { value: "in_use",  label: t.dmStatInUse  || "In Use"  },
-    { value: "unused",  label: t.dmStatUnused || "Unused"  },
-  ];
-  const usageColorMap = {
-    in_use: DT.warning,
-    unused: DT.textTertiary,
-  };
-
-  const serviceTypeFilterOptions = serviceTypeOptions.map(v => ({ value: v, label: v }));
-
-  const filterControls = (
-    <div className="flex flex-wrap gap-2 items-center">
-      {/* Monitor Status dropdown */}
-      <FilterDropdown
-        label={t.dmMonitorStatus || "Monitor Status"}
-        options={statusOptions}
-        selected={filterStatuses}
-        onChange={setFilterStatuses}
-        colorMap={statusColorMap}
-      />
-
-      {/* Usage dropdown */}
-      <FilterDropdown
-        label={t.dmInUse || "Usage"}
-        options={usageOptions}
-        selected={filterUsage}
-        onChange={setFilterUsage}
-        colorMap={usageColorMap}
-      />
-
-      {/* Public dropdown */}
-      {publicOptions.length > 0 && (
-        <FilterDropdown
-          label={t.dmPublic || "Public"}
-          options={publicOptions}
-          selected={filterPublics}
-          onChange={setFilterPublics}
-        />
-      )}
-
-      {/* Service Type dropdown */}
-      {serviceTypeFilterOptions.length > 0 && (
-        <FilterDropdown
-          label="Service Type"
-          options={serviceTypeFilterOptions}
-          selected={filterServiceTypes}
-          onChange={setFilterServiceTypes}
-        />
-      )}
-
-      {/* Clear all */}
-      {totalActiveFilters > 0 && (
-        <button
-          className="px-3 py-1.5 text-xs font-medium rounded-sm border transition-colors flex items-center gap-1"
-          style={{ borderColor: tint(DT.danger, "40"), color: DT.danger }}
-          onMouseEnter={e => { e.currentTarget.style.background = tint(DT.danger, "10"); }}
-          onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}
-          onClick={clearAll}
-        >
-          <X size={10} />
-          Clear all
-        </button>
-      )}
-    </div>
-  );
-
   return (
-    <div className="space-y-2">
-      {/* Search row + mobile toggle */}
-      <div className="flex gap-2 items-center">
-        {/* Search input */}
-        <div className="relative flex-1">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: DT.textMuted }} />
+    <div className="dm-filters">
+      <div className="dm-search-row">
+        <div className="dm-search">
+          <Search size={16} aria-hidden="true" />
           <input
-            type="text"
+            type="search"
             value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Filter daftar domain…"
-            className="w-full h-9 pl-9 pr-8 text-xs rounded-sm outline-none transition-colors"
-            style={{ background: DT.surface, border: `1px solid ${DT.border}`, color: DT.textPrimary }}
-            onFocus={e => { e.currentTarget.style.borderColor = `${DT.accent}80`; }}
-            onBlur={e  => { e.currentTarget.style.borderColor = DT.border; }}
+            onChange={(event) => setSearch(event.target.value)}
+            aria-label="Cari domain, unit, atau tag"
+            placeholder={T.ID.dmSearchPlaceholder}
           />
           {search && (
-            <button className="absolute right-2 top-1/2 -translate-y-1/2" onClick={() => setSearch("")}>
-              <X size={12} style={{ color: DT.textMuted }} />
+            <button aria-label="Hapus pencarian" onClick={() => setSearch("")}>
+              <X size={15} />
             </button>
           )}
         </div>
-
-        {/* Mobile filter toggle */}
         <button
-          className="sm:hidden relative flex items-center gap-1.5 h-9 px-3 text-xs font-medium rounded-sm border transition-colors"
-          style={{
-            borderColor: mobileOpen || totalActiveFilters > 0 ? DT.accent : DT.border,
-            color:       mobileOpen || totalActiveFilters > 0 ? DT.accent : DT.textMuted,
-            background:  mobileOpen ? `${DT.accent}15` : "transparent",
-          }}
-          onClick={() => setMobileOpen(v => !v)}
+          className="dm-button dm-mobile-filter"
+          aria-expanded={mobileOpen}
+          aria-controls={filterId}
+          onClick={() => setMobileOpen((open) => !open)}
         >
-          <SlidersHorizontal size={13} />
-          <span>Filter</span>
-          {totalActiveFilters > 0 && (
-            <span
-              className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center text-white"
-              style={{ background: DT.accent }}
-            >
-              {totalActiveFilters}
-            </span>
-          )}
-          <ChevronDown size={12} style={{ transform: mobileOpen ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
+          <SlidersHorizontal size={15} />
+          Filter{count > 0 && <span className="dm-filter-count">{count}</span>}
+          <ChevronDown size={13} />
         </button>
-
-        {/* Desktop filter controls inline */}
-        <div className="hidden sm:flex">
-          {filterControls}
-        </div>
       </div>
-
-      {/* Mobile expanded panel */}
-      {mobileOpen && (
-        <div className="sm:hidden rounded-sm border p-3" style={{ background: DT.surface, borderColor: DT.border }}>
-          {filterControls}
-        </div>
-      )}
-
-      {/* Result count */}
-      {hasActiveFilters && (
-        <div className="hidden sm:flex items-center gap-2">
-          <span className="text-[10px]" style={{ color: DT.textTertiary }}>
-            {totalCount} result{totalCount !== 1 ? "s" : ""}
-          </span>
-        </div>
+      <div
+        id={filterId}
+        className="dm-filter-controls"
+        data-expanded={mobileOpen}
+      >
+        <FilterDropdown
+          label="Status Monitor"
+          options={[
+            { value: "active", label: "Active" },
+            { value: "paused", label: "Paused" },
+          ]}
+          selected={filterStatuses}
+          onChange={setFilterStatuses}
+          colorMap={{ active: DT.success, paused: DT.textMuted }}
+        />
+        <FilterDropdown
+          label="Penggunaan"
+          options={[
+            { value: "in_use", label: T.ID.dmStatInUse },
+            { value: "unused", label: T.ID.dmStatUnused },
+          ]}
+          selected={filterUsage}
+          onChange={setFilterUsage}
+          colorMap={{ in_use: DT.warning, unused: DT.textMuted }}
+        />
+        {publicOptions.length > 0 && (
+          <FilterDropdown
+            label="Visibilitas"
+            options={publicOptions}
+            selected={filterPublics}
+            onChange={setFilterPublics}
+          />
+        )}
+        {serviceTypeOptions.length > 0 && (
+          <FilterDropdown
+            label="Service Type"
+            options={serviceTypeOptions.map((value) => ({
+              value,
+              label: value,
+            }))}
+            selected={filterServiceTypes}
+            onChange={setFilterServiceTypes}
+          />
+        )}
+        {(count > 0 || search.trim()) && (
+          <button className="dm-button dm-reset-filters" onClick={clearAll}>
+            <X size={14} />
+            Reset filter
+          </button>
+        )}
+      </div>
+      {(count > 0 || search.trim()) && (
+        <p className="dm-result-count" role="status">
+          {totalCount} domain sesuai pencarian dan filter
+        </p>
       )}
     </div>
   );
 }
 
-// ── DomainTableRowFull ────────────────────────────────────────────────────────
-// Desktop grid: 28px 28px 1.5fr 110px 160px 120px 90px 150px 80px 80px 60px
-// ☐ | # | Domain | IP | SSL Issuer | SSL Expiry | Public | Unit Owner | Usage | Monitor | Actions
-
-function DomainTableRowFull({ domain, entry, rowNum, onEdit, onDelete, isAdmin, isSelected, onToggleSelect, onToggleField }) {
-  const t = T.ID;
-  const isActive  = domain.is_active !== false;
-  const inUse     = domain.in_use !== false;
-  const tags      = domain.tags ? domain.tags.split(",").map(s => s.trim()).filter(Boolean) : [];
-
-  const resolvedIP   = entry?.http?.resolved_ip || domain.last_ip || null;
-  const sslIssuer    = entry?.ssl?.issuer         ?? null;
-  const sslDays      = entry?.ssl?.days_remaining ?? null;
-  const sslColor     = sslDaysColor(sslDays);
-
-  // Truncate SSL issuer — wider column, allow ~28 chars
-  const issuerShort = sslIssuer
-    ? (sslIssuer.length > 28 ? sslIssuer.slice(0, 26) + "…" : sslIssuer)
-    : null;
-
-  const actionBtns = isAdmin ? (
-    <>
-      <button
-        className="p-1 rounded-sm transition-colors"
-        style={{ color: DT.textMuted }}
-        onMouseEnter={e => { e.currentTarget.style.color = DT.accentInk;  e.currentTarget.style.background = `${DT.accent}15`; }}
-        onMouseLeave={e => { e.currentTarget.style.color = DT.textMuted; e.currentTarget.style.background = "transparent"; }}
-        onClick={() => onEdit(domain)}
-        title={t.dmEditTitle || "Edit"}
-      >
-        <Edit2 size={12} />
-      </button>
-      <button
-        className="p-1 rounded-sm transition-colors"
-        style={{ color: DT.textMuted }}
-        onMouseEnter={e => { e.currentTarget.style.color = DT.danger;  e.currentTarget.style.background = tint(DT.danger, "15"); }}
-        onMouseLeave={e => { e.currentTarget.style.color = DT.textMuted; e.currentTarget.style.background = "transparent"; }}
-        onClick={() => onDelete(domain)}
-        title={t.deleteBtn || "Delete"}
-      >
-        <Trash2 size={12} />
-      </button>
-    </>
-  ) : null;
-
+function DomainTableRowFull({
+  domain,
+  entry,
+  rowNum,
+  onEdit,
+  onDelete,
+  isAdmin,
+  isSelected,
+  onToggleSelect,
+  onToggleField,
+  pending,
+}) {
+  const isActive = domain.is_active !== false;
+  const inUse = domain.in_use !== false;
+  const tags =
+    domain.tags
+      ?.split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean) || [];
+  const resolvedIP = entry?.http?.resolved_ip || domain.last_ip || null;
+  const issuer = entry?.ssl?.issuer;
+  const days = entry?.ssl?.days_remaining;
   return (
-    <>
-      {/* ── Mobile row ── */}
-      <div
-        className="sm:hidden group flex items-start gap-3 px-4 py-3 border-b transition-colors hover:bg-white/[0.02]"
-        style={{ borderColor: DT.border }}
-      >
-        {/* Checkbox on mobile */}
-        <div className="pt-1 flex-shrink-0">
-          <label className="flex items-center justify-center cursor-pointer">
-            <input type="checkbox" className="sr-only peer" aria-label={`Pilih domain ${domain.domain}`} checked={isSelected} onChange={() => onToggleSelect(domain.domain)} />
-            <div
-              className="w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center transition-all peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-nw-primary-ink"
-              style={{
-                borderColor: isSelected ? DT.accent : DT.border,
-                background:  isSelected ? DT.accent : "transparent",
-              }}
-            >
-              {isSelected && <Check size={9} className="text-white" strokeWidth={3} />}
-            </div>
-          </label>
-        </div>
-        <div className="flex-1 min-w-0">
-          <button
-            className="font-mono font-medium text-left hover:underline truncate w-full"
-            style={{ color: DT.textPrimary, fontSize: "11px" }}
-            onClick={() => onEdit(domain)}
-          >
-            {domain.domain}
-          </button>
-          {tags.length > 0 && (
-            <div className="flex flex-wrap gap-1 mt-1">
-              {tags.slice(0, 4).map(tag => (
-                <span
-                  key={tag}
-                  className="px-1.5 py-0.5 rounded-sm font-medium"
-                  style={{ fontSize: "9px", color: DT.textSecondary, background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)" }}
-                >
-                  {tag}
-                </span>
-              ))}
-              {tags.length > 4 && <span style={{ fontSize: "9px", color: DT.textTertiary }}>+{tags.length - 4}</span>}
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-2 mt-1.5">
-            {domain.unit_owner && (
-              <span style={{ fontSize: "9px", color: DT.textMuted }}>{domain.unit_owner}</span>
-            )}
-            {sslDays != null && (
-              <span
-                className="px-1.5 py-0.5 rounded-sm font-medium"
-                style={{ fontSize: "9px", color: sslColor, background: `${sslColor}15`, border: `1px solid ${sslColor}33` }}
-              >
-                {sslDays}d
-              </span>
-            )}
-            <span
-              className="px-1.5 py-0.5 rounded-sm font-medium"
-              style={{
-                fontSize:   "9px",
-                color:      isActive ? DT.success : DT.textMuted,
-                background: isActive ? tint(DT.success, "15") : "rgba(255,255,255,0.06)",
-                border:     `1px solid ${isActive ? tint(DT.success, "33") : DT.border}`,
-              }}
-            >
-              {isActive ? "Active" : "Paused"}
-            </span>
-          </div>
-        </div>
-        <div className="flex items-center gap-0.5 flex-shrink-0">{actionBtns}</div>
+    <article
+      className="dm-domain-row"
+      data-selected={isSelected}
+      aria-label={domain.domain}
+      aria-busy={pending}
+    >
+      <div className="dm-row-selection">
+        <DomainCheckbox
+          checked={isSelected}
+          onChange={() => onToggleSelect(domain.domain)}
+          label={`Pilih domain ${domain.domain}`}
+        />
       </div>
-
-      {/* ── Desktop row ── */}
-      <div
-        className="hidden sm:grid group items-center gap-x-3 px-4 py-2.5 border-b transition-colors hover:bg-white/[0.025]"
-        style={{
-          gridTemplateColumns: "28px 28px 1.5fr 100px 160px 100px 90px 140px 72px 72px 52px",
-          borderColor: DT.border,
-        }}
-      >
-        {/* Checkbox */}
-        <div className="flex items-center justify-center">
-          <label className="flex items-center justify-center cursor-pointer">
-            <input type="checkbox" className="sr-only peer" aria-label={`Pilih domain ${domain.domain}`} checked={isSelected} onChange={() => onToggleSelect(domain.domain)} />
-            <div
-              className="w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center transition-all peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-nw-primary-ink"
-              style={{
-                borderColor: isSelected ? DT.accent : DT.border,
-                background:  isSelected ? DT.accent : "transparent",
-              }}
-            >
-              {isSelected && <Check size={9} className="text-white" strokeWidth={3} />}
-            </div>
-          </label>
-        </div>
-
-        {/* # */}
-        <div className="flex items-center justify-center">
-          <span style={{ fontSize: "11px", color: DT.textTertiary }}>{rowNum}</span>
-        </div>
-
-        {/* Domain + tags */}
-        <div className="min-w-0">
-          <button
-            className="font-mono font-semibold truncate text-left hover:underline block w-full"
-            style={{ fontSize: "11px", color: DT.textPrimary }}
-            onClick={() => onEdit(domain)}
-            title={domain.domain}
-          >
-            {domain.domain}
-          </button>
-          {tags.length > 0 && (
-            <div className="flex flex-wrap gap-1 mt-0.5">
-              {tags.slice(0, 3).map(tag => (
-                <span
-                  key={tag}
-                  className="px-1.5 py-0.5 rounded-sm font-medium"
-                  style={{ fontSize: "9px", color: DT.textSecondary, background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)" }}
-                >
-                  {tag}
-                </span>
-              ))}
-              {tags.length > 3 && <span style={{ fontSize: "9px", color: DT.textTertiary }}>+{tags.length - 3}</span>}
-            </div>
-          )}
-        </div>
-
-        {/* IP */}
-        <div className="flex items-center justify-center min-w-0">
-          <span className="font-mono truncate text-center" style={{ fontSize: "11px", color: resolvedIP ? DT.textSecondary : DT.textTertiary }}>
-            {resolvedIP || "—"}
+      <span className="dm-row-number">{rowNum}</span>
+      <div className="dm-domain-identity">
+        <button className="dm-domain-name" onClick={() => onEdit(domain)}>
+          {domain.domain}
+        </button>
+        {tags.length > 0 && (
+          <div className="dm-tags">
+            {tags.slice(0, 3).map((tag, index) => (
+              <span key={`${tag}-${index}`}>{tag}</span>
+            ))}
+            {tags.length > 3 && (
+              <span title={tags.slice(3).join(", ")}>+{tags.length - 3}</span>
+            )}
+          </div>
+        )}
+        <span className="dm-identity-ip dm-mono">{resolvedIP || "—"}</span>
+      </div>
+      <div className="dm-row-ip dm-cell">
+        <span className="dm-cell-label">Alamat IP</span>
+        <span className="dm-mono">{resolvedIP || "—"}</span>
+      </div>
+      <div className="dm-ssl-cell">
+        <div className="dm-ssl-expiry dm-cell">
+          <span className="dm-cell-label">Masa berlaku SSL</span>
+          <span className="dm-ssl-days" style={{ color: sslDaysColor(days) }}>
+            {days == null
+              ? "—"
+              : days < 0
+                ? `Kedaluwarsa ${Math.abs(days)} hari`
+                : `${days} hari`}
           </span>
         </div>
-
-        {/* SSL Issuer */}
-        <div className="flex items-center justify-center min-w-0">
-          <span className="truncate text-center" style={{ fontSize: "11px", color: DT.textSecondary }} title={sslIssuer || ""}>
-            {issuerShort || <span style={{ color: DT.textTertiary }}>—</span>}
+        <div className="dm-ssl-issuer dm-cell">
+          <span className="dm-cell-label">Penerbit SSL</span>
+          <span title={issuer || undefined}>{issuer || "—"}</span>
+        </div>
+      </div>
+      <div className="dm-row-service dm-cell">
+        <span className="dm-cell-label">Service Type</span>
+        {domain.service_type ? (
+          <span className="dm-badge dm-service-badge">
+            {domain.service_type}
           </span>
-        </div>
-
-        {/* SSL Expiry */}
-        <div className="flex items-center justify-center">
-          {sslDays != null ? (
-            <span
-              className="font-semibold px-2 py-1 rounded-sm"
-              style={{ fontSize: "11px", color: sslColor, background: `${sslColor}15`, border: `1px solid ${sslColor}33` }}
-            >
-              {sslDays} days
-            </span>
-          ) : (
-            <span style={{ fontSize: "11px", color: DT.textTertiary }}>—</span>
-          )}
-        </div>
-
-        {/* Service Type */}
-        <div className="flex items-center justify-center min-w-0">
-          <span
-            className="font-semibold px-2 py-1 rounded-sm truncate max-w-full text-center"
-            style={{ fontSize: "11px", color: DT.accentInk, background: `${DT.accent}12`, border: `1px solid ${DT.accent}30` }}
-            title={domain.service_type || ""}
-          >
-            {domain.service_type || "—"}
-          </span>
-        </div>
-
-        {/* Unit Owner */}
-        <div className="flex items-center justify-center min-w-0">
-          <span className="truncate text-center" style={{ fontSize: "11px", color: DT.textSecondary }}>
-            {domain.unit_owner || <Muted>—</Muted>}
-          </span>
-        </div>
-
-        {/* Usage — inline toggle */}
-        <div className="flex items-center justify-center">
+        ) : (
+          <Muted>—</Muted>
+        )}
+      </div>
+      <div className="dm-row-owner dm-cell">
+        <span className="dm-cell-label">Unit Pemilik</span>
+        <span>{domain.unit_owner || "—"}</span>
+      </div>
+      <div className="dm-row-toggles">
+        <div className="dm-row-usage dm-cell">
+          <span className="dm-cell-label">Penggunaan</span>
           <Toggle
             value={inUse}
-            disabled={!isAdmin}
-            label={`Jeda/pakai monitoring ${domain.domain}`}
-            onChange={v => onToggleField(domain, "in_use", v)}
+            disabled={!isAdmin || pending}
+            label={`Penggunaan ${domain.domain}`}
             colorOn={DT.warning}
+            onChange={(value) => onToggleField(domain, "in_use", value)}
           />
+          <span className="dm-switch-label">
+            {inUse ? T.ID.dmStatInUse : T.ID.dmStatUnused}
+          </span>
         </div>
-
-        {/* Monitor — inline toggle */}
-        <div className="flex items-center justify-center">
+        <div className="dm-row-monitor dm-cell">
+          <span className="dm-cell-label">Monitoring</span>
           <Toggle
             value={isActive}
-            disabled={!isAdmin}
-            label={`Aktif/nonaktif domain ${domain.domain}`}
-            onChange={v => onToggleField(domain, "is_active", v)}
-            colorOn={DT.success}
+            disabled={!isAdmin || pending}
+            label={`Monitoring ${domain.domain}`}
+            onChange={(value) => onToggleField(domain, "is_active", value)}
           />
-        </div>
-
-        {/* Actions — reveal on hover */}
-        <div className="flex items-center justify-end gap-0 opacity-100 transition-opacity">
-          {actionBtns}
+          <span className="dm-switch-label">
+            {isActive ? "Active" : "Paused"}
+          </span>
         </div>
       </div>
-    </>
+      <div className="dm-row-actions">
+        {isAdmin && (
+          <>
+            <button
+              className="dm-icon-button"
+              onClick={() => onEdit(domain)}
+              aria-label={`Detail dan edit ${domain.domain}`}
+              title="Detail dan edit"
+            >
+              <Edit2 size={17} />
+            </button>
+            <button
+              className="dm-icon-button dm-delete-action"
+              disabled={pending}
+              onClick={() => onDelete(domain)}
+              aria-label={`Hapus ${domain.domain}`}
+              title="Hapus Domain"
+            >
+              <Trash2 size={17} />
+            </button>
+          </>
+        )}
+      </div>
+    </article>
   );
 }
 
-// ── SortableTableHeader ───────────────────────────────────────────────────────
-
 function SortBtn({ col, label, sort, onSort, align = "center" }) {
-    const active = sort.column === col;
-    const Icon = active && sort.direction === "asc" ? ChevronUp : ChevronDown;
-    return (
-      <button
-        className={cn(
-          "flex items-center gap-0.5 text-[10px] font-bold uppercase tracking-widest transition-colors w-full",
-          align === "center" && "justify-center",
-          align === "left"   && "justify-start",
-          align === "right"  && "justify-end",
-        )}
-        style={{ color: active ? DT.accentInk : DT.textMuted }}
-        onClick={() => {
-          if (!active) return onSort({ column: col, direction: "asc" });
-          if (sort.direction === "asc") return onSort({ column: col, direction: "desc" });
-          onSort({ column: null, direction: "asc" });
-        }}
-      >
-        {label}
-        <Icon
-          size={10}
-          style={{ opacity: active ? 1 : 0.3 }}
-        />
-      </button>
-    );
-  }
-
-function StaticTh({ label, align = "center" }) {
-    return (
-      <span
-        className={cn(
-          "text-[10px] font-bold uppercase tracking-widest block",
-          align === "center" && "text-center",
-          align === "left"   && "text-left",
-          align === "right"  && "text-right",
-        )}
-        style={{ color: DT.textMuted }}
-      >
-        {label}
-      </span>
-    );
-  }
-
-function SortableTableHeader({ sort, onSort, allSelected, someSelected, onSelectAll }) {
-  const t = T.ID;
-
-
+  const active = sort.column === col;
+  const Icon = active && sort.direction === "asc" ? ChevronUp : ChevronDown;
   return (
-    <>
-      {/* Mobile */}
-      <div
-        className="sm:hidden flex items-center justify-between px-4 py-2"
-        style={{ background: DT.surfaceDark, borderBottom: `1px solid ${DT.border}` }}
-      >
-        <StaticTh label={t.domain || "Domain"} />
-        <StaticTh label={t.dmActions || "Actions"} />
-      </div>
+    <button
+      className="dm-sort-button"
+      data-active={active}
+      data-align={align}
+      aria-label={`${label}, ${active ? (sort.direction === "asc" ? "urutan naik" : "urutan turun") : "belum diurutkan"}`}
+      onClick={() =>
+        onSort({
+          column: active && sort.direction === "desc" ? null : col,
+          direction: active && sort.direction === "asc" ? "desc" : "asc",
+        })
+      }
+    >
+      {label}
+      <Icon size={12} aria-hidden="true" />
+    </button>
+  );
+}
 
-      {/* Desktop */}
-      <div
-        className="hidden sm:grid items-center gap-x-3 px-4 py-2"
-        style={{
-          gridTemplateColumns: "28px 28px 1.5fr 100px 160px 100px 90px 140px 72px 72px 52px",
-          background:   DT.surfaceDark,
-          borderBottom: `1px solid ${DT.border}`,
-        }}
-      >
-        {/* Bulk select-all */}
-        <div className="flex items-center justify-center">
-          <label className="flex items-center justify-center cursor-pointer">
-            <input type="checkbox" className="sr-only peer" aria-label="Pilih semua domain pada halaman ini" aria-checked={someSelected && !allSelected ? "mixed" : allSelected} ref={node => { if (node) node.indeterminate = someSelected && !allSelected; }} checked={allSelected} onChange={onSelectAll} />
-            <div
-              className="w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center transition-all peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-nw-primary-ink"
-              style={{
-                borderColor: allSelected ? DT.accent : (someSelected ? DT.accent : DT.border),
-                background:  allSelected ? DT.accent : (someSelected ? `${DT.accent}30` : "transparent"),
-              }}
-            >
-              {allSelected && <Check size={9} className="text-white" strokeWidth={3} />}
-              {!allSelected && someSelected && <span className="w-1.5 h-0.5 rounded-sm" style={{ background: DT.accent }} />}
-            </div>
-          </label>
-        </div>
-        <StaticTh label="#" />
-        <SortBtn sort={sort} onSort={onSort} col="domain"       label={t.domain || "Domain"} align="left" />
-        <StaticTh label="IP" />
-        <SortBtn sort={sort} onSort={onSort} col="ssl_issuer"   label="SSL Issuer" />
-        <SortBtn sort={sort} onSort={onSort} col="ssl_days"     label="Expiry" />
-        <SortBtn sort={sort} onSort={onSort} col="service_type" label="Service Type" />
-        <SortBtn sort={sort} onSort={onSort} col="unit_owner"   label={t.dmUnitOwner || "Unit Owner"} />
-        <StaticTh label={t.dmInUse || "Usage"} />
-        <SortBtn sort={sort} onSort={onSort} col="monitor"      label="Monitor" />
-        <StaticTh label={t.dmActions || "Actions"} align="right" />
-      </div>
-    </>
+function SortableTableHeader({
+  sort,
+  onSort,
+  allSelected,
+  someSelected,
+  onSelectAll,
+}) {
+  return (
+    <div className="dm-table-header">
+      <DomainCheckbox
+        checked={allSelected}
+        mixed={someSelected}
+        onChange={onSelectAll}
+        label="Pilih semua domain pada halaman ini"
+      />
+      <span>#</span>
+      <SortBtn
+        col="domain"
+        label="Domain"
+        align="left"
+        sort={sort}
+        onSort={onSort}
+      />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            className="dm-sort-button"
+            data-active={["ssl_days", "ssl_issuer"].includes(sort.column)}
+          >
+            Sertifikat SSL
+            <ChevronDown size={12} />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="dm-menu" align="center">
+          <DropdownMenuItem
+            onSelect={() => onSort({ column: "ssl_days", direction: "asc" })}
+          >
+            Masa berlaku terdekat
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => onSort({ column: "ssl_days", direction: "desc" })}
+          >
+            Masa berlaku terlama
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={() => onSort({ column: "ssl_issuer", direction: "asc" })}
+          >
+            Penerbit A–Z
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => onSort({ column: "ssl_issuer", direction: "desc" })}
+          >
+            Penerbit Z–A
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <SortBtn
+        col="service_type"
+        label="Service Type"
+        sort={sort}
+        onSort={onSort}
+      />
+      <SortBtn
+        col="unit_owner"
+        label="Unit Pemilik"
+        sort={sort}
+        onSort={onSort}
+      />
+      <span>Penggunaan</span>
+      <SortBtn col="monitor" label="Monitor" sort={sort} onSort={onSort} />
+      <span>Aksi</span>
+    </div>
   );
 }
 
 // ── DomainManagementPage ──────────────────────────────────────────────────────
 
-export function DomainManagementPage({ entries = [], onAdd, onRemove, initialAddOpen = false }) {
+export function DomainManagementPage({
+  entries = [],
+  onAdd,
+  onRemove,
+  initialAddOpen = false,
+}) {
   const t = T.ID;
   const { role } = useRole();
   const isAdmin = role === "admin";
@@ -1398,27 +1137,28 @@ export function DomainManagementPage({ entries = [], onAdd, onRemove, initialAdd
   }, [entries]);
 
   // ── Data state ─────────────────────────────────────────────────────────────
-  const [domains,    setDomains]    = useState([]);
-  const [loading,    setLoading]    = useState(true);
-  const [error,      setError]      = useState(null);
+  const [domains, setDomains] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   // ── UI state ───────────────────────────────────────────────────────────────
   const [selectedDomain, setSelectedDomain] = useState(null);
-  const [deleteTarget,   setDeleteTarget]   = useState(null);
-  const [showAdd,        setShowAdd]        = useState(() => initialAddOpen && isAdmin);
-  const [page,           setPage]           = useState(1);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [showAdd, setShowAdd] = useState(() => initialAddOpen && isAdmin);
+  const [page, setPage] = useState(1);
   const [mutationError, setMutationError] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const pendingMutations = useRef(new Set());
+  const [pendingDomains, setPendingDomains] = useState(new Set());
   const [selectedDomains, setSelectedDomains] = useState(new Set()); // bulk select
 
   // ── Filter state ───────────────────────────────────────────────────────────
-  const [search,             setSearch]             = useState("");
-  const [filterStatuses,     setFilterStatuses]     = useState([]);  // "active" | "paused"
-  const [filterUsage,        setFilterUsage]        = useState([]);  // "in_use" | "unused"
-  const [filterPublics,      setFilterPublics]      = useState([]);  // any public_label value
-  const [filterServiceTypes, setFilterServiceTypes] = useState([]);  // any service_type value
+  const [search, setSearch] = useState("");
+  const [filterStatuses, setFilterStatuses] = useState([]); // "active" | "paused"
+  const [filterUsage, setFilterUsage] = useState([]); // "in_use" | "unused"
+  const [filterPublics, setFilterPublics] = useState([]); // any public_label value
+  const [filterServiceTypes, setFilterServiceTypes] = useState([]); // any service_type value
 
   // ── Sort state ─────────────────────────────────────────────────────────────
   const [sort, setSort] = useState({ column: "domain", direction: "asc" });
@@ -1428,20 +1168,23 @@ export function DomainManagementPage({ entries = [], onAdd, onRemove, initialAdd
     let cancelled = false;
     setLoading(true);
     setError(null);
-    api.getDomains()
-      .then(data => {
+    api
+      .getDomains()
+      .then((data) => {
         if (!cancelled) {
-          setDomains(Array.isArray(data) ? data : data?.domains ?? []);
+          setDomains(Array.isArray(data) ? data : (data?.domains ?? []));
           setLoading(false);
         }
       })
-      .catch(err => {
+      .catch((err) => {
         if (!cancelled) {
           setError(err?.message || "Failed to load domains");
           setLoading(false);
         }
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [refreshKey]);
 
   // ── Dynamic public label options from domain list ──────────────────────────
@@ -1451,31 +1194,41 @@ export function DomainManagementPage({ entries = [], onAdd, onRemove, initialAdd
       const label = d.public_label || (d.is_public ? "Public" : "Internal");
       seen.add(label);
     }
-    return Array.from(seen).sort().map(v => ({ value: v, label: v }));
+    return Array.from(seen)
+      .sort()
+      .map((v) => ({ value: v, label: v }));
   }, [domains]);
 
   // ── Dynamic service type options from domain list ──────────────────────────
   const serviceTypeOptions = useMemo(
-    () => [...new Set(domains.map(d => d.service_type).filter(Boolean))].sort(),
-    [domains]
+    () =>
+      [...new Set(domains.map((d) => d.service_type).filter(Boolean))].sort(),
+    [domains],
   );
 
   // ── Filtered + sorted list ─────────────────────────────────────────────────
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    let list = domains.filter(d => {
+    let list = domains.filter((d) => {
       if (q) {
-        const hay = [d.domain, d.unit_owner, d.tags].filter(Boolean).join(" ").toLowerCase();
+        const hay = [d.domain, d.unit_owner, d.tags]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
         if (!hay.includes(q)) return false;
       }
       if (filterStatuses.length > 0) {
         const active = d.is_active !== false;
-        const match = filterStatuses.some(s => (s === "active" ? active : !active));
+        const match = filterStatuses.some((s) =>
+          s === "active" ? active : !active,
+        );
         if (!match) return false;
       }
       if (filterUsage.length > 0) {
         const inUse = d.in_use !== false;
-        const match = filterUsage.some(s => (s === "in_use" ? inUse : !inUse));
+        const match = filterUsage.some((s) =>
+          s === "in_use" ? inUse : !inUse,
+        );
         if (!match) return false;
       }
       if (filterPublics.length > 0) {
@@ -1526,28 +1279,58 @@ export function DomainManagementPage({ entries = [], onAdd, onRemove, initialAdd
     }
 
     return list;
-  }, [domains, search, filterStatuses, filterUsage, filterPublics, filterServiceTypes, sort, entryMap]);
+  }, [
+    domains,
+    search,
+    filterStatuses,
+    filterUsage,
+    filterPublics,
+    filterServiceTypes,
+    sort,
+    entryMap,
+  ]);
 
-  useEffect(() => { setPage(1); }, [search, filterStatuses, filterUsage, filterPublics, filterServiceTypes, sort]);
+  useEffect(() => {
+    setPage(1);
+  }, [
+    search,
+    filterStatuses,
+    filterUsage,
+    filterPublics,
+    filterServiceTypes,
+    sort,
+  ]);
 
-  const totalPages  = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const pageDomains = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageDomains = filtered.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
 
   // ── Computed stats ─────────────────────────────────────────────────────────
-  const stats = useMemo(() => ({
-    total:  domains.length,
-    active: domains.filter(d => d.is_active !== false).length,
-    paused: domains.filter(d => d.in_use === false).length,
-  }), [domains]);
+  const stats = useMemo(
+    () => ({
+      total: domains.length,
+      active: domains.filter((d) => d.is_active !== false).length,
+      paused: domains.filter((d) => d.is_active === false).length,
+    }),
+    [domains],
+  );
 
   // ── Handlers ───────────────────────────────────────────────────────────────
-  const refresh = useCallback(() => setRefreshKey(k => k + 1), []);
+  const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
 
-  function handleEdit(domain)   { setSelectedDomain(domain); }
-  function handleDelete(domain) { setMutationError(null); setDeleteTarget(domain); }
+  function handleEdit(domain) {
+    setSelectedDomain(domain);
+  }
+  function handleDelete(domain) {
+    setMutationError(null);
+    setDeleteTarget(domain);
+  }
 
   function handleToggleSelect(domainName) {
-    setSelectedDomains(prev => {
+    setSelectedDomains((prev) => {
       const next = new Set(prev);
       if (next.has(domainName)) next.delete(domainName);
       else next.add(domainName);
@@ -1556,42 +1339,70 @@ export function DomainManagementPage({ entries = [], onAdd, onRemove, initialAdd
   }
 
   function handleSelectAll(currentPageDomains) {
-    const pageKeys = currentPageDomains.map(d => d.domain);
-    const allSel = pageKeys.every(k => selectedDomains.has(k));
-    setSelectedDomains(prev => {
+    const pageKeys = currentPageDomains.map((d) => d.domain);
+    const allSel = pageKeys.every((k) => selectedDomains.has(k));
+    setSelectedDomains((prev) => {
       const next = new Set(prev);
-      if (allSel) pageKeys.forEach(k => next.delete(k));
-      else pageKeys.forEach(k => next.add(k));
+      if (allSel) pageKeys.forEach((k) => next.delete(k));
+      else pageKeys.forEach((k) => next.add(k));
       return next;
     });
   }
 
   async function handleToggleField(domain, field, value) {
     if (!isAdmin || pendingMutations.current.has(domain.domain)) return;
-    pendingMutations.current.add(domain.domain); setMutationError(null);
+    pendingMutations.current.add(domain.domain);
+    setPendingDomains(new Set(pendingMutations.current));
+    setMutationError(null);
     try {
-      const updated = await api.updateDomainMeta(domain.domain, { [field]: value });
-      setDomains(prev => prev.map(d => d.domain === updated.domain ? { ...d, ...updated } : d));
-      setSelectedDomain(prev => prev?.domain === updated.domain ? { ...prev, ...updated } : prev);
-    } catch (error) { setMutationError(error.message); }
-    finally { pendingMutations.current.delete(domain.domain); }
+      const updated = await api.updateDomainMeta(domain.domain, {
+        [field]: value,
+      });
+      setDomains((prev) =>
+        prev.map((d) =>
+          d.domain === updated.domain ? { ...d, ...updated } : d,
+        ),
+      );
+      setSelectedDomain((prev) =>
+        prev?.domain === updated.domain ? { ...prev, ...updated } : prev,
+      );
+    } catch (error) {
+      setMutationError(error.message);
+    } finally {
+      pendingMutations.current.delete(domain.domain);
+      setPendingDomains(new Set(pendingMutations.current));
+    }
   }
   async function confirmDelete() {
     if (!deleteTarget || deleteBusy) return;
-    setDeleteBusy(true); setMutationError(null);
+    setDeleteBusy(true);
+    setMutationError(null);
     try {
       if (onRemove) await onRemove(deleteTarget.domain, false);
       else await api.removeDomain(deleteTarget.domain, false);
       setDeleteTarget(null);
-      if (selectedDomain?.domain === deleteTarget.domain) setSelectedDomain(null);
+      if (selectedDomain?.domain === deleteTarget.domain)
+        setSelectedDomain(null);
+      setSelectedDomains((previous) => {
+        const next = new Set(previous);
+        next.delete(deleteTarget.domain);
+        return next;
+      });
       refresh();
-    } catch (error) { setMutationError(error.message); }
-    finally { setDeleteBusy(false); }
+    } catch (error) {
+      setMutationError(error.message);
+    } finally {
+      setDeleteBusy(false);
+    }
   }
 
   function handleSaved(updated) {
-    setDomains(prev => prev.map(d => d.domain === updated.domain ? { ...d, ...updated } : d));
-    setSelectedDomain(prev => prev?.domain === updated.domain ? { ...prev, ...updated } : prev);
+    setDomains((prev) =>
+      prev.map((d) => (d.domain === updated.domain ? { ...d, ...updated } : d)),
+    );
+    setSelectedDomain((prev) =>
+      prev?.domain === updated.domain ? { ...prev, ...updated } : prev,
+    );
   }
 
   async function handleAddSuccess(added) {
@@ -1601,297 +1412,340 @@ export function DomainManagementPage({ entries = [], onAdd, onRemove, initialAdd
     refresh();
   }
 
-  // ── Render ─────────────────────────────────────────────────────────────────
-  return (
-    <div className="flex flex-col h-full min-h-0" style={{ color: DT.textPrimary }}>
+  const firstResult = filtered.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0;
+  const allSelected =
+    pageDomains.length > 0 &&
+    pageDomains.every((domain) => selectedDomains.has(domain.domain));
+  const someSelected =
+    pageDomains.some((domain) => selectedDomains.has(domain.domain)) &&
+    !allSelected;
+  const pageNumbers = Array.from(
+    { length: totalPages },
+    (_, index) => index + 1,
+  ).filter(
+    (number) =>
+      number === 1 ||
+      number === totalPages ||
+      Math.abs(number - currentPage) <= 1,
+  );
+  const sortValue = `${sort.column || "default"}:${sort.direction}`;
 
-      {mutationError && !deleteTarget && <p role="alert" className="px-6 py-3 text-sm text-nw-danger-ink">{mutationError}</p>}
-      {/* ── Detail view ── */}
-      {selectedDomain ? (
-        <ScrollArea className="flex-1 min-h-0">
-          <div className="p-4 sm:p-6 max-w-3xl mx-auto">
+  return (
+    <div className="dm-page">
+      <ScrollArea
+        key={selectedDomain?.domain || "domain-list"}
+        className="flex-1 min-h-0"
+      >
+        {mutationError && !deleteTarget && (
+          <p role="alert" className="dm-feedback dm-feedback-error">
+            <AlertCircle size={16} />
+            {mutationError}
+          </p>
+        )}
+        {selectedDomain ? (
+          <div className="dm-detail-wrap">
             <DomainDetailPanel
+              key={selectedDomain.domain}
               domain={selectedDomain}
               entry={entryMap.get(selectedDomain.domain)}
               onBack={() => setSelectedDomain(null)}
               onSaved={handleSaved}
-              onDelete={d => setDeleteTarget(d)}
               isAdmin={isAdmin}
               serviceTypeOptions={serviceTypeOptions}
             />
           </div>
-        </ScrollArea>
-      ) : (
-
-      /* ── List view ── */
-      <div className="flex flex-col h-full min-h-0">
-
-        {/* ── Page header ── */}
-        <div
-          className="flex-shrink-0 px-4 sm:px-6 pt-5 pb-4"
-          style={{ borderBottom: `1px solid ${DT.border}` }}
-        >
-          {/* Title row */}
-          <div className="flex items-start justify-between gap-3 mb-3">
-            <div>
-              <h1 className="text-xl font-bold" style={{ color: DT.textPrimary }}>
-                {t.domainManagement || "Domain Management"}
-              </h1>
-              <p className="text-sm mt-0.5" style={{ color: DT.textMuted }}>
-                {t.dmSubtitle || "Manage, monitor, and configure all registered domains"}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <button
-                className="p-2 rounded-sm border transition-colors"
-                style={{ borderColor: DT.border, color: DT.textMuted }}
-                onMouseEnter={e => { e.currentTarget.style.color = DT.textPrimary; e.currentTarget.style.borderColor = `${DT.accent}50`; }}
-                onMouseLeave={e => { e.currentTarget.style.color = DT.textMuted; e.currentTarget.style.borderColor = DT.border; }}
-                onClick={refresh}
-                title={t.dmRefresh || "Refresh"}
-              >
-                <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-              </button>
-              {isAdmin && (
-                <button
-                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-sm text-white transition-all active:scale-[0.98]"
-                  style={{ background: DT.accent, boxShadow: DT.shadow }}
-                  onMouseEnter={e => { e.currentTarget.style.opacity = "0.88"; }}
-                  onMouseLeave={e => { e.currentTarget.style.opacity = "1"; }}
-                  onClick={() => setShowAdd(true)}
-                >
-                  <Plus size={13} />
-                  <span className="hidden sm:inline">{t.dmAddNew || "Add Domain"}</span>
-                  <span className="sm:hidden">Add</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Stat chips */}
-          <div className="flex flex-wrap gap-2 mb-4">
-            <div
-              className="flex items-center gap-2 px-3 py-1.5 rounded-sm border text-xs"
-              style={{ background: DT.surface, borderColor: DT.border, color: DT.textSecondary }}
-            >
-              <span className="w-2 h-2 rounded-full" style={{ background: DT.textMuted }} />
-              <span className="font-medium" style={{ color: DT.textPrimary }}>{stats.total}</span>
-              <span>{t.dmStatTotal || "Total"}</span>
-            </div>
-            <div
-              className="flex items-center gap-2 px-3 py-1.5 rounded-sm border text-xs"
-              style={{ background: DT.surface, borderColor: DT.border, color: DT.textSecondary }}
-            >
-              <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: DT.success }} />
-              <span className="font-medium" style={{ color: DT.success }}>{stats.active}</span>
-              <span>{t.dmStatActive || "Active"}</span>
-            </div>
-            <div
-              className="flex items-center gap-2 px-3 py-1.5 rounded-sm border text-xs"
-              style={{ background: DT.surface, borderColor: DT.border, color: DT.textSecondary }}
-            >
-              <span className="w-2 h-2 rounded-full" style={{ background: DT.textMuted }} />
-              <span className="font-medium" style={{ color: DT.textMuted }}>{stats.paused}</span>
-              <span>{t.dmStatPaused || "Paused"}</span>
-            </div>
-          </div>
-
-          {/* Filter panel */}
-          <FilterPanel
-            search={search}
-            setSearch={setSearch}
-            filterStatuses={filterStatuses}
-            setFilterStatuses={setFilterStatuses}
-            filterUsage={filterUsage}
-            setFilterUsage={setFilterUsage}
-            filterPublics={filterPublics}
-            setFilterPublics={setFilterPublics}
-            filterServiceTypes={filterServiceTypes}
-            setFilterServiceTypes={setFilterServiceTypes}
-            serviceTypeOptions={serviceTypeOptions}
-            totalCount={filtered.length}
-            publicOptions={publicOptions}
-          />
-        </div>
-
-        {/* ── Content area ── */}
-        <div className="flex-1 min-h-0 flex flex-col">
-
-          {/* Loading */}
-          {loading && (
-            <div className="flex-1 flex items-center justify-center gap-2 py-16" style={{ color: DT.textMuted }}>
-              <RefreshCw size={16} className="animate-spin" />
-              <span className="text-xs">{t.dmLoading || "Loading…"}</span>
-            </div>
-          )}
-
-          {/* Error */}
-          {!loading && error && (
-            <div className="flex-1 flex items-center justify-center py-16">
-              <div
-                className="flex items-center gap-2 px-4 py-3 rounded-sm border text-xs"
-                style={{ borderColor: tint(DT.danger, "40"), color: DT.danger, background: tint(DT.danger, "10") }}
-              >
-                <AlertCircle size={14} />
-                {t.dmError || "Failed to load"}: {error}
-              </div>
-            </div>
-          )}
-
-          {/* Empty state */}
-          {!loading && !error && filtered.length === 0 && (
-            <div className="flex-1 flex flex-col items-center justify-center py-20 px-6 text-center gap-4">
-              <div
-                className="w-16 h-16 rounded-full flex items-center justify-center"
-                style={{ background: `${DT.accent}15`, border: `1px solid ${DT.accent}30` }}
-              >
-                {domains.length === 0
-                  ? <Satellite size={28} style={{ color: DT.accentInk }} />
-                  : <Globe size={28} style={{ color: DT.accentInk }} />
-                }
-              </div>
-              <div>
-                <p className="text-sm font-semibold mb-1" style={{ color: DT.textSecondary }}>
-                  {domains.length === 0 ? "No domains yet" : "No results match your filters"}
-                </p>
-                <p className="text-xs max-w-xs mx-auto" style={{ color: DT.textTertiary }}>
-                  {domains.length === 0
-                    ? (t.dmEmptyDesc || "Add your first domain to start monitoring.")
-                    : "Try adjusting the search or filters above."}
-                </p>
-              </div>
-              {domains.length === 0 && isAdmin && (
-                <button
-                  className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-sm text-white transition-all active:scale-[0.98]"
-                  style={{ background: DT.accent, boxShadow: DT.shadow }}
-                  onClick={() => setShowAdd(true)}
-                >
-                  <Plus size={13} />
-                  {t.dmAddNew || "Add Domain"}
-                </button>
-              )}
-              <div className="flex gap-1.5 mt-1">
-                {[0, 1, 2].map(i => (
-                  <span
-                    key={i}
-                    className="w-1.5 h-1.5 rounded-full animate-bounce"
-                    style={{ background: `${DT.accent}60`, animationDelay: `${i * 150}ms` }}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Table */}
-          {!loading && !error && filtered.length > 0 && (
-            <ScrollArea className="flex-1 min-h-0">
-              <div className="px-4 sm:px-6 py-4">
-                <div
-                  className="overflow-hidden rounded-sm"
-                  style={{ background: DT.surface, border: `1px solid ${DT.border}` }}
-                >
-                  <SortableTableHeader
-                    sort={sort}
-                    onSort={setSort}
-                    allSelected={pageDomains.length > 0 && pageDomains.every(d => selectedDomains.has(d.domain))}
-                    someSelected={pageDomains.some(d => selectedDomains.has(d.domain)) && !pageDomains.every(d => selectedDomains.has(d.domain))}
-                    onSelectAll={() => handleSelectAll(pageDomains)}
-                  />
-                  {pageDomains.map((d, idx) => (
-                    <DomainTableRowFull
-                      key={d.domain}
-                      domain={d}
-                      entry={entryMap.get(d.domain)}
-                      rowNum={(page - 1) * PAGE_SIZE + idx + 1}
-                      onEdit={handleEdit}
-                      onDelete={handleDelete}
-                      isAdmin={isAdmin}
-                      isSelected={selectedDomains.has(d.domain)}
-                      onToggleSelect={handleToggleSelect}
-                      onToggleField={handleToggleField}
+        ) : (
+          <>
+            <header className="dm-page-header">
+              <div className="dm-page-heading">
+                <div>
+                  <h1>{t.domainManagement}</h1>
+                  <p>{t.dmSubtitle}</p>
+                </div>
+                <div className="dm-page-actions">
+                  <button
+                    className="dm-button dm-refresh"
+                    onClick={refresh}
+                    disabled={loading}
+                    aria-label={t.dmRefresh}
+                    title={t.dmRefresh}
+                  >
+                    <RefreshCw
+                      size={17}
+                      className={loading ? "animate-spin" : ""}
                     />
-                  ))}
+                  </button>
+                  {isAdmin && (
+                    <button
+                      className="dm-button dm-button-primary"
+                      onClick={() => setShowAdd(true)}
+                    >
+                      <Plus size={17} />
+                      <span className="dm-add-desktop">{t.dmAddNew}</span>
+                      <span className="dm-add-mobile">Tambah Domain</span>
+                    </button>
+                  )}
                 </div>
               </div>
-            </ScrollArea>
-          )}
-
-          {/* Pagination */}
-          {!loading && !error && filtered.length > PAGE_SIZE && (
-            <div
-              className="flex-shrink-0 flex items-center justify-between px-4 sm:px-6 py-3 border-t text-xs"
-              style={{ borderColor: DT.border, color: DT.textMuted }}
-            >
-              <span style={{ color: DT.textSecondary }}>
-                {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)}{" "}
-                <span style={{ color: DT.textTertiary }}>of {filtered.length}</span>
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  className="p-1.5 rounded-sm border transition-colors disabled:opacity-30"
-                  style={{ borderColor: DT.border, color: DT.textMuted }}
-                  disabled={page <= 1}
-                  onClick={() => setPage(p => Math.max(1, p - 1))}
-                  onMouseEnter={e => { if (page > 1) e.currentTarget.style.borderColor = `${DT.accent}60`; }}
-                  onMouseLeave={e => { e.currentTarget.style.borderColor = DT.border; }}
-                >
-                  <ChevronLeft size={13} />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                  .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
-                  .reduce((acc, p, i, arr) => {
-                    if (i > 0 && p - arr[i - 1] > 1) acc.push("…");
-                    acc.push(p);
-                    return acc;
-                  }, [])
-                  .map((item, i) =>
-                    item === "…" ? (
-                      <span key={`ellipsis-${i}`} className="px-1 text-xs" style={{ color: DT.textTertiary }}>…</span>
-                    ) : (
-                      <button
-                        key={item}
-                        className="w-7 h-7 rounded-sm text-xs font-medium transition-colors"
-                        style={
-                          page === item
-                            ? { background: DT.accent, color: "#fff" }
-                            : { background: "transparent", color: DT.textMuted, border: `1px solid ${DT.border}` }
-                        }
-                        onClick={() => setPage(item)}
-                      >
-                        {item}
-                      </button>
-                    )
-                  )
-                }
-                <button
-                  className="p-1.5 rounded-sm border transition-colors disabled:opacity-30"
-                  style={{ borderColor: DT.border, color: DT.textMuted }}
-                  disabled={page >= totalPages}
-                  onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                  onMouseEnter={e => { if (page < totalPages) e.currentTarget.style.borderColor = `${DT.accent}60`; }}
-                  onMouseLeave={e => { e.currentTarget.style.borderColor = DT.border; }}
-                >
-                  <ChevronRight size={13} />
-                </button>
+              <div
+                className="dm-stats"
+                aria-label="Ringkasan status monitoring"
+              >
+                <span>
+                  <i className="dm-status-dot" />
+                  <strong>{stats.total}</strong>Total
+                </span>
+                <span>
+                  <i
+                    className="dm-status-dot"
+                    style={{ background: DT.success }}
+                  />
+                  <strong>{stats.active}</strong>Active
+                </span>
+                <span>
+                  <i className="dm-status-dot" />
+                  <strong>{stats.paused}</strong>Paused
+                </span>
               </div>
-            </div>
-          )}
-        </div>
-      </div>
-      )}
-
-      {/* ── Modals ── */}
+              <p className="dm-context">
+                Active berarti pemantauan terjadwal aktif. Status Online/Offline
+                tersedia di Dashboard.
+              </p>
+              <FilterPanel
+                search={search}
+                setSearch={setSearch}
+                filterStatuses={filterStatuses}
+                setFilterStatuses={setFilterStatuses}
+                filterUsage={filterUsage}
+                setFilterUsage={setFilterUsage}
+                filterPublics={filterPublics}
+                setFilterPublics={setFilterPublics}
+                filterServiceTypes={filterServiceTypes}
+                setFilterServiceTypes={setFilterServiceTypes}
+                serviceTypeOptions={serviceTypeOptions}
+                totalCount={filtered.length}
+                publicOptions={publicOptions}
+              />
+            </header>
+            <section
+              className="dm-content"
+              aria-label="Daftar domain"
+              aria-busy={loading}
+            >
+              {loading && (
+                <div className="dm-state" role="status">
+                  <RefreshCw size={24} className="animate-spin" />
+                  <h2>{t.dmLoading}</h2>
+                  <p>Menyiapkan daftar dan konfigurasi domain.</p>
+                </div>
+              )}
+              {!loading && error && (
+                <div className="dm-state" role="alert">
+                  <AlertCircle size={28} />
+                  <h2>Daftar domain belum dapat dimuat</h2>
+                  <p>{error}</p>
+                  <button className="dm-button" onClick={refresh}>
+                    <RefreshCw size={16} />
+                    Coba Lagi
+                  </button>
+                </div>
+              )}
+              {!loading && !error && filtered.length === 0 && (
+                <div className="dm-state">
+                  {domains.length === 0 ? (
+                    <Satellite size={32} />
+                  ) : (
+                    <Search size={32} />
+                  )}
+                  <h2>
+                    {domains.length === 0
+                      ? "Belum ada domain"
+                      : "Domain tidak ditemukan"}
+                  </h2>
+                  <p>
+                    {domains.length === 0
+                      ? t.dmEmptyDesc
+                      : "Sesuaikan kata pencarian atau reset filter untuk melihat domain lainnya."}
+                  </p>
+                  {domains.length === 0 && isAdmin && (
+                    <button
+                      className="dm-button dm-button-primary"
+                      onClick={() => setShowAdd(true)}
+                    >
+                      <Plus size={16} />
+                      {t.dmAddNew}
+                    </button>
+                  )}
+                </div>
+              )}
+              {!loading && !error && filtered.length > 0 && (
+                <>
+                  <div className="dm-list-toolbar">
+                    <div className="dm-bulk-select">
+                      <DomainCheckbox
+                        checked={allSelected}
+                        mixed={someSelected}
+                        onChange={() => handleSelectAll(pageDomains)}
+                        label="Pilih semua domain pada halaman ini"
+                      />
+                      <span>Pilih halaman ini</span>
+                    </div>
+                    <Select
+                      value={sortValue}
+                      onValueChange={(value) => {
+                        const [column, direction] = value.split(":");
+                        setSort({
+                          column: column === "default" ? null : column,
+                          direction,
+                        });
+                      }}
+                    >
+                      <SelectTrigger
+                        className="dm-select-trigger"
+                        aria-label="Urutkan domain"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="dm-select-menu">
+                        <SelectItem value="default:asc">
+                          Urutan bawaan
+                        </SelectItem>
+                        <SelectItem value="domain:asc">Domain A–Z</SelectItem>
+                        <SelectItem value="domain:desc">Domain Z–A</SelectItem>
+                        <SelectItem value="ssl_days:asc">
+                          SSL terdekat
+                        </SelectItem>
+                        <SelectItem value="ssl_days:desc">
+                          SSL terlama
+                        </SelectItem>
+                        <SelectItem value="ssl_issuer:asc">
+                          Penerbit SSL A–Z
+                        </SelectItem>
+                        <SelectItem value="ssl_issuer:desc">
+                          Penerbit SSL Z–A
+                        </SelectItem>
+                        <SelectItem value="service_type:asc">
+                          Service Type A–Z
+                        </SelectItem>
+                        <SelectItem value="service_type:desc">
+                          Service Type Z–A
+                        </SelectItem>
+                        <SelectItem value="unit_owner:asc">
+                          Unit Pemilik A–Z
+                        </SelectItem>
+                        <SelectItem value="unit_owner:desc">
+                          Unit Pemilik Z–A
+                        </SelectItem>
+                        <SelectItem value="monitor:asc">
+                          Paused dahulu
+                        </SelectItem>
+                        <SelectItem value="monitor:desc">
+                          Active dahulu
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {selectedDomains.size > 0 && (
+                    <div className="dm-selection-bar" role="status">
+                      <Check size={15} />
+                      <span>{selectedDomains.size} domain dipilih</span>
+                      <button onClick={() => setSelectedDomains(new Set())}>
+                        Batalkan pilihan
+                      </button>
+                    </div>
+                  )}
+                  <div className="dm-table">
+                    <SortableTableHeader
+                      sort={sort}
+                      onSort={setSort}
+                      allSelected={allSelected}
+                      someSelected={someSelected}
+                      onSelectAll={() => handleSelectAll(pageDomains)}
+                    />
+                    {pageDomains.map((domain, index) => (
+                      <DomainTableRowFull
+                        key={domain.domain}
+                        domain={domain}
+                        entry={entryMap.get(domain.domain)}
+                        rowNum={(currentPage - 1) * PAGE_SIZE + index + 1}
+                        onEdit={handleEdit}
+                        onDelete={handleDelete}
+                        isAdmin={isAdmin}
+                        isSelected={selectedDomains.has(domain.domain)}
+                        onToggleSelect={handleToggleSelect}
+                        onToggleField={handleToggleField}
+                        pending={pendingDomains.has(domain.domain)}
+                      />
+                    ))}
+                  </div>
+                  <footer className="dm-pagination">
+                    <span>
+                      {firstResult}–
+                      {Math.min(currentPage * PAGE_SIZE, filtered.length)} dari{" "}
+                      {filtered.length} domain
+                    </span>
+                    {totalPages > 1 && (
+                      <nav aria-label="Halaman daftar domain">
+                        <button
+                          className="dm-icon-button"
+                          disabled={currentPage <= 1}
+                          onClick={() => setPage(currentPage - 1)}
+                          aria-label="Halaman sebelumnya"
+                        >
+                          <ChevronLeft size={17} />
+                        </button>
+                        {pageNumbers.map((number, index) => (
+                          <span key={number} className="dm-page-number-group">
+                            {index > 0 &&
+                              number - pageNumbers[index - 1] > 1 && (
+                                <span className="dm-page-ellipsis">…</span>
+                              )}
+                            <button
+                              className="dm-page-number"
+                              aria-label={`Halaman ${number}`}
+                              aria-current={
+                                currentPage === number ? "page" : undefined
+                              }
+                              onClick={() => setPage(number)}
+                            >
+                              {number}
+                            </button>
+                          </span>
+                        ))}
+                        <button
+                          className="dm-icon-button"
+                          disabled={currentPage >= totalPages}
+                          onClick={() => setPage(currentPage + 1)}
+                          aria-label="Halaman berikutnya"
+                        >
+                          <ChevronRight size={17} />
+                        </button>
+                      </nav>
+                    )}
+                  </footer>
+                </>
+              )}
+            </section>
+          </>
+        )}
+      </ScrollArea>
       {deleteTarget && (
         <DeleteConfirmModal
           domain={deleteTarget}
           busy={deleteBusy}
           error={mutationError}
           onConfirm={confirmDelete}
-          onCancel={() => { if (!deleteBusy) { setDeleteTarget(null); setMutationError(null); } }}
+          onCancel={() => {
+            if (!deleteBusy) {
+              setDeleteTarget(null);
+              setMutationError(null);
+            }
+          }}
         />
       )}
       {showAdd && (
         <AddModal
+          className="dm-dialog dm-add-dialog"
           onClose={() => setShowAdd(false)}
           onAdd={handleAddSuccess}
         />
