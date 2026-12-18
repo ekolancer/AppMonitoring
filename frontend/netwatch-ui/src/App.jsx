@@ -4,6 +4,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { AuthProvider, useAuth, useRole } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { DomainAnalyticsPage } from "./pages/DomainAnalyticsPage";
 import { DetailPage } from "./pages/DetailPage";
 import { DomainManagementPage } from "./pages/DomainManagementPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
@@ -31,6 +32,7 @@ function AppInner() {
   const { auth, logout, authNotice } = useAuth();
   const { isAdmin } = useRole();
   const [page, setPage] = useState("dashboard");
+  const [analyticsDomain, setAnalyticsDomain] = useState(null);
   const [addRequest, setAddRequest] = useState(0);
   const [filter, setFilter] = useState("all");
   const [mobileNav, setMobileNav] = useState(false);
@@ -125,7 +127,7 @@ function AppInner() {
   const known = activeEntries.filter((entry) => !entry.stale && entry.http?.online !== null && entry.http?.online !== undefined);
   const stats = { all: activeEntries.length, online: known.filter((entry) => entry.http.online).length, offline: known.filter((entry) => !entry.http.online).length, "ssl-warn": activeEntries.filter((entry) => entry.ssl?.days_remaining != null && entry.ssl.days_remaining <= (settings?.ssl_warn_days ?? 30)).length };
 
-  function navigate(next) { setAddRequest(0); setPage(next); setMobileNav(false); }
+  function navigate(next) { setAnalyticsDomain(null); setAddRequest(0); setPage(next); setMobileNav(false); }
   function track(accepted, checkedDomains) {
     setJobs((currentJobs) => {
       const next=[{id:accepted.job_id,status:accepted.status,domains:checkedDomains},...currentJobs.filter((job)=>job.id!==accepted.job_id)];
@@ -186,7 +188,8 @@ function AppInner() {
           page === "backups" && isAdmin ? <BackupPage username={auth.username} /> :
           page === "help" ? <HelpPage /> :
           page === "dashboard" ? <DashboardPage entries={activeEntries} onSelect={navigate} onRecheck={isAdmin && !submitting ? check : null} onRemove={isAdmin ? (domain)=>removeDomain(domain).catch(()=>{}) : null} recheckAll={isAdmin && !submitting ? checkAll : null} onAddDomain={isAdmin ? () => navigate("domain-management") : null} filter={filter} search="" schedStatus={loadError ? null : snapshot.status} config={settings} /> :
-          current ? <DetailPage key={current.domain} entry={current} onBack={() => navigate("dashboard")} onRecheck={isAdmin && !submitting ? () => check(current.domain) : null} onRemove={isAdmin ? () => removeDomain(current.domain) : null} config={settings} /> : <div className="p-8"><p>{text("Domain no longer available.", "Domain tidak lagi tersedia.")}</p><button className="nw-btn-secondary mt-4" onClick={() => navigate("dashboard")}>{text("Dashboard", "Dashboard")}</button></div>}
+          current && analyticsDomain === current.domain ? <DomainAnalyticsPage key={current.domain} domain={current.domain} entry={current} onBack={() => setAnalyticsDomain(null)} /> :
+          current ? <DetailPage key={current.domain} entry={current} onOpenAnalytics={() => setAnalyticsDomain(current.domain)} onBack={() => navigate("dashboard")} onRecheck={isAdmin && !submitting ? () => check(current.domain) : null} onRemove={isAdmin ? () => removeDomain(current.domain) : null} config={settings} /> : <div className="p-8"><p>{text("Domain no longer available.", "Domain tidak lagi tersedia.")}</p><button className="nw-btn-secondary mt-4" onClick={() => navigate("dashboard")}>{text("Dashboard", "Dashboard")}</button></div>}
       </main>
     </div>
     {showConfig && isAdmin && snapshot && <ConfigModal onClose={() => setShowConfig(false)} config={snapshot.config} schedStatus={snapshot.status} onSave={saveConfig} intervalOptions={snapshot.intervals?.options || []} />}

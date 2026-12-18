@@ -1,0 +1,268 @@
+import { useEffect, useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Activity, ArrowLeft, ArrowUpRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, CircleAlert, Clock3, Download, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { Area, AreaChart, CartesianGrid, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { saveDownload } from "../lib/download";
+import { AnalyticsMonthPicker } from "../components/AnalyticsFilters";
+import { api } from "../lib/api";
+import { jakartaMonth } from "../lib/period";
+import "./domain-analytics.css";
+
+const dateFormat = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+});
+const numberFormat = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
+const time = value => value && Number.isFinite(Date.parse(value)) ? dateFormat.format(new Date(value)) : "—";
+const percent = value => Number.isFinite(value) ? numberFormat.format(value) + "%" : "—";
+const pageSize = 15;
+
+function duration(value) {
+  if (!Number.isFinite(value) || value < 0) return "—";
+  const seconds = Math.round(value);
+  return [Math.floor(seconds / 3600) ? Math.floor(seconds / 3600) + "j" : "",
+    Math.floor(seconds % 3600 / 60) ? Math.floor(seconds % 3600 / 60) + "m" : "",
+    seconds % 60 ? seconds % 60 + "d" : ""].filter(Boolean).join(" ") || "0d";
+}
+
+const calendarDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" });
+const dayLabel = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short" });
+const dayMs = 86_400_000;
+const dayKey = timestamp => Date.parse(calendarDay.format(new Date(timestamp)) + "T00:00:00+07:00");
+
+function AvailabilityTrend({ domain, start, end, incidents, reportError }) {
+  const [result, setResult] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!start || !end) return;
+    const controller = new AbortController();
+    const first = Date.parse(start);
+    const last = Date.parse(end);
+    const ranges = [];
+    for (let cursor = first; cursor < last; cursor += 29 * dayMs) {
+      ranges.push([cursor, Math.min(last, cursor + 29 * dayMs)]);
+    }
+    Promise.all(ranges.map(([from, to]) => api.getAggregated(domain, {
+      start: new Date(from).toISOString(), end: new Date(to).toISOString(), bucket_minutes: 60,
+      source: "raw", signal: controller.signal,
+    }))).then(payloads => {
+      if (controller.signal.aborted) return;
+      const totals = new Map();
+      for (let day = dayKey(first); day < last; day += dayMs) totals.set(day, { online: 0, known: 0 });
+      for (const { buckets } of payloads) {
+        for (const sample of buckets) {
+          const daily = totals.get(dayKey(Date.parse(sample.bucket)));
+          if (daily) {
+            daily.online += sample.online;
+            daily.known += sample.online + sample.offline;
+          }
+        }
+      }
+      setResult({ attempt, partial: payloads.some(item => item.completeness === "partial"),
+        points: [...totals].map(([day, counts]) => ({
+          day, uptime: counts.known ? 100 * counts.online / counts.known : null,
+        })) });
+    }).catch(error => {
+      if (!controller.signal.aborted) setResult({ attempt, error: error.message });
+    });
+    return () => controller.abort();
+  }, [domain, start, end, attempt]);
+  const current = result?.attempt === attempt ? result : null;
+  const lastPoint = current?.points?.at(-1)?.day;
+  const measured = current?.points?.map(point => point.uptime).filter(Number.isFinite) ?? [];
+  const lowest = measured.length ? Math.min(...measured) : 0;
+  const axisFloor = lowest >= 90 ? 90 : lowest >= 75 ? 75 : 0;
+  const incidentDays = [...new Set(incidents
+    .map(item => Date.parse(item.started_at))
+    .filter(value => value >= Date.parse(start) && value < Date.parse(end))
+    .map(dayKey))];
+  return <section className="da-plot">
+    <h2>Tren Ketersediaan & Insiden</h2>
+    <p>Uptime sampel per hari · Arsiran menandai hari mulai gangguan</p>
+    {reportError ? <p className="da-chart-message">Tren belum tersedia.</p> : !current ? <p className="da-chart-message" role="status">Memuat tren harian…</p> :
+      current.error ? <div className="da-chart-message" role="alert"><p>Tren gagal dimuat. {current.error}</p>
+        <button type="button" className="da-action" onClick={() => setAttempt(attempt + 1)}>Coba lagi</button></div> :
+      !current.points.some(point => point.uptime !== null) ? <p className="da-chart-message">Belum ada sampel pada periode ini.</p> :
+      <div className="da-chart" role="img" aria-label="Grafik persentase sampel berhasil per hari dalam WIB">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={current.points} margin={{ top: 12, right: 10, bottom: 0, left: -18 }}>
+            <defs><linearGradient id="da-uptime-fill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="#55ceb3" stopOpacity=".3" /><stop offset="100%" stopColor="#55ceb3" stopOpacity=".03" />
+            </linearGradient></defs>
+            <CartesianGrid stroke="#2a394d" vertical={false} strokeDasharray="3 4" />
+            <XAxis dataKey="day" type="number" domain={[current.points[0].day, lastPoint + dayMs]} tickCount={6}
+              tickFormatter={value => dayLabel.format(new Date(value))} tick={{ fill: "#a8b9ce", fontSize: 11 }} />
+            <YAxis domain={[axisFloor, 100]} ticks={axisFloor === 90 ? [90, 92.5, 95, 97.5, 100] : axisFloor === 75 ? [75, 80, 85, 90, 95, 100] : [0, 25, 50, 75, 100]} tickFormatter={value => value + "%"}
+              tick={{ fill: "#a8b9ce", fontSize: 11 }} />
+            {incidentDays.map(day => <ReferenceArea key={day} x1={day} x2={Math.min(day + dayMs, lastPoint + dayMs)}
+              fill="#fb817c" fillOpacity={0.16} stroke="none" />)}
+            <Tooltip labelFormatter={value => dayLabel.format(new Date(value))} formatter={value => [percent(value), "Uptime sampel"]}
+              contentStyle={{ background: "#172338", borderColor: "#394d64", borderRadius: 8, color: "#eef4fb" }}
+              itemStyle={{ color: "#a7efdd" }} />
+            <Area dataKey="uptime" type="linear" stroke="#66d8be" strokeWidth={2} fill="url(#da-uptime-fill)"
+              connectNulls={false} dot={current.points.filter(point => point.uptime !== null).length < 2} isAnimationActive={false} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>}
+    {current?.partial && <p>Tren memakai sampel yang masih tersedia.</p>}
+  </section>;
+}
+
+function IncidentDrawer({ incident, open, onClose, onRestoreFocus, domain }) {
+  return <Dialog.Root open={open} onOpenChange={open => { if (!open) onClose(); }}>
+    <Dialog.Portal>
+      <Dialog.Overlay className="da-scrim" />
+      <Dialog.Content className="da-drawer" onCloseAutoFocus={onRestoreFocus}>
+        <header className="da-drawer-head">
+          <div><Dialog.Title>Detail insiden</Dialog.Title>
+            <Dialog.Description>{domain} · Waktu dalam WIB</Dialog.Description></div>
+          <Dialog.Close className="da-action"><X size={17} aria-hidden="true" />Tutup</Dialog.Close>
+        </header>
+        <div className="da-drawer-body">
+          {incident && <>
+            <span className="da-state" data-resolved={incident.resolved}>{incident.resolved ? "Pulih" : "Aktif"}</span>
+            <div className="da-drawer-duration"><span>Durasi dalam periode</span><strong>{duration(incident.overlap_secs)}</strong></div>
+            <section className="da-drawer-section"><h3>Kronologi</h3>
+              <ol className="da-timeline">
+                <li><strong>Gangguan mulai</strong><span>{time(incident.started_at)} WIB</span></li>
+                <li><strong>{incident.resolved ? "Layanan pulih" : "Belum pulih"}</strong><span>{incident.resolved_at ? time(incident.resolved_at) + " WIB" : "Gangguan masih berlangsung"}</span></li>
+              </ol>
+            </section>
+            <section className="da-evidence"><h3>Pemicu teramati</h3><p>{incident.trigger_reason || "Belum tercatat"}</p></section>
+          </>}
+        </div>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
+}
+
+export function DomainAnalyticsPage({ domain, entry, onBack }) {
+  const [month, setMonth] = useState(jakartaMonth);
+  const [reload, setReload] = useState(0);
+  const [result, setResult] = useState(null);
+  const [offset, setOffset] = useState(0);
+  const [incident, setIncident] = useState(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+  async function exportReport() {
+    const [year, monthNumber] = month.split("-").map(Number);
+    setExporting(true);
+    setExportError("");
+    try {
+      saveDownload(await api.exportSlaPdf(year, monthNumber, domain), domain + "-SLA-" + month + ".pdf");
+    } catch (error) {
+      setExportError(error.message);
+    } finally {
+      setExporting(false);
+    }
+  }
+  const triggerRef = useRef(null);
+  function showIncident(item, event) {
+    triggerRef.current = event.currentTarget;
+    setIncident(item);
+    setDrawerOpen(true);
+  }
+  useEffect(() => {
+    const controller = new AbortController();
+    const [year, monthNumber] = month.split("-").map(Number);
+    api.getSLA(domain, year, monthNumber, { signal: controller.signal }).then(
+      data => { if (!controller.signal.aborted) setResult({ month, reload, data }); },
+      error => { if (!controller.signal.aborted) setResult({ month, reload, error: error.message }); },
+    );
+    return () => controller.abort();
+  }, [domain, month, reload]);
+  const current = result?.month === month && result.reload === reload ? result : null;
+  const data = current?.data;
+  const incidents = [...(data?.incidents ?? [])].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
+  const plot = incidents.slice(0, 6).reverse();
+  const maxDuration = Math.max(1, ...plot.map(item => item.overlap_secs ?? 0));
+  function selectMonth(value) {
+    setMonth(value);
+    setOffset(0);
+    setDrawerOpen(false);
+  }
+  return <div className="da-page">
+    <button type="button" className="da-back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Detail Domain</button>
+    <header className="da-header">
+      <div>
+        <h1><ChartNoAxesCombined aria-hidden="true" />Analitik Domain</h1>
+        <div className="da-identity">
+          <span>{domain}</span>
+          {!entry?.stale && typeof entry?.http?.online === "boolean" && <span className="da-state" data-resolved={entry.http.online}>{entry.http.online ? "Online" : "Offline"}</span>}
+          {entry?.ssl?.valid === true && <span className="da-ssl"><ShieldCheck size={13} aria-hidden="true" />SSL valid</span>}
+        </div>
+        <p className="da-notice" role="status">{data
+          ? "Data hingga " + time(data.period_end) + " WIB" + (data.completeness === "partial" ? " · Histori parsial" : "")
+          : current?.error ? "Laporan gagal dimuat" : "Memuat SLA dan insiden…"}</p>
+      </div>
+      <div className="da-toolbar">
+        <AnalyticsMonthPicker value={month} onChange={selectMonth} />
+        <button type="button" className="da-action da-icon" title="Muat ulang laporan" aria-label="Muat ulang laporan"
+          onClick={() => setReload(value => value + 1)} disabled={!current}><RefreshCw size={17} aria-hidden="true" /></button>
+        <button type="button" className="da-action da-icon" title="Unduh laporan PDF" aria-label="Unduh laporan PDF"
+          onClick={exportReport} disabled={!data || exporting}><Download size={17} aria-hidden="true" /></button>
+      </div>
+    </header>
+    {exportError && <p role="alert" className="da-feedback">{exportError}</p>}
+    {current?.error && <div className="da-feedback" role="alert"><p>{current.error}</p>
+      <button type="button" className="da-action" onClick={() => setReload(value => value + 1)}>Coba lagi</button></div>}
+    <div aria-busy={!current}>
+        <dl className="da-metrics" aria-label="Metrik SLA dan performa">
+          {[
+            ["Availability", percent(data?.availability_time_pct), "Waktu tersedia dari waktu yang diketahui", Activity],
+            ["Uptime sampel", percent(data?.uptime_pct), "Pemeriksaan berhasil", null],
+            ["Coverage", percent(data?.coverage_pct), "Cakupan waktu pemantauan", null],
+            ["Downtime", duration(data?.downtime_secs), "Total durasi gangguan", CircleAlert],
+            ["MTTR", duration(data?.mttr_secs), "Rata-rata waktu pemulihan", Clock3],
+            ["MTBF", duration(data?.mtbf_secs), "Rata-rata waktu antar gangguan", null],
+          ].map(([label, value, note, Icon]) => <div key={label} className="da-card">
+            <dt>{label}{Icon && <Icon size={16} aria-hidden="true" />}</dt>
+            <dd>{value}</dd>
+            {label === "Coverage" && <div className="da-meter" aria-hidden="true">
+              <span style={{ width: Math.min(100, Math.max(0, data?.coverage_pct ?? 0)) + "%" }} />
+            </div>}
+            <dd className="da-note">{note}</dd>
+          </div>)}
+        </dl>
+        <div className="da-overview">
+          <AvailabilityTrend key={month + ":" + reload} domain={domain} start={data?.period_start} end={data?.period_end} incidents={incidents} reportError={current?.error} />
+          <section className="da-plot">
+            <h2>Kapan gangguan terjadi?</h2>
+            {plot.length ? <><p>{plot.length < incidents.length ? "Enam gangguan terbaru" : incidents.length + " insiden"} · Durasi per kejadian</p>
+              <div className="da-bars">{plot.map(item => <button type="button" key={item.id}
+                aria-label={"Buka insiden " + time(item.started_at) + " WIB"}
+                className="da-bar" onClick={event => showIncident(item, event)}>
+                <span>{duration(item.overlap_secs)}</span><span aria-hidden="true" className="da-bar-track">
+                  <span style={{ "--da-bar-size": 100 * (item.overlap_secs ?? 0) / maxDuration + "%" }} />
+                </span><span>{time(item.started_at)}</span>
+              </button>)}</div><p>Pilih batang untuk membuka detail insiden.</p></> : <p className="da-chart-message">{!current ? "Memuat insiden…" : current.error ? "Insiden belum tersedia." : "Tidak ada insiden tercatat pada periode ini."}</p>}
+          </section>
+        </div>
+        <section className="da-incidents">
+          <header className="da-table-title"><h2>Rincian gangguan</h2><span>{!current ? "Memuat…" : current.error ? "Data belum tersedia" : incidents.length + " insiden tercatat"}</span></header>
+          <table className="da-table">
+            <thead><tr>{["Mulai", "Pulih", "Durasi dalam periode", "Status", "Pemicu", "Rincian"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+            <tbody>{!incidents.length && <tr><td colSpan={6}>{!current ? "Memuat daftar insiden…" : current.error ? "Daftar insiden gagal dimuat." : "Tidak ada insiden tercatat pada periode ini."}</td></tr>}{incidents.slice(offset, offset + pageSize).map(item => <tr key={item.id}>
+              <td data-label="Mulai">{time(item.started_at)}</td><td data-label="Pulih">{time(item.resolved_at)}</td>
+              <td data-label="Durasi">{duration(item.overlap_secs)}</td>
+              <td data-label="Status"><span className="da-state" data-resolved={item.resolved}>{item.resolved ? "Pulih" : "Aktif"}</span></td>
+              <td data-label="Pemicu">{item.trigger_reason || "Belum tercatat"}</td>
+              <td><button type="button" className="da-action" aria-label={"Detail insiden " + time(item.started_at)} onClick={event => showIncident(item, event)}>Detail<ArrowUpRight size={15} aria-hidden="true" /></button></td>
+            </tr>)}</tbody>
+          </table>
+          {incidents.length > pageSize && <nav aria-label="Halaman insiden" className="da-pagination">
+            <button type="button" className="da-action" disabled={offset === 0} onClick={() => setOffset(offset - pageSize)}><ChevronLeft size={16} aria-hidden="true" />Sebelumnya</button>
+            <span>Halaman {offset / pageSize + 1} dari {Math.ceil(incidents.length / pageSize)}</span>
+            <button type="button" className="da-action" disabled={offset + pageSize >= incidents.length} onClick={() => setOffset(offset + pageSize)}>Berikutnya<ChevronRight size={16} aria-hidden="true" /></button>
+          </nav>}
+        </section>
+    </div>
+    <IncidentDrawer incident={incident} open={drawerOpen} domain={domain} onClose={() => setDrawerOpen(false)}
+      onRestoreFocus={event => {
+        if (triggerRef.current?.isConnected) {
+          event.preventDefault();
+          triggerRef.current.focus();
+        }
+      }} />
+  </div>;
+}

@@ -1,30 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Clock3 } from "lucide-react";
 
-const presets = [
-  ["30m", "30 menit terakhir", 30],
-  ["1h", "1 jam terakhir", 60],
-  ["6h", "6 jam terakhir", 360],
-  ["24h", "24 jam terakhir", 1440],
-  ["7d", "7 hari terakhir", 7 * 1440],
-  ["30d", "30 hari terakhir", 30 * 1440],
-  ["today", "Hari ini"],
-  ["month", "Bulan ini"],
-  ["year", "Tahun ini"],
-];
-const offset = 7 * 60 * 60 * 1000;
-const localInput = (time) => new Date(Date.parse(time) + offset).toISOString().slice(0, 16);
-
-export function latencyPreset(id, now = new Date()) {
-  const [, label, minutes] = presets.find(([key]) => key === id);
-  const end = now.toISOString();
-  const localDay = localInput(end).slice(0, 10);
-  const midnight = id === "year" ? localDay.slice(0, 4) + "-01-01" :
-    id === "month" ? localDay.slice(0, 7) + "-01" : localDay;
-  const start = minutes ? now.getTime() - minutes * 60000 :
-    Date.parse(midnight + "T00:00:00+07:00");
-  return { id, label, start: new Date(start).toISOString(), end };
-}
+import { latencyPreset, localInput, presets } from "../lib/latency-range";
 
 export function LatencyRangePicker({ range, onChange }) {
   const id = useId();
@@ -62,9 +39,19 @@ export function LatencyRangePicker({ range, onChange }) {
 
   function apply(event) {
     event.preventDefault();
-    const start = Date.parse(from + ":00+07:00");
-    const end = Date.parse(to + ":00+07:00");
-    if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
+    const parseWib = (value) => {
+      const normalized = value.trim().replace(" ", "T");
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(normalized)) return NaN;
+      const time = Date.parse(normalized + ":00+07:00");
+      return Number.isFinite(time) && localInput(new Date(time).toISOString()) === normalized ? time : NaN;
+    };
+    const start = parseWib(from);
+    const end = parseWib(to);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) {
+      setError("Gunakan format YYYY-MM-DD HH:mm dalam WIB.");
+      return;
+    }
+    if (start >= end) {
       setError("Waktu Sampai harus setelah Dari.");
       return;
     }
@@ -82,8 +69,8 @@ export function LatencyRangePicker({ range, onChange }) {
         ref={trigger} aria-expanded={open} aria-controls={open ? id : undefined}
         onClick={() => {
           if (!open) {
-            setFrom(localInput(range.start));
-            setTo(localInput(range.end));
+            setFrom(localInput(range.start).replace("T", " "));
+            setTo(localInput(range.end).replace("T", " "));
             setError("");
           }
           setOpen(!open);
@@ -97,16 +84,15 @@ export function LatencyRangePicker({ range, onChange }) {
         <div id={id} className="monitoring-range-panel" role="group" aria-label="Rentang waktu WIB">
           <form className="monitoring-range-custom" onSubmit={apply}>
             <h3>Rentang khusus</h3>
+            <p>Format tanggal dan waktu WIB: YYYY-MM-DD HH:mm.</p>
             <label>
               Dari
-              <input type="datetime-local" required min="1970-01-02T00:00"
-                max={localInput(new Date().toISOString())} value={from}
+              <input type="text" placeholder="YYYY-MM-DD HH:mm" maxLength={16} autoComplete="off" value={from}
                 onChange={(event) => { setFrom(event.target.value); setError(""); }} />
             </label>
             <label>
               Sampai
-              <input type="datetime-local" required min="1970-01-02T00:00"
-                max={localInput(new Date().toISOString())} value={to}
+              <input type="text" placeholder="YYYY-MM-DD HH:mm" maxLength={16} autoComplete="off" value={to}
                 onChange={(event) => { setTo(event.target.value); setError(""); }} />
             </label>
             {error && <p role="alert" className="monitoring-range-error">{error}</p>}

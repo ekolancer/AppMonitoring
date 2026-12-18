@@ -11,7 +11,8 @@ import {
 } from "recharts";
 import { api } from "../lib/api";
 
-import { LatencyRangePicker, latencyPreset } from "./LatencyRangePicker";
+import { LatencyRangePicker } from "./LatencyRangePicker";
+import { latencyPreset } from "../lib/latency-range";
 
 const clock = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 const fullDate = { day: "numeric", month: "short", year: "numeric" };

@@ -176,22 +176,14 @@ function useObservationPage(domain, checkedAt, offset, pageSize) {
     : null;
 }
 
-export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
+export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove, config }) {
   const t = T.ID;
   const [statsSnapshot, setStatsSnapshot] = useState(null);
   const [pagination, setPagination] = useState({ domain: null, offset: 0 });
   const pageSize = 30;
   const [fullDetail, setFullDetail] = useState(null);
   const [hdrsOpen, setHdrsOpen] = useState(false);
-  const [showTs, setShowTs] = useState(false);
   const chartRef = useRef(null);
-  const [chartRequest, setChartRequest] = useState(0);
-  useEffect(() => {
-    if (showTs && chartRequest > 0 && chartRef.current) {
-      chartRef.current.scrollIntoView({ block: "start" });
-      chartRef.current.focus({ preventScroll: true });
-    }
-  }, [showTs, chartRequest]);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteState, setDeleteState] = useState({ busy: false, error: "" });
   const [pdfState, setPdfState] = useState({ pending: false, error: "" });
@@ -432,12 +424,10 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
             <div className="monitoring-actions">
               <button
                 className="monitoring-button"
-                aria-expanded={showTs}
-                aria-controls="domain-latency-chart"
-                onClick={() => setShowTs((value) => !value)}
+                onClick={onOpenAnalytics}
               >
                 <TrendingUp size={20} />
-                {showTs ? t.closeAnalytics : t.openAnalytics}
+                Buka Analitik
               </button>
               <button
                 className="monitoring-button"
@@ -589,7 +579,6 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
 
           <HealthMatrix entry={entry} config={config} />
 
-          {showTs && (
             <div
               id="domain-latency-chart"
               ref={chartRef}
@@ -602,10 +591,8 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
                 checkedAt={checked_at}
                 baseline={histStats?.avg_latency}
                 config={config}
-                onClose={() => setShowTs(false)}
               />
             </div>
-          )}
 
           <div className="monitoring-technical-grid">
             <section
@@ -885,14 +872,13 @@ export function DetailPage({ entry, onBack, onRecheck, onRemove, config }) {
                 <button
                   className="monitoring-button"
                   aria-controls="domain-latency-chart"
-                  aria-expanded={showTs}
                   onClick={() => {
-                    setShowTs(true);
-                    setChartRequest((value) => value + 1);
+                    chartRef.current?.scrollIntoView({ block: "start" });
+                    chartRef.current?.focus({ preventScroll: true });
                   }}
                 >
                   <TrendingUp size={20} />
-                  Chart latency
+                  Lihat tren latency
                 </button>
               </div>
               <div className="monitoring-history-columns" aria-hidden="true">
