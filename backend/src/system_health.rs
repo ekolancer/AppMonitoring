@@ -19,6 +19,7 @@ async fn health(State(s): State<AppState>, _: Principal) -> Result<Json<Value>, 
     } else {
         "healthy"
     });
+    v["version"] = json!(env!("CARGO_PKG_VERSION"));
     v["timestamp"] = json!(chrono::Utc::now());
     v["db"] = json!("ok");
     v["system"] = disk(Path::new("/"), "backend_root_filesystem").unwrap_or(Value::Null);

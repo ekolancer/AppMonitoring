@@ -39,6 +39,7 @@ function AppInner() {
   const [showConfig, setShowConfig] = useState(false);
   const [showUsers, setShowUsers] = useState(false);
   const [snapshot, setSnapshot] = useState(null);
+  const [systemHealth, setSystemHealth] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -76,6 +77,33 @@ function AppInner() {
     document.addEventListener("visibilitychange", visible);
     return () => { alive.current = false; controller.abort(); inFlight.current=null; clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
   }, [refresh]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let pending = false;
+    async function refreshSystemHealth() {
+      if (document.hidden || pending) return;
+      pending = true;
+      const startedAt = performance.now();
+      try {
+        const data = await api.getSystemHealth({ signal, timeoutMs: 5000 });
+        if (!signal.aborted) setSystemHealth({ data, latencyMs: Math.round(performance.now() - startedAt) });
+      } catch {
+        if (!signal.aborted) setSystemHealth({ unavailable: true });
+      } finally {
+        pending = false;
+      }
+    }
+    refreshSystemHealth();
+    const timer = setInterval(refreshSystemHealth, 30000);
+    document.addEventListener("visibilitychange", refreshSystemHealth);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshSystemHealth);
+    };
+  }, []);
 
   useEffect(() => {
     try { sessionStorage.setItem(`appmon:jobs:${auth.username}`, JSON.stringify(jobs.filter((job) => !terminal(job.status)))); } catch { /* Accepted jobs remain durable on the backend. */ }
@@ -166,7 +194,10 @@ function AppInner() {
     refresh();
     return result;
   }
-  const navigation = <Sidebar page={page} filter={filter} stats={stats} isAdmin={isAdmin} auth={auth} loadError={loadError} connected={Boolean(snapshot)} onNavigate={navigate} onFilter={(key) => { setFilter(key); navigate("dashboard"); }} />;
+  const navigation = <Sidebar page={page} filter={filter} stats={stats} isAdmin={isAdmin} auth={auth}
+    loadError={loadError} connected={Boolean(snapshot)} systemHealth={systemHealth}
+    worker={loadError ? null : snapshot?.status?.worker}
+    onNavigate={navigate} onFilter={(key) => { setFilter(key); navigate("dashboard"); }} />;
 
   return <div className="flex h-dvh overflow-hidden bg-nw-bg text-nw-text font-sans">
     <aside className="hidden lg:flex w-[var(--nw-shell-sidebar-width)] shrink-0 flex-col nw-sidebar">{navigation}</aside>

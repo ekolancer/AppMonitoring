@@ -1,8 +1,9 @@
 import { useId, useState } from "react";
-import { Bell, BarChart3, ChevronDown, Database, FileDown, Globe, HelpCircle, ShieldAlert } from "lucide-react";
+import { Bell, BarChart3, ChevronDown, Database, FileDown, Globe, ShieldAlert } from "lucide-react";
+import { SidebarFooter } from "./SidebarFooter";
 import { cn } from "../../lib/utils";
 
-export function Sidebar({ page, filter, stats, isAdmin, auth, loadError, connected, onNavigate, onFilter }) {
+export function Sidebar({ page, filter, stats, isAdmin, auth, loadError, connected, systemHealth, worker, onNavigate, onFilter }) {
   const [expanded, setExpanded] = useState(true);
   const childrenId = useId();
   const text = (en, id) => id;
@@ -29,10 +30,8 @@ export function Sidebar({ page, filter, stats, isAdmin, auth, loadError, connect
       {item("security", ShieldAlert, "Security scan")}
       {item("webshield", ShieldAlert, "WebShield")}
     </nav>
-    <footer className="shell-sidebar-footer">
-      {item("help", HelpCircle, text("Help & guides", "Bantuan & panduan"))}
-      <p className="shell-connection">{loadError ? text("Backend unavailable; data may be stale", "Backend tidak tersedia; data mungkin lama") : connected ? text("Connected to Rust backend", "Terhubung ke backend Rust") : text("Connecting…", "Menghubungkan…")}</p>
-      <p className="shell-account">{auth.username} · {auth.role}</p>
-    </footer>
+    <SidebarFooter auth={auth} isAdmin={isAdmin} loadError={loadError} connected={connected}
+      systemHealth={systemHealth} worker={worker} helpActive={page === "help"}
+      onHelp={() => onNavigate("help")} />
   </>;
 }

@@ -80,7 +80,7 @@ export function GlobalTrend() {
   const change = active?.value != null && previous?.value != null ? active.value - previous.value : null;
 
   return (
-    <section className="dashboard-global-trend" aria-label="Global Trend tahunan">
+    <section className="dashboard-panel dashboard-global-trend" aria-label="Global Trend tahunan">
       <header>
         <h2>Global Trend</h2>
         <Select value={String(year)} onValueChange={value => {
@@ -98,8 +98,9 @@ export function GlobalTrend() {
         </Select>
       </header>
       <div className="dashboard-trend-summary">
-        <div>
-          <strong>{display(average)}</strong>
+        <div className="dashboard-trend-reading">
+          <div><strong>{display(average)}</strong><span>Uptime tahunan</span></div>
+          <span>Persentase online bulanan</span>
         </div>
         {active && <div className="dashboard-trend-detail" aria-live="polite">
             <div>

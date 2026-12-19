@@ -133,6 +133,7 @@ export const api = {
   createUser: (body, options = {}) => apiRequest("/auth/users", { ...options, method: "POST", body }),
   updateUser: (name, body, options = {}) => apiRequest(`/auth/users/${enc(name)}`, { ...options, method: "PUT", body }),
   deleteUser: (name, options = {}) => apiRequest(`/auth/users/${enc(name)}`, { ...options, method: "DELETE" }),
+  getSystemHealth: (options) => apiRequest("/health", options),
   health: (options = {}) => apiRequest("/health/ready", { ...options, auth: false }),
   getDomains: (options) => apiRequest("/monitor/domains", options),
   getDomainDetail: (domain, options) => apiRequest(`/monitor/domains/${enc(domain)}`, options),

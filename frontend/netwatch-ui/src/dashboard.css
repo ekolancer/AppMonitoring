@@ -151,211 +151,229 @@
 }
 
 .dashboard-overview {
+  --dashboard-panel-top: #152234;
+  --dashboard-panel-bottom: #101a2a;
+  --dashboard-panel-border: #2b3c53;
+  --dashboard-chart-grid: #304257;
+  --dashboard-latency-series: #9ac0e4;
+  --dashboard-track: #34465b;
+  --dashboard-gauge-accent: #80e5e4;
   display: grid;
   gap: 16px;
   min-width: 0;
+  container: dashboard-overview / inline-size;
+}
+
+[data-theme="light"] .dashboard-overview {
+  --dashboard-panel-top: var(--nw-surface);
+  --dashboard-panel-bottom: var(--nw-surface-2);
+  --dashboard-panel-border: var(--nw-border-strong);
+  --dashboard-chart-grid: var(--nw-border-strong);
+  --dashboard-latency-series: #376caa;
+  --dashboard-track: #c4d0df;
+  --dashboard-gauge-accent: #007b7a;
+}
+
+.dashboard-panel {
+  min-width: 0;
+  border: 1px solid var(--dashboard-panel-border);
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--dashboard-panel-top), var(--dashboard-panel-bottom));
+  color: var(--nw-text);
 }
 
 .dashboard-spotlight {
   display: grid;
-  grid-template-areas: "domains gauge schedule";
-  grid-template-columns: minmax(0, 1fr) minmax(0, 520px) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(12px, 2vw, 32px);
-  padding: 24px clamp(16px, 3vw, 36px);
-  border: 1px solid #42627f;
-  border-radius: 18px;
-  background: linear-gradient(105deg, #102f38, #214d87 54%, #133e43);
-  color: #f2f7ff;
-}
-
-.dashboard-spotlight p, .dashboard-gauge-scale {
-  color: #d5e9ff;
-  font-size: 0.8125rem;
+  grid-template-areas: "gauge" "domains" "ssl";
+  gap: 16px;
 }
 
 .dashboard-spotlight-domains { grid-area: domains; }
-.dashboard-spotlight-schedule { grid-area: schedule; text-align: right; }
-.dashboard-spotlight-domains strong, .dashboard-spotlight-schedule strong {
-  display: block;
-  font-size: clamp(2rem, 4vw, 3.375rem);
-  line-height: 1.15;
-  margin-block: 4px 8px;
+.dashboard-spotlight-gauge { grid-area: gauge; }
+.dashboard-spotlight-schedule { grid-area: ssl; }
+
+.dashboard-panel-heading {
+  display: flex;
+  align-items: center;
+  min-height: 47px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--dashboard-panel-border);
+}
+
+.dashboard-panel-heading h2 {
+  font-size: .875rem;
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .015em;
 }
 
-.dashboard-spotlight .dashboard-ssl-warning { color: #ffd3a0; }
-.dashboard-spotlight .dashboard-worker { font-size: 0.75rem; overflow-wrap: anywhere; }
-
-.dashboard-spotlight-gauge {
-  grid-area: gauge;
-  position: relative;
-  container-type: inline-size;
-  min-width: 0;
-}
-
-.dashboard-spotlight-gauge svg { display: block; width: 100%; }
-.dashboard-gauge-filled { fill: #a0ffe3; }
-.dashboard-gauge-track { fill: #829cc8; }
-
-.dashboard-gauge-reading {
-  position: absolute;
-  inset: 42% 13% auto;
-  display: grid;
-  justify-items: center;
+.dashboard-count-body {
+  padding: 20px 16px 16px;
   text-align: center;
 }
 
-.dashboard-gauge-reading h2 { font-size: clamp(0.75rem, 3.5cqi, 1.125rem); }
-.dashboard-gauge-reading strong {
-  font-size: clamp(2rem, 18cqi, 6rem);
+.dashboard-count strong {
+  display: block;
+  font-size: 2.625rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
-  line-height: 1.05;
+  line-height: 1.1;
 }
 
-.dashboard-gauge-reading p { font-size: clamp(0.625rem, 2.5cqi, 0.8125rem); }
-.dashboard-gauge-scale { display: flex; justify-content: space-between; padding-inline: 5px; }
-
-.dashboard-latency {
-  --dashboard-latency-series: #5596fa;
-  min-width: 0;
-  padding: clamp(16px, 2vw, 24px);
-  border: 1px solid #2b4159;
-  border-radius: 16px;
-  background: #23303f;
-  color: #f2f7ff;
+.dashboard-count p, .dashboard-count-note,
+.dashboard-gauge-body p, .dashboard-gauge-scale {
+  color: var(--nw-text-secondary);
+  font-size: .8125rem;
 }
 
+.dashboard-count p { margin-top: 5px; }
+.dashboard-count-note { margin-top: 10px; overflow-wrap: anywhere; }
+.dashboard-status-badges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 24px 0 12px;
+}
+
+.dashboard-status-badge {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  min-height: 48px;
+  padding: 5px 3px;
+  border: 1px solid color-mix(in srgb, var(--status-color) 27%, var(--dashboard-panel-border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--status-color) 10%, var(--dashboard-panel-bottom));
+}
+
+.dashboard-status-badge dt { color: var(--nw-text-secondary); font-size: .6875rem; line-height: 1.3; }
+.dashboard-status-badge dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--status-color);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-spotlight [data-tone="online"] { --status-color: #7be4c0; --status-bar: #45bba6; }
+.dashboard-spotlight [data-tone="info"] { --status-color: #ffd18d; --status-bar: #c89752; }
+.dashboard-spotlight :is([data-tone="offline"], [data-tone="critical"]) { --status-color: #ff9c9e; --status-bar: #b85c73; }
+[data-theme="light"] .dashboard-spotlight [data-tone="online"] { --status-color: #126654; --status-bar: #257c6e; }
+[data-theme="light"] .dashboard-spotlight [data-tone="info"] { --status-color: #80511e; --status-bar: #a57333; }
+[data-theme="light"] .dashboard-spotlight :is([data-tone="offline"], [data-tone="critical"]) { --status-color: #943748; --status-bar: #a83e56; }
+
+.dashboard-status-bar {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--dashboard-track);
+}
+.dashboard-status-bar span { flex-basis: 0; background: var(--status-bar); }
+
+.dashboard-gauge-body { padding: 12px 16px 13px; text-align: center; }
+.dashboard-gauge-figure { position: relative; width: min(100%, 356px); margin-inline: auto; container-type: inline-size; }
+.dashboard-gauge-figure svg { display: block; width: 100%; }
+.dashboard-gauge-filled { fill: var(--dashboard-gauge-accent); }
+.dashboard-gauge-track { fill: var(--dashboard-track); }
+.dashboard-gauge-reading {
+  position: absolute;
+  inset: 27% 9% auto;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.dashboard-gauge-reading strong {
+  font-size: clamp(1.5rem, 17cqi, 4rem);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.045em;
+  line-height: 1;
+}
+.dashboard-gauge-reading p { font-size: clamp(.625rem, 4cqi, .875rem); }
+.dashboard-gauge-status {
+  --health-color: var(--nw-text-secondary);
+  display: inline-block;
+  margin-top: clamp(2px, 2cqi, 8px);
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--health-color) 16%, var(--dashboard-panel-bottom));
+  color: var(--health-color);
+  font-size: clamp(.625rem, 3.3cqi, .75rem);
+  line-height: 1.3;
+  font-weight: 500;
+}
+.dashboard-gauge-status[data-health="healthy"] { --health-color: #a0ffe3; }
+.dashboard-gauge-status:is([data-health="degraded"], [data-health="unstable"]) { --health-color: #ffd18d; }
+.dashboard-gauge-status[data-health="critical"] { --health-color: #ffb8bc; }
+[data-theme="light"] .dashboard-gauge-status[data-health="healthy"] { --health-color: #126654; }
+[data-theme="light"] .dashboard-gauge-status:is([data-health="degraded"], [data-health="unstable"]) { --health-color: #80511e; }
+[data-theme="light"] .dashboard-gauge-status[data-health="critical"] { --health-color: #943748; }
+.dashboard-gauge-scale { display: flex; justify-content: space-between; padding-inline: 3px; font-size: .625rem; }
+.dashboard-gauge-scan { margin-top: 8px; }
+.dashboard-gauge-body .dashboard-worker { font-size: .6875rem; overflow-wrap: anywhere; }
+
+.dashboard-insights {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.dashboard-latency, .dashboard-global-trend { padding: clamp(14px, 1.6vw, 20px); }
 .dashboard-latency-header {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px 24px;
-  margin-bottom: 12px;
+  gap: 4px 16px;
+  margin-bottom: 8px;
 }
-
 .dashboard-latency-header h2 { font-size: 1.125rem; font-weight: 600; }
-.dashboard-latency-header p, .dashboard-latency-header dt,
-.dashboard-chart-timezone { color: #b3c7dc; font-size: 0.75rem; }
-.dashboard-latency-current { display: block; font-size: 2rem; font-weight: 650; line-height: 1.35; }
+.dashboard-latency-header p, .dashboard-latency-stats dt { color: var(--nw-text-secondary); font-size: .75rem; }
+.dashboard-latency-reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.dashboard-latency-current { font-size: 2rem; font-weight: 650; line-height: 1.25; }
 .dashboard-latency-chart > .recharts-responsive-container { min-width: 0; }
-.dashboard-latency-chart { height: 170px; margin-bottom: 18px; }
-.dashboard-chart-timezone { text-align: right; margin-top: 4px; }
-.dashboard-latency-message { min-height: 120px; display: grid; place-items: center; color: #b3c7dc; text-align: center; }
-
-@media (max-width: 1100px) {
-  .dashboard-spotlight {
-    grid-template-areas: "gauge gauge" "domains schedule";
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dashboard-spotlight-gauge { width: min(100%, 520px); justify-self: center; }
+.dashboard-latency-chart { height: 168px; }
+.dashboard-latency-message { min-height: 168px; display: grid; place-items: center; color: var(--nw-text-secondary); text-align: center; }
+.dashboard-latency-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 8px 0 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dashboard-chart-grid) 25%, var(--dashboard-panel-top));
+  text-align: center;
 }
-
-.dashboard-domain-statuses {
-  display: inline-flex;
-  position: relative;
-  border: 1px solid #b6d6f44d;
-  border-radius: 10px;
-  background: #ffffff0a;
-  color: #f2f7ff;
-  font-size: 0.75rem;
-}
-
-.dashboard-domain-statuses span {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
-}
-
-.dashboard-domain-statuses span::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #a0ffe3;
-}
-
-.dashboard-domain-statuses span + span::before { background: #ff9b9c; }
-.dashboard-domain-statuses span + span::after,
+.dashboard-latency-stats > div { position: relative; padding: 6px 2px; }
 .dashboard-latency-stats > div + div::before {
   content: "";
   position: absolute;
   inset: 8px auto 8px 0;
   width: 1px;
-  background: #829cc870;
+  background: var(--dashboard-chart-grid);
 }
-
-.dashboard-insights {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 16px;
-  align-items: stretch;
-}
-
-.dashboard-latency-header { align-items: flex-start; }
-.dashboard-latency-history { width: auto; }
-.dashboard-latency-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 24px 0 0;
-  border-radius: 8px;
-  background: #ffffff09;
-  text-align: center;
-}
-
-.dashboard-latency-stats > div { position: relative; padding: 6px 2px; }
 .dashboard-latency-stats dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-
-/* Health and scheduler have independent status indicators. */
-.dashboard-gauge-reading {
-  inset-block-start: 35%;
-  gap: clamp(2px, 1.15cqi, 6px);
-}
-
-.dashboard-gauge-reading .dashboard-gauge-status,
-.dashboard-gauge-reading .dashboard-gauge-scan {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border: 1px solid #b6d6f44d;
-  border-radius: 8px;
-  background: #10243b;
-  color: #dee4ee;
-  font-size: clamp(0.625rem, 2.65cqi, 0.8125rem);
-  line-height: 1.25;
-}
-
-.dashboard-gauge-status::before, .dashboard-gauge-scan::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.dashboard-gauge-reading [data-health="healthy"],
-.dashboard-gauge-scan[data-running="true"] { color: #a0ffe3; }
-.dashboard-gauge-reading [data-health="degraded"] { color: #ffd3a0; }
-.dashboard-gauge-reading [data-health="unstable"] { color: #ffc0a1; }
-.dashboard-gauge-reading [data-health="critical"] { color: #ffb8bc; }
 
 .dashboard-global-trend {
   display: flex;
   flex-direction: column;
-  min-width: 0;
   container-type: inline-size;
-  padding: clamp(13px, 1.6vw, 22px);
-  border: 1px solid var(--nw-border);
-  border-radius: 16px;
-  background: var(--nw-surface);
-  color: var(--nw-text);
+}
+
+@container dashboard-overview (min-width: 30rem) {
+  .dashboard-spotlight {
+    grid-template-areas: "gauge gauge" "domains ssl";
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container dashboard-overview (min-width: 52rem) {
+  .dashboard-spotlight {
+    grid-template-areas: "domains gauge ssl";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.12fr) minmax(0, 1fr);
+  }
+  .dashboard-insights { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
 
 .dashboard-global-trend header {
@@ -398,14 +416,16 @@
 .dashboard-trend-year-menu [data-highlighted] { background: var(--nw-surface-2); color: var(--nw-text); }
 
 .dashboard-trend-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  min-height: 60px;
+  gap: 6px 10px;
+  min-height: 52px;
   margin-block: 8px;
 }
 
+.dashboard-trend-reading > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
 .dashboard-trend-summary strong {
   display: block;
   font-size: clamp(1.6rem, 9cqi, 2.125rem);
@@ -469,8 +489,8 @@
   justify-self: center;
   align-self: center;
   border-radius: 50%;
-  background: var(--nw-border-strong);
-  opacity: 0.52;
+  background: var(--dashboard-track);
+  opacity: .9;
 }
 
 .dashboard-trend-dots i[data-filled="true"] { background: #8bc9b3; opacity: 1; }
@@ -494,7 +514,7 @@
 
 .dashboard-trend-message { min-height: 118px; display: grid; place-content: center; gap: 8px; }
 
-@media (min-width: 1051px) {
+@container dashboard-overview (min-width: 52rem) {
   .dashboard-global-trend {
     /* Latensi menentukan tinggi baris; konten tren mengisi tinggi yang tersedia. */
     contain: size;
@@ -532,10 +552,6 @@
   }
 
   .dashboard-trend-message { flex: 1 1 auto; min-height: 0; }
-}
-
-@media (max-width: 1050px) {
-  .dashboard-insights { grid-template-columns: minmax(0, 1fr); }
 }
 
 @container (max-width: 310px) {

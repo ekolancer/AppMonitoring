@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect } from "react";
 import {
-  RefreshCw, Satellite, Zap, LayoutGrid, List, SlidersHorizontal
+  RefreshCw, Satellite, Zap, LayoutGrid, List, SlidersHorizontal,
+  CircleCheck, CircleX, Info, TriangleAlert
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
@@ -15,11 +16,29 @@ import { MonitorRow } from "../components/MonitorRow";
 import { TagFilterBar } from "../components/TagFilter";
 import { useTagFilter } from "../components/useTagFilter";
 
+function StatusBreakdown({ categories, label }) {
+  return <>
+    <dl className="dashboard-status-badges">
+      {categories.map(({ name, count, tone, icon: Icon, range }) => (
+        <div key={name} className="dashboard-status-badge" data-tone={tone}>
+          <dt>{name}{range && <> · {range}</>}</dt>
+          <dd><Icon size={15} aria-hidden="true" />{count}</dd>
+        </div>
+      ))}
+    </dl>
+    <div className="dashboard-status-bar" role="img" aria-label={label}>
+      {categories.filter(({ count }) => count > 0).map(({ name, count, tone }) =>
+        <span key={name} data-tone={tone} style={{ flexGrow: count }} />)}
+    </div>
+  </>;
+}
+
 export function DashboardPage({
   entries, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
   filter, schedStatus, config, }) {
   const t = T.ID;
-  const warnDays = config?.ssl_warn_days || 30;
+  const warnDays = config?.ssl_warn_days ?? 30;
+  const criticalDays = config?.ssl_critical_days ?? 7;
   const [activeTag, setActiveTag] = useState(null);
   const [layout, setLayout] = useState(() => { try { return localStorage.getItem("appmon-dashboard-layout") === "list" ? "list" : "cards"; } catch { return "cards"; } });
   const [sortOrder, setSortOrder] = useState(() => { try { return localStorage.getItem("appmon-dashboard-sort") === "desc" ? "desc" : "asc"; } catch { return "asc"; } });
@@ -43,16 +62,20 @@ export function DashboardPage({
   const setDashboardSort = (value) => { setSortOrder(value); try { localStorage.setItem("appmon-dashboard-sort", value); } catch { /* Sort still works for this session. */ } };
 
   const stats = useMemo(() => {
-    const next = { total: entries.length, online: 0, offline: 0, sslWarn: 0, sslOk: 0 };
+    const next = { total: entries.length, online: 0, offline: 0, sslInfo: 0, sslCritical: 0, sslOk: 0 };
     for (const e of entries) {
       if (!e.stale && e.http?.online === true) next.online += 1;
       else if (!e.stale && e.http?.online === false) next.offline += 1;
-      if (!e.stale && e.ssl?.days_remaining != null && e.ssl.days_remaining <= warnDays) next.sslWarn += 1;
-      if (!e.stale && e.ssl?.valid === true && e.ssl.days_remaining != null && e.ssl.days_remaining > warnDays) next.sslOk += 1;
+      const daysLeft = e.ssl?.days_remaining;
+      if (e.stale || !Number.isFinite(daysLeft)) continue;
+      if (daysLeft <= criticalDays) next.sslCritical += 1;
+      else if (daysLeft <= warnDays) next.sslInfo += 1;
+      else if (e.ssl.valid === true) next.sslOk += 1;
     }
     return next;
-  }, [entries, warnDays]);
+  }, [entries, warnDays, criticalDays]);
 
+  const sslWarn = stats.sslInfo + stats.sslCritical;
   const observed = stats.online + stats.offline;
   const unknown = stats.total - observed;
   const uptime = observed > 0 ? (stats.online / observed) * 100 : null;
@@ -61,7 +84,7 @@ export function DashboardPage({
     : uptime > 75 ? ["Degraded", "degraded"]
     : uptime > 50 ? ["Unstable", "unstable"]
     : ["Critical / Major Outage", "critical"];
-  const autoScanStatus = schedStatus?.enabled == null ? "Null"
+  const autoScanStatus = schedStatus?.enabled == null ? "Belum diketahui"
     : schedStatus.enabled ? "Aktif" : "Dijeda";
   const uptimeDisplay = uptime === null ? "—" : `${uptime.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
   const avgLat = useMemo(() => {
@@ -163,53 +186,73 @@ export function DashboardPage({
 
         {stats.total > 0 && (
           <div className="dashboard-overview">
-            <section className="dashboard-spotlight" aria-label="Status monitoring domain">
-              <div className="dashboard-spotlight-domains">
-                <p>Total Domain</p>
-                <strong>{stats.total}</strong>
-                <div className="dashboard-domain-statuses">
-                  <span>{stats.online} Online</span><span>{stats.offline} Offline</span>
+            <div className="dashboard-spotlight">
+              <section className="dashboard-panel dashboard-spotlight-domains" aria-labelledby="dashboard-total-title">
+                <header className="dashboard-panel-heading"><h2 id="dashboard-total-title">Total Domain</h2></header>
+                <div className="dashboard-count-body">
+                  <div className="dashboard-count"><strong>{stats.total}</strong><p>Domain dipantau</p></div>
+                  <StatusBreakdown label={`Proporsi hasil terkini: ${stats.online} online, ${stats.offline} offline`}
+                    categories={[
+                      { name: "Online", count: stats.online, tone: "online", icon: CircleCheck },
+                      { name: "Offline", count: stats.offline, tone: "offline", icon: CircleX },
+                    ]} />
+                  {unknown > 0 && <p className="dashboard-count-note">{unknown} tanpa hasil terkini</p>}
                 </div>
-                {unknown > 0 && <p>{unknown} tanpa hasil terkini</p>}
-              </div>
-              <div className="dashboard-spotlight-gauge">
-                <svg viewBox="0 0 520 270" aria-hidden="true">
-                  {Array.from({ length: 47 }, (_, index) => {
-                    const angle = Math.PI * index / 46;
-                    const filled = uptime !== null && uptime > 0 && index / 46 <= uptime / 100;
-                    return (index % 5 === 0 ? [252, 242, 232, 222] : [252, 242, 232]).map(radius => (
-                      <circle key={`${index}-${radius}`}
-                        cx={260 - radius * Math.cos(angle)} cy={259 - radius * Math.sin(angle)}
-                        r={radius === 222 ? 2.4 : 3}
-                        className={filled ? "dashboard-gauge-filled" : "dashboard-gauge-track"} />
-                    ));
-                  })}
-                </svg>
-                <div className="dashboard-gauge-reading">
-                  <h2 className="dashboard-gauge-status" data-health={healthTone}>{healthLabel}</h2>
-                  <strong aria-label={uptime === null ? "Persentase online belum tersedia" : `${uptimeDisplay} online dari hasil pemeriksaan yang masih berlaku`}>{uptimeDisplay}</strong>
-                  <p className="dashboard-gauge-scan" data-running={schedStatus?.enabled === true}>Auto Scan · {autoScanStatus}</p>
-                  {schedStatus && <p className="dashboard-worker mt-3">
-                  Interval: {schedStatus.interval_label} · Worker: {schedStatus.worker?.responsive
-                    ? (schedStatus.worker.error_code ? `${schedStatus.worker.failure_stage}: ${schedStatus.worker.error_code}` : "berjalan")
-                    : "belum terkonfirmasi"}
-                </p>}
+              </section>
+              <section className="dashboard-panel dashboard-spotlight-gauge" aria-labelledby="dashboard-gauge-title">
+                <header className="dashboard-panel-heading"><h2 id="dashboard-gauge-title">Ketersediaan Domain</h2></header>
+                <div className="dashboard-gauge-body">
+                  <div className="dashboard-gauge-figure">
+                    <svg viewBox="0 0 372 166" aria-hidden="true">
+                      {Array.from({ length: 47 }, (_, index) => {
+                        const angle = Math.PI * index / 46;
+                        const filled = uptime > 0 && index / 46 <= uptime / 100;
+                        return [178, 171, 164].map(radius => (
+                          <circle key={`${index}-${radius}`}
+                            cx={186 - radius * Math.cos(angle)} cy={160 - radius * .86 * Math.sin(angle)}
+                            r={2.35} className={filled ? "dashboard-gauge-filled" : "dashboard-gauge-track"} />
+                        ));
+                      })}
+                    </svg>
+                    <div className="dashboard-gauge-reading">
+                      <strong aria-label={uptime === null ? "Persentase online belum tersedia" : `${uptimeDisplay} online dari hasil pemeriksaan yang masih berlaku`}>{uptimeDisplay}</strong>
+                      <p>Ketersediaan domain</p>
+                      <span className="dashboard-gauge-status" data-health={healthTone}>{healthLabel}</span>
+                    </div>
+                    <div className="dashboard-gauge-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
+                  </div>
+                  <p className="dashboard-gauge-scan">Auto Scan · {autoScanStatus}</p>
+                  {schedStatus && <p className="dashboard-worker">
+                    Interval: {schedStatus.interval_label} · Worker: {schedStatus.worker?.responsive
+                      ? (schedStatus.worker.error_code ? `${schedStatus.worker.failure_stage}: ${schedStatus.worker.error_code}` : "berjalan")
+                      : "belum terkonfirmasi"}
+                  </p>}
                 </div>
-                <div className="dashboard-gauge-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
-              </div>
-              <div className="dashboard-spotlight-schedule">
-                <p>Peringatan SSL</p>
-                <strong className={stats.sslWarn > 0 ? "dashboard-ssl-warning" : undefined}>{stats.sslWarn}</strong>
-                <p>{stats.sslWarn > 0 ? `Masa berlaku ≤ ${warnDays} hari` : stats.sslOk === stats.total ? t.secured : "Data SSL belum lengkap"}</p>
-              </div>
-            </section>
+              </section>
+              <section className="dashboard-panel dashboard-spotlight-schedule" aria-labelledby="dashboard-ssl-title">
+                <header className="dashboard-panel-heading"><h2 id="dashboard-ssl-title">Peringatan SSL</h2></header>
+                <div className="dashboard-count-body">
+                  <div className="dashboard-count"><strong>{sslWarn}</strong><p>Domain dengan peringatan</p></div>
+                  <StatusBreakdown label={`Proporsi peringatan SSL: ${stats.sslInfo} informasi, ${stats.sslCritical} kritis`}
+                    categories={[
+                      { name: "Informasi", count: stats.sslInfo, tone: "info", icon: Info,
+                        range: warnDays > criticalDays ? `${criticalDays + 1}–${warnDays} hari` : undefined },
+                      { name: "Kritis", count: stats.sslCritical, tone: "critical", icon: TriangleAlert, range: `≤ ${criticalDays} hari` },
+                    ]} />
+                  {sslWarn === 0 && <p className="dashboard-count-note">{stats.sslOk === stats.total ? t.secured : "Data SSL belum lengkap"}</p>}
+                </div>
+              </section>
+            </div>
 
             <div className="dashboard-insights">
-              <section className="dashboard-latency" aria-label="Latensi domain">
+              <section className="dashboard-panel dashboard-latency" aria-label="Latensi domain">
                 <header className="dashboard-latency-header">
                   <div>
                     <h2>Latensi rata-rata</h2>
-                    <strong className="dashboard-latency-current">{avgLat === null ? "—" : `${avgLat} ms`}</strong>
+                    <div className="dashboard-latency-reading">
+                      <strong className="dashboard-latency-current">{avgLat === null ? "—" : `${avgLat} ms`}</strong>
+                      <p>Pemeriksaan terkini</p>
+                    </div>
                   </div>
                   <div className="dashboard-latency-history">
                     <p>Histori pemeriksaan{hasTrend ? ` · ${chartData.length} interval` : ""}</p>
@@ -219,14 +262,14 @@ export function DashboardPage({
                   <div className="dashboard-latency-chart">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                        <CartesianGrid syncWithTicks stroke="#a6bbda26" />
+                        <CartesianGrid syncWithTicks stroke="var(--dashboard-chart-grid)" />
                         <XAxis dataKey="ts" type="number" scale="time"
                           domain={singleTime == null ? ["dataMin", "dataMax"] : [singleTime - 60000, singleTime + 60000]}
                           ticks={singleTime == null ? undefined : [singleTime]} tickCount={5}
                           tickFormatter={value => axisTime.format(value)} axisLine={false}
-                          tickLine={false} minTickGap={32} tick={{ fill: "#bed0e3", fontSize: 11 }} />
+                          tickLine={false} minTickGap={32} tick={{ fill: "var(--nw-text-secondary)", fontSize: 11 }} />
                         <YAxis width={58} domain={[0, "auto"]} tickFormatter={value => `${value} ms`}
-                          axisLine={false} tickLine={false} tick={{ fill: "#bed0e3", fontSize: 11 }} />
+                          axisLine={false} tickLine={false} tick={{ fill: "var(--nw-text-secondary)", fontSize: 11 }} />
                         <Tooltip
                           contentStyle={{ background: "#172638", border: "1px solid #42627f", borderRadius: 8 }}
                           labelStyle={{ color: "#e8f3ff" }} itemStyle={{ color: "#aacbff" }}

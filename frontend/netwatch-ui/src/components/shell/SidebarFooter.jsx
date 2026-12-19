@@ -1,0 +1,131 @@
+import * as Dialog from "@radix-ui/react-dialog";
+import { ArrowUpRight, HelpCircle } from "lucide-react";
+
+const number = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
+const segmentCount = 20;
+const storageLabels = {
+  backend_root_filesystem: "Filesystem host backend",
+  backup_filesystem: "Filesystem backup",
+};
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 0) return "—";
+  for (const [factor, unit] of [[1e12, "TB"], [1e9, "GB"], [1e6, "MB"], [1e3, "kB"]]) {
+    if (bytes >= factor) return `${number.format(bytes / factor)} ${unit}`;
+  }
+  return `${number.format(bytes)} B`;
+}
+
+function hasCapacity(volume) {
+  return Number.isFinite(volume?.storage_total) && volume.storage_total > 0
+    && Number.isFinite(volume.storage_used) && volume.storage_used >= 0
+    && Number.isFinite(volume.storage_free) && volume.storage_free >= 0;
+}
+
+function percentOf(bytes, total) {
+  return Math.min(100, Math.max(0, 100 * bytes / total));
+}
+
+function StorageSummary({ health, loading }) {
+  const root = health?.system;
+  const storage = (health?.storage || []).filter(volume => storageLabels[volume?.scope]);
+  const capacity = hasCapacity(root);
+  const percent = capacity ? percentOf(root.storage_used, root.storage_total) : null;
+  const remaining = capacity ? percentOf(root.storage_free, root.storage_total) : null;
+  const total = capacity ? formatBytes(root.storage_total) : null;
+  const spent = capacity ? formatBytes(root.storage_used) : null;
+
+  return <section className="shell-footer-storage">
+    <Dialog.Root>
+      <Dialog.Trigger className="shell-storage-trigger" aria-label="Lihat rincian penyimpanan">
+        Penyimpanan
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="shell-footer-overlay" />
+        <Dialog.Content className="shell-footer-dialog">
+          <Dialog.Title>Rincian penyimpanan</Dialog.Title>
+          <Dialog.Description>Kapasitas dilaporkan per filesystem. Host backend dan direktori backup bisa berada pada filesystem yang sama.</Dialog.Description>
+          {storage.length ? <dl className="shell-storage-details">
+            {storage.map(volume => <div key={volume.scope}>
+              <dt>{storageLabels[volume.scope]}</dt>
+              <dd>{hasCapacity(volume)
+                ? `${formatBytes(volume.storage_used)} / ${formatBytes(volume.storage_total)} · ${formatBytes(volume.storage_free)} tersedia`
+                : "Kapasitas tidak tersedia"}</dd>
+            </div>)}
+          </dl> : <p>Data penyimpanan belum tersedia.</p>}
+          <p>Penggunaan database dan log tidak dirinci oleh API kesehatan.</p>
+          <Dialog.Close className="shell-control">Tutup</Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+
+    <div className="shell-storage-values">
+      {capacity ? <><span><strong>{spent}</strong> / {total}</span><span>{number.format(remaining)}% sisa</span></>
+        : <span>{loading ? "Memuat kapasitas…" : "Kapasitas tidak tersedia"}</span>}
+    </div>
+    <div className="shell-storage-meter" data-level={root?.storage_state}
+      role={capacity ? "meter" : undefined} aria-label={capacity ? "Pemakaian filesystem host backend" : undefined}
+      aria-valuemin={capacity ? 0 : undefined} aria-valuemax={capacity ? 100 : undefined}
+      aria-valuenow={capacity ? Math.round(percent) : undefined}
+      aria-valuetext={capacity ? `${spent} dari ${total} terpakai` : undefined}
+      aria-hidden={!capacity || undefined}>
+      {Array.from({ length: segmentCount }, (_, index) => {
+        const fill = Math.min(100, Math.max(0, percent * segmentCount - 100 * index));
+        return <span key={index} style={{ "--shell-storage-fill": `${fill}%` }} />;
+      })}
+    </div>
+  </section>;
+}
+
+function workerState(worker) {
+  if (!worker) return { label: "Belum diketahui", tone: "neutral" };
+  if (worker.responsive && worker.error_code) return { label: "Terganggu", tone: "warning" };
+  if (worker.responsive) return { label: "Online", tone: "ok" };
+  if (!worker.last_attempt_at) return { label: "Belum terpantau", tone: "neutral" };
+  return { label: "Tidak responsif", tone: "warning" };
+}
+
+export function SidebarFooter({
+  auth, isAdmin, loadError, connected, systemHealth, worker,
+  helpActive, onHelp,
+}) {
+  const health = systemHealth?.data;
+  const connection = health
+    ? health.status === "degraded" ? { label: "Backend terganggu", tone: "warning" } : { label: "Backend", tone: "ok" }
+    : loadError ? { label: "Backend tidak tersedia", tone: "warning" }
+    : connected ? { label: "Backend", tone: "ok" }
+    : { label: "Menghubungkan…", tone: "neutral" };
+  const workerStatus = workerState(worker);
+  const initials = auth.username.trim().split(/[\s._-]+/).filter(Boolean).slice(0, 2)
+    .map(word => Array.from(word)[0]).join("").toLocaleUpperCase("id-ID");
+  const apiStatus = health
+    ? [`API ${systemHealth.latencyMs} ms`, health.version && `v${health.version}`].filter(Boolean).join(" · ")
+    : systemHealth?.unavailable ? "Metrik API tidak tersedia" : "Memeriksa API…";
+
+  return <footer className="shell-sidebar-footer">
+    <StorageSummary health={health} loading={!systemHealth} />
+    <section className="shell-footer-health" aria-label="Status backend dan worker monitoring">
+      <div className="shell-footer-connection" data-tone={connection.tone}>
+        <span aria-hidden="true" />{connection.label}
+        {connection.tone === "ok" && <span className="sr-only"> Rust terhubung</span>}
+      </div>
+      <div className="shell-footer-service-meta">
+        <span className="shell-footer-meta" title="Waktu respons permintaan kesehatan dari browser">{apiStatus}</span>
+        <span className="shell-worker-badge" data-tone={workerStatus.tone}><span className="sr-only">Worker: </span>{workerStatus.label}</span>
+      </div>
+      {loadError && <p className="shell-footer-meta">Data monitoring mungkin lama.</p>}
+    </section>
+    <div className="shell-footer-help">
+      <button type="button" className="shell-nav-item" onClick={onHelp} aria-current={helpActive ? "page" : undefined}>
+        <HelpCircle size={17} aria-hidden="true" /><span>Bantuan &amp; panduan</span><ArrowUpRight size={14} aria-hidden="true" />
+      </button>
+    </div>
+    <div className="shell-footer-account">
+      <span className="shell-footer-avatar" aria-hidden="true">{initials}</span>
+      <div className="shell-footer-identity">
+        <strong title={auth.username}>{auth.username}</strong>
+        <p className="shell-footer-meta">{isAdmin ? "Administrator" : auth.role}</p>
+      </div>
+    </div>
+  </footer>;
+}
