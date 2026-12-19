@@ -1,8 +1,56 @@
 import { useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { CalendarDays, ChevronDown, Download, FileText, LockKeyhole, Activity, Shield, Clock3, FileSearch, Globe2, Info } from "lucide-react";
 import { jakartaMonth } from "../lib/period";
 import { wsApi } from "../lib/webshield_api";
 import { api } from "../lib/api";
 import { saveDownload } from "../lib/download";
+import { DataSelect } from "../components/data-tools/Controls";
+import "./reports.css";
+
+const reports = [
+  { kind: "WebShield", tone: "blue", category: "Keamanan & Temuan", icon: Shield, scope: "Semua temuan", description: "Temuan tersimpan dan keputusan operator." },
+  { kind: "Monitoring", tone: "green", category: "Uptime & Performa", icon: Activity, scope: "Ikuti filter domain", description: "100 observasi terbaru sesuai filter domain." },
+  { kind: "SLA", tone: "amber", category: "Ketersediaan & Insiden", icon: Clock3, scope: "Ikuti domain & bulan", description: "Metrik dan insiden pada bulan yang dipilih. Data kosong tetap berstatus tidak diketahui." },
+  { kind: "SSL", tone: "red", category: "Sertifikat & TLS", icon: LockKeyhole, scope: "Semua domain", description: "Domain dengan TLS tidak valid atau sertifikat yang berakhir dalam 30 hari." },
+];
+const months = Array.from({ length: 12 }, (_, month) =>
+  new Intl.DateTimeFormat("id-ID", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, month, 1)))
+);
+
+function ReportMonth({ value, onChange, disabled }) {
+  const [year, month] = value.split("-");
+  const [draftYear, setDraftYear] = useState(year);
+  const [open, setOpen] = useState(false);
+  const validYear = /^\d{4,}$/.test(draftYear) && Number.isSafeInteger(Number(draftYear)) && Number(draftYear) > 0;
+  return <Dialog.Root open={open} onOpenChange={next => { if (next) setDraftYear(year); setOpen(next); }}>
+      <Dialog.Trigger className="data-control report-filter" disabled={disabled} aria-labelledby="report-month-label report-month-value">
+        <span id="report-month-label" className="report-filter-label"><CalendarDays size={17} aria-hidden="true" />Bulan SLA · WIB</span>
+        <span id="report-month-value" className="report-filter-value">{months[Number(month) - 1]} {year}</span><ChevronDown size={16} aria-hidden="true" />
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="data-overlay" />
+        <Dialog.Content className="data-dialog space-y-4">
+          <Dialog.Title>Pilih bulan SLA</Dialog.Title>
+          <Dialog.Description className="data-muted">Tentukan bulan laporan dalam zona waktu Asia/Jakarta.</Dialog.Description>
+          <label className="data-field"><span>Tahun</span>
+            <input className="data-control" inputMode="numeric" value={draftYear} onChange={event => setDraftYear(event.target.value)} />
+          </label>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {months.map((label, index) => {
+              const key = String(index + 1).padStart(2, "0");
+              const selected = draftYear === year && month === key;
+              return <button key={label} type="button" aria-pressed={selected}
+                className={"data-action" + (selected ? " data-action-primary" : "")} disabled={!validYear || disabled}
+                onClick={() => { onChange(draftYear + "-" + key); setOpen(false); }}>{label}</button>;
+            })}
+          </div>
+          <Dialog.Close className="data-action">Batal</Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>;
+}
+
 export function ReportsPage({ domains = [] }) {
   const [domain, setDomain] = useState("");
   const [period, setPeriod] = useState(jakartaMonth);
@@ -18,10 +66,65 @@ export function ReportsPage({ domains = [] }) {
       saveDownload(blob, `AppMon-${kind}.pdf`); setSuccess(`Laporan ${kind} siap diunduh.`);
     } catch (e) { setError(e.message); } finally { setPending(""); }
   }
-  return <div className="h-full overflow-y-auto p-4 sm:p-8 space-y-6"><header><h1 className="text-xl font-semibold">Laporan PDF</h1><p className="text-sm text-nw-text-secondary mt-2">Laporan memakai hasil tersimpan. Waktu observasi dan batas dataset tercantum dalam dokumen.</p></header>
-    <div className="nw-card p-5 space-y-5"><div className="flex flex-wrap gap-4"><label className="text-sm min-w-0">Domain laporan<select aria-label="Domain laporan" className="nw-input block mt-2 max-w-full" value={domain} onChange={e => setDomain(e.target.value)} disabled={!!pending}><option value="">Semua domain</option>{domains.map(d => <option key={d.domain} value={d.domain}>{d.domain}</option>)}</select></label><label className="text-sm">Bulan SLA<input aria-label="Bulan SLA" type="month" className="nw-input block mt-2" value={period} onChange={e => { if (e.target.value) setPeriod(e.target.value); }} disabled={!!pending} /></label></div>
-      <div className="space-y-4">{[["WebShield", "Temuan WebShield tersimpan dan keputusan operator; filter domain tidak diterapkan."], ["Monitoring", "100 observasi terbaru yang cocok dengan filter domain."], ["SLA", "Metrik dan incident pada bulan Asia/Jakarta yang dipilih; null tetap unknown."], ["SSL", "Seluruh domain dengan TLS invalid atau sisa berlaku tercatat ≤30 hari. Filter domain tidak diterapkan."]].map(([kind, description]) => <div key={kind} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-nw-border pb-4"><p className="text-sm text-nw-text-secondary">{description}</p><button className="nw-btn-secondary shrink-0" disabled={!!pending} onClick={() => download(kind)}>{pending === kind ? "Menyiapkan…" : `Unduh PDF ${kind}`}</button></div>)}</div>
-      <p className="text-sm text-nw-text-secondary">Laporan yang melewati batas akan ditolak; tidak ada pemotongan data diam-diam. Laporan WebShield tersedia pada menu WebShield → Laporan.</p>
-    </div>{error && <p role="alert">{error}</p>}{success && <p role="status">{success}</p>}
+  const domainOptions = [
+    { value: "all", label: "Semua domain" },
+    ...domains.map(d => ({ value: "domain:" + d.domain, label: d.domain })),
+  ];
+  const [year, month] = period.split("-");
+  const periodLabel = `${months[Number(month) - 1]} ${year}`;
+
+  return <div className="data-page reports-page">
+    <div className="data-stack">
+      <header className="report-intro">
+        <span className="report-header-icon"><FileText size={19} aria-hidden="true" /></span>
+        <h1>Laporan PDF</h1>
+        <p className="data-muted">Unduh laporan dari hasil tersimpan. Waktu observasi dan batas data tercantum di PDF.</p>
+        <span className="report-badge">{reports.length} jenis laporan tersedia · Format PDF</span>
+      </header>
+
+      <section className="report-scope" aria-labelledby="report-scope">
+        <div className="report-scope-title">
+          <FileSearch size={25} aria-hidden="true" />
+          <div><h2 id="report-scope">Cakupan laporan</h2><p className="data-muted">Filter domain berlaku untuk Monitoring dan SLA.</p></div>
+        </div>
+        <div className="report-filters">
+          <DataSelect label="Domain laporan" inlineIcon={Globe2} options={domainOptions} value={domain ? "domain:" + domain : "all"}
+            onValueChange={value => setDomain(value === "all" ? "" : value.slice("domain:".length))} disabled={!!pending} />
+          <ReportMonth value={period} onChange={setPeriod} disabled={!!pending} />
+          <p className="report-badge report-filter-summary" aria-live="polite">
+            Filter aktif: {domain || "Semua domain"} · {periodLabel}
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="report-list">
+        <div className="report-grid report-list-header">
+          <h2 id="report-list">Pilih laporan</h2>
+          <span className="data-muted report-scope-column" aria-hidden="true">Cakupan</span>
+        </div>
+        <ul className="report-list">
+          {reports.map(({ kind, tone, category, icon: Icon, scope, description }) => <li key={kind} className="report-grid report-card" data-tone={tone}>
+            <div className="report-card-content">
+              <span className="report-card-icon"><Icon size={25} aria-hidden="true" /></span>
+              <div className="min-w-0">
+                <div className="report-card-heading"><h3>{kind}</h3><span className="report-badge report-accent">{category}</span></div>
+                <p className="data-muted">{description}</p>
+              </div>
+            </div>
+            <p className="report-badge report-accent report-card-scope"><span className="sr-only">Cakupan: </span>{scope}</p>
+            <button className="data-action report-download" type="button" disabled={!!pending} onClick={() => download(kind)}>
+              <Download size={16} aria-hidden="true" />{pending === kind ? "Menyiapkan…" : `Unduh PDF ${kind}`}
+            </button>
+          </li>)}
+        </ul>
+      </section>
+
+      {error && <p role="alert" className="data-panel text-nw-danger">{error}</p>}
+      {success && <p role="status" className="data-panel">{success}</p>}
+      <p className="report-note data-muted">
+        <Info size={18} aria-hidden="true" />
+        <span>Laporan yang melebihi batas data ditolak. Laporan WebShield juga tersedia dari menu WebShield → Laporan.</span>
+      </p>
+    </div>
   </div>;
 }

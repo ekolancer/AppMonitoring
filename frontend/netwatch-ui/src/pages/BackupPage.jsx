@@ -1,7 +1,77 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { Archive, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { NetwatchRestore } from "../components/NetwatchRestore";
+import { DataCheck, DataSelect, FilePicker, PanelIcon } from "../components/data-tools/Controls";
+
+const modes = [{ value: "interval", label: "Interval" }, { value: "daily", label: "Harian" }];
+const backupSteps = [
+  "Verifikasi arsip tepercaya dan checksum.",
+  "Hentikan proses penulisan sesuai runbook.",
+  "Pulihkan dengan CLI dan validasi pada database baru.",
+  "Aktifkan setelah validasi dan rekonsiliasi.",
+];
+
+function BackupSchedule({ config, timezone, disabled, onSave }) {
+  const settings = config.settings;
+  const [mode, setMode] = useState(settings.auto_backup_schedule_mode);
+  const [validation, setValidation] = useState(null);
+
+  function submit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const time = String(values.get("time")).trim();
+    const interval = String(values.get("interval")).trim();
+    const retention = String(values.get("retention")).trim();
+    const integerInRange = (value, min, max) => /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max;
+    const issue = !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+      ? { field: "time", message: "Masukkan jam dalam format 24 jam, misalnya 02:00." }
+      : !integerInRange(interval, 1, 8760)
+      ? { field: "interval", message: "Interval harus berupa bilangan bulat antara 1 dan 8.760 jam." }
+      : !integerInRange(retention, 0, 3650)
+      ? { field: "retention", message: "Retensi harus berupa bilangan bulat antara 0 dan 3.650 hari." }
+      : null;
+    setValidation(issue);
+    if (issue) {
+      form.elements.namedItem(issue.field)?.focus();
+      return;
+    }
+    onSave({
+      auto_backup_enabled: values.get("enabled") === "on",
+      auto_backup_schedule_mode: mode,
+      auto_backup_time: time,
+      auto_backup_interval_hours: Number(interval),
+      backup_keep_days: Number(retention),
+    });
+  }
+
+  return <form className="data-panel flex min-w-0 flex-col gap-4" onSubmit={submit} noValidate>
+    <div className="flex flex-wrap items-center justify-between gap-x-4">
+      <h2>Jadwal backup</h2>
+      <DataCheck name="enabled" defaultChecked={settings.auto_backup_enabled} disabled={disabled}>Jadwal otomatis</DataCheck>
+    </div>
+    <fieldset className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4" disabled={disabled}>
+      <DataSelect label="Mode" options={modes} value={mode} onValueChange={setMode} disabled={disabled} />
+      {[
+        ["time", `Jam · ${timezone}`, settings.auto_backup_time, "text", "02:00"],
+        ["interval", "Interval jam", settings.auto_backup_interval_hours, "numeric", "1–8760"],
+        ["retention", "Retensi hari", settings.backup_keep_days, "numeric", "0–3650"],
+      ].map(([name, label, value, inputMode, placeholder]) => <label key={name} className="data-field">
+        <span>{label}</span>
+        <input className="data-control" name={name} inputMode={inputMode} placeholder={placeholder}
+          defaultValue={value} required aria-invalid={validation?.field === name || undefined}
+          aria-describedby={validation?.field === name ? "backup-schedule-error" : undefined}
+          onChange={() => { if (validation?.field === name) setValidation(null); }} />
+      </label>)}
+    </fieldset>
+    <p className="data-muted">Retensi 0 hari mematikan penghapusan otomatis. Jika konfigurasi berubah, muat ulang sebelum menyimpan.</p>
+    {validation && <p id="backup-schedule-error" role="alert" className="text-sm text-nw-danger">{validation.message}</p>}
+    <button className="data-action mt-auto self-start" type="submit" disabled={disabled}>Simpan jadwal</button>
+  </form>;
+}
+
 const terminal = status => ["completed", "failed", "cancelled"].includes(status);
 export function BackupPage({ username }) {
   const [data, setData] = useState(null); const [config, setConfig] = useState(null); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
@@ -26,18 +96,105 @@ export function BackupPage({ username }) {
     const content = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.onerror = () => reject(new Error("File tidak dapat dibaca.")); reader.readAsDataURL(dump); });
     await api.uploadBackup({ manifest: parsed, content_base64: content }); setDump(null); setManifest(null); uploadForm.current?.reset();
   }
-  return <div className="h-full overflow-y-auto p-4 sm:p-8 space-y-6 min-w-0"><header><h1 className="text-xl font-semibold">Backup & pemulihan</h1><p className="text-sm text-nw-text-secondary mt-2">Pulihkan histori NetWatch dari satu file .dump, atau kelola backup AppMon Rust.</p></header>
-    <NetwatchRestore disabled={busy} onBusyChange={setRestoringNetwatch} />
-    {error && <p role="alert" className="nw-card p-4">{error} <button className="underline" disabled={nativeBusy} onClick={() => action(async () => {})}>Muat ulang</button></p>}
-    {!data ? <p role="status">Memuat backup…</p> : <>
-      <section className="nw-card p-5 space-y-4" aria-label="Operasi backup"><p className="text-sm">Deployment backup: <strong>{data.status.deployment_enabled ? "aktif" : "nonaktif"}</strong> · Jadwal: {data.status.mode} · {data.status.timezone} · retensi file {data.status.keep_days} hari</p><p className="text-xs text-nw-text-secondary">Aktivasi deployment memakai APPMON_BACKUPS_ENABLED=true. Signing key dan master encryption key harus dipulihkan dari provisioning terpisah.</p><button className="nw-btn-primary" disabled={nativeBusy || !data.status.deployment_enabled || (job && !terminal(job.status))} onClick={() => action(async () => { const accepted = await api.createBackup(); setJob(accepted); })}>Buat backup</button>
-        {job && <div role="status" className="text-sm break-all">Job {job.job_id}: {job.status}{job.error_code && ` · ${job.error_code}`}{job.result?.file && ` · ${job.result.file}`}</div>}
+  const status = data?.status;
+  return <div className="data-page">
+    <div className="data-stack">
+      <header className="data-intro">
+        <h1>Backup & pemulihan</h1>
+        <p className="data-muted">Pulihkan histori dari NetWatch atau kelola arsip AppMon Rust.</p>
+      </header>
+      <NetwatchRestore disabled={busy} onBusyChange={setRestoringNetwatch} />
+      {error && !deleting && <div role="alert" className="data-panel flex flex-wrap items-center justify-between gap-3">
+        <p className="break-all text-sm text-nw-danger">{error}</p>
+        <button className="data-action" type="button" disabled={nativeBusy} onClick={() => action(async () => {})}>Muat ulang</button>
+      </div>}
+      <section className="data-stack" aria-labelledby="appmon-backup-title">
+        <h2 id="appmon-backup-title" className="data-group-title">Backup AppMon Rust</h2>
+        {!data ? !error && <p role="status" className="data-muted">Memuat backup…</p> : <>
+          <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
+            <section className="data-panel flex flex-col gap-4" aria-labelledby="backup-operations">
+              <h2 id="backup-operations">Operasi backup</h2>
+              <p className="data-muted">Deployment <strong className="text-nw-text">{status.deployment_enabled ? "aktif" : "nonaktif"}</strong>
+                {" · "}{modes.find(mode => mode.value === status.mode)?.label || status.mode}
+                {" · "}{status.timezone}{" · Retensi "}{status.keep_days} hari
+              </p>
+              <div className="data-rule space-y-2 pt-4">
+                <h3 className="text-sm font-medium">Pekerjaan backup</h3>
+                {job ? <p role="status" className="data-muted break-all">
+                  Job {job.job_id}: {job.status}{job.error_code && ` · ${job.error_code}`}{job.result?.file && ` · ${job.result.file}`}
+                </p> : <p className="data-muted">ID, status, dan hasil muncul setelah pekerjaan dimulai.</p>}
+              </div>
+              <button className="data-action data-action-primary mt-auto self-start" type="button"
+                disabled={nativeBusy || !status.deployment_enabled || (job && !terminal(job.status))}
+                onClick={() => action(async () => { setJob(await api.createBackup()); })}>Buat backup</button>
+            </section>
+            {config && <BackupSchedule key={config.revision} config={config} timezone={status.timezone} disabled={nativeBusy}
+              onSave={settings => action(() => api.saveConfig({ settings }, config.revision))} />}
+          </div>
+          <section className="data-panel space-y-4" aria-labelledby="backup-archive">
+            <div className="data-panel-title"><PanelIcon icon={Archive} /><div>
+              <h2 id="backup-archive">Arsip backup</h2><p className="data-muted">Maksimal 100 arsip terbaru, dengan checksum per file.</p>
+            </div></div>
+            <div className="overflow-x-auto">
+              <table className="backup-table text-left text-sm">
+                <thead className="data-muted"><tr>{["File", "Ukuran", "Schema", "Waktu · WIB", "Tindakan"].map(label =>
+                  <th key={label} scope="col">{label}</th>)}</tr></thead>
+                <tbody>
+                  {data.files.length === 0 && <tr><td colSpan={5} className="data-muted">Belum ada backup yang tersedia.</td></tr>}
+                  {data.files.map(file => <tr key={file.file}>
+                    <th scope="row" className="min-w-44 break-all font-normal">
+                      <p>{file.file}</p><p className="data-muted">SHA-256 {file.sha256}</p>
+                    </th>
+                    <td className="whitespace-nowrap">{file.size_bytes} byte</td>
+                    <td>{file.schema_version}</td>
+                    <td className="whitespace-nowrap">{new Date(file.created_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}</td>
+                    <td><button className="data-action data-action-danger" type="button" aria-label={`Hapus ${file.file}`}
+                      disabled={nativeBusy} onClick={() => { setError(""); setDeleting(file.file); }}><Trash2 size={16} aria-hidden="true" />Hapus</button></td>
+                  </tr>)}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <div className="grid min-w-0 gap-5 xl:grid-cols-2">
+            <form ref={uploadForm} className="data-panel flex flex-col gap-4" onSubmit={e => { e.preventDefault(); action(upload); }}>
+              <div><h2>Unggah backup AppMon Rust</h2><p className="data-muted mt-1">Pilih dump beserta manifest JSON pendamping.</p></div>
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <div className="data-field"><span>Dump .dump · maks. 50 MiB</span>
+                  <FilePicker label="Pilih dump" accept=".dump" file={dump} onChange={setDump} disabled={nativeBusy} />
+                </div>
+                <div className="data-field"><span>Manifest .json · maks. 1 MiB</span>
+                  <FilePicker label="Pilih manifest" accept=".json" file={manifest} onChange={setManifest} disabled={nativeBusy} />
+                </div>
+              </div>
+              <p className="data-muted">Nama file dump harus cocok dengan manifest.</p>
+              <button className="data-action mt-auto self-start" type="submit" disabled={nativeBusy || !dump || !manifest}>Validasi & unggah</button>
+            </form>
+            <section className="data-panel space-y-4">
+              <div><h2>Pemulihan native AppMon Rust</h2><p className="data-muted mt-1">Operator menjalankan pemulihan melalui CLI sesuai runbook.</p></div>
+              <ol className="backup-steps data-rule data-muted space-y-2 pt-4">
+                {backupSteps.map(step => <li key={step}>{step}</li>)}
+              </ol>
+              <p className="data-muted">CLI menolak database yang sudah ada. Database aktif tetap digunakan hingga hasil pemulihan diaktifkan.</p>
+            </section>
+          </div>
+          <p className="data-muted">Aktivasi deployment memakai APPMON_BACKUPS_ENABLED=true. Signing key dan master encryption key dipulihkan dari provisioning terpisah.</p>
+        </>}
       </section>
-      {config && <form className="nw-card p-5 space-y-4" onSubmit={e => { e.preventDefault(); const form = new FormData(e.currentTarget); action(async () => { await api.saveConfig({ settings: { auto_backup_enabled: form.get("enabled") === "on", auto_backup_schedule_mode: form.get("mode"), auto_backup_time: form.get("time"), auto_backup_interval_hours: Number(form.get("interval")), backup_keep_days: Number(form.get("retention")) } }, config.revision); }); }} key={config.revision}><h2 className="font-semibold">Jadwal backup</h2><fieldset disabled={nativeBusy} className="flex flex-wrap gap-4"><label className="text-sm flex items-center gap-2"><input type="checkbox" name="enabled" defaultChecked={config.settings.auto_backup_enabled} />Jadwal otomatis</label><label className="text-sm">Mode<select name="mode" className="nw-input block mt-2" defaultValue={config.settings.auto_backup_schedule_mode}><option value="interval">Interval</option><option value="daily">Harian</option></select></label><label className="text-sm">Jam ({data.status.timezone})<input name="time" type="time" required defaultValue={config.settings.auto_backup_time} className="nw-input block mt-2" /></label><label className="text-sm">Interval jam<input name="interval" type="number" min="1" max="8760" required defaultValue={config.settings.auto_backup_interval_hours} className="nw-input block mt-2 w-28" /></label><label className="text-sm">Retensi hari<input name="retention" type="number" min="0" max="3650" required defaultValue={config.settings.backup_keep_days} className="nw-input block mt-2 w-28" /></label></fieldset><p className="text-xs text-nw-text-secondary">Retensi 0 mematikan penghapusan otomatis. Konflik revisi membutuhkan muat ulang sebelum menyimpan ulang.</p><button className="nw-btn-secondary" disabled={nativeBusy}>Simpan jadwal</button></form>}
-      <section className="nw-card overflow-hidden" aria-label="Daftar backup"><p className="p-4 text-xs text-nw-text-secondary">Maksimal 100 artefak terbaru.</p><div className="overflow-x-auto"><table className="text-sm w-full"><thead><tr>{["File", "Ukuran", "Schema", "Waktu", "Tindakan"].map(t => <th scope="col" className="p-3 text-left border-b border-nw-border" key={t}>{t}</th>)}</tr></thead><tbody>{data.files.map(file => <tr key={file.file}><th scope="row" className="p-3 text-left font-normal"><p className="break-all min-w-44">{file.file}</p><p className="text-xs text-nw-text-secondary break-all">SHA-256 {file.sha256}</p></th><td className="p-3 whitespace-nowrap">{file.size_bytes} byte</td><td className="p-3">{file.schema_version}</td><td className="p-3 whitespace-nowrap">{new Date(file.created_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB</td><td className="p-3"><button className="nw-btn-secondary" disabled={nativeBusy} onClick={() => setDeleting(file.file)}>Hapus</button></td></tr>)}</tbody></table></div>{data.files.length === 0 && <p className="p-5">Belum ada backup yang tersedia.</p>}</section>
-      <form ref={uploadForm} className="nw-card p-5 space-y-4" onSubmit={e => { e.preventDefault(); action(upload); }}><h2 className="font-semibold">Unggah backup AppMon Rust</h2><p className="text-sm text-nw-text-secondary">Untuk backup yang dibuat AppMon Rust, unggah dump beserta manifest pendampingnya. Backup NetWatch dipulihkan melalui formulir di atas.</p><div className="flex flex-wrap gap-4"><label className="text-sm min-w-0">Dump .dump<input className="block mt-2 max-w-full" type="file" accept=".dump" onChange={e => setDump(e.target.files?.[0] || null)} disabled={nativeBusy} /></label><label className="text-sm min-w-0">Manifest .json<input className="block mt-2 max-w-full" type="file" accept=".json" onChange={e => setManifest(e.target.files?.[0] || null)} disabled={nativeBusy} /></label></div><button className="nw-btn-secondary" disabled={nativeBusy || !dump || !manifest}>Validasi & unggah</button></form>
-      <section className="nw-card p-5 space-y-2"><h2 className="font-semibold">Pemulihan backup native AppMon Rust</h2><p className="text-sm text-nw-text-secondary">Operator memverifikasi arsip tepercaya, menghentikan writer sesuai runbook, lalu menjalankan backup-restore menuju nama database baru. CLI menolak database yang sudah ada dan memverifikasi isi sebelum digunakan. Pemilihan database aktif dilakukan setelah validasi dan rekonsiliasi; halaman ini tidak menimpa database aktif.</p></section>
-    </>}
-    <Dialog.Root open={!!deleting} onOpenChange={open => { if (!nativeBusy && !open) setDeleting(null); }}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 bg-black/60 z-50" /><Dialog.Content className="fixed z-50 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-nw-surface border border-nw-border rounded-sm p-6 w-[calc(100%-2rem)] max-w-md"><Dialog.Title className="font-semibold">Hapus file backup?</Dialog.Title><Dialog.Description className="text-sm text-nw-text-secondary mt-3 break-all">{deleting} akan dihapus. Database aktif tidak berubah.</Dialog.Description><div className="flex gap-3 justify-end mt-5"><Dialog.Close className="nw-btn-secondary" disabled={nativeBusy}>Batal</Dialog.Close><button className="nw-btn-secondary" disabled={nativeBusy} onClick={() => action(async () => { await api.deleteBackup(deleting); setDeleting(null); })}>Hapus backup</button></div></Dialog.Content></Dialog.Portal></Dialog.Root>
+    </div>
+    <Dialog.Root open={!!deleting} onOpenChange={open => { if (!nativeBusy && !open) setDeleting(null); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="data-overlay" />
+        <Dialog.Content className="data-dialog space-y-4">
+          <Dialog.Title>Hapus file backup?</Dialog.Title>
+          <Dialog.Description className="data-muted break-all">{deleting} akan dihapus. Database aktif tidak berubah.</Dialog.Description>
+          {error && <p role="alert" className="text-sm text-nw-danger">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-3">
+            <Dialog.Close className="data-action" disabled={nativeBusy}>Batal</Dialog.Close>
+            <button className="data-action data-action-danger" type="button" disabled={nativeBusy}
+              onClick={() => action(async () => { await api.deleteBackup(deleting); setDeleting(null); })}>Hapus backup</button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   </div>;
 }
