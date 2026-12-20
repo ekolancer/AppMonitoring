@@ -1,7 +1,7 @@
 use crate::{auth::AuthService, configuration::ConfigurationService, database, error::ApiError};
 use axum::{
     Json, Router,
-    extract::{Request, State},
+    extract::{MatchedPath, Request, State},
     http::{HeaderValue, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -106,6 +106,7 @@ async fn boundary(State(state): State<AppState>, mut request: Request, next: Nex
     state.requests.fetch_add(1, Ordering::Relaxed);
     let started = Instant::now();
     let method = request.method().clone();
+    let route = request.extensions().get::<MatchedPath>().cloned();
     let sensitive_response =
         request.uri().path().starts_with("/auth/") || request.uri().path() == "/config";
     let span = tracing::info_span!("http_request", request_id = %id, %method);
@@ -176,7 +177,9 @@ async fn boundary(State(state): State<AppState>, mut request: Request, next: Nex
     if response.status().is_server_error() {
         state.errors.fetch_add(1, Ordering::Relaxed);
     }
-    tracing::info!(request_id = %id, method = %method, status = response.status().as_u16(), elapsed_ms = started.elapsed().as_millis() as u64, "request completed");
+    tracing::info!(event = "http_request_completed", request_id = %id, method = %method,
+        route = route.as_ref().map(MatchedPath::as_str), status = response.status().as_u16(),
+        elapsed_ms = started.elapsed().as_millis() as u64, "request completed");
     response
 }
 async fn live() -> Json<Health> {
@@ -271,6 +274,7 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
         }
     }
     body += &state.monitoring.metric_text();
+    body += &crate::observation_metrics::flow_metrics();
     ([("content-type", "text/plain; version=0.0.4")], body)
 }
 pub fn metrics_router(state: AppState) -> Router {

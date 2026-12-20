@@ -59,6 +59,14 @@ python3 -B deploy/production/tests/worker-restart-fixture.py
 
 Target HTTP menahan respons sampai runner memastikan pemeriksaan masih aktif dan job memegang lease. Runner menguji `SIGTERM` dan `SIGKILL` secara terpisah, memulai ulang backend sebelum lease habis, lalu menunggu lease 45 detik kedaluwarsa melalui waktu PostgreSQL. Tes memeriksa dua klaim dengan token lease berbeda, satu pemulihan, satu baris history, dan satu baris ledger per job. Pengiriman ulang dengan idempotency key yang sama tetap menunjuk ke job semula. Restart tambahan memeriksa bahwa kedua hasil tetap tersimpan.
 
+### Drill log dan metrik BE-22
+
+```sh
+python3 -B deploy/production/tests/monitoring-trace-fixture.py
+```
+
+Drill memakai image lokal dan isolasi yang sama dengan BE-20. Target fixture beralih dari HTTP 503 ke 200 agar pembukaan dan pemulihan incident dapat dicocokkan dengan request, job, serta history yang benar-benar tersimpan. Runner juga menguji batch, replay idempoten, pemeriksaan terjadwal, penghitung Prometheus, dan ketiadaan nilai header atau query sensitif dalam log.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

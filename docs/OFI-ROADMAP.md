@@ -86,7 +86,7 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [x] **BE-19** Jadwalkan backup, atur retensi dan salinan terpisah. Verifikasi setiap arsip, tampilkan umur backup valid terakhir dan beri tahu jika gagal.
 - [x] **BE-20** Uji pemulihan native dan NetWatch di database terisolasi, termasuk interupsi, aktivasi, history, pengamatan baru dan pemulihan ke kondisi semula.
 - [x] **BE-21** Uji shutdown terkontrol dan restart mendadak saat job aktif. Pastikan lease kedaluwarsa dipulihkan tanpa hasil ganda.
-- [ ] **BE-22** Gunakan log terstruktur dan metrik yang menghubungkan request, job, observasi dan incident dengan ID penelusuran.
+- [x] **BE-22** Gunakan log terstruktur dan metrik yang menghubungkan request, job, observasi dan incident dengan ID penelusuran.
 
 ### Fase 1 · P2
 
@@ -97,6 +97,8 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-22** Log JSON menghubungkan request HTTP, job dan batch, observasi yang sudah commit, serta transisi incident lewat ID operasional. Metrik Prometheus menghitung kejadian pada label berkategori tetap. Drill terisolasi memverifikasi lima observasi, pembukaan dan penutupan satu incident, dua job anak, replay idempoten, job terjadwal tanpa request HTTP, dan pengecualian nilai sensitif dari log. Sebanyak 69 tes library Rust serta regresi restore BE-20 dan pemulihan lease BE-21 lulus. Lihat [kontrak penelusuran](DEVELOPMENT.md#penelusuran-hasil-monitoring) dan [runner verifikasi](TESTING.md#drill-log-dan-metrik-be-22).
 
 - **BE-21** Drill Docker terisolasi menghentikan backend saat job manual memegang lease dan respons HTTP masih berlangsung. `SIGTERM` selesai dengan exit 0 dan `SIGKILL` dengan exit 137. Setelah restart, worker menunggu lease 45 detik kedaluwarsa secara alami. Untuk setiap skenario, job yang sama diklaim dua kali dengan token berbeda, dipulihkan sekali dan menghasilkan tepat satu baris history serta satu baris ledger. Pengiriman ulang idempoten dan restart tambahan mempertahankan kedua hasil. Regresi runner restore BE-20 juga lulus. Lihat [drill pemulihan lease](TESTING.md#drill-shutdown-dan-pemulihan-lease-be-21).
 

@@ -72,3 +72,94 @@ mod tests {
         assert!(s.contains("commit_sum{outcome=\"success\"} 6.2"));
     }
 }
+
+#[derive(Clone, Copy)]
+pub(crate) enum FlowEvent {
+    Submitted,
+    Replayed,
+    Claimed,
+    Recovered,
+    Failed,
+    Online,
+    Offline,
+    Unknown,
+    IncidentOpened,
+    IncidentResolved,
+}
+
+const FLOW_EVENTS: [(FlowEvent, &str, &str, &str); 10] = [
+    (
+        FlowEvent::Submitted,
+        "monitor_job_events",
+        "event",
+        "submitted",
+    ),
+    (
+        FlowEvent::Replayed,
+        "monitor_job_events",
+        "event",
+        "replayed",
+    ),
+    (FlowEvent::Claimed, "monitor_job_events", "event", "claimed"),
+    (
+        FlowEvent::Recovered,
+        "monitor_job_events",
+        "event",
+        "recovered",
+    ),
+    (FlowEvent::Failed, "monitor_job_events", "event", "failed"),
+    (
+        FlowEvent::Online,
+        "monitor_observations",
+        "status",
+        "online",
+    ),
+    (
+        FlowEvent::Offline,
+        "monitor_observations",
+        "status",
+        "offline",
+    ),
+    (
+        FlowEvent::Unknown,
+        "monitor_observations",
+        "status",
+        "unknown",
+    ),
+    (
+        FlowEvent::IncidentOpened,
+        "monitor_incident_transitions",
+        "transition",
+        "opened",
+    ),
+    (
+        FlowEvent::IncidentResolved,
+        "monitor_incident_transitions",
+        "transition",
+        "resolved",
+    ),
+];
+
+static FLOW_COUNTS: [AtomicU64; FLOW_EVENTS.len()] =
+    [const { AtomicU64::new(0) }; FLOW_EVENTS.len()];
+
+impl FlowEvent {
+    pub(crate) fn record(self) {
+        FLOW_COUNTS[self as usize].fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+pub(crate) fn flow_metrics() -> String {
+    use std::fmt::Write;
+    let mut text = String::new();
+    let mut previous = "";
+    for (event, name, label, value) in FLOW_EVENTS {
+        if previous != name {
+            let _ = writeln!(text, "# TYPE app_mon_{name}_total counter");
+            previous = name;
+        }
+        let count = FLOW_COUNTS[event as usize].load(Ordering::Relaxed);
+        let _ = writeln!(text, "app_mon_{name}_total{{{label}=\"{value}\"}} {count}");
+    }
+    text
+}

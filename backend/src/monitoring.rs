@@ -1,3 +1,4 @@
+use crate::observation_metrics::FlowEvent;
 use crate::{app::AppState, auth::Principal, domains::canonicalize, error::ApiError};
 use axum::{
     Json, Router,
@@ -482,15 +483,42 @@ async fn submit(
             identities.push((host.clone(), id, 1));
         }
     }
-    if let Some(row)=sqlx::query("SELECT job_id,payload_hash,submitted_at FROM jobs WHERE owner_id=$1 AND job_type='monitoring' AND idempotency_key=$2").bind(principal.user_id).bind(&key).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?{
-  if row.get::<String,_>("payload_hash")!=hash{return Err(ApiError::conflict("JOB_PAYLOAD_CONFLICT","Idempotency key has a different payload"))}
-  let id=row.get::<Uuid,_>("job_id");tx.commit().await.map_err(|_|ApiError::storage())?;let v=job_view(&state.pool,id,principal,request_id).await?;return Ok(accepted(id,v["status"].as_str().unwrap_or("pending"),v["submitted_at"].clone(),request_id));
- }
+    if let Some(row) = sqlx::query(
+        "SELECT job_id,payload_hash,submission_request_id FROM jobs
+         WHERE owner_id=$1 AND job_type='monitoring' AND idempotency_key=$2",
+    )
+    .bind(principal.user_id)
+    .bind(&key)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| ApiError::storage())?
+    {
+        if row.get::<String, _>("payload_hash") != hash {
+            return Err(ApiError::conflict(
+                "JOB_PAYLOAD_CONFLICT",
+                "Idempotency key has a different payload",
+            ));
+        }
+        let id = row.get::<Uuid, _>("job_id");
+        let original = row.get::<Option<Uuid>, _>("submission_request_id");
+        tx.commit().await.map_err(|_| ApiError::storage())?;
+        let view = job_view(&state.pool, id, principal, request_id).await?;
+        FlowEvent::Replayed.record();
+        tracing::info!(event = "monitoring_job_replayed", request_id, job_id = %id,
+            original_request_id = original.as_ref().map(tracing::field::display), "monitoring job replayed");
+        return Ok(accepted(
+            id,
+            view["status"].as_str().unwrap_or("pending"),
+            view["submitted_at"].clone(),
+            request_id,
+        ));
+    }
     let rows = input.domains.len() as i64 + i64::from(input.domains.len() > 1);
     check_queue_capacity(&mut tx, rows, true, true).await?;
     let id = Uuid::new_v4();
+    let submission_request_id = Uuid::parse_str(request_id).ok();
     if identities.len() > 1 {
-        sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,idempotency_key,payload_hash,timeout_seconds,tls_port,status) VALUES($1,'parent','monitoring','manual',$2,$3,$4,$5,$6,$7,NULL)").bind(id).bind(principal.user_id).bind(&principal.username).bind(&key).bind(&hash).bind(input.timeout_seconds as i32).bind(input.tls_port as i32).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,idempotency_key,payload_hash,timeout_seconds,tls_port,status,submission_request_id) VALUES($1,'parent','monitoring','manual',$2,$3,$4,$5,$6,$7,NULL,$8)").bind(id).bind(principal.user_id).bind(&principal.username).bind(&key).bind(&hash).bind(input.timeout_seconds as i32).bind(input.tls_port as i32).bind(submission_request_id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     }
     for (host, domain_id, generation) in identities {
         let child = if input.domains.len() == 1 {
@@ -498,7 +526,7 @@ async fn submit(
         } else {
             child_id(id, &host)
         };
-        sqlx::query("INSERT INTO jobs(job_id,parent_job_id,job_role,job_type,source_kind,owner_id,owner_name,idempotency_key,payload_hash,domain,domain_id,generation,config_revision,timeout_seconds,tls_port,override_pause,status) VALUES($1,$2,$3,'monitoring','manual',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'pending')").bind(child).bind((input.domains.len()>1).then_some(id)).bind(if input.domains.len()>1{"child"}else{"standalone"}).bind(principal.user_id).bind(&principal.username).bind((input.domains.len()==1).then_some(key.clone())).bind(&hash).bind(host).bind(domain_id).bind(generation).bind(revision).bind(input.timeout_seconds as i32).bind(input.tls_port as i32).bind(input.override_pause).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        sqlx::query("INSERT INTO jobs(job_id,parent_job_id,job_role,job_type,source_kind,owner_id,owner_name,idempotency_key,payload_hash,domain,domain_id,generation,config_revision,timeout_seconds,tls_port,override_pause,status,submission_request_id) VALUES($1,$2,$3,'monitoring','manual',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'pending',$15)").bind(child).bind((input.domains.len()>1).then_some(id)).bind(if input.domains.len()>1{"child"}else{"standalone"}).bind(principal.user_id).bind(&principal.username).bind((input.domains.len()==1).then_some(key.clone())).bind(&hash).bind(host).bind(domain_id).bind(generation).bind(revision).bind(input.timeout_seconds as i32).bind(input.tls_port as i32).bind(input.override_pause).bind(submission_request_id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     }
     crate::audit::record(
         &mut tx,
@@ -515,6 +543,9 @@ async fn submit(
             .await
             .map_err(|_| ApiError::storage())?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
+    FlowEvent::Submitted.record();
+    tracing::info!(event = "monitoring_job_submitted", request_id, job_id = %id,
+        target_count = input.domains.len(), "monitoring job submitted");
     state.monitoring.wake.notify_one();
     Ok(accepted(id, "pending", json!(time), request_id))
 }
@@ -1028,7 +1059,8 @@ async fn enqueue_due(state: &AppState) -> Result<(), ApiError> {
 async fn reclaim_expired(state: &AppState) -> Result<(), ApiError> {
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     queue_guard(&mut tx).await?;
-    let rows=sqlx::query("SELECT j.job_id,j.domain_id,j.generation,j.recovery_count,j.lease_token,d.generation AS current_generation FROM jobs j JOIN monitored_domains d USING(domain_id) JOIN monitor_domain_state s USING(domain_id) WHERE j.job_type='monitoring' AND j.status='running' AND j.lease_until<clock_timestamp() AND j.network_not_after+interval '5 seconds'<clock_timestamp() ORDER BY j.lease_until FOR UPDATE OF d,s,j SKIP LOCKED LIMIT 50").fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT j.job_id,j.domain_id,j.generation,j.recovery_count,j.lease_token,j.submission_request_id,d.generation AS current_generation FROM jobs j JOIN monitored_domains d USING(domain_id) JOIN monitor_domain_state s USING(domain_id) WHERE j.job_type='monitoring' AND j.status='running' AND j.lease_until<clock_timestamp() AND j.network_not_after+interval '5 seconds'<clock_timestamp() ORDER BY j.lease_until FOR UPDATE OF d,s,j SKIP LOCKED LIMIT 50").fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let mut expired = Vec::with_capacity(rows.len());
     for row in rows {
         let id: Uuid = row.get("job_id");
         let did: Uuid = row.get("domain_id");
@@ -1049,8 +1081,24 @@ async fn reclaim_expired(state: &AppState) -> Result<(), ApiError> {
         if status != "pending" {
             advance_schedule(&mut tx, id).await?;
         }
+        expired.push((
+            id,
+            token,
+            status,
+            row.get::<Option<Uuid>, _>("submission_request_id"),
+        ));
     }
     tx.commit().await.map_err(|_| ApiError::storage())?;
+    for (id, lease_token, outcome, request) in expired {
+        match outcome {
+            "pending" => FlowEvent::Recovered.record(),
+            "failed" => FlowEvent::Failed.record(),
+            _ => {}
+        }
+        tracing::info!(event = "monitoring_lease_expired", job_id = %id, lease_token,
+            request_id = request.as_ref().map(tracing::field::display), outcome,
+            "monitoring lease expired");
+    }
     Ok(())
 }
 
@@ -1103,6 +1151,11 @@ async fn claim(state: &AppState) -> Result<Option<Value>, ApiError> {
             .schedule_lag
             .record((started - scheduled).to_std().unwrap_or_default());
     }
+    FlowEvent::Claimed.record();
+    tracing::info!(event = "monitoring_job_claimed", job_id = %id, lease_token = token,
+        source = job["source_kind"].as_str(), domain_id = %did,
+        request_id = job["submission_request_id"].as_str(), parent_job_id = job["parent_job_id"].as_str(),
+        "monitoring job claimed");
     let mut job = job;
     job["_lease_owner"] = json!(owner);
     job["_lease_token"] = json!(token);
@@ -1188,14 +1241,19 @@ async fn finish(pool: &PgPool, job: &Value, id: Uuid, code: &'static str) {
         return;
     }
     let failed=sqlx::query("UPDATE jobs SET status='failed',error_code=$3,finished_at=clock_timestamp() WHERE job_id=$1 AND status='running' AND lease_owner=$2 AND lease_token=$4 AND lease_until>clock_timestamp()").bind(id).bind(owner).bind(code).bind(token).execute(&mut *tx).await;
-    if failed.is_ok_and(|r| r.rows_affected() == 1) {
+    let changed = failed.is_ok_and(|r| r.rows_affected() == 1);
+    if changed {
         let _=sqlx::query("UPDATE monitor_domain_state SET active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,updated_at=clock_timestamp() WHERE domain_id=$1").bind(did).execute(&mut *tx).await;
         let _=sqlx::query("UPDATE monitor_job_attempts SET ended_at=clock_timestamp(),outcome='failed',failure_code=$3 WHERE job_id=$1 AND lease_token=$2").bind(id).bind(token).bind(code).execute(&mut *tx).await;
         if advance_schedule(&mut tx, id).await.is_err() {
             return;
         }
     }
-    let _ = tx.commit().await;
+    if tx.commit().await.is_ok() && changed {
+        FlowEvent::Failed.record();
+        tracing::warn!(event = "monitoring_job_failed", job_id = %id, lease_token = token,
+            request_id = job["submission_request_id"].as_str(), code, "monitoring job failed");
+    }
 }
 async fn renew_lease(
     pool: &PgPool,
@@ -1236,7 +1294,8 @@ async fn execute(state: &AppState, job: Value) {
             state
                 .monitoring
                 .record_observation_failure("execute", error.code);
-            tracing::warn!(job_id = %id, code = error.code, "Monitoring check failed");
+            tracing::warn!(event = "monitoring_execution_error", job_id = %id,
+                request_id = job["submission_request_id"].as_str(), code = error.code, "Monitoring check failed");
             finish(&state.pool, &job, id, error.code).await;
         }
         Err(_) => {}

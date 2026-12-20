@@ -1,3 +1,4 @@
+use crate::observation_metrics::FlowEvent;
 use crate::{
     app::AppState,
     auth::{Principal, bearer_token},
@@ -126,6 +127,9 @@ async fn commit_inner(
             "Domain or configuration changed during the check",
         ));
     }
+    let mut request_id: Option<Uuid> = None;
+    let mut parent_job_id: Option<Uuid> = None;
+    let mut incident_transitions = Vec::new();
     if let Some(JobFence {
         job_id,
         owner: lease_owner,
@@ -133,7 +137,7 @@ async fn commit_inner(
     }) = job_claim
     {
         let state=sqlx::query("SELECT active_job_id,active_lease_owner,active_lease_token,last_applied_seq FROM monitor_domain_state WHERE domain_id=$1 FOR UPDATE").bind(domain_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::storage)?;
-        let job=sqlx::query("SELECT status,result,domain_id,generation,config_revision,observation_seq,observed_at,lease_owner,lease_token,lease_until>=clock_timestamp() AS lease_valid,network_not_after+interval '5 seconds'>=clock_timestamp() AS within_deadline FROM jobs WHERE job_id=$1 FOR UPDATE").bind(job_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::not_found)?;
+        let job=sqlx::query("SELECT status,result,domain_id,generation,config_revision,observation_seq,observed_at,lease_owner,lease_token,submission_request_id,parent_job_id,lease_until>=clock_timestamp() AS lease_valid,network_not_after+interval '5 seconds'>=clock_timestamp() AS within_deadline FROM jobs WHERE job_id=$1 FOR UPDATE").bind(job_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::not_found)?;
         if job.get::<String, _>("status") == "completed" {
             return job
                 .get::<Option<Value>, _>("result")
@@ -155,6 +159,8 @@ async fn commit_inner(
         {
             return Err(ApiError::conflict("STALE_JOB", "Job ownership changed"));
         }
+        request_id = job.get("submission_request_id");
+        parent_job_id = job.get("parent_job_id");
         checked_at = job.get::<DateTime<Utc>, _>("observed_at");
         result["job_id"] = json!(job_id);
         result["observation_seq"] = json!(job.get::<i64, _>("observation_seq"));
@@ -203,8 +209,9 @@ async fn commit_inner(
                 "Job lease expired before result commit",
             ));
         }
-        apply_incident_transition(&mut tx, domain, domain_id, generation, seq, job_id, &result)
-            .await?;
+        incident_transitions =
+            apply_incident_transition(&mut tx, domain, domain_id, generation, seq, job_id, &result)
+                .await?;
         let released=sqlx::query("UPDATE monitor_domain_state SET last_applied_seq=$2,latest_result=$3,active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,updated_at=clock_timestamp() WHERE domain_id=$1 AND active_job_id=$4 AND active_lease_owner=$5 AND active_lease_token=$6 AND active_lease_until>clock_timestamp() AND last_applied_seq<$2").bind(domain_id).bind(seq).bind(&result).bind(job_id).bind(lease_owner).bind(lease_token).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
         if released.rows_affected() != 1 {
             return Err(ApiError::conflict(
@@ -217,6 +224,31 @@ async fn commit_inner(
     }
     let sql_done = std::time::Instant::now();
     tx.commit().await.map_err(ApiError::storage_from)?;
+    let (outcome, counter) = match result["http"]["online"].as_bool() {
+        Some(true) => ("online", FlowEvent::Online),
+        Some(false) => ("offline", FlowEvent::Offline),
+        None => ("unknown", FlowEvent::Unknown),
+    };
+    counter.record();
+    let request = request_id.as_ref().map(tracing::field::display);
+    let job_id = job_claim
+        .as_ref()
+        .map(|fence| tracing::field::display(&fence.job_id));
+    tracing::info!(event = "monitoring_observation_committed", request_id = request, job_id,
+        parent_job_id = parent_job_id.as_ref().map(tracing::field::display),
+        domain_id = %domain_id, history_id = id, checked_at = %checked_at, outcome,
+        observation_seq = result["observation_seq"].as_i64(), "monitoring observation committed");
+    for (incident_id, opened) in incident_transitions {
+        let (transition, counter) = if opened {
+            ("opened", FlowEvent::IncidentOpened)
+        } else {
+            ("resolved", FlowEvent::IncidentResolved)
+        };
+        counter.record();
+        tracing::info!(event = "monitoring_incident_transition", request_id = request, job_id,
+            domain_id = %domain_id, history_id = id, checked_at = %checked_at,
+            incident_id = %incident_id, transition, "monitoring incident transitioned");
+    }
     if measured {
         let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
         tracing::info!(
@@ -241,7 +273,7 @@ async fn apply_incident_transition(
     seq: i64,
     job_id: Uuid,
     result: &Value,
-) -> Result<(), ApiError> {
+) -> Result<Vec<(Uuid, bool)>, ApiError> {
     let checked_at = result["checked_at"]
         .as_str()
         .and_then(|v| DateTime::parse_from_rfc3339(v).ok())
@@ -325,11 +357,19 @@ async fn apply_incident_transition(
         .is_some_and(|until| checked_at < until.with_timezone(&Utc));
     let suppress_individual = flapping && flap_enabled;
     let mut transition: Option<(&str, &str)> = None;
+    let mut incidents = Vec::new();
     if is_down && !was_down {
-        sqlx::query("INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,trigger_reason) VALUES($1,$2,$3,$4,$5,$6,'HTTP unavailable')").bind(Uuid::new_v4()).bind(domain_id).bind(domain).bind(generation).bind(seq).bind(checked_at).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
+        let incident_id = Uuid::new_v4();
+        sqlx::query("INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,trigger_reason) VALUES($1,$2,$3,$4,$5,$6,'HTTP unavailable')").bind(incident_id).bind(domain_id).bind(domain).bind(generation).bind(seq).bind(checked_at).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
+        incidents.push((incident_id, true));
         transition = Some(("offline", "critical"));
     } else if online && was_down {
-        sqlx::query("UPDATE monitor_incidents SET resolved=true,resolved_at=$2,closing_generation=$3,closing_seq=$4 WHERE domain_id=$1 AND NOT resolved").bind(domain_id).bind(checked_at).bind(generation).bind(seq).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
+        let ids = sqlx::query_scalar::<_, Uuid>(
+            "UPDATE monitor_incidents SET resolved=true,resolved_at=$2,closing_generation=$3,closing_seq=$4
+             WHERE domain_id=$1 AND NOT resolved RETURNING incident_id",
+        ).bind(domain_id).bind(checked_at).bind(generation).bind(seq)
+            .fetch_all(&mut **tx).await.map_err(ApiError::storage_from)?;
+        incidents.extend(ids.into_iter().map(|id| (id, false)));
         transition = Some(("recovery", "info"));
     }
     let alert_offline = if online { false } else { is_down };
@@ -410,7 +450,7 @@ async fn apply_incident_transition(
             .await
             .map_err(ApiError::storage_from)?;
     }
-    Ok(())
+    Ok(incidents)
 }
 
 #[allow(clippy::too_many_arguments)]

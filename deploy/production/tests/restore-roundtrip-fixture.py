@@ -143,7 +143,7 @@ fi
         docker("stop", "-t", "15", self.server)
         docker("rm", self.server)
 
-    def api(self, path, token=None, payload=None, headers=None, expected=200):
+    def request(self, path, token=None, payload=None, headers=None, port=8000):
         request_headers = dict(headers or {})
         if token:
             request_headers["Authorization"] = f"Bearer {token}"
@@ -156,12 +156,17 @@ fi
         lines = [f"{method} {path} HTTP/1.1", *(f"{name}: {value}" for name, value in request_headers.items())]
         request = ("\r\n".join(lines) + "\r\n\r\n").encode() + payload
         response = docker("exec", "-i", self.server, "timeout", "6", "bash", "-c",
-                          "exec 3<>/dev/tcp/127.0.0.1/8000 && cat >&3 && cat <&3",
+                          f"exec 3<>/dev/tcp/127.0.0.1/{int(port)} && cat >&3 && cat <&3",
                           data=request, check=False)
         if response.returncode:
             raise ConnectionError("backend fixture API unavailable")
         head, raw = response.stdout.split(b"\r\n\r\n", 1)
-        code, body = int(head.split()[1]), json.loads(raw)
+        response_headers = dict(line.decode().split(": ", 1) for line in head.split(b"\r\n")[1:])
+        return int(head.split()[1]), response_headers, raw
+
+    def api(self, path, token=None, payload=None, headers=None, expected=200):
+        code, _, raw = self.request(path, token, payload, headers)
+        body = json.loads(raw)
         if expected is None:
             return code, body
         assert code == expected, (path, code, body.get("code"))
