@@ -41,12 +41,6 @@ impl ProbeLimits {
     }
 }
 
-#[derive(Clone, Copy)]
-enum ProbeSource {
-    Scheduled,
-    Manual,
-}
-
 static QUEUE_CAPACITY_REJECTIONS: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn queue_capacity_rejections() -> u64 {
@@ -246,22 +240,7 @@ pub(crate) async fn queue_guard(
         .map_err(|_| ApiError::storage())?;
     Ok(())
 }
-pub(crate) async fn queue_capacity(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    additional: i64,
-    manual: bool,
-) -> Result<(), ApiError> {
-    check_queue_capacity(tx, additional, manual, None).await
-}
-
-async fn check_queue_capacity(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    additional: i64,
-    manual: bool,
-    probe_source: Option<ProbeSource>,
-) -> Result<(), ApiError> {
-    let row = sqlx::query(
-        "WITH active AS MATERIALIZED (
+const QUEUE_USAGE_SQL: &str = "WITH active AS MATERIALIZED (
              SELECT job_role,job_type,source_kind,parent_job_id
              FROM jobs WHERE status IN ('pending','running')
          ), outstanding AS (
@@ -275,22 +254,29 @@ async fn check_queue_capacity(
                 count(*) FILTER(WHERE source_kind='manual' AND job_role<>'child') AS manual,
                 count(*) FILTER(WHERE job_type='monitoring' AND source_kind='manual') AS manual_probes,
                 count(*) FILTER(WHERE job_type='monitoring' AND source_kind='scheduled') AS scheduled_probes
-         FROM outstanding",
-    )
-    .fetch_one(&mut **tx)
-    .await
-    .map_err(|_| ApiError::storage())?;
-    let exhausts_probe_headroom = match probe_source {
-        Some(ProbeSource::Scheduled) => {
-            row.get::<i64, _>("scheduled_probes") + additional
-                > JOB_QUEUE_CAPACITY - MANUAL_QUEUE_RESERVE
-        }
-        Some(ProbeSource::Manual) => {
-            row.get::<i64, _>("manual_probes") + additional
-                > JOB_QUEUE_CAPACITY - SCHEDULED_QUEUE_RESERVE
-        }
-        None => false,
-    };
+         FROM outstanding";
+
+pub(crate) async fn queue_capacity(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    additional: i64,
+    manual: bool,
+) -> Result<(), ApiError> {
+    check_queue_capacity(tx, additional, manual, false).await
+}
+
+async fn check_queue_capacity(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    additional: i64,
+    manual: bool,
+    manual_monitoring: bool,
+) -> Result<(), ApiError> {
+    let row = sqlx::query(QUEUE_USAGE_SQL)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(|_| ApiError::storage())?;
+    let exhausts_probe_headroom = manual_monitoring
+        && row.get::<i64, _>("manual_probes") + additional
+            > JOB_QUEUE_CAPACITY - SCHEDULED_QUEUE_RESERVE;
     if row.get::<i64, _>("total") + additional > JOB_QUEUE_CAPACITY
         || (manual && row.get::<i64, _>("manual") >= 20)
         || exhausts_probe_headroom
@@ -403,7 +389,7 @@ async fn submit(
   let id=row.get::<Uuid,_>("job_id");tx.commit().await.map_err(|_|ApiError::storage())?;let v=job_view(&state.pool,id,principal,request_id).await?;return Ok(accepted(id,v["status"].as_str().unwrap_or("pending"),v["submitted_at"].clone(),request_id));
  }
     let rows = input.domains.len() as i64 + i64::from(input.domains.len() > 1);
-    check_queue_capacity(&mut tx, rows, true, Some(ProbeSource::Manual)).await?;
+    check_queue_capacity(&mut tx, rows, true, true).await?;
     let id = Uuid::new_v4();
     if identities.len() > 1 {
         sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,idempotency_key,payload_hash,timeout_seconds,tls_port,status) VALUES($1,'parent','monitoring','manual',$2,$3,$4,$5,$6,$7,NULL)").bind(id).bind(principal.user_id).bind(&principal.username).bind(&key).bind(&hash).bind(input.timeout_seconds as i32).bind(input.tls_port as i32).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
@@ -832,57 +818,91 @@ async fn reconcile_schedules(state: &AppState) -> Result<(), ApiError> {
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(())
 }
+// The guard held by enqueue_due serializes the budget with other admissions.
+static ENQUEUE_BATCH_SQL: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    format!(
+        "WITH candidates AS MATERIALIZED (
+             SELECT s.domain_id,s.generation,s.schedule_revision,s.next_due_at,d.domain,
+                    slot.latest_slot,
+                    s.next_due_at-CASE
+                        WHEN 'monitor-critical'=ANY(regexp_split_to_array(
+                            btrim(lower(COALESCE(d.tags,''))), '[[:space:]]*,[[:space:]]*'))
+                        THEN interval '5 seconds' ELSE interval '0 seconds' END AS priority_at
+             FROM monitor_schedules s
+             JOIN monitored_domains d USING(domain_id)
+             JOIN monitor_domain_state st USING(domain_id)
+             CROSS JOIN LATERAL (
+                 SELECT GREATEST(s.next_due_at,
+                     s.anchor_at+floor(EXTRACT(EPOCH FROM (statement_timestamp()-s.anchor_at))
+                         /s.interval_seconds)::bigint*make_interval(secs=>s.interval_seconds))
+                     AS latest_slot
+             ) slot
+             WHERE s.enabled AND s.next_due_at<=statement_timestamp()
+               AND s.generation=d.generation AND s.generation=st.generation
+               AND s.schedule_revision=d.schedule_revision
+               AND d.is_active AND d.in_use AND d.retired_at IS NULL
+               AND st.active_job_id IS NULL
+               AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.domain_id=d.domain_id
+                   AND j.generation=d.generation AND j.status IN ('pending','running'))
+               AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.domain_id=d.domain_id
+                   AND j.generation=d.generation AND j.schedule_revision=s.schedule_revision
+                   AND j.source_kind='scheduled' AND j.scheduled_for=slot.latest_slot)
+             ORDER BY priority_at,s.next_due_at,s.domain_id
+             FOR UPDATE OF d,st,s SKIP LOCKED LIMIT 8
+         ), budget AS MATERIALIZED (
+             SELECT CASE WHEN EXISTS (SELECT 1 FROM candidates)
+                 THEN (SELECT GREATEST(0,LEAST($1-total,$2-scheduled_probes))
+                       FROM ({QUEUE_USAGE_SQL}) usage)
+                 ELSE 0 END AS slots
+         ), admitted AS MATERIALIZED (
+             SELECT gen_random_uuid() AS job_id,candidates.*
+             FROM candidates ORDER BY priority_at,next_due_at,domain_id
+             LIMIT (SELECT slots FROM budget)
+         ), inserted AS (
+             INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,
+                              domain,domain_id,generation,schedule_revision,scheduled_for,
+                              timeout_seconds,tls_port,status,submitted_at)
+             SELECT job_id,'standalone','monitoring','scheduled',
+                    '00000000-0000-0000-0000-000000000000'::uuid,'scheduler',
+                    concat('scheduled:',domain_id,':',generation,':',schedule_revision,':',
+                           (EXTRACT(EPOCH FROM latest_slot)*1000000)::bigint),
+                    domain,domain_id,generation,schedule_revision,latest_slot,20,443,'pending',
+                    statement_timestamp()+row_number() OVER (ORDER BY priority_at,next_due_at,domain_id)
+                        * interval '1 microsecond'
+             FROM admitted ORDER BY priority_at,next_due_at,domain_id
+             ON CONFLICT (domain_id,generation,schedule_revision,scheduled_for)
+                 WHERE source_kind='scheduled' AND scheduled_for IS NOT NULL DO NOTHING
+             RETURNING job_id,domain_id,generation,schedule_revision,scheduled_for
+         ), advanced AS (
+             UPDATE monitor_schedules s SET
+                 coalesced_slots_count=s.coalesced_slots_count+GREATEST(0,
+                     EXTRACT(EPOCH FROM (i.scheduled_for-a.next_due_at))::bigint/s.interval_seconds),
+                 next_due_at=i.scheduled_for,updated_at=clock_timestamp()
+             FROM inserted i JOIN admitted a USING(job_id)
+             WHERE s.domain_id=i.domain_id AND s.generation=i.generation
+               AND s.schedule_revision=i.schedule_revision
+             RETURNING s.domain_id
+         )
+         SELECT (SELECT count(*) FROM candidates) > (SELECT slots FROM budget),
+                (SELECT count(*) FROM inserted), (SELECT count(*) FROM advanced)"
+    )
+});
+
 async fn enqueue_due(state: &AppState) -> Result<(), ApiError> {
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     queue_guard(&mut tx).await?;
     sqlx::query("UPDATE jobs j SET status='cancelled',error_code='COALESCED',finished_at=clock_timestamp() FROM monitor_schedules s WHERE j.domain_id=s.domain_id AND j.generation=s.generation AND j.schedule_revision=s.schedule_revision AND j.source_kind='scheduled' AND j.status='pending' AND j.scheduled_for+make_interval(secs=>s.interval_seconds)<=clock_timestamp()").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    // Critical schedules may overtake a regular schedule by at most five seconds.
-    // Due time still determines eligibility and breaks ties in favor of older work.
-    let rows = sqlx::query(
-        "SELECT s.domain_id,s.generation,s.schedule_revision,s.next_due_at,d.domain,
-                GREATEST(s.next_due_at,
-                    s.anchor_at+floor(EXTRACT(EPOCH FROM (statement_timestamp()-s.anchor_at))
-                        /s.interval_seconds)::bigint*make_interval(secs=>s.interval_seconds)) AS latest_slot
-         FROM monitor_schedules s
-         JOIN monitored_domains d USING(domain_id)
-         JOIN monitor_domain_state st USING(domain_id)
-         WHERE s.enabled AND s.next_due_at<=statement_timestamp()
-           AND s.generation=d.generation AND s.generation=st.generation
-           AND s.schedule_revision=d.schedule_revision
-           AND d.is_active AND d.in_use AND d.retired_at IS NULL
-           AND st.active_job_id IS NULL
-           AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.domain_id=d.domain_id
-               AND j.generation=d.generation AND j.status IN ('pending','running'))
-         ORDER BY s.next_due_at-CASE
-             WHEN 'monitor-critical'=ANY(regexp_split_to_array(
-                 btrim(lower(COALESCE(d.tags,''))), '[[:space:]]*,[[:space:]]*'))
-             THEN interval '5 seconds' ELSE interval '0 seconds' END,
-             s.next_due_at,s.domain_id
-         FOR UPDATE OF d,st,s SKIP LOCKED LIMIT 8",
-    )
-    .fetch_all(&mut *tx)
-    .await
-    .map_err(|_| ApiError::storage())?;
-    for row in rows {
-        let host: String = row.get("domain");
-        let did: Uuid = row.get("domain_id");
-        let generation: i64 = row.get("generation");
-        let rev: i64 = row.get("schedule_revision");
-        let original_due: chrono::DateTime<chrono::Utc> = row.get("next_due_at");
-        let due: chrono::DateTime<chrono::Utc> = row.get("latest_slot");
-        match check_queue_capacity(&mut tx, 1, false, Some(ProbeSource::Scheduled)).await {
-            Ok(()) => {}
-            Err(error) if error.code == "QUEUE_FULL" => break,
-            Err(error) => return Err(error),
-        }
-        let job = Uuid::new_v4();
-        let owner = Uuid::nil();
-        let hash = format!(
-            "scheduled:{did}:{generation}:{rev}:{}",
-            due.timestamp_micros()
-        );
-        sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,schedule_revision,scheduled_for,timeout_seconds,tls_port,status,submitted_at) VALUES($1,'standalone','monitoring','scheduled',$2,'scheduler',$3,$4,$5,$6,$7,$8,20,443,'pending',clock_timestamp())").bind(job).bind(owner).bind(hash).bind(host).bind(did).bind(generation).bind(rev).bind(due).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
-        sqlx::query("UPDATE monitor_schedules SET coalesced_slots_count=coalesced_slots_count+GREATEST(0,EXTRACT(EPOCH FROM ($4::timestamptz-$5::timestamptz))::bigint/interval_seconds),next_due_at=$4,updated_at=clock_timestamp() WHERE domain_id=$1 AND generation=$2 AND schedule_revision=$3").bind(did).bind(generation).bind(rev).bind(due).bind(original_due).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let (deferred, inserted, advanced): (bool, i64, i64) = sqlx::query_as(&ENQUEUE_BATCH_SQL)
+        .bind(JOB_QUEUE_CAPACITY)
+        .bind(JOB_QUEUE_CAPACITY - MANUAL_QUEUE_RESERVE)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    if inserted != advanced {
+        return Err(ApiError::storage());
+    }
+    if deferred {
+        QUEUE_CAPACITY_REJECTIONS.fetch_add(1, Ordering::Relaxed);
     }
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(())
@@ -1747,15 +1767,21 @@ mod pipeline {
         sqlx::query("INSERT INTO jobs(job_id,parent_job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,timeout_seconds,tls_port,status) SELECT gen_random_uuid(),$1,'child','monitoring','manual',$2,'owner','manual-backlog-fixture','fixture.example',$3,$4,20,443,'pending' FROM generate_series(1,91)")
             .bind(parent).bind(owner_id).bind(domain_id).bind(generation).execute(&mut *tx).await.unwrap();
         assert_eq!(
-            check_queue_capacity(&mut tx, 1, true, Some(ProbeSource::Manual))
+            check_queue_capacity(&mut tx, 1, true, true)
                 .await
                 .unwrap_err()
                 .code,
             "QUEUE_FULL"
         );
-        check_queue_capacity(&mut tx, 8, false, Some(ProbeSource::Scheduled))
+        let outstanding = sqlx::query(QUEUE_USAGE_SQL)
+            .fetch_one(&mut *tx)
             .await
             .unwrap();
+        assert_eq!(
+            outstanding.get::<i64, _>("total"),
+            JOB_QUEUE_CAPACITY - SCHEDULED_QUEUE_RESERVE
+        );
+        assert_eq!(outstanding.get::<i64, _>("scheduled_probes"), 0);
         tx.rollback().await.unwrap();
         sqlx::query("UPDATE monitor_schedules SET enabled=true,next_due_at=clock_timestamp()-interval '7 minutes',anchor_at=date_trunc('minute',clock_timestamp())-interval '10 minutes' WHERE domain_id=$1").bind(domain_id).execute(&pool).await.unwrap();
         let status = crate::monitor_status::snapshot(&state).await.unwrap();
@@ -1932,6 +1958,7 @@ mod pipeline {
 
         if !dns_failed && !digest_failed {
             verify_scheduler_policy(&state, token).await;
+            verify_atomic_scheduled_batch(&state).await;
         }
         fixture.abort();
         pool.close().await;
@@ -2096,6 +2123,201 @@ mod pipeline {
         .await
         .unwrap();
         assert_eq!((interval, pending, cancelled), (120, 0, 10));
+    }
+    async fn verify_atomic_scheduled_batch(state: &AppState) {
+        let pool = &state.pool;
+        sqlx::raw_sql(
+            "UPDATE monitored_domains SET is_active=false;
+             UPDATE jobs SET status='failed',finished_at=clock_timestamp()
+                 WHERE status IN ('pending','running');
+             INSERT INTO monitored_domains(domain,added_at)
+                 SELECT 'batch-'||n||'.example',statement_timestamp() FROM generate_series(1,12) n;",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        reconcile_schedules(state).await.unwrap();
+        sqlx::raw_sql(
+            "UPDATE monitor_schedules SET anchor_at=statement_timestamp()-interval '5 seconds',
+                 next_due_at=statement_timestamp()-interval '5 seconds' WHERE enabled;
+             INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,
+                              domain,domain_id,generation,schedule_revision,scheduled_for,timeout_seconds,tls_port,status)
+             SELECT gen_random_uuid(),'standalone','monitoring','scheduled',
+                    '00000000-0000-0000-0000-000000000000','scheduler','batch-replayed-slot',
+                    d.domain,d.domain_id,d.generation,d.schedule_revision,s.next_due_at,20,443,'completed'
+             FROM monitored_domains d JOIN monitor_schedules s USING(domain_id)
+             WHERE d.domain='batch-1.example';
+             CREATE FUNCTION reject_batch_schedule() RETURNS trigger LANGUAGE plpgsql AS $$
+             BEGIN RAISE EXCEPTION 'fixture schedule update failed'; END
+             $$;
+             CREATE TRIGGER reject_batch_schedule BEFORE UPDATE ON monitor_schedules
+                 FOR EACH ROW EXECUTE FUNCTION reject_batch_schedule();",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        let schedule_before = batch_schedule_snapshot(pool).await;
+        assert!(enqueue_due(state).await.is_err());
+        assert_eq!(batch_schedule_snapshot(pool).await, schedule_before);
+        let survived: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM jobs WHERE domain LIKE 'batch-%'")
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            survived, 1,
+            "failed schedule update must roll back every inserted job"
+        );
+
+        sqlx::raw_sql(
+            "DROP TRIGGER reject_batch_schedule ON monitor_schedules;
+             INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,
+                              domain,domain_id,generation,schedule_revision,timeout_seconds,tls_port,status)
+             SELECT gen_random_uuid(),'standalone',CASE WHEN n<=93 THEN 'monitoring' ELSE 'backup' END,
+                    'scheduled','00000000-0000-0000-0000-000000000000','fixture','batch-capacity',
+                    d.domain,d.domain_id,d.generation,d.schedule_revision,20,443,'pending'
+             FROM monitored_domains d CROSS JOIN generate_series(1,96) n
+             WHERE d.domain='fixture.example';",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        let (owner_id, auth_revision) = sqlx::query_as::<_, (Uuid, i64)>(
+            "SELECT user_id,auth_revision FROM users WHERE username='owner'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        let owner = Principal {
+            user_id: owner_id,
+            username: "owner".into(),
+            role: "admin".into(),
+            auth_revision,
+        };
+        let manual = Submit {
+            domains: vec!["manual-batch.example".into()],
+            timeout_seconds: 1,
+            tls_port: 443,
+            override_pause: false,
+        };
+        let mut holder = pool.begin().await.unwrap();
+        queue_guard(&mut holder).await.unwrap();
+        let release = async {
+            tokio::time::timeout(Duration::from_secs(5), async {
+                loop {
+                    let waiting: i64 = sqlx::query_scalar(
+                        "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()
+                         AND wait_event_type='Lock' AND query LIKE 'SELECT revision FROM config_state%FOR UPDATE'",
+                    )
+                    .fetch_one(pool)
+                    .await
+                    .unwrap();
+                    if waiting >= 3 {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("both scheduler calls and manual admission must contend on the guard");
+            holder.commit().await.unwrap();
+        };
+        let (first, second, manual_result, ()) = tokio::join!(
+            enqueue_due(state),
+            enqueue_due(state),
+            submit(
+                state,
+                &owner,
+                manual.clone(),
+                "be05-manual".into(),
+                "be05-fixture"
+            ),
+            release,
+        );
+        first.unwrap();
+        second.unwrap();
+        let manual_result = manual_result.unwrap();
+        assert_eq!(batch_queue_counts(pool).await, (100, 96));
+        assert_eq!(
+            submit(
+                state,
+                &owner,
+                manual.clone(),
+                "be05-manual".into(),
+                "be05-fixture"
+            )
+            .await
+            .unwrap()["job_id"],
+            manual_result["job_id"],
+        );
+        assert_eq!(
+            submit(
+                state,
+                &owner,
+                manual,
+                "be05-another-manual".into(),
+                "be05-fixture"
+            )
+            .await
+            .unwrap_err()
+            .code,
+            "QUEUE_FULL"
+        );
+
+        // At full capacity the remaining candidates keep their due times and revisions.
+        let after_admission = batch_schedule_snapshot(pool).await;
+        let changed: Vec<&Value> = after_admission
+            .iter()
+            .zip(&schedule_before)
+            .filter_map(|(after, before)| (after != before).then_some(after))
+            .collect();
+        assert_eq!(changed.len(), 3);
+        assert!(changed.iter().all(|row| row["domain"] != "batch-1.example"));
+        enqueue_due(state).await.unwrap();
+        assert_eq!(batch_schedule_snapshot(pool).await, after_admission);
+        let (rows, slots): (i64, i64) = sqlx::query_as(
+            "SELECT count(*),count(DISTINCT (domain_id,generation,schedule_revision,scheduled_for))
+             FROM jobs WHERE domain LIKE 'batch-%' AND source_kind='scheduled'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!((rows, slots), (4, 4));
+
+        // Make the shared limit tighter than the scheduled reserve: 99 total, 94 scheduled.
+        sqlx::raw_sql(
+            "UPDATE jobs SET job_type='backup' WHERE job_id IN (
+                 SELECT job_id FROM jobs WHERE job_type='monitoring' AND payload_hash='batch-capacity' LIMIT 2);
+             UPDATE jobs SET status='failed',finished_at=clock_timestamp() WHERE job_id=(
+                 SELECT job_id FROM jobs WHERE job_type='backup' AND payload_hash='batch-capacity' LIMIT 1);",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        assert_eq!(batch_queue_counts(pool).await, (99, 94));
+        enqueue_due(state).await.unwrap();
+        assert_eq!(batch_queue_counts(pool).await, (100, 95));
+    }
+
+    async fn batch_schedule_snapshot(pool: &PgPool) -> Vec<Value> {
+        sqlx::query_scalar(
+            "SELECT to_jsonb(s) || jsonb_build_object('domain',d.domain)
+             FROM monitor_schedules s JOIN monitored_domains d USING(domain_id)
+             WHERE d.domain LIKE 'batch-%' ORDER BY d.domain",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap()
+    }
+
+    async fn batch_queue_counts(pool: &PgPool) -> (i64, i64) {
+        sqlx::query_as(
+            "SELECT count(*),count(*) FILTER(WHERE job_type='monitoring' AND source_kind='scheduled')
+             FROM jobs WHERE status IN ('pending','running')",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap()
     }
 }
 

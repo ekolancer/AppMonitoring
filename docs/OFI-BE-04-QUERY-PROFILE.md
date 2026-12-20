@@ -44,4 +44,4 @@ Pada uji terkontrol, transaksi lain menahan guard konfigurasi dan row lock pada 
 - Sebanyak 67 tes library Rust, lima tes integrasi scheduler, digest dan fencing history, serta dua tes endpoint history lulus.
 - Tes endpoint memverifikasi empat bentuk filter history, pagination dan total, hasil kosong, hasil terbaru native, dan fallback legacy.
 - Tes scheduler mempertahankan pembatasan antrean, penghitungan parent dengan beberapa child, lease, fencing konfigurasi, serta pemrosesan saat SSL digest gagal.
-- Penghitungan kapasitas masih dilakukan per calon job terjadwal. Penghitungan satu kali per batch dan bulk insert tetap tercakup dalam BE-05.
+- Pada saat pengukuran BE-04, kapasitas masih dihitung per calon job terjadwal. Penghitungan satu kali per batch dan penyisipan atomik kemudian diverifikasi pada [BE-05 di roadmap](OFI-ROADMAP.md).

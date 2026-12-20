@@ -72,7 +72,7 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [x] **BE-02** Optimalkan scheduler. Sebarkan waktu jatuh tempo, prioritaskan domain kritis tanpa membuat domain lain tertunda terus dan rekonsiliasi saat konfigurasi berubah dengan pemeriksaan berkala.
 - [x] **BE-03** Jadikan concurrency terkonfigurasi dengan batas aman. Sisakan kapasitas untuk pemeriksaan terjadwal saat banyak permintaan manual.
 - [x] **BE-04** Bandingkan rencana query dan waktu tunggu lock pada scheduler, history dan dashboard. Verifikasi indeks dengan data representatif.
-- [ ] **BE-05** Hitung kapasitas antrean per batch dan masukkan job secara atomik. Uji persaingan transaksi, batas antrean dan duplikasi.
+- [x] **BE-05** Hitung kapasitas antrean per batch dan masukkan job secara atomik. Uji persaingan transaksi, batas antrean dan duplikasi.
 - [ ] **BE-06** Sesuaikan ukuran pool, batas waktu akuisisi dan cadangan koneksi untuk API serta worker berdasarkan pengukuran.
 - [x] **BE-07** Pisahkan interval polling per jenis data. Pertahankan jeda saat tab tersembunyi dan cegah request tumpang tindih.
 - [ ] **BE-08** Ambil perubahan hasil sejak revisi terakhir, termasuk penghapusan domain. Muat ulang penuh jika revisi terlewat.
@@ -97,6 +97,8 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-05** Scheduler membaca kapasitas sekali di bawah pengunci antrean dan menyisipkan job beserta pembaruan slot dalam satu statement SQL. Pada fixture 1.000 domain dengan 91 job terjadwal pending, `EXPLAIN ANALYZE` mencatat satu scan kapasitas, lima penyisipan, dan lima pembaruan slot. Tanpa kandidat, scan kapasitas dilewati. Tes integrasi memverifikasi dua scheduler yang bersaing dengan pengajuan manual, batas 100 job total dan 96 job terjadwal, retry tanpa duplikasi, serta rollback saat pembaruan jadwal gagal. Sebanyak 67 tes library, tujuh tes integrasi, dan enam skenario regresi beban BE-03 lulus.
 
 - **BE-04** Pada fixture 1.000 domain dan 496.000 observasi, median query kapasitas scheduler turun dari 25,03 ke 3,70 ms, halaman history dengan generic plan dari 20,20 ke 5,25 ms, dan dashboard hasil terbaru dari 142,56 ke 8,01 ms. Replay mengukur penurunan P95 perolehan guard scheduler dari 406,90 ke 132,77 ms. Uji lock terkontrol dan regresi lulus. Lihat [profil query dan lock](OFI-BE-04-QUERY-PROFILE.md).
 
