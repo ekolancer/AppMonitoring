@@ -84,7 +84,7 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [x] **BE-17** Hitung umur observasi terhadap interval dan toleransi. Pisahkan hasil lama, belum ada data dan kegagalan refresh UI.
 - [x] **BE-18** Verifikasi outbox persisten, deduplikasi, retry dengan backoff, batas percobaan dan visibilitas pengiriman gagal setelah restart.
 - [x] **BE-19** Jadwalkan backup, atur retensi dan salinan terpisah. Verifikasi setiap arsip, tampilkan umur backup valid terakhir dan beri tahu jika gagal.
-- [ ] **BE-20** Uji pemulihan native dan NetWatch di database terisolasi, termasuk interupsi, aktivasi, history, pengamatan baru dan pemulihan ke kondisi semula.
+- [x] **BE-20** Uji pemulihan native dan NetWatch di database terisolasi, termasuk interupsi, aktivasi, history, pengamatan baru dan pemulihan ke kondisi semula.
 - [ ] **BE-21** Uji shutdown terkontrol dan restart mendadak saat job aktif. Pastikan lease kedaluwarsa dipulihkan tanpa hasil ganda.
 - [ ] **BE-22** Gunakan log terstruktur dan metrik yang menghubungkan request, job, observasi dan incident dengan ID penelusuran.
 
@@ -97,6 +97,8 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-20** Drill PostgreSQL/TimescaleDB terisolasi memverifikasi restore native dengan pemeriksaan isi tabel dan sequence serta pemulihan NetWatch dengan dua baris histori sintetis, termasuk satu baris dari chunk terkompresi. Interupsi native menyisakan target terpisah, dan restart backend membersihkan staging NetWatch yang terinterupsi. Kedua jalur menyimpan observasi HTTP 200 baru setelah aktivasi. Rollback mengembalikan histori database asal, sementara observasi pascaaktivasi tetap dapat diperiksa di masing-masing database hasil restore. Lihat [runner drill restore sintetis](TESTING.md#drill-restore-sintetis-be-20).
 
 - **BE-19** Jadwal interval yang dipicu serentak menghasilkan satu job. Tes PostgreSQL 16 dengan dua filesystem sementara memverifikasi arsip dan manifest, penolakan arsip terpotong yang masih lolos pembacaan daftar isi, retensi yang menjaga checkpoint bila salinan rusak, umur backup valid saat arsip terbaru hilang, serta event gagal yang persisten dan terdeduplikasi. Sebanyak 69 tes library Rust, 6 tes integrasi, serta 40 tes frontend lulus. Tampilan umur, konfigurasi salinan, dan pesan gagal juga lulus pemeriksaan Chrome. Lihat [operasi dan konfigurasi backup](DEPLOYMENT.md#jadwal-salinan-terpisah-dan-kesehatan-backup).
 

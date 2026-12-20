@@ -1,0 +1,347 @@
+"""Exercise both restore paths with synthetic data in disposable Docker resources."""
+import base64
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import tempfile
+import time
+import uuid
+
+
+REPO = Path(__file__).resolve().parents[3]
+BACKEND_IMAGE = os.environ.get("APPMON_RESTORE_FIXTURE_IMAGE", "appmon-repo-backend:local")
+DB_IMAGE = "appmon-repo-db:local"
+PROBE_IMAGE = "appmon-repo-frontend:local"
+NATIVE = "native.fixture.test"
+LEGACY = "legacy.fixture.test"
+
+
+def docker(*args, data=None, check=True):
+    result = subprocess.run(["docker", *args], input=data, capture_output=True, check=False, timeout=150)
+    if check and result.returncode:
+        raise RuntimeError(f"docker {args[0]} failed: {result.stderr.decode(errors='replace').strip()}")
+    return result
+
+
+def until(predicate, description, timeout=35):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        value = predicate()
+        if value:
+            return value
+        time.sleep(0.15)
+    raise AssertionError(f"Timeout: {description}")
+
+
+def legacy_schema():
+    tables = json.loads((REPO / "backend/src/import-schema.json").read_text())
+    statements = []
+    for table in tables:
+        columns = []
+        for column in table["columns"]:
+            kind = "TIMESTAMP" if column["naive_source"] else column["kind"]
+            nullable = "" if column["nullable"] else " NOT NULL"
+            columns.append(f'"{column["name"]}" {kind}{nullable}')
+        statements.append(f'CREATE TABLE "{table["name"]}" ({",".join(columns)});')
+    return "\n".join(statements)
+
+
+class Fixture:
+    def __init__(self, root):
+        self.root = root
+        self.prefix = "appmon-be20-" + uuid.uuid4().hex[:10]
+        self.database = self.prefix + "-db"
+        self.server = self.prefix + "-backend"
+        self.probe = self.prefix + "-probe"
+        self.maintenance = self.prefix + "-maintenance"
+        self.network = self.prefix
+        self.db_password = secrets.token_hex(16)
+        self.login_password = secrets.token_hex(10)
+        self.environment = root / "fixture.env"
+        self.env = {
+            "JWT_SIGNING_KEYS_JSON": json.dumps({"fixture": base64.b64encode(secrets.token_bytes(32)).decode()}),
+            "JWT_ACTIVE_KID": "fixture",
+            "CONFIG_MASTER_KEY_B64": base64.b64encode(secrets.token_bytes(32)).decode(),
+            "CONFIG_MASTER_KEY_ID": "fixture",
+            "BOOTSTRAP_ADMIN_USERNAME": "fixture-native",
+            "BOOTSTRAP_ADMIN_PASSWORD": self.login_password,
+            "BIND_ADDR": "0.0.0.0:8000",
+            "APPMON_UI_RESTORE_ENABLED": "true",
+            "BACKUP_DIR": "/archive",
+            "APPMON_PG_BIN_DIR": "/archive/pg",
+        }
+        (root / "pg").mkdir()
+        for name in ["pg_dump", "pg_restore"]:
+            script = root / "pg" / name
+            pause = '''if [ -f /archive/pause-restore ] && [ "$1" != "--file" ]; then
+  touch /archive/paused
+  exec sleep 600
+fi
+''' if name == "pg_restore" else ""
+            script.write_text(f"#!/bin/sh\n{pause}exec /usr/lib/postgresql/16/bin/{name} \"$@\"\n")
+            script.chmod(0o700)
+
+    def command_args(self, database, pause=False):
+        variables = self.env | {"DATABASE_URL": f"postgres://fixture:{self.db_password}@db/{database}"}
+        flag = self.root / "pause-restore"
+        if pause:
+            flag.touch()
+        else:
+            flag.unlink(missing_ok=True)
+        self.environment.write_text("".join(f"{key}={value}\n" for key, value in variables.items()))
+        self.environment.chmod(0o600)
+        return ["--platform", "linux/amd64", "--network", self.network, "--user", "0:0",
+                "--env-file", str(self.environment), "--mount", f"type=bind,src={self.root},dst=/archive"]
+
+    def start(self):
+        docker("network", "create", "--internal", self.network)
+        docker("run", "--pull", "never", "-d", "--platform", "linux/amd64", "--network", self.network,
+               "--network-alias", "db", "--name", self.database, "--tmpfs", "/var/lib/postgresql/data",
+               "-e", "POSTGRES_USER=fixture", "-e", "POSTGRES_DB=phase3_be20_original",
+               "-e", f"POSTGRES_PASSWORD={self.db_password}", DB_IMAGE)
+        until(lambda: docker("exec", self.database, "pg_isready", "-h", "127.0.0.1", "-U", "fixture",
+                             check=False).returncode == 0, "fixture database")
+        nginx = self.root / "fixture-nginx.conf"
+        nginx.write_text("pid /tmp/fixture-nginx.pid; events {} http { server { listen 80; location / { return 200 'fixture'; } } }")
+        docker("run", "--pull", "never", "-d", "--platform", "linux/amd64", "--network", self.network,
+               "--network-alias", NATIVE, "--network-alias", LEGACY, "--name", self.probe,
+               "--user", "0:0", "--mount", f"type=bind,src={nginx},dst=/fixture.conf,readonly",
+               "--entrypoint", "nginx", PROBE_IMAGE, "-g", "daemon off;", "-c", "/fixture.conf")
+
+    def clean(self):
+        for name in [self.server, self.maintenance, self.probe, self.database]:
+            docker("rm", "-f", name, check=False)
+        docker("network", "rm", self.network, check=False)
+
+    def sql(self, sql, database="phase3_be20_original"):
+        return docker("exec", "-i", self.database, "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
+                      "-U", "fixture", "-d", database, data=sql.encode()).stdout.decode().strip()
+
+    def cli(self, *args, database="phase3_be20_original"):
+        return docker("run", "--pull", "never", "--rm", *self.command_args(database),
+                      "-e", "APPMON_MAINTENANCE=1", BACKEND_IMAGE, *args).stdout.decode()
+
+    def start_backend(self, database="phase3_be20_original", pause=False, restore_id=None):
+        docker("run", "--pull", "never", "-d", "--name", self.server,
+               *self.command_args(database, pause), BACKEND_IMAGE)
+
+        def ready():
+            try:
+                status, response = self.api("/health/ready", expected=None)
+                return status == 200 and response.get("restore_id") == restore_id
+            except ConnectionError:
+                return False
+
+        until(ready, "backend ready with expected restore identity")
+
+    def stop_backend(self):
+        docker("stop", "-t", "15", self.server)
+        docker("rm", self.server)
+
+    def api(self, path, token=None, payload=None, headers=None, expected=200):
+        request_headers = dict(headers or {})
+        if token:
+            request_headers["Authorization"] = f"Bearer {token}"
+        if payload is not None and not isinstance(payload, bytes):
+            payload = json.dumps(payload).encode()
+            request_headers["Content-Type"] = "application/json"
+        method = "GET" if payload is None else "POST"
+        payload = payload or b""
+        request_headers |= {"Host": "localhost", "Connection": "close", "Content-Length": str(len(payload))}
+        lines = [f"{method} {path} HTTP/1.1", *(f"{name}: {value}" for name, value in request_headers.items())]
+        request = ("\r\n".join(lines) + "\r\n\r\n").encode() + payload
+        response = docker("exec", "-i", self.server, "timeout", "6", "bash", "-c",
+                          "exec 3<>/dev/tcp/127.0.0.1/8000 && cat >&3 && cat <&3",
+                          data=request, check=False)
+        if response.returncode:
+            raise ConnectionError("backend fixture API unavailable")
+        head, raw = response.stdout.split(b"\r\n\r\n", 1)
+        code, body = int(head.split()[1]), json.loads(raw)
+        if expected is None:
+            return code, body
+        assert code == expected, (path, code, body.get("code"))
+        return body
+
+    def login(self, username="fixture-native"):
+        return self.api("/auth/login", payload={"username": username, "password": self.login_password})["access_token"]
+
+    def observe(self, token, domain, database):
+        job = self.api("/jobs/monitoring", token, {"domains": [domain], "override_pause": True},
+                       {"Idempotency-Key": uuid.uuid4().hex}, expected=202)["job_id"]
+        result = until(lambda: self.completed_job(token, job), "new observation")
+        assert result["result"]["http"]["status_code"] == 200, result["result"].get("evidence")
+        assert self.sql(f"SELECT count(*) FROM check_history WHERE job_id='{uuid.UUID(job)}' AND http_online", database) == "1"
+
+    def completed_job(self, token, job):
+        result = self.api("/jobs/" + job, token)
+        assert result["status"] not in {"failed", "cancelled"}, result.get("error_code")
+        return result if result["status"] == "completed" else None
+
+    def history(self, token, domain):
+        return self.api(f"/history?domain={domain}&with_total=true", token)
+
+    def original_history(self):
+        return self.sql("SELECT coalesce(json_agg(to_jsonb(h) ORDER BY id,checked_at),'[]') FROM check_history h")
+
+    def upload(self, token, contents):
+        return self.api("/backup/netwatch", token, contents, {
+            "Content-Type": "application/octet-stream", "X-Backup-Trusted": "true",
+            "X-Backup-Filename": "netwatch-backup-20250102-120000.dump",
+        }, expected=202)["job_id"]
+
+    def pointer(self):
+        return self.root / "ui-active-database.json"
+
+    def source_dump(self):
+        self.sql("CREATE DATABASE phase3_be20_legacy TEMPLATE template0;", "postgres")
+        password_hash = self.sql("SELECT password_hash FROM users WHERE username='fixture-native'")
+        assert password_hash.startswith("$2") and "'" not in password_hash
+        self.sql(legacy_schema() + f"""
+CREATE EXTENSION IF NOT EXISTS timescaledb;
+SELECT create_hypertable('check_history','checked_at',chunk_time_interval=>interval '1 day');
+INSERT INTO users(username,password_hash,role,is_active) VALUES('fixture-legacy','{password_hash}','admin',true);
+INSERT INTO monitored_domains(domain,added_at,is_public,is_active,in_use)
+VALUES('{LEGACY}','2025-01-01 08:00',true,true,false);
+INSERT INTO check_history(id,domain,checked_at,http_online,http_status_code,http_latency_ms)
+VALUES(101,'{LEGACY}','2025-01-01 00:30 UTC',true,200,37.5),
+      (102,'{LEGACY}','2025-01-02 00:30 UTC',false,503,45);
+INSERT INTO alert_outbox(id,domain,payload,severity,status,attempts,created_at)
+VALUES(1,'{LEGACY}','fixture legacy pending','info','pending',0,'2025-01-02 08:00');
+ALTER TABLE check_history SET(timescaledb.compress, timescaledb.compress_segmentby='domain', timescaledb.compress_orderby='checked_at DESC');
+SELECT compress_chunk(c) FROM show_chunks('check_history',older_than=>'2025-01-02 UTC'::timestamptz) c;
+""", "phase3_be20_legacy")
+        return docker("exec", self.database, "pg_dump", "-U", "fixture", "--no-owner",
+                      "--no-privileges", "--format=custom", "phase3_be20_legacy").stdout
+
+
+def drill(fixture):
+    original = "phase3_be20_original"
+    native = "appmon_restore_be20_native"
+    interrupted_native = "appmon_restore_be20_interrupted"
+    f = fixture
+    f.cli("migrate")
+    f.cli("bootstrap-admin")
+    policy = {
+        "private_target_allowlist": [
+            {"host": host, "cidrs": ["172.16.0.0/12", "192.168.0.0/16", "10.0.0.0/8"],
+             "ports": [80, 443], "schemes": ["http", "https"]} for host in [NATIVE, LEGACY]
+        ],
+        "domain_suffix_allowlist": [{"root": "fixture.test"}],
+    }
+    f.sql(f"""
+INSERT INTO app_config(key,value) VALUES('network_policy','{json.dumps(policy)}');
+INSERT INTO monitored_domains(domain,added_at,in_use,allow_http_fallback) VALUES('{NATIVE}',now(),false,true);
+INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixture native pending','info','pending');
+""")
+    f.start_backend()
+    token = f.login()
+    f.observe(token, NATIVE, original)
+    f.stop_backend()
+    f.sql("""INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,status,timeout_seconds,tls_port)
+             VALUES(gen_random_uuid(),'standalone','backup','manual','00000000-0000-0000-0000-000000000000',
+                    'fixture','fixture-interrupted','pending',20,443);""")
+    origin = f.original_history()
+    baseline = len(json.loads(origin))
+    backup = json.loads(f.cli("backup-create").splitlines()[-1])
+    marker = f.root / "paused"
+
+    docker("run", "--pull", "never", "-d", "--name", f.maintenance,
+           *f.command_args(original, pause=True), "-e", "APPMON_MAINTENANCE=1", BACKEND_IMAGE,
+           "backup-restore", backup["file"], interrupted_native, "--trusted-archive")
+    until(marker.exists, "native restore reached pg_restore after creating destination")
+    docker("rm", "-f", f.maintenance)
+    marker.unlink()
+    assert f.sql(f"SELECT count(*) FROM pg_database WHERE datname='{interrupted_native}'") == "1"
+    assert not f.pointer().exists() and f.original_history() == origin
+
+    native_report = json.loads(f.cli("backup-restore", backup["file"], native, "--trusted-archive").splitlines()[-1])
+    assert native_report["table_counts_and_checksums_match"] and native_report["sequences_verified"]
+    assert f.sql("SELECT count(*) FROM alert_outbox WHERE import_hold", native) == "1"
+    assert f.sql("SELECT error_code FROM jobs WHERE job_type='backup'", native) == "RESTORE_RECONCILIATION_REQUIRED"
+    assert f.sql("SELECT status FROM jobs WHERE job_type='backup'") == "pending"
+    assert not f.pointer().exists() and f.original_history() == origin
+    f.start_backend(native)
+    token = f.login()
+    assert f.history(token, NATIVE)["total"] == baseline
+    f.observe(token, NATIVE, native)
+    assert f.history(token, NATIVE)["total"] == baseline + 1
+    f.stop_backend()
+    assert f.original_history() == origin
+
+    legacy_dump = f.source_dump()
+    f.start_backend(pause=True)
+    token = f.login()
+    assert f.history(token, NATIVE)["total"] == baseline
+    abandoned = str(uuid.UUID(f.upload(token, legacy_dump)))
+    until(marker.exists, "NetWatch worker reached pg_restore")
+    docker("rm", "-f", f.server)
+    marker.unlink()
+    f.start_backend()
+    status = f.api(f"/backup/netwatch/{abandoned}", f.login())
+    assert status["phase"] == "failed" and status["error_code"] == "RESTORE_INTERRUPTED"
+    abandoned_suffix = uuid.UUID(abandoned).hex
+    assert f.sql(f"SELECT count(*) FROM pg_database WHERE datname IN ('appmon_restore_legacy_{abandoned_suffix}','appmon_restore_ui_{abandoned_suffix}')") == "0"
+    abandoned_files = f.root / "netwatch-restore" / abandoned
+    assert not (abandoned_files / "work").exists() and not (abandoned_files / "upload.dump").exists()
+    assert not (abandoned_files.parent / "pending.json").exists()
+    assert not f.pointer().exists() and f.original_history() == origin
+
+    token = f.login()
+    job = str(uuid.UUID(f.upload(token, legacy_dump)))
+
+    def staged():
+        candidate = f.api(f"/backup/netwatch/{job}", token)
+        assert candidate["phase"] != "failed", candidate.get("error_code")
+        return candidate if candidate["phase"] == "ready" else None
+
+    ready = until(staged, "NetWatch staging verified", timeout=50)
+    restored = ready["result"]
+    target = "appmon_restore_ui_" + uuid.UUID(job).hex
+    assert restored["database"] == target and restored["history_rows"] == 2
+    assert restored["history_content_verified"] is True and restored["compressed_history_rows"] == 1
+    assert not f.pointer().exists() and f.original_history() == origin
+    assert f.sql("SELECT to_char(added_at AT TIME ZONE 'UTC','HH24:MI') FROM monitored_domains", target) == "01:00"
+    assert f.sql("SELECT count(*) FROM alert_outbox WHERE import_hold", target) == "1"
+    f.api(f"/backup/netwatch/{job}/activate", token, {"confirmed": False}, expected=422)
+    assert not f.pointer().exists()
+    f.api(f"/backup/netwatch/{job}/activate", token, {"confirmed": True}, expected=202)
+    assert docker("wait", f.server).stdout.strip() == b"0"
+    docker("rm", f.server)
+    chosen = json.loads(f.pointer().read_text())
+    assert chosen["database"] == target and chosen["previous_database"] == original
+    f.start_backend(restore_id=job)
+    f.api("/auth/me", token, expected=401)
+    legacy_token = f.login("fixture-legacy")
+    assert f.api(f"/backup/netwatch/{job}", legacy_token)["phase"] == "completed"
+    history = f.history(legacy_token, LEGACY)
+    assert history["total"] == 2
+    assert {record["id"] for record in history["results"]} == {101, 102}
+    f.observe(legacy_token, LEGACY, target)
+    assert f.history(legacy_token, LEGACY)["total"] == 3
+    assert f.sql("SELECT max(id) FROM check_history", target) not in {"101", "102"}
+    f.stop_backend()
+
+    # The prior selection had no pointer. Quiesce before restoring that selection.
+    f.pointer().rename(f.root / "fixture-activation-receipt.json")
+    f.start_backend()
+    f.api("/auth/me", legacy_token, expected=401)
+    assert f.history(f.login(), NATIVE)["total"] == baseline
+    assert f.original_history() == origin
+    assert f.sql("SELECT count(*) FROM check_history", target) == "3"
+    assert f.sql("SELECT count(*) FROM check_history", native) == str(baseline + 1)
+    print(json.dumps({"native_baseline": baseline, "native_new_observation": 1, "native_interrupted": True,
+                      "netwatch_imported": 2, "netwatch_compressed": 1, "netwatch_new_observation": 1,
+                      "netwatch_interrupted_cleaned": True, "activation_verified": True,
+                      "rollback_verified": True}))
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="appmon-be20-") as temporary:
+        fixture = Fixture(Path(temporary))
+        try:
+            fixture.start()
+            drill(fixture)
+        finally:
+            fixture.clean()

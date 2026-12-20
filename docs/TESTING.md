@@ -37,6 +37,16 @@ Tes memeriksa arsip buruk tanpa mengganti DB aktif, unggah file asli, verifikasi
 
 HTTP action smoke menggunakan `http-internal-smoke.cjs`, fixture dua host HTTP/TLS pada network `appmon-restore-test_default` dan credential fixture setup. Target `http-smoke-target.py` dijalankan dari image Python khusus tes dengan cert.pem/key.pem self-signed pada mount `/fixture`, network aliases smoke-http.internal dan smoke-two.internal, nama container appmon-http-smoke-target. Set APPMON_HTTP_TEST_ROOT sama dengan APPMON_UI_TEST_ROOT. TLS yang tidak tepercaya harus menghasilkan hasil partial. `http-clipboard-smoke.cjs` menguji fallback clipboard HTTP secara terpisah.
 
+### Drill restore sintetis BE-20
+
+Siapkan image lokal `appmon-repo-backend:local`, `appmon-repo-db:local`, dan `appmon-repo-frontend:local` dari build repository. Untuk menguji image backend lain dari source yang sama, isi `APPMON_RESTORE_FIXTURE_IMAGE`.
+
+```sh
+python3 deploy/production/tests/restore-roundtrip-fixture.py
+```
+
+Runner membuat nama container acak, jaringan Docker internal, dan direktori sementara. API uji hanya diakses dari dalam container. Arsip NetWatch dibentuk dari skema importer, dua observasi sintetis, dan satu chunk terkompresi. Drill menghentikan proses di tahap pemulihan arsip, memeriksa isolasi target native dan pembersihan staging NetWatch, lalu menguji aktivasi, histori, observasi HTTP baru, dan rollback. Runner membersihkan resource yang dibuatnya.
+
 Credential/screenshot/laporan disimpan lokal; jangan commit secret. Setelah inspeksi, bersihkan hanya container target, project appmon-restore-test dan direktori temporary milik tes. Jangan memakai cleanup terhadap project lain.
 
 ## Agent

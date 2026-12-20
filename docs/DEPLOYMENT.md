@@ -91,6 +91,12 @@ Gunakan hanya arsip tepercaya karena pemulihan dump mengeksekusi perintah SQL di
 
 Restore native memakai form/pasangan file yang berbeda dari form NetWatch. CLI pemulihan native ke database baru: `docker compose run --rm --no-deps maintenance configured backup-restore NAMA.dump appmon_restore_recovery --trusted-archive`, dengan writer dihentikan. Verifikasi hasil sebelum mengalihkan database aktif; jangan menimpa database aktif secara langsung.
 
+### Rollback pemilihan database
+
+Sebelum aktivasi, simpan konfigurasi pemilihan database saat ini. Untuk native, catat `DATABASE_URL` yang sedang dipakai. Untuk aktivasi NetWatch, simpan salinan privat `ui-active-database.json` jika pointer sudah ada, atau catat bahwa backend masih memakai database dari `DATABASE_URL`. Hentikan writer sebelum mengembalikan pilihan tersebut.
+
+Pada rollback native, arahkan `DATABASE_URL` kembali ke database awal. Pada rollback NetWatch, pulihkan pointer sebelumnya. Jika aktivasi pertama berangkat dari konfigurasi tanpa pointer, pindahkan pointer aktivasi ke lokasi arsip privat agar backend kembali memakai `DATABASE_URL`. Jalankan layanan dan verifikasi readiness, akun yang dapat login, serta histori dari database yang dipilih. Observasi setelah cutover tersimpan pada database hasil restore. Untuk melihat kembali observasi tersebut, pertahankan database hasil restore selama periode verifikasi.
+
 ## Instalasi yang sudah berjalan
 
 Gunakan direktori, project, volume dan konfigurasi instalasi tersebut sampai pemindahan data/key direncanakan dan diverifikasi. Compose root tidak otomatis mengambil alih instalasi lain. Jangan menghentikan layanan lama sebelum hasil restore terverifikasi. Perubahan repository tidak menjalankan cutover server.
