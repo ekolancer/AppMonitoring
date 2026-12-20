@@ -73,7 +73,7 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [x] **BE-03** Jadikan concurrency terkonfigurasi dengan batas aman. Sisakan kapasitas untuk pemeriksaan terjadwal saat banyak permintaan manual.
 - [x] **BE-04** Bandingkan rencana query dan waktu tunggu lock pada scheduler, history dan dashboard. Verifikasi indeks dengan data representatif.
 - [x] **BE-05** Hitung kapasitas antrean per batch dan masukkan job secara atomik. Uji persaingan transaksi, batas antrean dan duplikasi.
-- [ ] **BE-06** Sesuaikan ukuran pool, batas waktu akuisisi dan cadangan koneksi untuk API serta worker berdasarkan pengukuran.
+- [x] **BE-06** Sesuaikan ukuran pool, batas waktu akuisisi dan cadangan koneksi untuk API serta worker berdasarkan pengukuran.
 - [x] **BE-07** Pisahkan interval polling per jenis data. Pertahankan jeda saat tab tersembunyi dan cegah request tumpang tindih.
 - [ ] **BE-08** Ambil perubahan hasil sejak revisi terakhir, termasuk penghapusan domain. Muat ulang penuh jika revisi terlewat.
 - [ ] **BE-09** Gunakan revision atau ETag untuk konfigurasi, domain dan interval. Uji invalidasi setelah edit, restore dan perubahan sesi.
@@ -97,6 +97,8 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-06** Runtime memakai dua pool terpisah, masing-masing 6 koneksi untuk API dan worker, dengan batas akuisisi 1.200 ms dan 800 ms. Pada beban ulang dengan kuota database Compose, hasil scheduler naik dari 77 menjadi 120 dan respons API sukses berubah dari 4.987 menjadi 4.676. Tidak ada timeout akuisisi pada sampel kedua run. Uji kejenuhan memverifikasi timeout serta cadangan koneksi di kedua arah. Lihat [profil pool BE-06](OFI-BE-06-DB-POOL.md).
 
 - **BE-05** Scheduler membaca kapasitas sekali di bawah pengunci antrean dan menyisipkan job beserta pembaruan slot dalam satu statement SQL. Pada fixture 1.000 domain dengan 91 job terjadwal pending, `EXPLAIN ANALYZE` mencatat satu scan kapasitas, lima penyisipan, dan lima pembaruan slot. Tanpa kandidat, scan kapasitas dilewati. Tes integrasi memverifikasi dua scheduler yang bersaing dengan pengajuan manual, batas 100 job total dan 96 job terjadwal, retry tanpa duplikasi, serta rollback saat pembaruan jadwal gagal. Sebanyak 67 tes library, tujuh tes integrasi, dan enam skenario regresi beban BE-03 lulus.
 

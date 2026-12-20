@@ -2324,3 +2324,7 @@ mod pipeline {
 #[cfg(test)]
 #[path = "monitoring_baseline.rs"]
 mod baseline;
+
+#[cfg(test)]
+#[path = "monitoring_pool_benchmark.rs"]
+mod pool_benchmark;

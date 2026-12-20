@@ -226,7 +226,11 @@ async fn run() -> Result<(), &'static str> {
         return Ok(());
     }
     let settings = Settings::load()?;
-    let pool = database::pool(&settings);
+    let pool = if args.is_empty() {
+        database::api_pool(&settings)
+    } else {
+        database::pool(&settings)
+    };
     if args == ["migrate"] {
         database::MIGRATOR
             .run(&pool)
@@ -280,18 +284,21 @@ async fn run() -> Result<(), &'static str> {
             "configuration pending database availability"
         );
     }
-    let state = AppState::new(pool.clone(), auth, configuration);
+    let worker_pool = database::worker_pool(&settings);
+    let state =
+        AppState::new(pool.clone(), auth, configuration).with_worker_pool(worker_pool.clone());
+    let background = state.for_background();
     let listener = TcpListener::bind(settings.bind)
         .await
         .map_err(|_| "HTTP_BIND_FAILED")?;
     let metrics = TcpListener::bind(settings.metrics_bind)
         .await
         .map_err(|_| "METRICS_BIND_FAILED")?;
-    let security_scans = tokio::spawn(app_mon_backend::security_scanning::run(state.clone()));
-    let backup = tokio::spawn(app_mon_backend::backup::run(state.clone()));
-    let worker = tokio::spawn(app_mon_backend::monitoring::run(state.clone()));
-    let delivery = tokio::spawn(app_mon_backend::alert_delivery::run(state.clone()));
-    let alert_jobs = tokio::spawn(app_mon_backend::alert_jobs::run(state.clone()));
+    let security_scans = tokio::spawn(app_mon_backend::security_scanning::run(background.clone()));
+    let backup = tokio::spawn(app_mon_backend::backup::run(background.clone()));
+    let worker = tokio::spawn(app_mon_backend::monitoring::run(background.clone()));
+    let delivery = tokio::spawn(app_mon_backend::alert_delivery::run(background.clone()));
+    let alert_jobs = tokio::spawn(app_mon_backend::alert_jobs::run(background.clone()));
     let api_cancel = state.cancel.clone();
     let metrics_cancel = state.cancel.clone();
     let api = axum::serve(
@@ -324,7 +331,7 @@ async fn run() -> Result<(), &'static str> {
         backup.await.map_err(|_| "BACKUP_WORKER_FAILED")?;
         alert_jobs.await.map_err(|_| "ALERT_JOBS_FAILED")?;
         delivery.await.map_err(|_| "ALERT_DELIVERY_FAILED")?;
-        pool.close().await;
+        tokio::join!(pool.close(), worker_pool.close());
         result
     })
     .await

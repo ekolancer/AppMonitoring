@@ -22,6 +22,7 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    worker_pool: Option<PgPool>,
     pub monitoring: Arc<crate::monitoring::MonitoringService>,
     pub auth: Arc<AuthService>,
     pub configuration: Arc<ConfigurationService>,
@@ -40,6 +41,7 @@ impl AppState {
     ) -> Self {
         Self {
             pool,
+            worker_pool: None,
             monitoring: Arc::new(crate::monitoring::MonitoringService::new()),
             auth,
             configuration,
@@ -50,6 +52,19 @@ impl AppState {
             started: Instant::now(),
             active_restore_id: crate::netwatch_restore::active_restore_id(),
         }
+    }
+
+    pub fn with_worker_pool(mut self, pool: PgPool) -> Self {
+        self.worker_pool = Some(pool);
+        self
+    }
+
+    pub fn for_background(&self) -> Self {
+        let mut state = self.clone();
+        if let Some(pool) = state.worker_pool.take() {
+            state.pool = pool;
+        }
+        state
     }
 }
 #[derive(Serialize)]
@@ -168,7 +183,8 @@ async fn ready(
         .await
         .unwrap_or(false);
     if ready {
-        Json(serde_json::json!({"status":"ready","restore_id":state.active_restore_id})).into_response()
+        Json(serde_json::json!({"status":"ready","restore_id":state.active_restore_id}))
+            .into_response()
     } else {
         error(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -221,11 +237,31 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
         state.requests.load(Ordering::Relaxed),
         state.errors.load(Ordering::Relaxed),
         state.started.elapsed().as_secs(),
-        state.pool.size(),
+        state.pool.size() + state.worker_pool.as_ref().map_or(0, PgPool::size),
         u8::from(state.cancel.is_cancelled()),
         applied_revision,
         state.monitoring.active_probes()
     );
+    body += "# TYPE app_mon_db_pool_connections gauge\n";
+    for (role, pool) in [
+        ("api", Some(&state.pool)),
+        ("worker", state.worker_pool.as_ref()),
+    ] {
+        if let Some(pool) = pool {
+            let open = pool.size();
+            let idle = pool.num_idle().min(open as usize) as u32;
+            for (kind, count) in [
+                ("open", open),
+                ("idle", idle),
+                ("in_use", open - idle),
+                ("limit", pool.options().get_max_connections()),
+            ] {
+                body += &format!(
+                    "app_mon_db_pool_connections{{role=\"{role}\",state=\"{kind}\"}} {count}\n"
+                );
+            }
+        }
+    }
     body += &state.monitoring.metric_text();
     ([("content-type", "text/plain; version=0.0.4")], body)
 }
