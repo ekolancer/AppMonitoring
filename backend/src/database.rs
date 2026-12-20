@@ -29,6 +29,28 @@ fn configured_pool(settings: &Settings, max_connections: u32, acquire_timeout: D
         })
         .connect_lazy_with(settings.database.clone())
 }
+#[derive(serde::Serialize)]
+pub(crate) struct PoolUsage {
+    pub open: u32,
+    pub idle: u32,
+    pub in_use: u32,
+    pub limit: u32,
+    pub acquire_timeout_ms: u64,
+}
+
+pub(crate) fn pool_usage(pool: &PgPool) -> PoolUsage {
+    let open = pool.size();
+    let idle = pool.num_idle().min(open as usize) as u32;
+    let options = pool.options();
+    PoolUsage {
+        open,
+        idle,
+        in_use: open - idle,
+        limit: options.get_max_connections(),
+        acquire_timeout_ms: options.get_acquire_timeout().as_millis() as u64,
+    }
+}
+
 pub async fn schema_ready(pool: &PgPool) -> bool {
     // Match the complete migration set, including checksums and dirty state.
     let Ok(rows) = sqlx::query_as::<_, (i64, Vec<u8>, bool)>(

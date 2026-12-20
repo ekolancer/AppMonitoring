@@ -44,8 +44,20 @@ pub(crate) async fn snapshot(state: &AppState) -> Result<Value, ApiError> {
         row.get("configured_total"),
         row.get("configured_manual"),
     );
+    let worker = state.monitoring.worker_health();
+    let pools: std::collections::BTreeMap<_, _> = state.pool_usage().collect();
     Ok(json!({
-        "worker": state.monitoring.worker_health(),
+        "worker": worker,
+        "engine": {
+            "scope": "process",
+            "instance_id": state.instance_epoch,
+            "workers": {
+                "probe_scheduler": worker,
+                "ssl_digest": state.monitoring.ssl_digest_health()
+            },
+            "observations": state.monitoring.observation_health(),
+            "pools": pools
+        },
         "enabled": active > 0,
         "active_domains": active,
         "pending_jobs": row.get::<i64, _>("pending_jobs"),

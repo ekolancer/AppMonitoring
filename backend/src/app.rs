@@ -63,6 +63,17 @@ impl AppState {
         self
     }
 
+    pub(crate) fn pool_usage(
+        &self,
+    ) -> impl Iterator<Item = (&'static str, database::PoolUsage)> + '_ {
+        [
+            ("api", Some(&self.pool)),
+            ("worker", self.worker_pool.as_ref()),
+        ]
+        .into_iter()
+        .filter_map(|(role, pool)| pool.map(|pool| (role, database::pool_usage(pool))))
+    }
+
     pub fn for_background(&self) -> Self {
         let mut state = self.clone();
         if let Some(pool) = state.worker_pool.take() {
@@ -247,23 +258,16 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
         state.monitoring.active_probes()
     );
     body += "# TYPE app_mon_db_pool_connections gauge\n";
-    for (role, pool) in [
-        ("api", Some(&state.pool)),
-        ("worker", state.worker_pool.as_ref()),
-    ] {
-        if let Some(pool) = pool {
-            let open = pool.size();
-            let idle = pool.num_idle().min(open as usize) as u32;
-            for (kind, count) in [
-                ("open", open),
-                ("idle", idle),
-                ("in_use", open - idle),
-                ("limit", pool.options().get_max_connections()),
-            ] {
-                body += &format!(
-                    "app_mon_db_pool_connections{{role=\"{role}\",state=\"{kind}\"}} {count}\n"
-                );
-            }
+    for (role, pool) in state.pool_usage() {
+        for (kind, count) in [
+            ("open", pool.open),
+            ("idle", pool.idle),
+            ("in_use", pool.in_use),
+            ("limit", pool.limit),
+        ] {
+            body += &format!(
+                "app_mon_db_pool_connections{{role=\"{role}\",state=\"{kind}\"}} {count}\n"
+            );
         }
     }
     body += &state.monitoring.metric_text();

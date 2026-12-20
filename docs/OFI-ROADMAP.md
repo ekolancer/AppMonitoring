@@ -78,7 +78,7 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [x] **BE-08** Ambil perubahan hasil sejak revisi terakhir, termasuk penghapusan domain. Muat ulang penuh jika revisi terlewat.
 - [x] **BE-09** Gunakan revision atau ETag untuk konfigurasi, domain dan interval. Uji invalidasi setelah edit, restore dan perubahan sesi.
 - [x] **BE-13** Pisahkan kegagalan digest SSL dan tugas pendukung dari pengambilan job. Pertahankan pemeriksaan konsistensi wajib sebelum eksekusi.
-- [ ] **BE-14** Tampilkan kesehatan mesin monitoring per worker, siklus terakhir, observasi sukses terakhir, kegagalan dan pemakaian pool.
+- [x] **BE-14** Tampilkan kesehatan mesin monitoring per worker, siklus terakhir, observasi sukses terakhir, kegagalan dan pemakaian pool.
 - [x] **BE-15** Ukur selisih waktu mulai pemeriksaan terhadap jadwal, termasuk P95, jadwal terlewat dan slot yang digabung.
 - [x] **BE-16** Pantau kedalaman antrean, umur job tertua, utilisasi worker dan jumlah penolakan saat penuh.
 - [ ] **BE-17** Hitung umur observasi terhadap interval dan toleransi. Pisahkan hasil lama, belum ada data dan kegagalan refresh UI.
@@ -97,6 +97,8 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-14** Dashboard menampilkan kesehatan scheduler/pemeriksaan dan digest SSL, siklus terakhir, observasi tersimpan dan online terakhir, kegagalan, serta penggunaan pool API dan worker. Tes TimescaleDB memverifikasi diagnostik saat startup, koneksi worker sedang dipakai, digest SSL gagal sementara pemeriksaan tetap berjalan, dan hasil DNS offline tetap tersimpan. Sebanyak 69 tes library Rust, 10 tes integrasi TimescaleDB, dan 37 tes frontend lulus. Panel juga tampil di Chrome pada lebar 390 dan 1.440 px dengan fixture tanpa domain. Lihat [kontrak kesehatan mesin monitoring](DEVELOPMENT.md#kesehatan-mesin-monitoring).
 
 - **BE-12** Dashboard menerima sinyal revisi melalui SSE yang memakai Bearer token. Reconnect melanjutkan dari revisi ringkasan terakhir yang berhasil diterapkan. Delta memulihkan perubahan yang terlewat dan snapshot penuh memulihkan cursor yang tidak berlaku. Polling hasil setiap 5 detik kembali aktif ketika stream gagal. Tes mencakup penolakan akses, pencabutan sesi saat tersambung, reconnect, reset dan pergantian instance, serta fallback saat stream gagal atau macet. Sebanyak 68 tes library Rust, 7 tes integrasi TimescaleDB, serta 37 tes frontend lulus. Lihat [kontrak SSE dan polling](DEVELOPMENT.md#sse-dan-fallback-polling).
 

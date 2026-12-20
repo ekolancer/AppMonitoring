@@ -6,6 +6,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -66,17 +67,70 @@ fn cancellation_cause_name(cause: u8) -> &'static str {
     }
 }
 
-#[derive(Clone, Default, serde::Serialize)]
+#[derive(Clone, Copy, serde::Serialize)]
+struct WorkerFailure {
+    at: DateTime<Utc>,
+    stage: &'static str,
+    code: &'static str,
+}
+
+#[derive(Default, serde::Serialize)]
 struct WorkerHealth {
-    last_attempt_at: Option<chrono::DateTime<chrono::Utc>>,
-    last_success_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(skip)]
+    last_cycle_tick: Option<std::time::Instant>,
+    last_attempt_at: Option<DateTime<Utc>>,
+    last_success_at: Option<DateTime<Utc>>,
     failure_stage: Option<&'static str>,
     error_code: Option<&'static str>,
+    last_failure: Option<WorkerFailure>,
+    failed_cycles_total: u64,
 }
+
+impl WorkerHealth {
+    fn snapshot(&self, responsive_for: Duration) -> Value {
+        let mut value = json!(self);
+        value["responsive"] = json!(
+            self.last_cycle_tick
+                .is_some_and(|at| at.elapsed() <= responsive_for)
+        );
+        value
+    }
+
+    fn record_cycle(&mut self, failure: Option<(&'static str, &'static str)>) {
+        let now = Utc::now();
+        self.last_cycle_tick = Some(std::time::Instant::now());
+        self.last_attempt_at = Some(now);
+        self.failure_stage = failure.map(|(stage, _)| stage);
+        self.error_code = failure.map(|(_, code)| code);
+        if let Some((stage, code)) = failure {
+            self.last_failure = Some(WorkerFailure {
+                at: now,
+                stage,
+                code,
+            });
+            self.failed_cycles_total += 1;
+        } else {
+            self.last_success_at = Some(now);
+        }
+    }
+}
+
+#[derive(Default, serde::Serialize)]
+struct ObservationHealth {
+    last_committed_observation_at: Option<DateTime<Utc>>,
+    last_online_observation_at: Option<DateTime<Utc>>,
+    committed_total: u64,
+    offline_total: u64,
+    failed_total: u64,
+    last_failure: Option<WorkerFailure>,
+}
+
 pub struct MonitoringService {
     wake: Notify,
     schedule_changed: Notify,
     worker_health: std::sync::Mutex<WorkerHealth>,
+    ssl_digest_health: std::sync::Mutex<WorkerHealth>,
+    observation_health: std::sync::Mutex<ObservationHealth>,
     commit_success: crate::observation_metrics::Durations,
     commit_failure: crate::observation_metrics::Durations,
     logical_duration: crate::observation_metrics::Durations,
@@ -115,23 +169,32 @@ impl MonitoringService {
         )
     }
     pub fn worker_health(&self) -> Value {
-        let health = self.worker_health.lock().unwrap_or_else(|e| e.into_inner());
-        let mut value = json!(&*health);
-        let responsive = health
-            .last_attempt_at
-            .is_some_and(|at| chrono::Utc::now().signed_duration_since(at).num_seconds() <= 10);
-        value["responsive"] = json!(responsive);
-        value
+        self.worker_health
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .snapshot(Duration::from_secs(10))
     }
+
+    pub(crate) fn ssl_digest_health(&self) -> Value {
+        self.ssl_digest_health
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .snapshot(Duration::from_secs(45))
+    }
+
+    pub(crate) fn observation_health(&self) -> Value {
+        json!(
+            &*self
+                .observation_health
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+        )
+    }
+
     fn record_worker_cycle(&self, failure: Option<(&'static str, &'static str)>) {
         let mut health = self.worker_health.lock().unwrap_or_else(|e| e.into_inner());
-        health.last_attempt_at = Some(chrono::Utc::now());
         let previous = (health.failure_stage, health.error_code);
-        health.failure_stage = failure.map(|v| v.0);
-        health.error_code = failure.map(|v| v.1);
-        if failure.is_none() {
-            health.last_success_at = health.last_attempt_at;
-        }
+        health.record_cycle(failure);
         if previous != (health.failure_stage, health.error_code) {
             if let Some((stage, code)) = failure {
                 tracing::warn!(stage, code, "Monitoring scheduler cycle deferred");
@@ -139,6 +202,39 @@ impl MonitoringService {
                 tracing::info!("Monitoring scheduler cycle recovered");
             }
         }
+    }
+
+    fn record_observation(&self, observation: &Value) {
+        let mut health = self
+            .observation_health
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let checked_at = observation["checked_at"]
+            .as_str()
+            .and_then(|value| value.parse::<DateTime<Utc>>().ok());
+        health.committed_total += 1;
+        health.last_committed_observation_at = health.last_committed_observation_at.max(checked_at);
+        match observation["http"]["online"].as_bool() {
+            Some(true) => {
+                health.last_online_observation_at =
+                    health.last_online_observation_at.max(checked_at)
+            }
+            Some(false) => health.offline_total += 1,
+            None => {}
+        }
+    }
+
+    fn record_observation_failure(&self, stage: &'static str, code: &'static str) {
+        let mut health = self
+            .observation_health
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        health.failed_total += 1;
+        health.last_failure = Some(WorkerFailure {
+            at: Utc::now(),
+            stage,
+            code,
+        });
     }
     pub(crate) fn request_schedule_reconciliation(&self) {
         self.schedule_changed.notify_one();
@@ -158,6 +254,8 @@ impl MonitoringService {
             wake: Notify::new(),
             schedule_changed: Notify::new(),
             worker_health: Default::default(),
+            ssl_digest_health: Default::default(),
+            observation_health: Default::default(),
             commit_success: Default::default(),
             commit_failure: Default::default(),
             logical_duration: Default::default(),
@@ -682,6 +780,17 @@ async fn run_ssl_digest(state: &AppState) {
             _ = state.cancel.cancelled() => return,
             result = crate::alerts::enqueue_ssl_digest(&state.pool) => result,
         };
+        state
+            .monitoring
+            .ssl_digest_health
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .record_cycle(
+                result
+                    .as_ref()
+                    .err()
+                    .map(|error| ("enqueue_ssl_digest", error.code)),
+            );
         let delay = match result {
             Ok(()) => Duration::from_secs(30),
             Err(error) => {
@@ -705,6 +814,9 @@ async fn run_probes(state: &AppState) {
         }
         while let Some(result) = workers.try_join_next() {
             if result.is_err() {
+                state
+                    .monitoring
+                    .record_observation_failure("worker_task", "MONITOR_WORKER_FAILED");
                 tracing::error!(code = "MONITOR_WORKER_FAILED", "monitor worker terminated");
             }
         }
@@ -727,11 +839,12 @@ async fn run_probes(state: &AppState) {
             Ok::<(), (&'static str, &'static str)>(())
         }
         .await;
-        state.monitoring.record_worker_cycle(maintenance.err());
-        if maintenance.is_err() {
+        if let Err(failure) = maintenance {
+            state.monitoring.record_worker_cycle(Some(failure));
             tokio::select! { _=state.cancel.cancelled()=>break, _=tokio::time::sleep(Duration::from_secs(1))=>{} }
             continue;
         }
+        let mut claim_failure = None;
         while let Ok(permit) = state.monitoring.slots.clone().try_acquire_owned() {
             match claim(state).await {
                 Ok(Some(job)) => {
@@ -754,9 +867,13 @@ async fn run_probes(state: &AppState) {
                     });
                 }
                 Ok(None) => break,
-                Err(_) => break,
+                Err(error) => {
+                    claim_failure = Some(("claim", error.code));
+                    break;
+                }
             }
         }
+        state.monitoring.record_worker_cycle(claim_failure);
         tokio::select! {
             _ = state.cancel.cancelled() => break,
             _ = state.monitoring.wake.notified() => {},
@@ -766,7 +883,8 @@ async fn run_probes(state: &AppState) {
             _ = tokio::time::sleep_until(reconcile_at) => {},
             result = workers.join_next(), if !workers.is_empty() => {
                 if matches!(result, Some(Err(_))) {
-                    tracing::error!(code = "MONITOR_WORKER_FAILED", "monitor worker terminated");
+                    state.monitoring.record_observation_failure("worker_task", "MONITOR_WORKER_FAILED");
+                tracing::error!(code = "MONITOR_WORKER_FAILED", "monitor worker terminated");
                 }
                 // Give simultaneous completions a short window to share one refill.
                 tokio::select! {
@@ -1112,16 +1230,20 @@ async fn execute(state: &AppState, job: Value) {
         return;
     };
     let started = std::time::Instant::now();
-    let result = execute_inner(state, &job, id).await;
-    if let Err(e) = result
-        && !state.cancel.is_cancelled()
-    {
-        tracing::warn!(job_id = %id, code = e.code, "Monitoring check failed");
-        finish(&state.pool, &job, id, e.code).await;
+    match execute_inner(state, &job, id).await {
+        Ok(observation) => state.monitoring.record_observation(&observation),
+        Err(error) if !state.cancel.is_cancelled() => {
+            state
+                .monitoring
+                .record_observation_failure("execute", error.code);
+            tracing::warn!(job_id = %id, code = error.code, "Monitoring check failed");
+            finish(&state.pool, &job, id, error.code).await;
+        }
+        Err(_) => {}
     }
     state.monitoring.logical_duration.record(started.elapsed());
 }
-async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), ApiError> {
+async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<Value, ApiError> {
     let host = job["domain"].as_str().ok_or_else(ApiError::storage)?;
     let domain_id = job["domain_id"]
         .as_str()
@@ -1246,8 +1368,7 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), Ap
             .commit_failure
             .record(commit_started.elapsed());
     }
-    committed?;
-    Ok(())
+    committed
 }
 #[cfg(test)]
 mod tests {
@@ -1276,7 +1397,39 @@ mod tests {
         assert_eq!(failed["failure_stage"], "enqueue_due");
         assert_eq!(failed["last_success_at"], last_success);
         service.record_worker_cycle(None);
-        assert!(service.worker_health()["error_code"].is_null());
+        let recovered = service.worker_health();
+        assert!(recovered["error_code"].is_null());
+        assert_eq!(recovered["failed_cycles_total"], 1);
+        assert_eq!(recovered["last_failure"], failed["last_failure"]);
+        let mut health = service.worker_health.lock().unwrap();
+        health.last_cycle_tick =
+            Some(std::time::Instant::now() - std::time::Duration::from_secs(11));
+        assert_eq!(
+            health.snapshot(std::time::Duration::from_secs(10))["responsive"],
+            false
+        );
+    }
+
+    #[test]
+    fn observation_health_distinguishes_offline_results_from_worker_failures() {
+        let service = super::MonitoringService::new();
+        service.record_observation(&serde_json::json!({
+            "checked_at":"2025-01-01T00:01:00Z", "http":{"online":false}
+        }));
+        service.record_observation(&serde_json::json!({
+            "checked_at":"2025-01-01T00:00:00Z", "http":{"online":true}
+        }));
+        service.record_observation_failure("execute", "STORAGE_UNAVAILABLE");
+        let health = service.observation_health();
+        assert_eq!(health["committed_total"], 2);
+        assert_eq!(health["offline_total"], 1);
+        assert_eq!(health["failed_total"], 1);
+        assert_eq!(
+            health["last_committed_observation_at"],
+            "2025-01-01T00:01:00Z"
+        );
+        assert_eq!(health["last_online_observation_at"], "2025-01-01T00:00:00Z");
+        assert_eq!(health["last_failure"]["code"], "STORAGE_UNAVAILABLE");
     }
 
     #[test]
@@ -1460,7 +1613,25 @@ mod pipeline {
             .unwrap();
         let configuration = Arc::new(ConfigurationService::new([23; 32], "test".into()).unwrap());
         configuration.initialize(&pool).await.unwrap();
-        let mut state = AppState::new(pool.clone(), auth.clone(), configuration.clone());
+        let worker_search = format!("{schema},public");
+        let worker_pool = PgPoolOptions::new()
+            .max_connections(4)
+            .acquire_timeout(Duration::from_millis(800))
+            .after_connect(move |connection, _| {
+                let worker_search = worker_search.clone();
+                Box::pin(async move {
+                    sqlx::query("SELECT set_config('search_path',$1,false)")
+                        .bind(worker_search)
+                        .execute(connection)
+                        .await?;
+                    Ok(())
+                })
+            })
+            .connect(&url)
+            .await
+            .unwrap();
+        let mut state = AppState::new(pool.clone(), auth.clone(), configuration.clone())
+            .with_worker_pool(worker_pool.clone());
         let (checker, requests, fixture) = if dns_failed {
             crate::network::NetworkChecker::test_dns_failure_fixture().await
         } else {
@@ -1470,6 +1641,8 @@ mod pipeline {
             wake: Notify::new(),
             schedule_changed: Notify::new(),
             worker_health: Default::default(),
+            ssl_digest_health: Default::default(),
+            observation_health: Default::default(),
             commit_success: Default::default(),
             commit_failure: Default::default(),
             logical_duration: Default::default(),
@@ -1522,7 +1695,23 @@ mod pipeline {
             .unwrap();
         // This fixture checks scheduled and manual results in that order.
         enqueue_due(&state).await.unwrap();
-        let worker = tokio::spawn(run(state.clone()));
+        let held = worker_pool.acquire().await.unwrap();
+        let (status, before) =
+            call(&router, "GET", "/monitor/status", Some(token), Value::Null).await;
+        assert_eq!(status, StatusCode::OK, "{before}");
+        assert_eq!(
+            before["worker"],
+            before["engine"]["workers"]["probe_scheduler"]
+        );
+        assert_eq!(before["worker"]["responsive"], false);
+        assert!(before["engine"]["observations"]["last_committed_observation_at"].is_null());
+        let pools = &before["engine"]["pools"];
+        assert_eq!(pools["api"]["limit"], 10);
+        assert_eq!(pools["worker"]["in_use"], 1);
+        assert_eq!(pools["worker"]["limit"], 4);
+        assert_eq!(pools["worker"]["acquire_timeout_ms"], 800);
+        drop(held);
+        let worker = tokio::spawn(run(state.for_background()));
         if digest_failed {
             tokio::time::timeout(Duration::from_secs(15), async {
                 loop {
@@ -1607,8 +1796,45 @@ mod pipeline {
             history["results"][0]["http"]["status_code"],
             if dns_failed { Value::Null } else { json!(200) }
         );
+        tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                if state.monitoring.observation_health()["committed_total"] == 2
+                    && state.monitoring.ssl_digest_health()["responsive"] == true
+                {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("worker health must reflect both committed results and the digest cycle");
+        let (status, health) =
+            call(&router, "GET", "/monitor/status", Some(token), Value::Null).await;
+        assert_eq!(status, StatusCode::OK, "{health}");
+        let engine = &health["engine"];
+        assert_eq!(engine["workers"]["probe_scheduler"]["responsive"], true);
+        assert!(engine["workers"]["probe_scheduler"]["last_success_at"].is_string());
+        assert_eq!(
+            engine["workers"]["ssl_digest"]["last_failure"].is_object(),
+            digest_failed
+        );
+        assert_eq!(engine["observations"]["committed_total"], 2);
+        assert_eq!(engine["observations"]["failed_total"], 0);
+        assert_eq!(
+            engine["observations"]["offline_total"],
+            if dns_failed { 2 } else { 0 }
+        );
+        assert_eq!(
+            engine["observations"]["last_committed_observation_at"],
+            result["checked_at"]
+        );
+        assert_eq!(
+            engine["observations"]["last_online_observation_at"].is_null(),
+            dns_failed
+        );
         state.cancel.cancel();
         worker.await.unwrap();
+        worker_pool.close().await;
         let reloaded = crate::app::router(AppState::new(pool.clone(), auth, configuration));
         let (status, latest) = call(
             &reloaded,

@@ -55,3 +55,11 @@ Endpoint `GET /api/timeseries/{domain}/aggregated` mendukung `source=daily` untu
 Interval [start, end) menyertakan observasi tepat pada awal periode dan mengecualikan observasi tepat pada akhir periode. Bucket harian sejajar dengan tengah malam UTC. Jika laporan dimulai atau berakhir di tengah bucket, misalnya pada tengah malam WIB, server menghitung bagian hari tersebut langsung dari observasi mentah. Bucket harian yang utuh memakai continuous aggregate TimescaleDB.
 
 Hari tanpa observasi tidak menghasilkan bucket. Observasi tanpa status tetap dihitung dalam total, dengan persentase uptime dihitung dari status yang diketahui. Persentase ini mengukur proporsi observasi up. SLA bulanan tetap menggunakan history mentah dan lifecycle untuk menghitung durasi downtime, cakupan observasi, metrik insiden dan persentil latensi. Respons agregat memberi tanda `aggregate_refresh_dependency` karena ketersediaan historis bergantung pada refresh, dan `raw_retention_boundary` jika periode menyentuh batas retensi.
+
+## Kesehatan mesin monitoring
+
+Buka **Kesehatan mesin monitoring** pada Dashboard. Panel memakai respons `GET /monitor/status` yang sudah diperbarui bersama status scheduler. Objek `engine` memuat status scheduler/pemeriksaan dan digest SSL secara terpisah, termasuk waktu siklus terakhir, waktu siklus sukses terakhir, serta jumlah dan rincian kegagalan. Scheduler dianggap responsif jika siklus terakhir tercatat dalam 10 detik. Digest SSL memakai ambang 45 detik karena siklus normalnya berjalan setiap 30 detik.
+
+Observasi dihitung setelah transaksi penyimpanan berhasil. Hasil domain offline tetap masuk sebagai observasi tersimpan dan menambah penghitung offline. Waktu observasi online terakhir hanya diperbarui oleh hasil dengan status online. Penghitung kegagalan job mencatat kegagalan eksekusi mesin, termasuk kegagalan penyimpanan. Jika sebuah hasil belum tersedia, panel menampilkannya sebagai nilai kosong.
+
+Pool API dan worker memakai snapshot SQLx yang sama dengan metrik Prometheus untuk koneksi terbuka, idle, sedang digunakan, dan batas maksimum. Diagnostik worker dan observasi berlaku untuk proses backend yang menjawab dan dimulai kembali dari nol saat proses restart. Data history tetap tersimpan di database. Kontrak status lama, termasuk `worker` dan `queue`, tetap tersedia bagi klien yang sudah ada.

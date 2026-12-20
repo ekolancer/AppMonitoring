@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect } from "react";
+import { MonitoringEngineHealth } from "../components/MonitoringEngineHealth";
 import {
   RefreshCw, Satellite, Zap, LayoutGrid, List, SlidersHorizontal,
   CircleCheck, CircleX, Info, TriangleAlert
@@ -183,6 +184,8 @@ export function DashboardPage({
             </button>
           )}
         </div>
+
+        <MonitoringEngineHealth engine={schedStatus?.engine} />
 
         {stats.total > 0 && (
           <div className="dashboard-overview">
