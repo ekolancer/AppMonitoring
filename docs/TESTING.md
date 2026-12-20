@@ -49,6 +49,16 @@ Runner membuat nama container acak, jaringan Docker internal, dan direktori seme
 
 Credential/screenshot/laporan disimpan lokal; jangan commit secret. Setelah inspeksi, bersihkan hanya container target, project appmon-restore-test dan direktori temporary milik tes. Jangan memakai cleanup terhadap project lain.
 
+### Drill shutdown dan pemulihan lease BE-21
+
+Gunakan image lokal yang sama dengan drill restore sintetis. Runner membuat PostgreSQL/TimescaleDB, backend, dan target HTTP pada jaringan Docker internal yang dibuat khusus untuk pengujian.
+
+```sh
+python3 -B deploy/production/tests/worker-restart-fixture.py
+```
+
+Target HTTP menahan respons sampai runner memastikan pemeriksaan masih aktif dan job memegang lease. Runner menguji `SIGTERM` dan `SIGKILL` secara terpisah, memulai ulang backend sebelum lease habis, lalu menunggu lease 45 detik kedaluwarsa melalui waktu PostgreSQL. Tes memeriksa dua klaim dengan token lease berbeda, satu pemulihan, satu baris history, dan satu baris ledger per job. Pengiriman ulang dengan idempotency key yang sama tetap menunjuk ke job semula. Restart tambahan memeriksa bahwa kedua hasil tetap tersimpan.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

@@ -49,9 +49,9 @@ def legacy_schema():
 
 
 class Fixture:
-    def __init__(self, root):
+    def __init__(self, root, label="be20"):
         self.root = root
-        self.prefix = "appmon-be20-" + uuid.uuid4().hex[:10]
+        self.prefix = f"appmon-{label}-" + uuid.uuid4().hex[:10]
         self.database = self.prefix + "-db"
         self.server = self.prefix + "-backend"
         self.probe = self.prefix + "-probe"
@@ -95,7 +95,7 @@ fi
         return ["--platform", "linux/amd64", "--network", self.network, "--user", "0:0",
                 "--env-file", str(self.environment), "--mount", f"type=bind,src={self.root},dst=/archive"]
 
-    def start(self):
+    def start(self, probe_config=None):
         docker("network", "create", "--internal", self.network)
         docker("run", "--pull", "never", "-d", "--platform", "linux/amd64", "--network", self.network,
                "--network-alias", "db", "--name", self.database, "--tmpfs", "/var/lib/postgresql/data",
@@ -103,12 +103,15 @@ fi
                "-e", f"POSTGRES_PASSWORD={self.db_password}", DB_IMAGE)
         until(lambda: docker("exec", self.database, "pg_isready", "-h", "127.0.0.1", "-U", "fixture",
                              check=False).returncode == 0, "fixture database")
-        nginx = self.root / "fixture-nginx.conf"
-        nginx.write_text("pid /tmp/fixture-nginx.pid; events {} http { server { listen 80; location / { return 200 'fixture'; } } }")
+        probe_root = self.root / "probe"
+        probe_root.mkdir()
+        nginx = probe_root / "nginx.conf"
+        nginx.write_text(probe_config or
+                         "pid /tmp/fixture-nginx.pid; events {} http { server { listen 80; location / { return 200 'fixture'; } } }")
         docker("run", "--pull", "never", "-d", "--platform", "linux/amd64", "--network", self.network,
                "--network-alias", NATIVE, "--network-alias", LEGACY, "--name", self.probe,
-               "--user", "0:0", "--mount", f"type=bind,src={nginx},dst=/fixture.conf,readonly",
-               "--entrypoint", "nginx", PROBE_IMAGE, "-g", "daemon off;", "-c", "/fixture.conf")
+               "--user", "0:0", "--mount", f"type=bind,src={probe_root},dst=/fixture,readonly",
+               "--entrypoint", "nginx", PROBE_IMAGE, "-g", "daemon off;", "-c", "/fixture/nginx.conf")
 
     def clean(self):
         for name in [self.server, self.maintenance, self.probe, self.database]:
