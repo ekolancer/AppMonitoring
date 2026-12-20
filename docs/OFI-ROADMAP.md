@@ -83,7 +83,7 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [x] **BE-16** Pantau kedalaman antrean, umur job tertua, utilisasi worker dan jumlah penolakan saat penuh.
 - [x] **BE-17** Hitung umur observasi terhadap interval dan toleransi. Pisahkan hasil lama, belum ada data dan kegagalan refresh UI.
 - [x] **BE-18** Verifikasi outbox persisten, deduplikasi, retry dengan backoff, batas percobaan dan visibilitas pengiriman gagal setelah restart.
-- [ ] **BE-19** Jadwalkan backup, atur retensi dan salinan terpisah. Verifikasi setiap arsip, tampilkan umur backup valid terakhir dan beri tahu jika gagal.
+- [x] **BE-19** Jadwalkan backup, atur retensi dan salinan terpisah. Verifikasi setiap arsip, tampilkan umur backup valid terakhir dan beri tahu jika gagal.
 - [ ] **BE-20** Uji pemulihan native dan NetWatch di database terisolasi, termasuk interupsi, aktivasi, history, pengamatan baru dan pemulihan ke kondisi semula.
 - [ ] **BE-21** Uji shutdown terkontrol dan restart mendadak saat job aktif. Pastikan lease kedaluwarsa dipulihkan tanpa hasil ganda.
 - [ ] **BE-22** Gunakan log terstruktur dan metrik yang menghubungkan request, job, observasi dan incident dengan ID penelusuran.
@@ -97,6 +97,8 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-19** Jadwal interval yang dipicu serentak menghasilkan satu job. Tes PostgreSQL 16 dengan dua filesystem sementara memverifikasi arsip dan manifest, penolakan arsip terpotong yang masih lolos pembacaan daftar isi, retensi yang menjaga checkpoint bila salinan rusak, umur backup valid saat arsip terbaru hilang, serta event gagal yang persisten dan terdeduplikasi. Sebanyak 69 tes library Rust, 6 tes integrasi, serta 40 tes frontend lulus. Tampilan umur, konfigurasi salinan, dan pesan gagal juga lulus pemeriksaan Chrome. Lihat [operasi dan konfigurasi backup](DEPLOYMENT.md#jadwal-salinan-terpisah-dan-kesehatan-backup).
 
 - **BE-17** Dashboard dan Detail membedakan hasil lama, domain tanpa observasi, dan gagal refresh. Batas usia adalah interval efektif domain ditambah toleransi 30 detik. Tes memverifikasi batas tepat dan terlampaui, override interval, status HTTP tak diketahui, penuaan ketika refresh gagal, serta pemulihan setelah refresh berhasil. Sebanyak 40 tes frontend, lint, build, dan pemeriksaan Dashboard serta Detail di Chrome dengan API fixture lulus. Lihat [aturan kesegaran hasil](DEVELOPMENT.md#kesegaran-hasil-monitoring).
 

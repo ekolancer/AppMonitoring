@@ -72,6 +72,16 @@ function BackupSchedule({ config, timezone, disabled, onSave }) {
   </form>;
 }
 
+const relativeBackupAge = new Intl.RelativeTimeFormat("id-ID", { numeric: "always" });
+
+function backupAge(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "Belum tersedia";
+  if (seconds < 60) return "Kurang dari 1 menit lalu";
+  const [unit, divisor] = seconds >= 86400 ? ["day", 86400]
+    : seconds >= 3600 ? ["hour", 3600] : ["minute", 60];
+  return relativeBackupAge.format(-Math.floor(seconds / divisor), unit);
+}
+
 const terminal = status => ["completed", "failed", "cancelled"].includes(status);
 export function BackupPage({ username }) {
   const [data, setData] = useState(null); const [config, setConfig] = useState(null); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
@@ -88,6 +98,24 @@ export function BackupPage({ username }) {
     async function poll() { try { const next = await api.getJob(job.job_id, { signal: c.signal }); if (c.signal.aborted) return; if (terminal(next.status)) { await load(c.signal); if (!c.signal.aborted) setJob(next); return; } setJob(next); } catch (e) { if (c.signal.aborted) return; setError(e.message); } timer = setTimeout(poll, 2000); }
     poll(); return () => { c.abort(); clearTimeout(timer); };
   }, [job?.job_id, job?.status, load]);
+  useEffect(() => {
+    if (nativeBusy || (job && !terminal(job.status))) return;
+    const controller = new AbortController();
+    let pending = false;
+    const timer = setInterval(async () => {
+      if (document.hidden || pending) return;
+      pending = true;
+      try {
+        const status = await api.backupStatus({ signal: controller.signal });
+        if (!controller.signal.aborted) setData(previous => previous && ({ ...previous, status }));
+      } catch {
+        // Keep the last status available between automatic refresh attempts.
+      } finally {
+        pending = false;
+      }
+    }, 30000);
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [nativeBusy, job]);
   async function action(fn) { if (lock.current || restoringNetwatch) return; lock.current = true; setBusy(true); setError(""); try { await fn(); await load(); } catch (e) { setError(e.message); } finally { lock.current = false; setBusy(false); } }
   async function upload() {
     if (!dump || !manifest) throw new Error("Pilih dump dan manifest JSON pendamping.");
@@ -118,6 +146,14 @@ export function BackupPage({ username }) {
                 {" · "}{modes.find(mode => mode.value === status.mode)?.label || status.mode}
                 {" · "}{status.timezone}{" · Retensi "}{status.keep_days} hari
               </p>
+              <p className="data-muted">
+                Backup lokal terverifikasi terakhir <strong className="text-nw-text">{backupAge(status.last_valid_backup_age_seconds)}</strong>
+                {status.last_valid_backup_at && (
+                  <> · <time dateTime={status.last_valid_backup_at}>{new Date(status.last_valid_backup_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB</time></>
+                )}
+              </p>
+              <p className="data-muted">Salinan terpisah {status.secondary_copy_configured ? "dikonfigurasi" : "belum dikonfigurasi"}</p>
+              {status.last_error_present && <p role="alert" className="text-sm text-nw-danger">Backup terakhir gagal.</p>}
               <div className="data-rule space-y-2 pt-4">
                 <h3 className="text-sm font-medium">Pekerjaan backup</h3>
                 {job ? <p role="status" className="data-muted break-all">

@@ -70,11 +70,14 @@ fn enabled() -> bool {
 }
 fn directory() -> Result<PathBuf, ApiError> {
     let path = PathBuf::from(std::env::var("BACKUP_DIR").unwrap_or_else(|_| "/backups".into()));
+    private_directory(&path)
+}
+fn private_directory(path: &Path) -> Result<PathBuf, ApiError> {
     if !path.is_absolute() {
         return Err(fail("BACKUP_DIRECTORY_INVALID"));
     }
-    fs::create_dir_all(&path).map_err(|_| fail("BACKUP_DIRECTORY_UNAVAILABLE"))?;
-    if fs::symlink_metadata(&path)
+    fs::create_dir_all(path).map_err(|_| fail("BACKUP_DIRECTORY_UNAVAILABLE"))?;
+    if fs::symlink_metadata(path)
         .map_err(|_| fail("BACKUP_DIRECTORY_UNAVAILABLE"))?
         .file_type()
         .is_symlink()
@@ -89,6 +92,34 @@ fn directory() -> Result<PathBuf, ApiError> {
     }
     fs::canonicalize(path).map_err(|_| fail("BACKUP_DIRECTORY_UNAVAILABLE"))
 }
+fn secondary_directory(primary: &Path) -> Result<Option<PathBuf>, ApiError> {
+    let Some(path) = std::env::var_os("APPMON_BACKUP_COPY_DIR") else {
+        return Ok(None);
+    };
+    separated_directory(primary, Path::new(&path)).map(Some)
+}
+
+fn separated_directory(primary: &Path, destination: &Path) -> Result<PathBuf, ApiError> {
+    // Require a provisioned mount. Never create a fallback path on the primary disk.
+    let bad = || fail("BACKUP_COPY_NOT_SEPARATE");
+    let metadata = fs::symlink_metadata(destination).map_err(|_| bad())?;
+    if !destination.is_absolute() || !metadata.is_dir() || metadata.file_type().is_symlink() {
+        return Err(bad());
+    }
+    let destination = fs::canonicalize(destination).map_err(|_| bad())?;
+    if destination.starts_with(primary) || primary.starts_with(&destination) {
+        return Err(bad());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if fs::metadata(primary).map_err(|_| bad())?.dev() == metadata.dev() {
+            return Err(bad());
+        }
+    }
+    private_directory(&destination)
+}
+
 fn safe_name(name: &str) -> bool {
     name.starts_with("appmon-")
         && name.ends_with(".dump")
@@ -277,6 +308,14 @@ fn verify_file_cancel(
     {
         return Err(ApiError::validation());
     }
+    let path = check_archive_bytes(dir, manifest)?;
+    // Decode the complete archive without connecting to a database or producing a SQL file.
+    let mut decode = Command::new(tool("pg_restore"));
+    decode.args(["--file", "/dev/null"]).arg(&path);
+    process(decode, dir, None, TIMEOUT, cancel)?;
+    Ok(path)
+}
+fn check_archive_bytes(dir: &Path, manifest: &Manifest) -> Result<PathBuf, ApiError> {
     let path = file_path(dir, &manifest.filename)?;
     let metadata = fs::symlink_metadata(&path).map_err(|_| ApiError::not_found())?;
     if metadata.len() != manifest.size_bytes || checksum(&path)? != manifest.sha256 {
@@ -292,11 +331,92 @@ fn verify_file_cancel(
     if &magic != b"PGDMP" {
         return Err(ApiError::validation());
     }
-    let mut list = Command::new(tool("pg_restore"));
-    list.args(["--list"]).arg(&path);
-    process(list, dir, None, Duration::from_secs(30), cancel)?;
     Ok(path)
 }
+
+fn write_manifest(dir: &Path, manifest: &Manifest) -> Result<(), ApiError> {
+    let path = dir.join(format!("{}.json", manifest.filename));
+    let data = serde_json::to_vec_pretty(manifest).map_err(|_| fail("BACKUP_MANIFEST_FAILED"))?;
+    let mut file = secure_file(&path)?;
+    let result = file
+        .write_all(&data)
+        .and_then(|_| file.sync_all())
+        .and_then(|_| File::open(dir)?.sync_all());
+    if result.is_err() {
+        let _ = fs::remove_file(path);
+    }
+    result.map_err(|_| fail("BACKUP_MANIFEST_FAILED"))
+}
+
+fn copy_archive(
+    primary: &Path,
+    copy: &Path,
+    manifest: &Manifest,
+    cancel: &CancellationToken,
+) -> Result<(), ApiError> {
+    disk_budget(copy)?;
+    let path = file_path(copy, &manifest.filename)?;
+    let source = file_path(primary, &manifest.filename)?;
+    let mut input = File::open(source).map_err(|_| fail("BACKUP_COPY_FAILED"))?;
+    let mut output = secure_file(&path)?;
+    let result = (|| {
+        let mut block = [0; 65536];
+        let mut total = 0;
+        loop {
+            if cancel.is_cancelled() {
+                return Err(fail("BACKUP_COPY_INTERRUPTED"));
+            }
+            let n = input
+                .read(&mut block)
+                .map_err(|_| fail("BACKUP_COPY_FAILED"))?;
+            if n == 0 {
+                break;
+            }
+            total += n as u64;
+            if total > manifest.size_bytes {
+                return Err(fail("BACKUP_COPY_SIZE_MISMATCH"));
+            }
+            output
+                .write_all(&block[..n])
+                .map_err(|_| fail("BACKUP_COPY_FAILED"))?;
+        }
+        output.sync_all().map_err(|_| fail("BACKUP_COPY_FAILED"))?;
+        check_archive_bytes(copy, manifest)?;
+        write_manifest(copy, manifest)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(path);
+    }
+    result
+}
+
+fn finalize_archive(
+    dir: &Path,
+    manifest: &Manifest,
+    cancel: &CancellationToken,
+) -> Result<(), ApiError> {
+    let path = file_path(dir, &manifest.filename)?;
+    let result = (|| {
+        verify_file_cancel(dir, manifest, cancel)?;
+        File::open(&path)
+            .and_then(|file| file.sync_all())
+            .map_err(|_| fail("BACKUP_WRITE_FAILED"))?;
+        let copy = secondary_directory(dir)?;
+        write_manifest(dir, manifest)?;
+        if let Some(copy) = copy {
+            if let Err(error) = copy_archive(dir, &copy, manifest, cancel) {
+                let _ = fs::remove_file(dir.join(format!("{}.json", manifest.filename)));
+                return Err(error);
+            }
+        }
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(path);
+    }
+    result
+}
+
 async fn proof(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
 ) -> Result<BTreeMap<String, TableProof>, ApiError> {
@@ -336,7 +456,8 @@ async fn create(pool: &PgPool, id: Uuid, cancel: CancellationToken) -> Result<Ma
     let name = format!("appmon-{}-{id}.dump", Utc::now().format("%Y%m%dT%H%M%SZ"));
     let path = file_path(&dir, &name)?;
     let raw = std::env::var("DATABASE_URL").map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
-    let selected = crate::netwatch_restore::selected_database_url(&raw).map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
+    let selected = crate::netwatch_restore::selected_database_url(&raw)
+        .map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
     let connection = Connection::parse(&selected)?;
     let mut snapshot_connection = pool.acquire().await.map_err(|_| ApiError::storage())?;
     snapshot_connection.close_on_drop();
@@ -413,15 +534,9 @@ async fn create(pool: &PgPool, id: Uuid, cancel: CancellationToken) -> Result<Ma
     };
     let workdir = dir.clone();
     let checked = manifest.clone();
-    tokio::task::spawn_blocking(move || verify_file_cancel(&workdir, &checked, &cancel))
+    tokio::task::spawn_blocking(move || finalize_archive(&workdir, &checked, &cancel))
         .await
         .map_err(|_| fail("BACKUP_WORKER_FAILED"))??;
-    let mut file = secure_file(&dir.join(format!("{}.json", manifest.filename)))?;
-    file.write_all(
-        &serde_json::to_vec_pretty(&manifest).map_err(|_| fail("BACKUP_MANIFEST_FAILED"))?,
-    )
-    .and_then(|_| file.sync_all())
-    .map_err(|_| fail("BACKUP_MANIFEST_FAILED"))?;
     Ok(manifest)
 }
 async fn enqueue(
@@ -511,6 +626,39 @@ async fn list(
     }).collect();
     Ok(Json(json!({"backups":items,"limit":100})))
 }
+fn archive_present(dir: &Path, manifest: &Manifest) -> bool {
+    file_path(dir, &manifest.filename)
+        .ok()
+        .and_then(|path| fs::symlink_metadata(path).ok())
+        .is_some_and(|meta| meta.len() == manifest.size_bytes)
+        && read_manifest(dir, &manifest.filename).is_ok_and(|sidecar| {
+            sidecar.sha256 == manifest.sha256
+                && sidecar.size_bytes == manifest.size_bytes
+                && sidecar.created_at == manifest.created_at
+        })
+}
+
+async fn latest_verified_archive(pool: &PgPool) -> Result<Option<DateTime<Utc>>, ApiError> {
+    let manifests: Vec<Value> = sqlx::query_scalar(
+        "SELECT manifest FROM backup_artifacts WHERE status='available'
+         ORDER BY created_at DESC,filename DESC LIMIT 100",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|_| ApiError::storage())?;
+    tokio::task::spawn_blocking(move || {
+        let dir = directory().ok()?;
+        manifests
+            .into_iter()
+            .filter_map(|value| serde_json::from_value::<Manifest>(value).ok())
+            .filter(|manifest| archive_present(&dir, manifest))
+            .map(|manifest| manifest.created_at)
+            .max()
+    })
+    .await
+    .map_err(|_| fail("BACKUP_WORKER_FAILED"))
+}
+
 async fn status(
     State(state): State<AppState>,
     principal: Principal,
@@ -533,6 +681,7 @@ async fn status(
             .fetch_one(&state.pool)
             .await
             .map_err(|_| ApiError::storage())?;
+    let last_valid_at = latest_verified_archive(&state.pool).await?;
     let latest_status:Option<String>=sqlx::query_scalar("SELECT status FROM (SELECT status,COALESCE(finished_at,submitted_at) AS at FROM jobs WHERE job_type='backup' AND status IN ('completed','failed') UNION ALL SELECT CASE WHEN status='success' THEN 'completed' ELSE 'failed' END,created_at FROM backup_log WHERE status IN ('success','failed')) history ORDER BY at DESC,status DESC LIMIT 1").fetch_optional(&state.pool).await.map_err(|_|ApiError::storage())?;
     let last_error =
         (latest_status.as_deref() == Some("failed")).then_some("BACKUP_OPERATION_FAILED");
@@ -544,6 +693,9 @@ async fn status(
         "last_scheduled_at":last,"next_run":if active {next_slot(&json!(cfg.settings),last,now)}else{None},
         "next_run_meaning":"earliest schedule eligibility; worker admission may delay execution",
         "last_backup":last_backup,"last_error":last_error,"last_error_present":last_error.is_some(),
+        "last_valid_backup_at":last_valid_at,
+        "last_valid_backup_age_seconds":last_valid_at.map(|at| (now-at).num_seconds().max(0)),
+        "secondary_copy_configured":std::env::var_os("APPMON_BACKUP_COPY_DIR").is_some(),
         "running":state.backup_worker_running.load(std::sync::atomic::Ordering::Acquire),
         "restore_mode":"offline-new-database-only","max_upload_bytes":MAX_UPLOAD,"max_dump_bytes":MAX_DUMP,"directory_budget_bytes":MAX_DIRECTORY
     })))
@@ -617,18 +769,11 @@ async fn upload(
     drop(bytes);
     let checked = input.manifest.clone();
     let workdir = dir.clone();
-    let valid = tokio::task::spawn_blocking(move || verify_file(&workdir, &checked))
+    let cancel = state.cancel.child_token();
+    let _cancel_on_drop = cancel.clone().drop_guard();
+    tokio::task::spawn_blocking(move || finalize_archive(&workdir, &checked, &cancel))
         .await
-        .map_err(|_| fail("BACKUP_WORKER_FAILED"))?;
-    if let Err(e) = valid {
-        let _ = fs::remove_file(&path);
-        return Err(e);
-    }
-    let mut manifest_file = secure_file(&dir.join(format!("{}.json", input.manifest.filename)))?;
-    manifest_file
-        .write_all(&serde_json::to_vec_pretty(&input.manifest).map_err(|_| ApiError::validation())?)
-        .and_then(|_| manifest_file.sync_all())
-        .map_err(|_| fail("BACKUP_MANIFEST_FAILED"))?;
+        .map_err(|_| fail("BACKUP_WORKER_FAILED"))??;
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     sqlx::query("INSERT INTO backup_artifacts(filename,manifest) VALUES($1,$2)")
         .bind(&input.manifest.filename)
@@ -827,11 +972,36 @@ async fn prune(state: &AppState) -> Result<(), ApiError> {
         return Ok(());
     }
     let dir = directory()?;
-    let checkpoint: Option<String> = sqlx::query_scalar("SELECT filename FROM backup_artifacts WHERE status='available' ORDER BY created_at DESC,filename DESC LIMIT 1").fetch_optional(&state.pool).await.map_err(|_| ApiError::storage())?;
-    if let Some(name) = checkpoint {
-        require_checkpoint(&dir, &name)?;
-    }
     let rows = prune_candidates(&state.pool, keep as i32).await?;
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let checkpoint: Value = sqlx::query_scalar(
+        "SELECT manifest FROM backup_artifacts WHERE status='available'
+         ORDER BY created_at DESC,filename DESC LIMIT 1",
+    )
+    .fetch_one(&state.pool)
+    .await
+    .map_err(|_| ApiError::storage())?;
+    let checkpoint: Manifest =
+        serde_json::from_value(checkpoint).map_err(|_| fail("BACKUP_CHECKPOINT_UNAVAILABLE"))?;
+    let workdir = dir.clone();
+    tokio::task::spawn_blocking(move || {
+        require_checkpoint(&workdir, &checkpoint.filename)?;
+        if !archive_present(&workdir, &checkpoint) {
+            return Err(fail("BACKUP_CHECKPOINT_UNAVAILABLE"));
+        }
+        check_archive_bytes(&workdir, &checkpoint)?;
+        if let Some(copy) = secondary_directory(&workdir)? {
+            if !archive_present(&copy, &checkpoint) {
+                return Err(fail("BACKUP_COPY_CHECKPOINT_UNAVAILABLE"));
+            }
+            check_archive_bytes(&copy, &checkpoint)?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|_| fail("BACKUP_WORKER_FAILED"))??;
     for name in rows {
         let path = file_path(&dir, &name)?;
         if fs::remove_file(path).is_ok() {
@@ -868,6 +1038,22 @@ async fn finish_job(
     let updated=sqlx::query("UPDATE jobs SET status=$3,finished_at=clock_timestamp(),result=$4,error_code=$5,lease_until=NULL,lease_owner=NULL WHERE job_id=$1 AND lease_token=$2 AND status='running' AND lease_until>clock_timestamp()").bind(id).bind(fence).bind(status).bind(result).bind(error).execute(connection).await.map_err(|_|ApiError::storage())?;
     Ok(updated.rows_affected() == 1)
 }
+async fn enqueue_failure(
+    conn: &mut sqlx::PgConnection,
+    event_key: &str,
+    stage: &str,
+    code: &'static str,
+) -> Result<(), ApiError> {
+    let payload = format!("Backup AppMon gagal ({stage}): {code}. Periksa status backup.",);
+    sqlx::query(
+        "INSERT INTO alert_outbox(event_id,event_key,domain,payload,severity,event_type,status,next_attempt_at)
+         VALUES($1,$2,'appmon-backup',$3,'critical','backup_failure','pending',clock_timestamp())
+         ON CONFLICT(event_key) WHERE event_key IS NOT NULL DO NOTHING",
+    ).bind(Uuid::new_v4()).bind(event_key).bind(payload).execute(conn)
+        .await.map_err(|_| ApiError::storage())?;
+    Ok(())
+}
+
 async fn process_next(state: &AppState) -> Result<(), ApiError> {
     let mut conn = state
         .pool
@@ -891,7 +1077,13 @@ async fn process_next(state: &AppState) -> Result<(), ApiError> {
   if !finish_job(&mut tx,id,fence,Ok(json!({"file":manifest.filename,"size_bytes":manifest.size_bytes,"sha256":manifest.sha256}))).await?{return Err(ApiError::conflict("BACKUP_LEASE_LOST","Backup result lease is no longer current"));}
   tx.commit().await.map_err(|_|ApiError::storage())?;prune(state).await?;
  }
- Err(error)=>{finish_job(&mut conn,id,fence,Err(error.code)).await?;}
+ Err(error)=>{
+    let mut tx = conn.begin().await.map_err(|_| ApiError::storage())?;
+    if finish_job(&mut tx,id,fence,Err(error.code)).await? {
+        enqueue_failure(&mut tx, &format!("backup:job:{id}"), "arsip", error.code).await?;
+    }
+    tx.commit().await.map_err(|_| ApiError::storage())?;
+ }
  }Ok(())}.await;
     let _ = sqlx::query("SELECT pg_advisory_unlock(733707)")
         .execute(&mut *conn)
@@ -925,8 +1117,18 @@ async fn run_enabled(state: AppState) {
             process_next(&state).await
         };
         let result = tokio::select! { _=state.cancel.cancelled()=>break, result=operation=>result };
-        if result.is_err() {
-            tracing::warn!(code = "BACKUP_OPERATION_DEFERRED", "backup deferred");
+        if let Err(error) = result {
+            tracing::warn!(code = error.code, "backup deferred");
+            let bucket = Utc::now().timestamp().div_euclid(3600);
+            if let Ok(mut conn) = state.pool.acquire().await {
+                let _ = enqueue_failure(
+                    &mut conn,
+                    &format!("backup:worker:{}:{bucket}", error.code),
+                    "worker",
+                    error.code,
+                )
+                .await;
+            }
         }
         startup = false;
         tokio::select! {_=state.cancel.cancelled()=>break,_=tokio::time::sleep(Duration::from_secs(5))=>{}}
@@ -1006,8 +1208,10 @@ async fn restore_new(
     {
         return Err(ApiError::validation());
     }
-    let configured = std::env::var("DATABASE_URL").map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
-    let raw = crate::netwatch_restore::selected_database_url(&configured).map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
+    let configured =
+        std::env::var("DATABASE_URL").map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
+    let raw = crate::netwatch_restore::selected_database_url(&configured)
+        .map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
     let mut source = Connection::parse(&raw)?;
     if source.database == new_db {
         return Err(ApiError::validation());
@@ -1537,5 +1741,237 @@ mod compatibility_read_tests {
         let _ = task.await;
         assert!(!other.backup_worker_running.load(Ordering::Acquire));
         state.pool.close().await;
+    }
+}
+
+#[cfg(test)]
+mod operational_backup_tests {
+    use super::*;
+    use crate::auth::{AuthOptions, AuthService};
+    use std::sync::Arc;
+
+    #[tokio::test]
+    #[ignore = "requires disposable phase3_be19 PostgreSQL, pg_dump and two isolated backup mounts"]
+    async fn scheduled_backup_copy_validation_retention_age_and_failure_outbox() {
+        let url = std::env::var("TEST_DATABASE_URL").unwrap();
+        assert_eq!(url::Url::parse(&url).unwrap().path(), "/phase3_be19");
+        assert_eq!(std::env::var("DATABASE_URL").unwrap(), url);
+        assert_eq!(std::env::var("BACKUP_DIR").unwrap(), "/ofi-backup-primary");
+        assert_eq!(
+            std::env::var("APPMON_BACKUP_COPY_DIR").unwrap(),
+            "/ofi-backup-copy"
+        );
+        let pool = PgPool::connect(&url).await.unwrap();
+        crate::database::MIGRATOR.run(&pool).await.unwrap();
+        let auth = AuthService::new(AuthOptions {
+            signing_keys: BTreeMap::from([("fixture".into(), vec![17; 32])]),
+            active_kid: "fixture".into(),
+            issuer: "fixture".into(),
+            audience: "fixture".into(),
+            argon2_enabled: false,
+            ttl_seconds: 3600,
+        })
+        .unwrap();
+        let state = AppState::new(
+            pool.clone(),
+            Arc::new(auth),
+            Arc::new(
+                crate::configuration::ConfigurationService::new([23; 32], "fixture".into())
+                    .unwrap(),
+            ),
+        );
+        let primary = directory().unwrap();
+        let copy = secondary_directory(&primary).unwrap().unwrap();
+        assert!(separated_directory(&primary, &primary).is_err());
+        let sibling = primary.join("nested");
+        fs::create_dir(&sibling).unwrap();
+        assert!(separated_directory(&primary, &sibling).is_err());
+        let principal = Principal {
+            user_id: Uuid::nil(),
+            username: "fixture".into(),
+            role: "admin".into(),
+            auth_revision: 1,
+        };
+        let initial = status(State(state.clone()), principal.clone())
+            .await
+            .unwrap()
+            .0;
+        assert!(initial["last_valid_backup_age_seconds"].is_null());
+        sqlx::raw_sql(
+            "INSERT INTO app_config(key,value)
+             VALUES('auto_backup_enabled','true'),('auto_backup_schedule_mode','\"interval\"'),
+                   ('auto_backup_interval_hours','2'),('backup_keep_days','1')
+             ON CONFLICT(key) DO UPDATE SET value=excluded.value;
+             UPDATE backup_clock SET last_scheduled_at=clock_timestamp()-interval '3 hours';",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        tokio::try_join!(schedule(&state, false), schedule(&state, false)).unwrap();
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM jobs WHERE job_type='backup'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 1);
+        process_next(&state).await.unwrap();
+        let first: String = sqlx::query_scalar("SELECT filename FROM backup_artifacts")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let mut manifest = read_manifest(&primary, &first).unwrap();
+        verify_file(&primary, &manifest).unwrap();
+        verify_file(&copy, &manifest).unwrap();
+
+        // Preserve the catalog but truncate payload, then recalculate the fixture checksum.
+        let truncated = format!("appmon-truncated-{}.dump", Uuid::new_v4());
+        let truncated_path = primary.join(&truncated);
+        let data = fs::read(primary.join(&first)).unwrap();
+        let mut lower = 0;
+        let mut upper = data.len();
+        while upper - lower > 1 {
+            let middle = lower + (upper - lower) / 2;
+            fs::write(&truncated_path, &data[..middle]).unwrap();
+            let lists = Command::new(tool("pg_restore"))
+                .arg("--list")
+                .arg(&truncated_path)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .unwrap()
+                .success();
+            if lists {
+                upper = middle;
+            } else {
+                lower = middle;
+            }
+        }
+        fs::write(&truncated_path, &data[..upper]).unwrap();
+        assert!(upper < data.len());
+        let mut invalid = manifest.clone();
+        invalid.filename = truncated;
+        invalid.size_bytes = fs::metadata(&truncated_path).unwrap().len();
+        invalid.sha256 = checksum(&truncated_path).unwrap();
+        assert_eq!(
+            verify_file(&primary, &invalid).unwrap_err().code,
+            "BACKUP_TOOL_FAILED"
+        );
+
+        // Age the first registration, retaining the exact data bytes on both mounts.
+        manifest.created_at -= chrono::Duration::days(2);
+        for dir in [&primary, &copy] {
+            fs::remove_file(dir.join(format!("{first}.json"))).unwrap();
+            write_manifest(dir, &manifest).unwrap();
+        }
+        sqlx::query("UPDATE backup_artifacts SET created_at=$1,manifest=$2 WHERE filename=$3")
+            .bind(manifest.created_at)
+            .bind(json!(manifest))
+            .bind(&first)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let old = status(State(state.clone()), principal.clone())
+            .await
+            .unwrap()
+            .0;
+        assert!(old["last_valid_backup_age_seconds"].as_i64().unwrap() >= 172800);
+        prune(&state).await.unwrap();
+        assert!(primary.join(&first).exists());
+
+        sqlx::query(
+            "UPDATE backup_clock SET last_scheduled_at=clock_timestamp()-interval '3 hours'",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        schedule(&state, false).await.unwrap();
+        // Simulate the copy storage exceeding its budget without allocating disk space.
+        let sentinel = copy.join("fixture-budget");
+        secure_file(&sentinel)
+            .unwrap()
+            .set_len(MAX_DIRECTORY)
+            .unwrap();
+        process_next(&state).await.unwrap();
+        fs::remove_file(sentinel).unwrap();
+        let failure: (Uuid, String) = sqlx::query_as(
+            "SELECT job_id,error_code FROM jobs WHERE job_type='backup' AND status='failed'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(failure.1, "BACKUP_DISK_BUDGET_EXCEEDED");
+        let alert_key = format!("backup:job:{}", failure.0);
+        enqueue_failure(
+            &mut *pool.acquire().await.unwrap(),
+            &alert_key,
+            "arsip",
+            "BACKUP_DISK_BUDGET_EXCEEDED",
+        )
+        .await
+        .unwrap();
+        let alerts: Vec<String> = sqlx::query_scalar(
+            "SELECT payload FROM alert_outbox WHERE event_key=$1 AND event_type='backup_failure' AND status='pending'",
+        ).bind(&alert_key).fetch_all(&pool).await.unwrap();
+        assert_eq!(alerts.len(), 1);
+        assert!(alerts[0].contains("BACKUP_DISK_BUDGET_EXCEEDED"));
+        let failed = status(State(state.clone()), principal.clone())
+            .await
+            .unwrap()
+            .0;
+        assert_eq!(failed["last_error_present"], true);
+        assert_eq!(failed["last_valid_backup_at"], old["last_valid_backup_at"]);
+        assert!(primary.join(&first).exists() && copy.join(&first).exists());
+
+        sqlx::query(
+            "UPDATE backup_clock SET last_scheduled_at=clock_timestamp()-interval '3 hours'",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        schedule(&state, false).await.unwrap();
+        // Pause pruning during publication so guard behavior can be exercised.
+        sqlx::query("UPDATE app_config SET value='0' WHERE key='backup_keep_days'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        state.configuration.initialize(&pool).await.unwrap();
+        process_next(&state).await.unwrap();
+        let latest: String = sqlx::query_scalar(
+            "SELECT filename FROM backup_artifacts ORDER BY created_at DESC LIMIT 1",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_ne!(latest, first);
+        let hidden = primary.join("fixture-missing");
+        fs::rename(primary.join(&latest), &hidden).unwrap();
+        let missing = status(State(state.clone()), principal.clone())
+            .await
+            .unwrap()
+            .0;
+        assert_eq!(missing["last_valid_backup_at"], old["last_valid_backup_at"]);
+        fs::rename(hidden, primary.join(&latest)).unwrap();
+        sqlx::query("UPDATE app_config SET value='1' WHERE key='backup_keep_days'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        state.configuration.initialize(&pool).await.unwrap();
+        let replica = copy.join(&latest);
+        let mut damaged = fs::read(&replica).unwrap();
+        damaged[0] ^= 1;
+        fs::write(&replica, damaged).unwrap();
+        assert_eq!(
+            prune(&state).await.unwrap_err().code,
+            "BACKUP_CHECKSUM_MISMATCH"
+        );
+        assert!(primary.join(&first).exists());
+        fs::copy(primary.join(&latest), replica).unwrap();
+        prune(&state).await.unwrap();
+        assert!(!primary.join(&first).exists());
+        assert!(copy.join(&first).exists());
+        let healthy = status(State(state), principal).await.unwrap().0;
+        assert_eq!(healthy["last_error_present"], false);
+        assert!(healthy["last_valid_backup_age_seconds"].as_i64().unwrap() < 60);
+        assert_eq!(healthy["secondary_copy_configured"], true);
+        pool.close().await;
     }
 }

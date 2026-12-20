@@ -55,6 +55,30 @@ docker compose up -d --wait
 
 Backup native menghasilkan pasangan `.dump` dan `.dump.json`. Verifikasi dengan `docker compose run --rm --no-deps maintenance configured backup-verify NAMA.dump`. Jika backup gagal, periksa penyebab dan jalankan kembali layanan secara eksplisit; jangan menghapus database atau configuration.
 
+### Jadwal, salinan terpisah, dan kesehatan backup
+
+Aktifkan backup native dengan `APPMON_BACKUPS_ENABLED=true` sesuai konfigurasi deployment. Atur jadwal harian atau interval dan retensi lokal di **Backup & pemulihan**. Retensi 0 menonaktifkan pembersihan otomatis. Retensi menjaga checkpoint lokal terakhir dan memeriksa ulang checksum sebelum menghapus arsip lokal lama. Bila salinan terpisah diaktifkan, checkpoint salinan tersebut juga harus tersedia dengan checksum yang cocok.
+
+Untuk mengaktifkan salinan kedua, sediakan direktori yang sudah terpasang pada filesystem terpisah dan dapat ditulis oleh UID/GID backend `65532:65532`. Pasang direktori yang sama ke layanan `backend` dan `maintenance` melalui override Compose, misalnya:
+
+```yaml
+services:
+  backend:
+    environment:
+      APPMON_BACKUP_COPY_DIR: /backup-copy
+    volumes:
+      - /mnt/disk-backup/appmon:/backup-copy
+  maintenance:
+    environment:
+      APPMON_BACKUP_COPY_DIR: /backup-copy
+    volumes:
+      - /mnt/disk-backup/appmon:/backup-copy
+```
+
+Arsip dan manifest disalin setelah arsip utama lulus pemeriksaan ukuran, SHA-256, dan pembacaan penuh oleh `pg_restore` tanpa eksekusi SQL. Salinan divalidasi terhadap checksum yang sama. Jika mount salinan tidak tersedia atau berada pada filesystem utama, pekerjaan backup gagal sebelum dianggap selesai. Retensi AppMon berlaku pada lokasi utama. Siklus hidup salinan dikelola oleh operator penyimpanan terpisah. [Dokumentasi pg_restore PostgreSQL 16](https://www.postgresql.org/docs/16/app-pgrestore.html)
+
+Panel backup menampilkan umur arsip lokal terbaru yang lulus validasi dan pasangan file-nya masih tersedia. Pemeriksaan status memakai metadata file. Gunakan `backup-verify` untuk pemeriksaan integritas ulang sebelum pemulihan. Kegagalan job backup masuk ke outbox persisten dan dapat dikirim melalui konfigurasi Telegram yang sudah ada. Tanpa pengiriman Telegram yang aktif, periksa pesan **Backup terakhir gagal** di panel dan status outbox.
+
 ## Restore NetWatch melalui UI
 
 1. Tinjau izin jaringan target di Konfigurasi; isi backup tidak otomatis mengizinkan target private.
