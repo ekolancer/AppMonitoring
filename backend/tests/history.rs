@@ -282,3 +282,74 @@ async fn history_commit_reload_parity_pagination_stale_and_rollback() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn history_filters_and_dashboard_legacy_fallback_remain_compatible() {
+    let (admin, pool, schema, state, token) = isolated().await;
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at)
+         VALUES ('native.example',now()), ('legacy.example',now()), ('empty.example',now())",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let job = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO check_history(domain,checked_at,http_online,http_status_code,job_id)
+         VALUES ('native.example','2026-01-03',false,500,NULL),
+                ('legacy.example','2026-01-02',true,202,$1),
+                ('legacy.example','2026-01-01',true,201,NULL)",
+    )
+    .bind(job)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_latest_results(domain_id,generation,history_id,checked_at,result_json)
+         SELECT domain_id,generation,1,'2026-01-01',
+                '{\"domain\":\"native.example\",\"checked_at\":\"2026-01-01T00:00:00Z\",\"http\":{\"status_code\":200}}'
+         FROM monitored_domains WHERE domain='native.example'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let router = app::router(state);
+    for (filter, total, first_status) in [
+        (String::new(), 3, Some(500)),
+        ("&domain=legacy.example".into(), 2, Some(202)),
+        (format!("&job_id={job}"), 1, Some(202)),
+        (format!("&job_id={job}&domain=legacy.example"), 1, Some(202)),
+        (format!("&job_id={job}&domain=native.example"), 0, None),
+    ] {
+        let (status, page) = get(
+            &router,
+            &format!("/history?limit=1&with_total=true{filter}"),
+            Some(&token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{page}");
+        assert_eq!(page["total"], total);
+        assert_eq!(page["has_more"], total > 1);
+        assert_eq!(
+            page["results"][0]["http"]["status_code"].as_i64(),
+            first_status
+        );
+    }
+    let (status, latest) = get(&router, "/monitor/results", Some(&token)).await;
+    assert_eq!(status, StatusCode::OK, "{latest}");
+    let rows = latest["results"].as_array().unwrap();
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[0]["domain"], "empty.example");
+    assert!(rows[0]["checked_at"].is_null());
+    assert_eq!(rows[1]["domain"], "legacy.example");
+    assert_eq!(rows[1]["http"]["status_code"], 202);
+    assert_eq!(rows[2]["domain"], "native.example");
+    assert_eq!(rows[2]["http"]["status_code"], 200);
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

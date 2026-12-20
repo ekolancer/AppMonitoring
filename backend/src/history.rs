@@ -7,7 +7,7 @@ use axum::{
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sqlx::{Acquire, PgPool, Row};
+use sqlx::{Acquire, PgPool, Postgres, QueryBuilder, Row};
 use std::{future::Future, time::Duration};
 use uuid::Uuid;
 
@@ -589,6 +589,24 @@ struct Filter {
     with_total: bool,
     job_id: Option<Uuid>,
 }
+fn history_filters<'args>(
+    query: &mut QueryBuilder<'args, Postgres>,
+    domain: Option<&'args str>,
+    job_id: Option<Uuid>,
+) {
+    if let Some(domain) = domain {
+        query.push(" WHERE domain=").push_bind(domain);
+    }
+    if let Some(job_id) = job_id {
+        query.push(if domain.is_some() {
+            " AND job_id="
+        } else {
+            " WHERE job_id="
+        });
+        query.push_bind(job_id);
+    }
+}
+
 async fn history(
     State(state): State<AppState>,
     _: Principal,
@@ -607,11 +625,30 @@ async fn history(
         .execute(&mut *tx)
         .await
         .map_err(ApiError::storage_from)?;
-    let mut rows=sqlx::query_scalar::<_,Value>("SELECT to_jsonb(h) FROM check_history h WHERE ($1::text IS NULL OR domain=$1) AND ($4::uuid IS NULL OR job_id=$4) ORDER BY checked_at DESC,id DESC LIMIT $2 OFFSET $3").bind(&domain).bind(limit+1).bind(offset).bind(q.job_id).fetch_all(&mut *tx).await.map_err(ApiError::storage_from)?;
+    // Separate bound statement shapes let generic plans use the domain and job indexes.
+    let mut page = QueryBuilder::new("SELECT to_jsonb(h) FROM check_history h");
+    history_filters(&mut page, domain.as_deref(), q.job_id);
+    page.push(" ORDER BY checked_at DESC,id DESC LIMIT ")
+        .push_bind(limit + 1)
+        .push(" OFFSET ")
+        .push_bind(offset);
+    let mut rows = page
+        .build_query_scalar::<Value>()
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
     let more = rows.len() > limit as usize;
     rows.truncate(limit as usize);
     let total: Option<i64> = if q.with_total {
-        Some(sqlx::query_scalar("SELECT count(*) FROM check_history WHERE ($1::text IS NULL OR domain=$1) AND ($2::uuid IS NULL OR job_id=$2)").bind(&domain).bind(q.job_id).fetch_one(&mut *tx).await.map_err(ApiError::storage_from)?)
+        let mut count = QueryBuilder::new("SELECT count(*) FROM check_history");
+        history_filters(&mut count, domain.as_deref(), q.job_id);
+        Some(
+            count
+                .build_query_scalar()
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(ApiError::storage_from)?,
+        )
     } else {
         None
     };
@@ -718,7 +755,9 @@ async fn latency_trend(
         .fetch_all(&state.pool)
         .await
         .map_err(ApiError::storage_from)?;
-        return Ok(Json(json!({"points": points, "resolution": "raw", "bucket_minutes": null})));
+        return Ok(Json(
+            json!({"points": points, "resolution": "raw", "bucket_minutes": null}),
+        ));
     }
 
     let minutes = duration.num_minutes();
@@ -869,11 +908,13 @@ async fn global_trend(
             })
         })
         .collect();
-    Ok(Json(json!({ "year": q.year, "month": q.month, "days": days })))
+    Ok(Json(
+        json!({ "year": q.year, "month": q.month, "days": days }),
+    ))
 }
 
 async fn latest(pool: &PgPool) -> Result<Vec<Value>, ApiError> {
-    let rows=sqlx::query("SELECT d.domain,d.in_use,d.generation,l.generation AS result_generation,COALESCE(l.result_json,h.row) AS result FROM monitored_domains d LEFT JOIN monitor_latest_results l ON l.domain_id=d.domain_id LEFT JOIN LATERAL (SELECT to_jsonb(h) AS row FROM check_history h WHERE h.domain=d.domain AND h.result_json IS NULL ORDER BY h.checked_at DESC,h.id DESC LIMIT 1) h ON l.domain_id IS NULL WHERE d.retired_at IS NULL AND d.managed ORDER BY d.domain LIMIT 1001").fetch_all(pool).await.map_err(ApiError::storage_from)?;
+    let rows=sqlx::query("SELECT d.domain,d.in_use,d.generation,l.generation AS result_generation,COALESCE(l.result_json,h.row) AS result FROM monitored_domains d LEFT JOIN monitor_latest_results l ON l.domain_id=d.domain_id LEFT JOIN LATERAL (SELECT to_jsonb(h) AS row FROM check_history h WHERE l.domain_id IS NULL AND h.domain=d.domain AND h.result_json IS NULL ORDER BY h.checked_at DESC,h.id DESC LIMIT 1) h ON true WHERE d.retired_at IS NULL AND d.managed ORDER BY d.domain LIMIT 1001").fetch_all(pool).await.map_err(ApiError::storage_from)?;
     if rows.len() > 1000 {
         return Err(ApiError::conflict(
             "RESULT_SET_TOO_LARGE",

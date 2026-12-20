@@ -261,13 +261,21 @@ async fn check_queue_capacity(
     probe_source: Option<ProbeSource>,
 ) -> Result<(), ApiError> {
     let row = sqlx::query(
-        "SELECT count(*) AS total,
+        "WITH active AS MATERIALIZED (
+             SELECT job_role,job_type,source_kind,parent_job_id
+             FROM jobs WHERE status IN ('pending','running')
+         ), outstanding AS (
+             SELECT job_role,job_type,source_kind FROM active
+             UNION ALL
+             SELECT p.job_role,p.job_type,p.source_kind
+             FROM (SELECT DISTINCT parent_job_id FROM active WHERE parent_job_id IS NOT NULL) children
+             JOIN jobs p ON p.job_id=children.parent_job_id AND p.job_role='parent'
+         )
+         SELECT count(*) AS total,
                 count(*) FILTER(WHERE source_kind='manual' AND job_role<>'child') AS manual,
                 count(*) FILTER(WHERE job_type='monitoring' AND source_kind='manual') AS manual_probes,
                 count(*) FILTER(WHERE job_type='monitoring' AND source_kind='scheduled') AS scheduled_probes
-         FROM jobs j WHERE status IN ('pending','running') OR
-            (job_role='parent' AND EXISTS(SELECT 1 FROM jobs c WHERE c.parent_job_id=j.job_id
-                AND c.status IN ('pending','running')))",
+         FROM outstanding",
     )
     .fetch_one(&mut **tx)
     .await
