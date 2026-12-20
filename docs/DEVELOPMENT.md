@@ -34,6 +34,14 @@ Ambil snapshot dari `GET /monitor/results/summary`, lalu kirim nilai `revision` 
 - Respons `mode: "full"` mengganti seluruh cache. Server mengembalikannya saat cursor tidak ada, berasal dari proses lain, melampaui jendela 4.096 revisi, atau data hasil telah direset. `total` selalu menunjukkan jumlah domain yang terlihat pada snapshot tersebut.
 - Migrasi `0013` mencatat perubahan hasil dan lifecycle domain pada akhir transaksi penulis. Pembacaan cursor dan hasil memakai snapshot database yang sama agar respons tidak melewatkan transaksi yang baru commit.
 
+### SSE dan fallback polling
+
+Dashboard membuka `GET /monitor/results/events` (melalui `/api` pada frontend) memakai header `Authorization: Bearer …`. Saat reconnect, `Last-Event-ID` memakai revisi ringkasan yang terakhir berhasil diterapkan. Frame `revision` dan `resync` hanya membawa ID revisi. Dashboard mengambil hasil dari endpoint ringkasan sehingga perubahan yang terlewat tetap dipulihkan sebagai delta atau snapshot penuh.
+
+Backend menggabungkan pembaruan bagi seluruh koneksi melalui satu pembacaan revisi per detik saat ada pelanggan. Koneksi dibatasi 32 per proses, tanpa menahan koneksi database sepanjang stream. Sesi diverifikasi sebelum mengirim pembaruan dan pada heartbeat setiap 12 detik. Stream ditutup saat backend berhenti atau otorisasi gagal.
+
+Frontend kembali ke polling hasil setiap 5 detik saat stream gagal atau belum tersambung. Koneksi dianggap macet jika tidak ada data selama 25 detik. Percobaan reconnect memakai jeda bertahap hingga 30 detik. Selama stream sehat, polling 5 detik tetap mengambil status scheduler dan hanya mengambil hasil jika revisi terbaru belum berhasil diterapkan. Polling metadata 30 detik tetap berlaku.
+
 ## Validasi ulang metadata dashboard
 
 `GET /config`, `GET /config/intervals`, `GET /monitor/domains`, dan `GET /monitor/domains/{domain}` memakai `ETag`. Jika `If-None-Match` cocok dengan respons yang berhak dilihat sesi aktif, endpoint mengembalikan `304` dengan body kosong. Validator terikat pada isi respons, resource, sesi, dan instance backend. `If-Match` dengan nomor revisi tetap dipakai untuk edit konfigurasi. [RFC 9110 §13.1.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.2)

@@ -1,14 +1,22 @@
-use crate::{app::AppState, auth::Principal, domains::canonicalize, error::ApiError};
+use crate::{
+    app::AppState,
+    auth::{Principal, bearer_token},
+    domains::canonicalize,
+    error::ApiError,
+};
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response, Sse, sse::Event},
     routing::get,
 };
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{Acquire, PgPool, Postgres, QueryBuilder, Row};
-use std::{future::Future, time::Duration};
+use std::{convert::Infallible, future::Future, time::Duration};
+use tokio::sync::{Semaphore, watch};
 use uuid::Uuid;
 
 #[derive(Clone, Copy)]
@@ -1003,6 +1011,159 @@ fn result_revision(cursor: &str, epoch: Uuid) -> Option<i64> {
     revision.parse::<i64>().ok().filter(|value| *value >= 0)
 }
 
+async fn read_result_revision(conn: &mut sqlx::PgConnection) -> Result<(i64, i64), ApiError> {
+    sqlx::query_as("SELECT revision,min_revision FROM monitor_result_revision WHERE singleton")
+        .fetch_one(conn)
+        .await
+        .map_err(ApiError::storage_from)
+}
+
+pub(crate) struct ResultEvents {
+    revision: watch::Sender<Option<(i64, i64)>>,
+    connections: std::sync::Arc<Semaphore>,
+}
+
+impl ResultEvents {
+    pub(crate) fn new() -> Self {
+        Self {
+            revision: watch::channel(None).0,
+            connections: std::sync::Arc::new(Semaphore::new(32)),
+        }
+    }
+}
+
+/// Coalesce committed revisions for all clients with one short database read per tick.
+pub async fn watch_result_revisions(state: AppState) {
+    let sender = &state.result_events.revision;
+    let mut interval = tokio::time::interval(Duration::from_secs(1));
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        tokio::select! {
+            _ = state.cancel.cancelled() => break,
+            _ = interval.tick() => {
+                if sender.receiver_count() == 0 {
+                    continue;
+                }
+                let revision = tokio::select! {
+                    _ = state.cancel.cancelled() => break,
+                    result = async {
+                        let mut conn = state.pool.acquire().await.map_err(ApiError::storage_from)?;
+                        read_result_revision(&mut conn).await
+                    } => result.ok(),
+                };
+                sender.send_if_modified(|previous| {
+                    let changed = *previous != revision;
+                    *previous = revision;
+                    changed
+                });
+            }
+        }
+    }
+}
+
+fn revision_event(epoch: Uuid, current: (i64, i64), since: Option<i64>) -> Event {
+    let (revision, floor) = current;
+    let kind = if since.is_some_and(|base| (floor..=revision).contains(&base)) {
+        "revision"
+    } else {
+        "resync"
+    };
+    Event::default()
+        .event(kind)
+        .id(format!("{epoch}:{revision}"))
+        .data("{}")
+}
+
+async fn result_events(
+    State(state): State<AppState>,
+    _: Principal,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let permit = state
+        .result_events
+        .connections
+        .clone()
+        .try_acquire_owned()
+        .map_err(|_| {
+            ApiError::new(
+                StatusCode::TOO_MANY_REQUESTS,
+                "RESULT_STREAM_LIMIT",
+                "Result stream limit reached",
+            )
+        })?;
+    let token = bearer_token(&headers)?.to_owned();
+    let revisions = state.result_events.revision.subscribe();
+    let initial = {
+        let mut conn = state.pool.acquire().await.map_err(ApiError::storage_from)?;
+        read_result_revision(&mut conn).await?
+    };
+    let since = headers
+        .get("last-event-id")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| result_revision(value, state.instance_epoch));
+    let first = revision_event(state.instance_epoch, initial, since);
+    let cancel = state.cancel.clone();
+    let heartbeat = tokio::time::interval_at(
+        tokio::time::Instant::now() + Duration::from_secs(12),
+        Duration::from_secs(12),
+    );
+    let events = futures_util::stream::unfold(
+        (
+            Some(first),
+            initial,
+            revisions,
+            heartbeat,
+            token,
+            state.clone(),
+            permit,
+        ),
+        |(first, mut previous, mut revisions, mut heartbeat, token, state, permit)| async move {
+            let event = if let Some(first) = first {
+                first
+            } else {
+                loop {
+                    let current = tokio::select! {
+                        biased;
+                        _ = state.cancel.cancelled() => return None,
+                        _ = heartbeat.tick() => None,
+                        change = revisions.changed() => {
+                            change.ok()?;
+                            let revision = (*revisions.borrow_and_update())?;
+                            if revision.0 <= previous.0 {
+                                continue;
+                            }
+                            Some(revision)
+                        }
+                    };
+                    tokio::select! {
+                        _ = state.cancel.cancelled() => return None,
+                        result = Principal::authenticate(&state, &token) => { result.ok()?; }
+                    }
+                    if let Some(current) = current {
+                        let event = revision_event(state.instance_epoch, current, Some(previous.0));
+                        previous = current;
+                        break event;
+                    }
+                    break Event::default().comment("keepalive");
+                }
+            };
+            Some((
+                Ok::<_, Infallible>(event),
+                (None, previous, revisions, heartbeat, token, state, permit),
+            ))
+        },
+    );
+    let stream = futures_util::StreamExt::take_until(events, cancel.cancelled_owned());
+    Ok((
+        [
+            (header::CACHE_CONTROL, "no-store"),
+            (header::HeaderName::from_static("x-accel-buffering"), "no"),
+        ],
+        Sse::new(stream),
+    )
+        .into_response())
+}
+
 async fn summary(
     State(state): State<AppState>,
     _: Principal,
@@ -1013,11 +1174,7 @@ async fn summary(
         .execute(&mut *tx)
         .await
         .map_err(ApiError::storage_from)?;
-    let (revision, floor): (i64, i64) =
-        sqlx::query_as("SELECT revision,min_revision FROM monitor_result_revision WHERE singleton")
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(ApiError::storage_from)?;
+    let (revision, floor) = read_result_revision(&mut tx).await?;
     let cursor = format!("{}:{revision}", state.instance_epoch);
     if let Some(since) = query.since
         && let Some(base) = result_revision(&since, state.instance_epoch)
@@ -1093,6 +1250,7 @@ pub fn router() -> Router<AppState> {
         .route("/history/global-trend", get(global_trend))
         .route("/monitor/results", get(results))
         .route("/monitor/results/summary", get(summary))
+        .route("/monitor/results/events", get(result_events))
         .route("/monitor/results/{domain}", get(detail))
 }
 

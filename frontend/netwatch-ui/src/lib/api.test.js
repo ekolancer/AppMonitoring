@@ -351,3 +351,25 @@ test('an older conditional read cannot undo a newer response from a restored ins
   finishOld(new Response(null, { status: 304, headers: { etag: 'W/"old"' } }));
   await assert.rejects(older, { name: 'AbortError' });
 });
+
+test('monitoring SSE sends its session and resume cursor only in headers', async () => {
+  let unauthorized = 0;
+  globalThis.window = { dispatchEvent() { unauthorized++; } };
+  setApiToken('stream-token');
+  let resolve;
+  globalThis.fetch = (path, { headers }) => {
+    assert.equal(path, '/api/monitor/results/events');
+    assert.equal(headers.Authorization, 'Bearer stream-token');
+    assert.equal(headers.Accept, 'text/event-stream');
+    assert.equal(headers['Last-Event-ID'], 'cursor');
+    return new Promise((done) => { resolve = done; });
+  };
+  const pending = api.openResultEvents({ since: 'cursor' });
+  setApiToken('new-token');
+  resolve(new Response(null, { status: 401 }));
+  assert.equal((await pending).status, 401);
+  assert.equal(unauthorized, 0);
+  globalThis.fetch = async () => new Response(null, { status: 401 });
+  await api.openResultEvents({});
+  assert.equal(unauthorized, 1);
+});

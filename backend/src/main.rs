@@ -299,6 +299,7 @@ async fn run() -> Result<(), &'static str> {
     let worker = tokio::spawn(app_mon_backend::monitoring::run(background.clone()));
     let delivery = tokio::spawn(app_mon_backend::alert_delivery::run(background.clone()));
     let alert_jobs = tokio::spawn(app_mon_backend::alert_jobs::run(background.clone()));
+    let result_events = tokio::spawn(app_mon_backend::history::watch_result_revisions(background));
     let api_cancel = state.cancel.clone();
     let metrics_cancel = state.cancel.clone();
     let api = axum::serve(
@@ -331,6 +332,7 @@ async fn run() -> Result<(), &'static str> {
         backup.await.map_err(|_| "BACKUP_WORKER_FAILED")?;
         alert_jobs.await.map_err(|_| "ALERT_JOBS_FAILED")?;
         delivery.await.map_err(|_| "ALERT_DELIVERY_FAILED")?;
+        result_events.await.map_err(|_| "RESULT_EVENTS_FAILED")?;
         tokio::join!(pool.close(), worker_pool.close());
         result
     })

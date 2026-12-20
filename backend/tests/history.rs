@@ -522,3 +522,163 @@ async fn summary_since(router: &Router, token: &str, since: &str) -> Value {
     assert_eq!(status, StatusCode::OK, "{result}");
     result
 }
+
+async fn open_result_events(
+    router: &Router,
+    token: &str,
+    since: Option<&str>,
+) -> axum::response::Response {
+    let mut request = Request::builder()
+        .uri("/monitor/results/events")
+        .header("authorization", format!("Bearer {token}"));
+    if let Some(since) = since {
+        request = request.header("last-event-id", since);
+    }
+    router
+        .clone()
+        .oneshot(request.body(Body::empty()).unwrap())
+        .await
+        .unwrap()
+}
+
+async fn read_result_event(body: &mut axum::body::BodyDataStream) -> (String, String) {
+    use futures_util::StreamExt;
+    let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), body.next())
+        .await
+        .expect("event within five seconds")
+        .expect("stream still open")
+        .unwrap();
+    let frame = std::str::from_utf8(&bytes).unwrap();
+    let event = frame
+        .lines()
+        .find_map(|line| line.strip_prefix("event: "))
+        .unwrap();
+    let id = frame
+        .lines()
+        .find_map(|line| line.strip_prefix("id: "))
+        .unwrap();
+    assert!(frame.contains("data: {}"));
+    (event.into(), id.into())
+}
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn monitoring_sse_authorizes_reconnects_and_resyncs() {
+    use futures_util::StreamExt;
+    let (admin, pool, schema, state, token) = isolated().await;
+    let router = app::router(state.clone());
+    let watcher = tokio::spawn(history::watch_result_revisions(state.clone()));
+    assert_eq!(
+        get(&router, "/monitor/results/events", None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        open_result_events(&router, "invalid", None).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+
+    let user_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO users(username,password_hash,role) VALUES('viewer','fixture','user') RETURNING user_id",
+    ).fetch_one(&pool).await.unwrap();
+    let viewer = state
+        .auth
+        .issue_token("viewer", user_id, "user", 1)
+        .unwrap();
+    let stream = open_result_events(&router, &viewer, None).await;
+    assert_eq!(stream.status(), StatusCode::OK);
+    assert_eq!(stream.headers()["content-type"], "text/event-stream");
+    assert_eq!(stream.headers()["cache-control"], "no-store");
+    assert_eq!(stream.headers()["x-accel-buffering"], "no");
+    let mut stream = stream.into_body().into_data_stream();
+    let (event, start) = read_result_event(&mut stream).await;
+    assert_eq!(event, "resync");
+
+    sqlx::query("INSERT INTO monitored_domains(domain,added_at) VALUES('first.example',now())")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (event, applied) = read_result_event(&mut stream).await;
+    assert_eq!(event, "revision");
+    assert_ne!(start, applied);
+    let summary = summary_since(&router, &viewer, &start).await;
+    assert_eq!(summary["revision"], applied);
+    assert_eq!(summary["results"][0]["domain"], "first.example");
+    drop(stream);
+
+    sqlx::raw_sql(
+        "DELETE FROM monitored_domains WHERE domain='first.example';
+                   INSERT INTO monitored_domains(domain,added_at) VALUES('second.example',now())",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mut resumed = open_result_events(&router, &viewer, Some(&applied))
+        .await
+        .into_body()
+        .into_data_stream();
+    let (event, resumed_id) = read_result_event(&mut resumed).await;
+    assert_eq!(event, "revision");
+    let delta = summary_since(&router, &viewer, &applied).await;
+    assert_eq!(delta["revision"], resumed_id);
+    assert_eq!(delta["removed_domains"], json!(["first.example"]));
+    assert_eq!(delta["results"][0]["domain"], "second.example");
+    drop(resumed);
+
+    sqlx::query("TRUNCATE monitor_latest_results")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut reset = open_result_events(&router, &viewer, Some(&resumed_id))
+        .await
+        .into_body()
+        .into_data_stream();
+    let (event, reset_id) = read_result_event(&mut reset).await;
+    assert_eq!(event, "resync");
+    let full = summary_since(&router, &viewer, &resumed_id).await;
+    assert_eq!(full["mode"], "full");
+    assert_eq!(full["revision"], reset_id);
+
+    sqlx::raw_sql(
+        "UPDATE users SET auth_revision=auth_revision+1 WHERE username='viewer';
+                   INSERT INTO monitored_domains(domain,added_at) VALUES('revoked.example',now())",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_secs(5), reset.next())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        open_result_events(&router, &viewer, Some(&reset_id))
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+
+    let other = AppState::new(
+        pool.clone(),
+        state.auth.clone(),
+        state.configuration.clone(),
+    );
+    let mut restarted = open_result_events(&app::router(other), &token, Some(&reset_id))
+        .await
+        .into_body()
+        .into_data_stream();
+    let (event, id) = read_result_event(&mut restarted).await;
+    assert_eq!(event, "resync");
+    assert_ne!(
+        id.split_once(':').unwrap().0,
+        reset_id.split_once(':').unwrap().0
+    );
+    drop(restarted);
+    state.cancel.cancel();
+    watcher.await.unwrap();
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+}

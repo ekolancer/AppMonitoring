@@ -330,19 +330,17 @@ impl Principal {
         }
     }
 }
-impl FromRequestParts<AppState> for Principal {
-    type Rejection = ApiError;
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
-        let token = parts
-            .headers
-            .get("authorization")
-            .and_then(|h| h.to_str().ok())
-            .and_then(|h| h.strip_prefix("Bearer "))
-            .filter(|s| !s.is_empty())
-            .ok_or_else(ApiError::unauthorized)?;
+pub(crate) fn bearer_token(headers: &axum::http::HeaderMap) -> Result<&str, ApiError> {
+    headers
+        .get("authorization")
+        .and_then(|header| header.to_str().ok())
+        .and_then(|header| header.strip_prefix("Bearer "))
+        .filter(|token| !token.is_empty())
+        .ok_or_else(ApiError::unauthorized)
+}
+
+impl Principal {
+    pub(crate) async fn authenticate(state: &AppState, token: &str) -> Result<Self, ApiError> {
         let claims = state.auth.decode(token)?;
         let user = sqlx::query_as::<_, UserRow>("SELECT username,user_id,password_hash,role,is_active,created_at,auth_revision FROM users WHERE username=$1")
             .bind(&claims.sub).fetch_optional(&state.pool).await.map_err(|_| ApiError::storage())?.ok_or_else(ApiError::unauthorized)?;
@@ -360,6 +358,16 @@ impl FromRequestParts<AppState> for Principal {
             role: user.role,
             auth_revision: user.auth_revision,
         })
+    }
+}
+
+impl FromRequestParts<AppState> for Principal {
+    type Rejection = ApiError;
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        Self::authenticate(state, bearer_token(&parts.headers)?).await
     }
 }
 #[derive(FromRow)]

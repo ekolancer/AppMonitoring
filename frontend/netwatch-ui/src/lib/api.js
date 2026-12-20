@@ -192,6 +192,21 @@ export const api = {
   getDomains: (options) => apiRequest("/monitor/domains", { ...options, revalidate: true }),
   getDomainDetail: (domain, options) => apiRequest(`/monitor/domains/${enc(domain)}`, { ...options, revalidate: true }),
   updateDomainMeta: (domain, body, options = {}) => apiRequest(`/monitor/domains/${enc(domain)}`, { ...options, method: "PUT", body }),
+  openResultEvents: async ({ signal, since }) => {
+    const bearer = token;
+    const response = await fetch(`${API_BASE}/monitor/results/events`, {
+      signal, credentials: "same-origin", cache: "no-store",
+      headers: {
+        Accept: "text/event-stream",
+        ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+        ...(since ? { "Last-Event-ID": since } : {}),
+      },
+    });
+    if (response.status === 401 && bearer && bearer === token && !signal?.aborted && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("netwatch:unauthorized"));
+    }
+    return response;
+  },
   getResults: ({ since, ...options } = {}) => apiRequest(`/monitor/results/summary${query({ since })}`, options),
   getResultDetail: (domain, options) => apiRequest(`/monitor/results/${enc(domain)}`, options),
   addDomains: (domains, options = {}) => apiRequest("/monitor/domains", { ...options, method: "POST", body: { domains } }),

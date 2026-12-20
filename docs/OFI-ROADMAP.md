@@ -92,11 +92,13 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 
 - [x] **BE-10** Evaluasi kompresi dan retensi TimescaleDB. Simulasikan dampaknya sebelum mengaktifkan penghapusan dan lindungi history lama.
 - [x] **BE-11** Bangun agregasi historis untuk laporan jangka panjang. Cocokkan hasil dengan data mentah pada batas periode, downtime dan celah data.
-- [ ] **BE-12** Tambahkan SSE untuk pembaruan hasil. Uji otorisasi, reconnect, sinkronisasi ulang dan fallback polling.
+- [x] **BE-12** Tambahkan SSE untuk pembaruan hasil. Uji otorisasi, reconnect, sinkronisasi ulang dan fallback polling.
 - [ ] **BE-23** Kirim heartbeat ke pemeriksa independen dan uji peringatan saat seluruh host AppMon berhenti.
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-12** Dashboard menerima sinyal revisi melalui SSE yang memakai Bearer token. Reconnect melanjutkan dari revisi ringkasan terakhir yang berhasil diterapkan. Delta memulihkan perubahan yang terlewat dan snapshot penuh memulihkan cursor yang tidak berlaku. Polling hasil setiap 5 detik kembali aktif ketika stream gagal. Tes mencakup penolakan akses, pencabutan sesi saat tersambung, reconnect, reset dan pergantian instance, serta fallback saat stream gagal atau macet. Sebanyak 68 tes library Rust, 7 tes integrasi TimescaleDB, serta 37 tes frontend lulus. Lihat [kontrak SSE dan polling](DEVELOPMENT.md#sse-dan-fallback-polling).
 
 - **BE-11** Endpoint agregasi mendukung bucket harian hingga 400 hari. Hasil agregat dan raw identik pada fixture 89 hari dengan batas periode WIB, observasi tepat di batas UTC, downtime, status tak diketahui, hari kosong, serta pengisian data historis yang diikuti refresh. Sebanyak 68 tes library Rust dan 6 tes integrasi TimescaleDB untuk analytics, laporan, dan history lulus. Lihat [kontrak agregasi harian](DEVELOPMENT.md#agregasi-history-jangka-panjang).
 

@@ -20,6 +20,7 @@ import { ConfigModal } from "./components/modals/ConfigModal";
 import { UserManageModal } from "./components/modals/UserManageModal";
 import { api } from "./lib/api";
 import { mergeMonitoringResults } from "./lib/monitoring-results.js";
+import { startMonitoringUpdates } from "./lib/monitoring-stream.js";
 
 const terminal = (status) => ["completed", "failed", "cancelled", "unavailable"].includes(status);
 function readJobs(username) {
@@ -52,10 +53,10 @@ function AppInner() {
 
   const metadataRefreshedAt = useRef(null);
   const resultSet = useRef({ revision: null, results: [] });
+  const retryResults = useRef(false);
 
-  const refresh = useCallback(async (signal, periodic = false) => {
+  const refresh = useCallback(async (signal, { periodic = false, includeResults = true, includeStatus = true } = {}) => {
     while (inFlight.current) {
-      if (periodic) return;
       await inFlight.current;
     }
     if (!alive.current || signal?.aborted) return;
@@ -65,7 +66,11 @@ function AppInner() {
     const request = async () => {
       try {
         const previousResults = resultSet.current;
-        const requests = [api.getResults({ signal, since: previousResults.revision }), api.getStatus({ signal })];
+        const fetchResults = includeResults || retryResults.current || !previousResults.revision;
+        const requests = [
+          fetchResults ? api.getResults({ signal, since: previousResults.revision }) : null,
+          includeStatus ? api.getStatus({ signal }) : null,
+        ];
         if (loadMetadata) {
           requests.push(api.getDomains({ signal }), api.getConfig({ signal }), api.getIntervals({ signal }));
         }
@@ -73,7 +78,7 @@ function AppInner() {
         const failure = responses.find((response) => response.status === "rejected");
         if (failure) throw failure.reason;
         const [response, status, domains, config, intervals] = responses.map((item) => item.value);
-        let merged = mergeMonitoringResults(previousResults, response);
+        let merged = fetchResults ? mergeMonitoringResults(previousResults, response) : previousResults;
         if (!merged && !signal?.aborted && alive.current) {
           merged = mergeMonitoringResults(previousResults, await api.getResults({ signal }));
         }
@@ -81,16 +86,17 @@ function AppInner() {
         if (!merged) throw new Error("Hasil monitoring tidak dapat disinkronkan.");
 
         let updatedDomains = domains;
-        if (!loadMetadata && merged.refreshDomains) {
+        if (fetchResults && !loadMetadata && merged.refreshDomains) {
           updatedDomains = await api.getDomains({ signal });
         }
         if (signal?.aborted || !alive.current) return;
         if (loadMetadata) metadataRefreshedAt.current = performance.now();
         resultSet.current = merged;
+        retryResults.current = false;
         setSnapshot((previous) => ({
           ...previous,
           results: merged.results,
-          status,
+          ...(includeStatus ? { status } : {}),
           ...(updatedDomains ? { domains: updatedDomains } : {}),
           ...(loadMetadata ? {
             intervals,
@@ -100,7 +106,10 @@ function AppInner() {
         }));
         setLoadError("");
       } catch (error) {
-        if (error.name !== "AbortError" && !signal?.aborted && alive.current) setLoadError(error.message);
+        if (error.name !== "AbortError" && !signal?.aborted && alive.current) {
+          retryResults.current = true;
+          setLoadError(error.message);
+        }
       }
     };
 
@@ -120,17 +129,21 @@ function AppInner() {
     alive.current = true;
     metadataRefreshedAt.current = null;
     resultSet.current = { revision: null, results: [] };
+    retryResults.current = false;
     const controller = new AbortController();
     refresh(controller.signal);
-    const timer = setInterval(() => {
-      if (!document.hidden) refresh(controller.signal, true);
-    }, 5000);
+    startMonitoringUpdates({
+      open: api.openResultEvents,
+      getRevision: () => resultSet.current.revision,
+      refresh: (options) => refresh(controller.signal, { periodic: true, ...options }),
+      isVisible: () => !document.hidden,
+      signal: controller.signal,
+    });
     const visible = () => { if (!document.hidden) refresh(controller.signal); };
     document.addEventListener("visibilitychange", visible);
     return () => {
       alive.current = false;
       controller.abort();
-      clearInterval(timer);
       document.removeEventListener("visibilitychange", visible);
     };
   }, [refresh]);
