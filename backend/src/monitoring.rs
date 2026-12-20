@@ -21,6 +21,32 @@ use std::{
 use tokio::sync::{Notify, Semaphore};
 use uuid::Uuid;
 
+const MAX_MONITORING_SLOTS: i64 = 8;
+const MAX_MANUAL_SLOTS: i64 = 2;
+const JOB_QUEUE_CAPACITY: i64 = 100;
+const SCHEDULED_QUEUE_RESERVE: i64 = MAX_MONITORING_SLOTS;
+const MANUAL_QUEUE_RESERVE: i64 = 4;
+
+pub(crate) struct ProbeLimits {
+    pub total: i64,
+    pub manual: i64,
+}
+
+impl ProbeLimits {
+    pub(crate) fn from_config(total: i64, manual: i64) -> Self {
+        let total = total.clamp(1, MAX_MONITORING_SLOTS);
+        // Retain the supported legacy serial profile. FIFO serves both classes on its single slot.
+        let manual = manual.clamp(1, MAX_MANUAL_SLOTS).min((total - 1).max(1));
+        Self { total, manual }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ProbeSource {
+    Scheduled,
+    Manual,
+}
+
 static QUEUE_CAPACITY_REJECTIONS: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn queue_capacity_rejections() -> u64 {
@@ -142,8 +168,8 @@ impl MonitoringService {
             commit_failure: Default::default(),
             logical_duration: Default::default(),
             schedule_lag: Default::default(),
-            slots: Arc::new(Semaphore::new(8)),
-            manual_slots: Arc::new(Semaphore::new(2)),
+            slots: Arc::new(Semaphore::new(MAX_MONITORING_SLOTS as usize)),
+            manual_slots: Arc::new(Semaphore::new(MAX_MANUAL_SLOTS as usize)),
             checker: crate::network::NetworkChecker::new(),
         }
     }
@@ -225,9 +251,41 @@ pub(crate) async fn queue_capacity(
     additional: i64,
     manual: bool,
 ) -> Result<(), ApiError> {
-    let row=sqlx::query("SELECT count(*) AS total,count(*) FILTER(WHERE source_kind='manual' AND job_role<>'child') AS manual FROM jobs j WHERE status IN ('pending','running') OR (job_role='parent' AND EXISTS(SELECT 1 FROM jobs c WHERE c.parent_job_id=j.job_id AND c.status IN ('pending','running')))").fetch_one(&mut **tx).await.map_err(|_|ApiError::storage())?;
-    if row.get::<i64, _>("total") + additional > 100
+    check_queue_capacity(tx, additional, manual, None).await
+}
+
+async fn check_queue_capacity(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    additional: i64,
+    manual: bool,
+    probe_source: Option<ProbeSource>,
+) -> Result<(), ApiError> {
+    let row = sqlx::query(
+        "SELECT count(*) AS total,
+                count(*) FILTER(WHERE source_kind='manual' AND job_role<>'child') AS manual,
+                count(*) FILTER(WHERE job_type='monitoring' AND source_kind='manual') AS manual_probes,
+                count(*) FILTER(WHERE job_type='monitoring' AND source_kind='scheduled') AS scheduled_probes
+         FROM jobs j WHERE status IN ('pending','running') OR
+            (job_role='parent' AND EXISTS(SELECT 1 FROM jobs c WHERE c.parent_job_id=j.job_id
+                AND c.status IN ('pending','running')))",
+    )
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(|_| ApiError::storage())?;
+    let exhausts_probe_headroom = match probe_source {
+        Some(ProbeSource::Scheduled) => {
+            row.get::<i64, _>("scheduled_probes") + additional
+                > JOB_QUEUE_CAPACITY - MANUAL_QUEUE_RESERVE
+        }
+        Some(ProbeSource::Manual) => {
+            row.get::<i64, _>("manual_probes") + additional
+                > JOB_QUEUE_CAPACITY - SCHEDULED_QUEUE_RESERVE
+        }
+        None => false,
+    };
+    if row.get::<i64, _>("total") + additional > JOB_QUEUE_CAPACITY
         || (manual && row.get::<i64, _>("manual") >= 20)
+        || exhausts_probe_headroom
     {
         QUEUE_CAPACITY_REJECTIONS.fetch_add(1, Ordering::Relaxed);
         return Err(ApiError::new(
@@ -337,7 +395,7 @@ async fn submit(
   let id=row.get::<Uuid,_>("job_id");tx.commit().await.map_err(|_|ApiError::storage())?;let v=job_view(&state.pool,id,principal,request_id).await?;return Ok(accepted(id,v["status"].as_str().unwrap_or("pending"),v["submitted_at"].clone(),request_id));
  }
     let rows = input.domains.len() as i64 + i64::from(input.domains.len() > 1);
-    queue_capacity(&mut tx, rows, true).await?;
+    check_queue_capacity(&mut tx, rows, true, Some(ProbeSource::Manual)).await?;
     let id = Uuid::new_v4();
     if identities.len() > 1 {
         sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,idempotency_key,payload_hash,timeout_seconds,tls_port,status) VALUES($1,'parent','monitoring','manual',$2,$3,$4,$5,$6,$7,NULL)").bind(id).bind(principal.user_id).bind(&principal.username).bind(&key).bind(&hash).bind(input.timeout_seconds as i32).bind(input.tls_port as i32).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
@@ -804,8 +862,10 @@ async fn enqueue_due(state: &AppState) -> Result<(), ApiError> {
         let rev: i64 = row.get("schedule_revision");
         let original_due: chrono::DateTime<chrono::Utc> = row.get("next_due_at");
         let due: chrono::DateTime<chrono::Utc> = row.get("latest_slot");
-        if queue_capacity(&mut tx, 1, false).await.is_err() {
-            break;
+        match check_queue_capacity(&mut tx, 1, false, Some(ProbeSource::Scheduled)).await {
+            Ok(()) => {}
+            Err(error) if error.code == "QUEUE_FULL" => break,
+            Err(error) => return Err(error),
         }
         let job = Uuid::new_v4();
         let owner = Uuid::nil();
@@ -852,13 +912,27 @@ async fn claim(state: &AppState) -> Result<Option<Value>, ApiError> {
     let owner = Uuid::new_v4();
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     queue_guard(&mut tx).await?;
-    let active=sqlx::query("SELECT count(*) AS total,count(*) FILTER(WHERE source_kind='manual') AS manual FROM jobs WHERE status='running' AND job_type='monitoring'").fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    if active.get::<i64, _>("total") >= 8 {
+    let active = sqlx::query(
+        "SELECT count(*) AS total,count(*) FILTER(WHERE source_kind='manual') AS manual,
+                COALESCE((SELECT (value::jsonb)::bigint FROM app_config
+                          WHERE key='scheduler_max_concurrent'),8) AS configured_total,
+                COALESCE((SELECT (value::jsonb)::bigint FROM app_config
+                          WHERE key='bulk_max_concurrent'),2) AS configured_manual
+         FROM jobs WHERE status='running' AND job_type='monitoring'",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| ApiError::storage())?;
+    let limits = ProbeLimits::from_config(
+        active.get("configured_total"),
+        active.get("configured_manual"),
+    );
+    if active.get::<i64, _>("total") >= limits.total {
         return Ok(None);
     }
-    let allow_manual = active.get::<i64, _>("manual") < 2;
+    let allow_manual = active.get::<i64, _>("manual") < limits.manual;
 
-    let row=sqlx::query("SELECT j.job_id,j.domain,j.domain_id,j.generation,j.schedule_revision,j.timeout_seconds,j.tls_port,j.override_pause,j.source_kind,d.generation AS current_generation,d.is_active,d.in_use,d.retired_at IS NOT NULL AS retired,st.lease_fence_counter,st.last_allocated_seq,st.last_allocated_observed_at FROM jobs j JOIN monitored_domains d ON d.domain_id=j.domain_id JOIN monitor_domain_state st ON st.domain_id=d.domain_id WHERE j.job_type='monitoring' AND j.status='pending' AND j.not_before<=clock_timestamp() AND ($1 OR j.source_kind<>'manual') AND st.active_job_id IS NULL AND j.generation=d.generation AND d.is_active AND d.retired_at IS NULL AND ((j.source_kind='scheduled' AND d.in_use AND j.schedule_revision=d.schedule_revision) OR (j.source_kind='manual' AND (d.in_use OR j.override_pause))) ORDER BY j.submitted_at,j.job_id FOR UPDATE OF d,st,j SKIP LOCKED LIMIT 1").bind(allow_manual).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let row=sqlx::query("SELECT j.job_id,j.domain,j.domain_id,j.generation,j.schedule_revision,j.timeout_seconds,j.tls_port,j.override_pause,j.source_kind,d.generation AS current_generation,d.is_active,d.in_use,d.retired_at IS NOT NULL AS retired,st.lease_fence_counter,st.last_allocated_seq,st.last_allocated_observed_at FROM jobs j JOIN monitored_domains d ON d.domain_id=j.domain_id JOIN monitor_domain_state st ON st.domain_id=d.domain_id WHERE j.job_type='monitoring' AND j.status='pending' AND j.not_before<=clock_timestamp() AND ($1 OR j.source_kind<>'manual') AND st.active_job_id IS NULL AND j.generation=d.generation AND d.is_active AND d.retired_at IS NULL AND ((j.source_kind='scheduled' AND d.in_use AND j.schedule_revision=d.schedule_revision) OR (j.source_kind='manual' AND (d.in_use OR j.override_pause))) ORDER BY ($2 AND j.source_kind='manual') DESC,j.submitted_at,j.job_id FOR UPDATE OF d,st,j SKIP LOCKED LIMIT 1").bind(allow_manual).bind(limits.total > 1).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
     let Some(row) = row else {
         tx.commit().await.map_err(|_| ApiError::storage())?;
         return Ok(None);
@@ -1150,6 +1224,18 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<(), Ap
 #[cfg(test)]
 mod tests {
     #[test]
+    fn manual_concurrency_leaves_a_scheduled_slot_except_in_serial_mode() {
+        for (total, manual, expected_manual) in
+            [(1, 2, 1), (2, 2, 1), (4, 2, 2), (6, 1, 1), (8, 2, 2)]
+        {
+            let limits = super::ProbeLimits::from_config(total, manual);
+            assert_eq!((limits.total, limits.manual), (total, expected_manual));
+        }
+        let bounded = super::ProbeLimits::from_config(20, 4);
+        assert_eq!((bounded.total, bounded.manual), (8, 2));
+    }
+
+    #[test]
     fn worker_diagnostics_distinguish_startup_success_and_failure() {
         let service = super::MonitoringService::new();
         assert_eq!(service.worker_health()["responsive"], false);
@@ -1360,8 +1446,8 @@ mod pipeline {
             commit_failure: Default::default(),
             logical_duration: Default::default(),
             schedule_lag: Default::default(),
-            slots: Arc::new(Semaphore::new(8)),
-            manual_slots: Arc::new(Semaphore::new(2)),
+            slots: Arc::new(Semaphore::new(MAX_MONITORING_SLOTS as usize)),
+            manual_slots: Arc::new(Semaphore::new(MAX_MANUAL_SLOTS as usize)),
             checker,
         });
         let router = crate::app::router(state.clone());
@@ -1427,6 +1513,22 @@ mod pipeline {
             .await
             .expect("SSL digest must encounter the injected failure");
         }
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let initial: bool = sqlx::query_scalar(
+                    "SELECT EXISTS(SELECT 1 FROM check_history WHERE domain='fixture.example')",
+                )
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+                if initial {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("scheduled fixture must finish before the manual request");
         let (status, result) = call(
             &router,
             "GET",
@@ -1629,6 +1731,24 @@ mod pipeline {
         .execute(&pool)
         .await
         .unwrap();
+        let mut tx = pool.begin().await.unwrap();
+        queue_guard(&mut tx).await.unwrap();
+        let parent = Uuid::new_v4();
+        sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,timeout_seconds,tls_port) VALUES($1,'parent','monitoring','manual',$2,'owner','manual-backlog-fixture',20,443)")
+            .bind(parent).bind(owner_id).execute(&mut *tx).await.unwrap();
+        sqlx::query("INSERT INTO jobs(job_id,parent_job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,timeout_seconds,tls_port,status) SELECT gen_random_uuid(),$1,'child','monitoring','manual',$2,'owner','manual-backlog-fixture','fixture.example',$3,$4,20,443,'pending' FROM generate_series(1,91)")
+            .bind(parent).bind(owner_id).bind(domain_id).bind(generation).execute(&mut *tx).await.unwrap();
+        assert_eq!(
+            check_queue_capacity(&mut tx, 1, true, Some(ProbeSource::Manual))
+                .await
+                .unwrap_err()
+                .code,
+            "QUEUE_FULL"
+        );
+        check_queue_capacity(&mut tx, 8, false, Some(ProbeSource::Scheduled))
+            .await
+            .unwrap();
+        tx.rollback().await.unwrap();
         sqlx::query("UPDATE monitor_schedules SET enabled=true,next_due_at=clock_timestamp()-interval '7 minutes',anchor_at=date_trunc('minute',clock_timestamp())-interval '10 minutes' WHERE domain_id=$1").bind(domain_id).execute(&pool).await.unwrap();
         let status = crate::monitor_status::snapshot(&state).await.unwrap();
         assert_eq!(status["schedule"]["due_domains"], 1);

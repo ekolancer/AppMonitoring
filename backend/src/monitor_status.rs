@@ -25,6 +25,10 @@ pub(crate) async fn snapshot(state: &AppState) -> Result<Value, ApiError> {
                  WHERE managed AND is_active AND in_use AND retired_at IS NULL) AS active_domains,
                 COALESCE((SELECT (value::jsonb)::integer FROM app_config
                           WHERE key='scheduler_interval'),60) AS interval,
+                COALESCE((SELECT (value::jsonb)::bigint FROM app_config
+                          WHERE key='scheduler_max_concurrent'),8) AS configured_total,
+                COALESCE((SELECT (value::jsonb)::bigint FROM app_config
+                          WHERE key='bulk_max_concurrent'),2) AS configured_manual,
                 statement_timestamp() AS observed_at,
                 EXTRACT(EPOCH FROM (statement_timestamp()-oldest_pending_at))::double precision
                     AS oldest_pending_seconds
@@ -36,6 +40,10 @@ pub(crate) async fn snapshot(state: &AppState) -> Result<Value, ApiError> {
     let interval: i32 = row.get("interval");
     let active: i64 = row.get("active_domains");
     let running: i64 = row.get("running_jobs");
+    let limits = crate::monitoring::ProbeLimits::from_config(
+        row.get("configured_total"),
+        row.get("configured_manual"),
+    );
     Ok(json!({
         "worker": state.monitoring.worker_health(),
         "enabled": active > 0,
@@ -47,11 +55,11 @@ pub(crate) async fn snapshot(state: &AppState) -> Result<Value, ApiError> {
         "interval_label": format!("{interval}s"),
         "observed_at": row.get::<chrono::DateTime<chrono::Utc>, _>("observed_at"),
         "status_meaning": "schedule_eligibility",
-        "limits": {"monitoring": 8, "manual": 2, "queue": 100},
+        "limits": {"monitoring": limits.total, "manual": limits.manual, "queue": 100},
         "queue": {
             "oldest_pending_seconds": row.get::<Option<f64>, _>("oldest_pending_seconds")
                 .map(|seconds| seconds.max(0.0)),
-            "worker_utilization_ratio": running as f64 / 8.0,
+            "worker_utilization_ratio": running as f64 / limits.total as f64,
             "capacity_rejections_total": crate::monitoring::queue_capacity_rejections()
         },
         "schedule": {

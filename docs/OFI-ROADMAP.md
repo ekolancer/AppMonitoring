@@ -70,7 +70,7 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 
 - [x] **BE-01** Ukur baseline dengan 100, 500 dan 1.000 domain pada respons normal, lambat dan timeout serentak. Simpan profil mesin, interval, latensi dan konsumsi sumber daya.
 - [x] **BE-02** Optimalkan scheduler. Sebarkan waktu jatuh tempo, prioritaskan domain kritis tanpa membuat domain lain tertunda terus dan rekonsiliasi saat konfigurasi berubah dengan pemeriksaan berkala.
-- [ ] **BE-03** Jadikan concurrency terkonfigurasi dengan batas aman. Sisakan kapasitas untuk pemeriksaan terjadwal saat banyak permintaan manual.
+- [x] **BE-03** Jadikan concurrency terkonfigurasi dengan batas aman. Sisakan kapasitas untuk pemeriksaan terjadwal saat banyak permintaan manual.
 - [ ] **BE-04** Bandingkan rencana query dan waktu tunggu lock pada scheduler, history dan dashboard. Verifikasi indeks dengan data representatif.
 - [ ] **BE-05** Hitung kapasitas antrean per batch dan masukkan job secara atomik. Uji persaingan transaksi, batas antrean dan duplikasi.
 - [ ] **BE-06** Sesuaikan ukuran pool, batas waktu akuisisi dan cadangan koneksi untuk API serta worker berdasarkan pengukuran.
@@ -97,6 +97,8 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-03** Batas slot berlaku dari konfigurasi tersimpan dan ditegakkan bersama di database. Enam skenario dengan batas 4, 6, dan 8 slot lulus. Pada timeout serentak, tiga pemeriksaan manual menyimpan hasil di setiap profil dan masing-masing 2, 4, dan 6 probe terjadwal tetap berjalan saat dua probe manual aktif. Regresi memverifikasi cadangan antrean untuk job terjadwal saat beban manual mencapai batas kelas. Lihat [laporan concurrency BE-03](OFI-BE-03-CONCURRENCY.md).
 
 - **BE-02** Regresi memverifikasi penyebaran jadwal awal, fase berulang, prioritas terbatas lewat tag `monitor-critical`, serta sinyal rekonsiliasi setelah perubahan konfigurasi. Kesembilan skenario pembanding lulus. Pada 1.000 domain, cakupan 30 detik berubah dari 224 menjadi 1.000 untuk respons normal, 216 menjadi 288 untuk respons lambat, dan tetap 16 saat timeout. Lihat [perbandingan scheduler](OFI-BE-02-SCHEDULER.md).
 - **BE-15 dan BE-16** Histogram lag terisi di semua skenario. Tes integrasi memverifikasi slot terlewat, penggabungan slot, kapasitas, umur job, utilisasi, dan pertambahan counter ketika antrean penuh. Sebanyak 66 tes library backend dan empat tes integrasi TimescaleDB lulus. Panduan membaca metrik tersedia di [catatan scheduler](OFI-BE-02-SCHEDULER.md).
