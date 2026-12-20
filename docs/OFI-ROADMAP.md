@@ -1,0 +1,337 @@
+# Roadmap dan checklist OFI AppMon
+
+> AppMon sebagai platform Monitoring & Incident Management yang mandiri, ringan, aman, dan mudah dioperasikan.
+
+Dokumen perencanaan untuk tim aplikasi • 19 Desember 2026 • Acuan awal kode `5b6f76f`
+
+## Prinsip seluruh fase — Preserve, Optimize, Extend
+
+Untuk setiap OFI di fase 1–6, mulai dari implementasi yang berjalan dan pilih perubahan terkecil yang memenuhi kriteria keberhasilan.
+
+1. **Preserve — Pertahankan yang sudah baik.** Periksa perilaku saat ini dan tes regresinya. Jaga data historis, akurasi SLA, konfigurasi, kontrak API yang masih digunakan dan kompatibilitas restore NetWatch. Jika kriteria sudah terpenuhi, cukup catat bukti verifikasinya.
+2. **Optimize — Optimalkan berdasarkan bukti.** Identifikasi hambatan atau kegagalan yang dapat direproduksi. Perbaiki bagian yang terdampak dan bandingkan hasil sebelum dan sesudah pada skenario yang sama.
+3. **Extend — Tambahkan kemampuan secara modular.** Gunakan kembali komponen yang tersedia. Tambahkan fungsi atau modul untuk kebutuhan yang belum terpenuhi. Utamakan migrasi skema yang menambah struktur tanpa menghapus data lama dan pertahankan konfigurasi bawaan yang kompatibel.
+
+Jika suatu komponen perlu ditulis ulang atau kompatibilitas harus berubah, dokumentasikan alasan teknis, batas perubahan, dampak pada pengguna dan data, serta cara migrasi dan pemulihannya. Hindari perombakan di luar lingkup OFI.
+
+## Cara menggunakan roadmap
+
+Setiap ID mewakili satu *Opportunity for Improvement* (OFI) dan muncul sekali dalam checklist fase penanggung jawab. **P1** adalah prioritas utama dalam fase tersebut. **P2** adalah penyempurnaan lanjutan. Nomor ID tetap mengikuti daftar kesepakatan, termasuk lima tambahan APP-95–APP-99. Urutan kerja dalam fase mengikuti dependensi teknis. Prioritas kelima tambahan merupakan usulan pelaksanaan.
+
+Kotak kosong berarti pekerjaan belum diverifikasi terhadap kriteria roadmap. Beberapa kemampuan sudah ada sebagian atau seluruhnya. Periksa perilaku yang berjalan dan tes regresinya dahulu. Jika sudah memenuhi kriteria, lampirkan bukti tanpa membangun ulang. Centang setelah perubahan atau verifikasi selesai, tes relevan lulus dan bukti tersedia. Tandai P2 yang ditunda secara eksplisit dalam catatan rilis.
+
+## Batas produk
+
+- Domain adalah objek utama. Endpoint tambahan berupa path yang dipilih pengguna pada domain terdaftar. Profil bawaan tetap dapat dipakai tanpa input IP, port atau agent.
+- Seluruh hasil menggambarkan observasi dari AppMon. Kegagalan validasi konten, latensi tinggi dan korelasi IP tidak membuktikan penyebab internal. Halaman yang memerlukan eksekusi JavaScript tidak dapat dinilai sepenuhnya lewat respons HTTP saja.
+- Pertahankan Rust, PostgreSQL/TimescaleDB, React, Docker Compose, kompatibilitas restore NetWatch, history, SLA serta fungsi Security, WebShield dan agent saat ini. Evaluasi dependensi baru berdasarkan pengukuran.
+- Kesehatan sistem di sini mencakup AppMon sendiri. Pengembangan agent, metrik server target, pemeriksaan service internal dan monitoring multi-lokasi berada di luar fase ini.
+- Tidak mencakup Service Dependency Map, pemetaan infrastruktur, penemuan service, penugasan PIC, manajemen lintas tim, approval atau sistem tiket.
+
+## Peta pelaksanaan
+
+| Fase | Hasil utama | P1 | P2 | Total |
+|---|---|---:|---:|---:|
+| [1](#fase-1) | Keandalan dan kinerja backend | 19 | 5 | 24 |
+| [2](#fase-2) | Keamanan akses dan data | 12 | 2 | 14 |
+| [3](#fase-3) | Akurasi monitoring domain | 23 | 9 | 32 |
+| [4](#fase-4) | Incident dan notifikasi | 20 | 5 | 25 |
+| [5](#fase-5) | Analitik, SLA dan laporan | 11 | 17 | 28 |
+| [6](#fase-6) | Dashboard dan kemudahan operasional | 9 | 5 | 14 |
+| **Total** | **24 backend, 14 keamanan, 99 aplikasi** | 94 | 43 | 137 |
+
+Fase 1 dan pekerjaan keamanan mendesak dapat berjalan bersamaan. Fase berikutnya dapat dimulai setelah dependensi terkait teruji. Catat kapasitas tim dan hasil baseline sebelum menetapkan tanggal rilis.
+
+## Sasaran awal untuk divalidasi
+
+Angka berikut adalah usulan pengukuran dari pembahasan awal. Tim perlu menilai kelayakannya pada mesin dan beban yang mewakili penggunaan nyata sebelum menjadikannya syarat rilis.
+
+| Indikator | Sasaran awal | Cara menilai |
+|---|---|---|
+| Kapasitas | 1.000 domain aktif | Catat interval, jumlah endpoint, distribusi waktu respons, timeout dan durasi uji. Periksa pertumbuhan antrean. |
+| Latensi API dashboard | P95 di bawah 500 ms | Bandingkan per endpoint dengan jumlah pengguna aktif dan dataset yang sama. |
+| Keterlambatan scheduler | P95 di bawah 10% interval | Hitung rasio keterlambatan per pemeriksaan. Laporkan slot terlewat terpisah. |
+| Trafik dashboard | Turun minimal 60% | Bandingkan request per menit per tab aktif terhadap baseline. Ukur byte transfer dan umur data juga. |
+| Kesegaran data | Minimal 99% | Hitung proporsi domain aktif dengan observasi dalam batas waktu yang ditetapkan per profil. |
+| Pemulihan worker | Nol hasil ganda saat retry | Cocokkan identitas job dan hasil tersimpan setelah masa lease berakhir. |
+| Ketersediaan AppMon | 99,9% per bulan | Gunakan pengamatan independen dari luar proses AppMon. |
+| Backup dan pemulihan | Verifikasi 100% backup, simulasi bulanan | Ukur kehilangan data maksimum (RPO) 24 jam dan waktu pulih (RTO) 60 menit sebagai target awal. |
+| Akses administratif | 100% admin memakai MFA dan operasi sensitif tercatat | Cocokkan akun aktif dan daftar tindakan administratif dengan bukti audit. |
+
+<a id="fase-1"></a>
+
+## Fase 1 — Keandalan dan kinerja backend
+
+Mulai dengan BE-01. Catat hasil awal sebelum mengubah query atau concurrency. Lanjutkan dengan instrumentasi, isolasi worker, optimasi scheduler dan API, lalu pemulihan data.
+
+Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../backend/src/monitor_status.rs), [polling UI](../frontend/netwatch-ui/src/App.jsx), [backup](../backend/src/backup.rs).
+
+### Fase 1 · P1
+
+- [x] **BE-01** Ukur baseline dengan 100, 500 dan 1.000 domain pada respons normal, lambat dan timeout serentak. Simpan profil mesin, interval, latensi dan konsumsi sumber daya.
+- [x] **BE-02** Optimalkan scheduler. Sebarkan waktu jatuh tempo, prioritaskan domain kritis tanpa membuat domain lain tertunda terus dan rekonsiliasi saat konfigurasi berubah dengan pemeriksaan berkala.
+- [ ] **BE-03** Jadikan concurrency terkonfigurasi dengan batas aman. Sisakan kapasitas untuk pemeriksaan terjadwal saat banyak permintaan manual.
+- [ ] **BE-04** Bandingkan rencana query dan waktu tunggu lock pada scheduler, history dan dashboard. Verifikasi indeks dengan data representatif.
+- [ ] **BE-05** Hitung kapasitas antrean per batch dan masukkan job secara atomik. Uji persaingan transaksi, batas antrean dan duplikasi.
+- [ ] **BE-06** Sesuaikan ukuran pool, batas waktu akuisisi dan cadangan koneksi untuk API serta worker berdasarkan pengukuran.
+- [x] **BE-07** Pisahkan interval polling per jenis data. Pertahankan jeda saat tab tersembunyi dan cegah request tumpang tindih.
+- [ ] **BE-08** Ambil perubahan hasil sejak revisi terakhir, termasuk penghapusan domain. Muat ulang penuh jika revisi terlewat.
+- [ ] **BE-09** Gunakan revision atau ETag untuk konfigurasi, domain dan interval. Uji invalidasi setelah edit, restore dan perubahan sesi.
+- [x] **BE-13** Pisahkan kegagalan digest SSL dan tugas pendukung dari pengambilan job. Pertahankan pemeriksaan konsistensi wajib sebelum eksekusi.
+- [ ] **BE-14** Tampilkan kesehatan mesin monitoring per worker, siklus terakhir, observasi sukses terakhir, kegagalan dan pemakaian pool.
+- [x] **BE-15** Ukur selisih waktu mulai pemeriksaan terhadap jadwal, termasuk P95, jadwal terlewat dan slot yang digabung.
+- [x] **BE-16** Pantau kedalaman antrean, umur job tertua, utilisasi worker dan jumlah penolakan saat penuh.
+- [ ] **BE-17** Hitung umur observasi terhadap interval dan toleransi. Pisahkan hasil lama, belum ada data dan kegagalan refresh UI.
+- [x] **BE-18** Verifikasi outbox persisten, deduplikasi, retry dengan backoff, batas percobaan dan visibilitas pengiriman gagal setelah restart.
+- [ ] **BE-19** Jadwalkan backup, atur retensi dan salinan terpisah. Verifikasi setiap arsip, tampilkan umur backup valid terakhir dan beri tahu jika gagal.
+- [ ] **BE-20** Uji pemulihan native dan NetWatch di database terisolasi, termasuk interupsi, aktivasi, history, pengamatan baru dan pemulihan ke kondisi semula.
+- [ ] **BE-21** Uji shutdown terkontrol dan restart mendadak saat job aktif. Pastikan lease kedaluwarsa dipulihkan tanpa hasil ganda.
+- [ ] **BE-22** Gunakan log terstruktur dan metrik yang menghubungkan request, job, observasi dan incident dengan ID penelusuran.
+
+### Fase 1 · P2
+
+- [ ] **BE-10** Evaluasi kompresi dan retensi TimescaleDB. Simulasikan dampaknya sebelum mengaktifkan penghapusan dan lindungi history lama.
+- [ ] **BE-11** Bangun agregasi historis untuk laporan jangka panjang. Cocokkan hasil dengan data mentah pada batas periode, downtime dan celah data.
+- [ ] **BE-12** Tambahkan SSE untuk pembaruan hasil. Uji otorisasi, reconnect, sinkronisasi ulang dan fallback polling.
+- [ ] **BE-23** Kirim heartbeat ke pemeriksa independen dan uji peringatan saat seluruh host AppMon berhenti.
+- [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
+
+### Verifikasi fase 1
+
+- **BE-02** Regresi memverifikasi penyebaran jadwal awal, fase berulang, prioritas terbatas lewat tag `monitor-critical`, serta sinyal rekonsiliasi setelah perubahan konfigurasi. Kesembilan skenario pembanding lulus. Pada 1.000 domain, cakupan 30 detik berubah dari 224 menjadi 1.000 untuk respons normal, 216 menjadi 288 untuk respons lambat, dan tetap 16 saat timeout. Lihat [perbandingan scheduler](OFI-BE-02-SCHEDULER.md).
+- **BE-15 dan BE-16** Histogram lag terisi di semua skenario. Tes integrasi memverifikasi slot terlewat, penggabungan slot, kapasitas, umur job, utilisasi, dan pertambahan counter ketika antrean penuh. Sebanyak 66 tes library backend dan empat tes integrasi TimescaleDB lulus. Panduan membaca metrik tersedia di [catatan scheduler](OFI-BE-02-SCHEDULER.md).
+
+- **BE-01** Kesembilan skenario baseline lulus pada TimescaleDB terisolasi. Pada 1.000 domain, 224 domain mendapat hasil normal, 216 mendapat hasil lambat, dan 16 mendapat hasil timeout dalam 30 detik. Prioritaskan cadence scheduler (BE-02) beserta pengukuran BE-15 dan BE-16 sebelum mengubah batas concurrency. Rincian metode, latensi, antrean dan sumber daya tersedia di [laporan baseline BE-01](OFI-BE-01-BASELINE.md).
+
+- **BE-07** Hasil dan status dimuat tiap 5 detik. Metadata domain, konfigurasi, dan interval dimuat setelah setidaknya 30 detik sejak refresh metadata terakhir atau saat diperlukan oleh aksi pengguna. Lint, 24 tes frontend, dan build lulus. Pemeriksaan dengan API simulasi mencakup pemuatan awal, interval metadata, jeda tab tersembunyi, dan pencegahan request bertumpuk.
+- **BE-13** Tes integrasi di TimescaleDB sementara menginjeksi kegagalan pada langkah awal SSL digest dan membuktikan bahwa probe terjadwal serta manual tetap menyimpan hasil. Pemeriksaan format file Rust dan 66 tes library lulus melalui cache BuildKit AppMon dalam mode offline.
+- **BE-18** Empat tes integrasi outbox yang sudah ada lulus pada fixture yang sama. Cakupannya mencakup deduplikasi, lease dan pemulihan pengiriman, backoff, batas retry, serta visibilitas dead letter tanpa mengekspos pesan error mentah. Jalur pengiriman yang sudah ada digunakan kembali.
+
+- [ ] Ulangi profil beban yang sama sebelum dan sesudah perubahan. Sertakan lonjakan manual check, timeout serentak, kegagalan digest SSL dan restart saat job aktif.
+- [ ] Antrean kembali normal setelah beban turun. Tidak ada hasil ganda atau job tertahan tanpa pemulihan. Laporkan P95, pemakaian sumber daya, kapasitas teruji dan hasil kedua jalur restore.
+
+<a id="fase-2"></a>
+
+## Fase 2 — Keamanan akses dan data
+
+HTTPS, MFA, proteksi secret dan pencadangan dapat dimulai paralel dengan fase 1. Petakan hak pengguna lama sebelum migrasi role. Selesaikan batas akses dan kebijakan jaringan sebelum endpoint baru diaktifkan.
+
+Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/src/network.rs), [audit](../backend/src/audit.rs), [deployment](DEPLOYMENT.md).
+
+### Fase 2 · P1
+
+- [ ] **SEC-01** Siapkan HTTPS untuk deployment internal, sertifikat tepercaya dan transisi dari HTTP. Verifikasi login, API, unggahan restore dan pembaruan realtime.
+- [ ] **SEC-02** Wajibkan MFA administrator setelah pendaftaran dan pemulihan akun teruji. Sediakan kode pemulihan sekali pakai.
+- [ ] **SEC-03** Tampilkan sesi aktif dan riwayat login. Uji kedaluwarsa, pencabutan seluruh sesi dan autentikasi ulang sebelum tindakan sensitif.
+- [ ] **SEC-04** Petakan hak admin dan operator ke role lama. Tambahkan viewer bila diperlukan. Uji izin di API dan UI tanpa memperluas hak akun impor.
+- [ ] **SEC-05** Catat aktor, waktu, objek, perubahan dan hasil operasi administratif, termasuk restore, pengelolaan akun dan network policy.
+- [ ] **SEC-06** Inventarisasi secret, pisahkan dari source dan dokumentasikan rotasi beserta pemulihan akses ke backup lama.
+- [ ] **SEC-07** Terapkan kebijakan tujuan yang konsisten pada resolusi DNS, redirect, endpoint tambahan dan diagnostik. Uji izin jaringan privat eksplisit.
+- [ ] **SEC-08** Batasi laju login, pemeriksaan manual, diagnostik dan operasi mahal. Pastikan polling rutin tetap berjalan.
+- [ ] **SEC-09** Pisahkan hak database untuk runtime, migrasi dan pemulihan. Uji fungsi minimum setiap peran.
+- [ ] **SEC-10** Terapkan header keamanan HTTP yang kompatibel dengan UI. Aktifkan HSTS setelah kesiapan HTTPS diverifikasi.
+- [ ] **SEC-13** Enkripsi backup dan periksa integritas sebelum aktivasi. Simpan kunci terpisah dan uji pemulihan dengan kunci yang sesuai.
+- [ ] **SEC-14** Samarkan credential, token dan data sensitif pada log, audit, notifikasi, ekspor serta bukti incident. Uji dengan nilai sintetis.
+
+### Fase 2 · P2
+
+- [ ] **SEC-11** Pantau dependensi Rust, npm dan image dalam CI. Catat komponen, prioritas pembaruan dan hasil uji regresi.
+- [ ] **SEC-12** Batasi hak proses, volume tulis dan sumber daya container. Verifikasi startup, update dan restore dengan Compose.
+
+### Verifikasi fase 2
+
+- [ ] Uji admin dan pengguna biasa lewat UI serta API. Cakup sesi dicabut, pemulihan MFA, akses ditolak, akun impor dan restore backup lama.
+- [ ] Hak lama tidak meluas, jalur pemulihan admin teruji dan tindakan sensitif tercatat tanpa nilai rahasia. Periksa juga artefak log dan ekspor.
+
+<a id="fase-3"></a>
+
+## Fase 3 — Akurasi monitoring domain
+
+Gunakan metrik fase 1 dan kebijakan fase 2. Kerjakan profil dan override sebelum validasi. Definisikan format observasi dan simpan revisi profil sebelum menambah endpoint, diagnostik dan riwayat perubahan.
+
+Mulai dari [Domain](../backend/src/domains.rs), [pemeriksaan jaringan](../backend/src/network.rs), [konfigurasi](../backend/src/configuration.rs).
+
+### Fase 3 · P1
+
+- [ ] **APP-01** Tentukan daftar status HTTP yang diterima per domain atau endpoint dan tampilkan nilai aktual saat tidak cocok.
+- [ ] **APP-02** Validasi keyword wajib pada respons dengan batas ukuran dan penanganan konten terpotong.
+- [ ] **APP-03** Deteksi keyword terlarang tanpa menyimpan isi halaman dalam log.
+- [ ] **APP-04** Cocokkan judul halaman HTML setelah normalisasi spasi dan encoding.
+- [ ] **APP-05** Validasi tujuan akhir redirect, catat rantai yang disanitasi dan batasi jumlah pengalihan.
+- [ ] **APP-08** Atur interval, timeout, ambang latency, masa berlaku SSL serta jumlah konfirmasi per domain.
+- [ ] **APP-09** Sediakan profil Standard, Critical, API, Slow Response, Low Priority dan Custom. Tampilkan nilai efektif setelah override.
+- [ ] **APP-10** Bedakan Healthy, Degraded, Unstable, Down, Application Error, Maintenance, Unknown dan Stale. Pisahkan indikator SSL dan keamanan.
+- [ ] **APP-11** Rekam durasi DNS, TCP, TLS, waktu tunggu respons awal, unduh dan total. Tandai tahap yang tidak diukur tanpa mengisinya dengan nol.
+- [ ] **APP-12** Sediakan Quick Diagnostics untuk domain terdaftar dengan kebijakan, batas waktu dan validasi yang sama. Pisahkan hasil manual dari SLA rutin.
+- [ ] **APP-13** Tambahkan tag domain yang bisa dicari, diedit dan difilter.
+- [ ] **APP-14** Kelompokkan domain menurut kategori atau lingkungan seperti production, staging dan internal.
+- [ ] **APP-15** Tetapkan tingkat kritikalitas untuk prioritas pemeriksaan dan severity bawaan.
+- [ ] **APP-16** Edit konfigurasi massal dengan pratinjau perubahan, validasi dan hasil per domain.
+- [ ] **APP-17** Terapkan profil massal dengan pilihan mempertahankan override dan ringkasan dampak.
+- [ ] **APP-20** Catat revisi konfigurasi, aktor dan perbedaan nilai yang aman untuk ditampilkan.
+- [ ] **APP-49** Bandingkan kumpulan DNS record yang relevan tanpa terpengaruh urutan jawaban atau rotasi wajar.
+- [ ] **APP-50** Simpan riwayat kumpulan resolved IP beserta waktu teramati dan nilai sebelumnya.
+- [ ] **APP-51** Deteksi perubahan identitas sertifikat, penerbit dan masa berlaku. Tampilkan dalam inventaris SSL.
+- [ ] **APP-52** Catat riwayat renewal SSL dan perbarui pengingat kedaluwarsa.
+- [ ] **APP-53** Deteksi perubahan tujuan redirect yang sudah dinormalisasi dan disanitasi.
+- [ ] **APP-58** Tampilkan timeline perubahan domain dengan nilai sebelum dan sesudah, waktu serta tingkat kepentingan.
+- [ ] **APP-95** Tambahkan endpoint eksplisit di bawah domain, seperti /login dan /api/health. Batasi jumlah dan beban, laporkan hasil per path dan tentukan kontribusi ke status domain.
+
+### Fase 3 · P2
+
+- [ ] **APP-06** Tetapkan ukuran minimum dan maksimum respons. Bedakan ukuran aktual dari hasil yang terpotong.
+- [ ] **APP-07** Validasi tipe konten dan nilai field JSON. Bedakan JSON rusak, field hilang dan nilai tidak sesuai.
+- [ ] **APP-18** Salin konfigurasi antar-domain tanpa menyalin identitas, secret atau history.
+- [ ] **APP-19** Sediakan catatan domain dengan waktu dan pengguna terakhir yang mengubahnya.
+- [ ] **APP-21** Arsipkan domain tanpa menghapus history. Uji pengaktifan kembali dan pemisahan periode observasi.
+- [ ] **APP-54** Deteksi perubahan judul halaman dengan aturan pengecualian untuk bagian dinamis.
+- [ ] **APP-55** Tandai perubahan ukuran respons yang signifikan terhadap baseline dan abaikan sampel tidak lengkap.
+- [ ] **APP-56** Pantau perubahan elemen konten stabil yang dipilih tanpa mengarsipkan seluruh halaman.
+- [ ] **APP-57** Catat perubahan header HTTP dari daftar aman, termasuk indikator keamanan yang relevan.
+
+### Verifikasi fase 3
+
+- [ ] Gunakan fixture untuk HTTP 200 dengan konten salah, redirect, TLS gagal, timeout, JSON rusak, rotasi DNS dan endpoint tambahan yang gagal saat halaman utama sehat.
+- [ ] Domain lama tetap berjalan dengan konfigurasi bawaan. Status, alasan dan durasi dapat ditelusuri. Ulangi uji kapasitas dengan beberapa endpoint per domain sebelum menaikkan batas.
+
+<a id="fase-4"></a>
+
+## Fase 4 — Incident dan notifikasi
+
+Gunakan observasi fase 3. Kerjakan konfirmasi dan bukti sebelum timeline, pengelompokan dan pengiriman. Alur Open → Acknowledged (opsional) → Recovered → Closed memungkinkan recovery tanpa intervensi. RCA dan catatan tetap opsional.
+
+Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/src/alerts.rs), [pengiriman](../backend/src/alert_delivery.rs).
+
+### Fase 4 · P1
+
+- [ ] **APP-24** Buat satu incident saat kegagalan terkonfirmasi. Simpan waktu kegagalan pertama dan waktu konfirmasi.
+- [ ] **APP-25** Pulihkan incident otomatis setelah konfirmasi sukses meskipun belum diakui operator.
+- [ ] **APP-26** Tambahkan acknowledge opsional dengan identitas pengguna dan waktu. Cegah perubahan ganda saat dua operator bertindak bersamaan.
+- [ ] **APP-27** Gabungkan observasi, konfirmasi, alert, tindakan operator dan recovery dalam timeline berurutan.
+- [ ] **APP-28** Simpan catatan investigasi dengan waktu dan penulis.
+- [ ] **APP-29** Sediakan kolom RCA opsional. Bedakan dugaan awal dari penyebab yang sudah diverifikasi.
+- [ ] **APP-31** Tentukan severity berdasarkan kritikalitas dan jenis kegagalan. Catat perubahan severity.
+- [ ] **APP-32** Sediakan riwayat incident yang dapat difilter berdasarkan domain, waktu, status, severity dan jenis gangguan.
+- [ ] **APP-36** Konfirmasi kegagalan beruntun sesuai profil dan simpan seluruh observasi mentah.
+- [ ] **APP-37** Konfirmasi pemulihan beruntun dan uji penghitung saat hasil kembali gagal.
+- [ ] **APP-38** Deteksi flapping dari perubahan status dalam jendela waktu dan tandai Unstable sampai kondisi stabil.
+- [ ] **APP-39** Deduplikasi notifikasi berdasarkan kejadian dan transisi, termasuk setelah retry atau restart.
+- [ ] **APP-40** Terapkan cooldown per domain dan jenis alert tanpa menahan pemberitahuan recovery penting.
+- [ ] **APP-41** Kirim pengingat berkala selama downtime panjang dan hentikan setelah pulih.
+- [ ] **APP-42** Korelasikan waktu, tipe error, status HTTP, IP teramati dan kategori. Tampilkan alasan korelasi sebagai indikasi.
+- [ ] **APP-43** Kelompokkan notifikasi gangguan berkorelasi dengan daftar domain dan tautan ke setiap incident.
+- [ ] **APP-44** Buat pusat notifikasi dengan status dibaca per pengguna dan filter severity, domain, waktu serta status gangguan.
+- [ ] **APP-45** Tampilkan riwayat pengiriman per kanal, jumlah percobaan, waktu, status dan alasan kegagalan yang aman.
+- [ ] **APP-48** Jadwalkan maintenance per domain atau grup, termasuk pengulangan, alasan, mute, opsi SLA, akhir otomatis dan ringkasan pascapemeliharaan.
+- [ ] **APP-99** Simpan snapshot bukti saat kegagalan pertama untuk incident terkonfirmasi. Sertakan waktu, status, IP, durasi, TLS, redirect, ukuran, header aman, validasi, error dan revisi konfigurasi. Batasi retensi dan akses. Kecualikan cookie, token dan isi respons penuh.
+
+### Fase 4 · P2
+
+- [ ] **APP-30** Catat tindakan korektif dan hasilnya tanpa proses persetujuan.
+- [ ] **APP-33** Tandai gangguan berulang berdasarkan domain, jenis kegagalan dan jendela waktu. Tautkan kejadian terkait.
+- [ ] **APP-46** Jadwalkan ringkasan harian Telegram berisi kondisi domain, incident, SSL dan kesehatan AppMon.
+- [ ] **APP-47** Tambahkan ringkasan mingguan dan bulanan dengan zona waktu dan periode yang jelas.
+- [ ] **APP-69** Tambahkan penanda deployment, rollback atau perubahan konfigurasi ke timeline dengan versi, waktu, pengguna dan catatan.
+
+### Verifikasi fase 4
+
+- [ ] Putar ulang urutan gagal–pulih, kegagalan bersamaan, flapping, retry, restart dan maintenance yang berakhir saat gangguan masih terjadi. Gunakan penerima notifikasi uji.
+- [ ] Satu episode terkonfirmasi menghasilkan satu incident per objek sesuai aturan. Bukti tetap tersedia setelah pulih. Mute tidak menghentikan observasi. Grup notifikasi tetap dapat ditelusuri ke tiap domain.
+
+<a id="fase-5"></a>
+
+## Fase 5 — Analitik, SLA dan laporan
+
+Gunakan observasi fase 3 dan timeline fase 4. Tetapkan aturan durasi, pembulatan, cakupan dan zona waktu sebelum menghitung anggaran, tren atau peringkat. Kerjakan penanda deployment sebelum analisis dampaknya.
+
+Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/reports.rs), [fixture](../backend/tests/fixtures).
+
+### Fase 5 · P1
+
+- [ ] **APP-59** Tampilkan latency P50, P95 dan P99 per domain dan periode beserta jumlah sampel.
+- [ ] **APP-60** Tampilkan tren durasi DNS dan jumlah resolusi gagal.
+- [ ] **APP-61** Tampilkan tren waktu koneksi TCP dan kegagalan koneksi.
+- [ ] **APP-62** Tampilkan tren TLS handshake dan kegagalan TLS untuk HTTPS.
+- [ ] **APP-63** Tampilkan tren TTFB dengan definisi titik awal pengukuran yang konsisten.
+- [ ] **APP-71** Tetapkan target SLA per domain dan simpan periode berlakunya agar perubahan tidak menulis ulang laporan lama.
+- [ ] **APP-72** Hitung toleransi downtime tersisa dan tandai kelebihan terhadap target.
+- [ ] **APP-75** Laporkan cakupan observasi dan periode tanpa data secara terpisah dari waktu sehat maupun down.
+- [ ] **APP-76** Kecualikan hanya maintenance yang ditandai untuk SLA. Gabungkan interval tumpang tindih dan simpan jejak kebijakan.
+- [ ] **APP-77** Bandingkan SLA antarperiode dengan target, cakupan dan aturan perhitungan yang terlihat.
+- [ ] **APP-80** Rekap incident bulanan per domain, severity, durasi dan penyebab yang diketahui.
+
+### Fase 5 · P2
+
+- [ ] **APP-34** Hitung MTTR dan MTTA dengan definisi awal dan akhir yang terlihat. Laporkan incident tanpa acknowledge secara terpisah.
+- [ ] **APP-35** Ekspor laporan incident beserta timeline dan catatan yang boleh diakses pengguna.
+- [ ] **APP-64** Bangun baseline historis per domain untuk jam dan hari sebanding dengan syarat minimum sampel.
+- [ ] **APP-65** Deteksi anomali melalui statistik lokal seperti median bergerak dan deviasi absolut median. Uji tingkat alarm palsu.
+- [ ] **APP-66** Urutkan stabilitas berdasarkan downtime, frekuensi incident, P95 dan waktu pulih dengan syarat cakupan data.
+- [ ] **APP-67** Tampilkan skor kesehatan dengan bobot dan kontribusi tiap komponen. Status Down aktif tetap terlihat.
+- [ ] **APP-68** Bandingkan performa domain pada dua periode setara, termasuk perubahan absolut dan persentase.
+- [ ] **APP-70** Bandingkan latency, availability, error dan incident sebelum serta sesudah deployment tanpa menyimpulkan sebab otomatis.
+- [ ] **APP-73** Tampilkan error budget terpakai dan tersisa beserta laju pemakaian pada periode SLA.
+- [ ] **APP-74** Estimasikan risiko pelanggaran SLA berdasarkan tren, sisa periode dan kecukupan data.
+- [ ] **APP-78** Tambahkan kalender jam operasional dengan zona waktu, akhir pekan dan pengecualian hari tertentu.
+- [ ] **APP-79** Jadwalkan pembuatan dan pengiriman laporan PDF atau Excel. Catat kegagalan dan cegah pengiriman ganda.
+- [ ] **APP-81** Buat laporan performa aplikasi dengan tren, persentil dan perubahan penting.
+- [ ] **APP-82** Sediakan rentang tanggal kustom dengan validasi batas, zona waktu dan ekspor konsisten.
+- [ ] **APP-96** Tampilkan distribusi respons 2xx, 3xx, 4xx, 5xx dan timeout terhadap sampel pemeriksaan. Pisahkan kegagalan tanpa respons HTTP.
+- [ ] **APP-97** Buat heatmap incident dan latency menurut hari dan jam. Bedakan sel tanpa data dari nol gangguan.
+- [ ] **APP-98** Bandingkan beberapa domain pada periode yang sama berdasarkan availability, latency, P95, incident, MTTR dan cakupan.
+
+### Verifikasi fase 5
+
+- [ ] Hitung pembanding manual untuk incident lintas bulan, maintenance tumpang tindih, data kosong, perubahan target, sampel jarang dan periode tanpa acknowledge. Bandingkan history NetWatch dan data baru.
+- [ ] Angka API, UI dan ekspor konsisten pada presisi yang sama. Selisih dari laporan lama bisa dijelaskan dan diuji. Data tidak cukup ditandai secara eksplisit.
+
+<a id="fase-6"></a>
+
+## Fase 6 — Dashboard dan kemudahan operasional
+
+Bangun UI minimum bersama fitur masing-masing fase. Gunakan fase ini untuk menyatukan alur dashboard → domain → bukti → incident → laporan berdasarkan API yang telah stabil.
+
+Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [detail](../frontend/netwatch-ui/src/pages/DetailPage.jsx), [aplikasi](../frontend/netwatch-ui/src/App.jsx).
+
+### Fase 6 · P1
+
+- [ ] **APP-83** Ringkas kesehatan aplikasi, SSL, keamanan dan cakupan tanpa menghitung domain ganda.
+- [ ] **APP-84** Tampilkan ringkasan incident aktif dan gangguan 24 jam terakhir dengan tautan ke detail.
+- [ ] **APP-85** Filter berdasarkan seluruh status kesehatan dan cocokkan jumlah pada kartu dengan tabel.
+- [ ] **APP-86** Sediakan pencarian global domain, tag dan incident sesuai izin pengguna.
+- [ ] **APP-87** Tampilkan umur data, waktu pembaruan terakhir dan indikator kegagalan refresh tanpa menghapus hasil terakhir.
+- [ ] **APP-91** Tambahkan aksi cepat untuk pemeriksaan manual, diagnostik, catatan dan riwayat sesuai hak akses.
+- [ ] **APP-92** Satukan overview, performa, timeline, incident, DNS, SSL, keamanan dan konfigurasi di detail domain.
+- [ ] **APP-93** Tampilkan status scheduler, lag, antrean, worker, penyimpanan dan backup dengan tautan ke rincian.
+- [ ] **APP-94** Tampilkan jumlah notifikasi belum dibaca dan sinkronkan saat dibaca di pusat notifikasi.
+
+### Fase 6 · P2
+
+- [ ] **APP-22** Simpan domain favorit per pengguna dan tampilkan di bagian atas daftar.
+- [ ] **APP-23** Simpan filter per pengguna dan tangani tag atau domain yang sudah dihapus.
+- [ ] **APP-88** Tambahkan grafik kecil latency per domain dan tandai celah observasi.
+- [ ] **APP-89** Sediakan tabel ringkas untuk banyak domain sambil menjaga keterbacaan dan akses keyboard.
+- [ ] **APP-90** Tambahkan mode layar penuh dengan waktu, status koneksi dan pembaruan terakhir.
+
+### Verifikasi fase 6
+
+- [ ] Uji data kosong, 1.000 domain sintetis, tab tersembunyi, koneksi putus lalu pulih, layar kecil, navigasi keyboard dan akun dengan izin berbeda.
+- [ ] Jumlah di kartu sesuai filter, status tidak mengandalkan warna saja dan data lama tetap ditandai. Ulangi pengukuran request dashboard agar fitur baru tidak menghapus penghematan fase 1.
+
+## Checklist rilis untuk setiap fase
+
+Ikuti [panduan pengujian](TESTING.md), [workflow CI](../.github/workflows/ci.yml) dan [panduan deployment](DEPLOYMENT.md). Tandai langkah yang tidak berlaku disertai alasan.
+
+- [ ] Untuk setiap ID, catat apa yang dipertahankan, dioptimalkan atau ditambahkan beserta alasan dan bukti verifikasinya. Jelaskan setiap perubahan kompatibilitas dan hasil uji migrasi serta pemulihannya.
+- [ ] Catat ID, kondisi awal, perubahan perilaku, hasil yang diharapkan dan tes regresi. Gunakan fixture sintetis atau salinan terisolasi yang diizinkan.
+- [ ] Jalankan pemeriksaan Rust untuk perubahan backend dan lint, tes serta build untuk perubahan frontend. Jalankan tes database dengan dua database disposable terpisah sesuai CI.
+- [ ] Untuk perubahan skema, konfigurasi atau deployment, uji instalasi baru dan upgrade Compose dengan volume lama. Verifikasi history, konfigurasi, pengguna dan fungsi WebShield yang terdampak.
+- [ ] Untuk perubahan backup, data atau SLA, jalankan pengujian restore relevan sesuai panduan. Catat jika fixture privat tidak tersedia. Jangan menjalankan simulasi pada instalasi aktif.
+- [ ] Dokumentasikan cara menonaktifkan perubahan dan memulihkan versi atau data sebelumnya. Uji jalur pemulihan sebelum mengaktifkan retensi destruktif atau migrasi yang sulit dibalik.
+- [ ] Lampirkan hasil uji, metrik sebelum dan sesudah, batasan dan pekerjaan tertunda. Jangan sertakan dump pelanggan, kunci, token atau log mentah sensitif.
+
+### Format catatan verifikasi
+
+| Fase dan ID | Commit atau PR | Lingkungan dan skenario | Hasil serta bukti | Keputusan dan tindak lanjut |
+|---|---|---|---|---|
+| … | … | … | … | … |

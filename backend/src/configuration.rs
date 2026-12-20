@@ -623,14 +623,16 @@ async fn mutate(
     expected: i64,
     patch: Patch,
 ) -> Result<Json<Value>, ApiError> {
-    persist(
+    let response = persist(
         &state.pool,
         &state.configuration,
         principal,
         expected,
         patch,
     )
-    .await
+    .await?;
+    state.monitoring.request_schedule_reconciliation();
+    Ok(response)
 }
 async fn persist(
     pool: &PgPool,

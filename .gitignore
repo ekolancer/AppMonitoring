@@ -16,3 +16,4 @@ dist/
 __pycache__/
 *.py[cod]
 /deploy/production/private/
+graphify-out/

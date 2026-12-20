@@ -10,9 +10,22 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::{PgPool, Row};
-use std::{collections::BTreeSet, sync::Arc, time::Duration};
+use std::{
+    collections::BTreeSet,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
+};
 use tokio::sync::{Notify, Semaphore};
 use uuid::Uuid;
+
+static QUEUE_CAPACITY_REJECTIONS: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn queue_capacity_rejections() -> u64 {
+    QUEUE_CAPACITY_REJECTIONS.load(Ordering::Relaxed)
+}
 
 fn watchdog_cancellation_cause(renewal: bool, outcome: Result<bool, ()>) -> Option<u8> {
     match (renewal, outcome) {
@@ -42,10 +55,12 @@ struct WorkerHealth {
 }
 pub struct MonitoringService {
     wake: Notify,
+    schedule_changed: Notify,
     worker_health: std::sync::Mutex<WorkerHealth>,
     commit_success: crate::observation_metrics::Durations,
     commit_failure: crate::observation_metrics::Durations,
     logical_duration: crate::observation_metrics::Durations,
+    schedule_lag: crate::observation_metrics::Durations,
     slots: Arc<Semaphore>,
     manual_slots: Arc<Semaphore>,
     pub(crate) checker: crate::network::NetworkChecker,
@@ -66,10 +81,18 @@ impl MonitoringService {
         s += &self
             .commit_failure
             .encode("app_mon_monitor_commit_seconds", "failure");
-        s + "# TYPE app_mon_monitor_logical_seconds histogram\n"
-            + &self
-                .logical_duration
-                .encode("app_mon_monitor_logical_seconds", "all")
+        s += "# TYPE app_mon_monitor_logical_seconds histogram\n";
+        s += &self
+            .logical_duration
+            .encode("app_mon_monitor_logical_seconds", "all");
+        s += "# TYPE app_mon_scheduler_start_lag_seconds histogram\n";
+        s += &self
+            .schedule_lag
+            .encode("app_mon_scheduler_start_lag_seconds", "scheduled");
+        s + &format!(
+            "# TYPE app_mon_job_queue_capacity_rejections_total counter\napp_mon_job_queue_capacity_rejections_total {}\n",
+            queue_capacity_rejections()
+        )
     }
     pub fn worker_health(&self) -> Value {
         let health = self.worker_health.lock().unwrap_or_else(|e| e.into_inner());
@@ -97,6 +120,9 @@ impl MonitoringService {
             }
         }
     }
+    pub(crate) fn request_schedule_reconciliation(&self) {
+        self.schedule_changed.notify_one();
+    }
     pub fn active_probes(&self) -> usize {
         self.checker.active_probes()
     }
@@ -110,10 +136,12 @@ impl MonitoringService {
     pub fn new() -> Self {
         Self {
             wake: Notify::new(),
+            schedule_changed: Notify::new(),
             worker_health: Default::default(),
             commit_success: Default::default(),
             commit_failure: Default::default(),
             logical_duration: Default::default(),
+            schedule_lag: Default::default(),
             slots: Arc::new(Semaphore::new(8)),
             manual_slots: Arc::new(Semaphore::new(2)),
             checker: crate::network::NetworkChecker::new(),
@@ -201,6 +229,7 @@ pub(crate) async fn queue_capacity(
     if row.get::<i64, _>("total") + additional > 100
         || (manual && row.get::<i64, _>("manual") >= 20)
     {
+        QUEUE_CAPACITY_REJECTIONS.fetch_add(1, Ordering::Relaxed);
         return Err(ApiError::new(
             StatusCode::TOO_MANY_REQUESTS,
             "QUEUE_FULL",
@@ -591,7 +620,33 @@ pub fn router() -> Router<AppState> {
 }
 
 pub async fn run(state: AppState) {
+    tokio::join!(run_probes(&state), run_ssl_digest(&state));
+}
+
+async fn run_ssl_digest(state: &AppState) {
+    loop {
+        let result = tokio::select! {
+            biased;
+            _ = state.cancel.cancelled() => return,
+            result = crate::alerts::enqueue_ssl_digest(&state.pool) => result,
+        };
+        let delay = match result {
+            Ok(()) => Duration::from_secs(30),
+            Err(error) => {
+                tracing::warn!(code = error.code, "SSL digest cycle failed");
+                Duration::from_secs(5)
+            }
+        };
+        tokio::select! {
+            _ = state.cancel.cancelled() => return,
+            _ = tokio::time::sleep(delay) => {}
+        }
+    }
+}
+
+async fn run_probes(state: &AppState) {
     let mut workers = tokio::task::JoinSet::new();
+    let mut reconcile_at = tokio::time::Instant::now();
     loop {
         if state.cancel.is_cancelled() {
             break;
@@ -602,18 +657,21 @@ pub async fn run(state: AppState) {
             }
         }
         let maintenance = async {
-            reconcile_schedules(&state)
-                .await
-                .map_err(|e| ("reconcile_schedules", e.code))?;
-            enqueue_due(&state)
+            let periodic = tokio::time::Instant::now() >= reconcile_at;
+            if periodic {
+                reconcile_schedules(state)
+                    .await
+                    .map_err(|e| ("reconcile_schedules", e.code))?;
+            }
+            enqueue_due(state)
                 .await
                 .map_err(|e| ("enqueue_due", e.code))?;
-            reclaim_expired(&state)
-                .await
-                .map_err(|e| ("reclaim_expired", e.code))?;
-            crate::alerts::enqueue_ssl_digest(&state.pool)
-                .await
-                .map_err(|e| ("ssl_digest", e.code))?;
+            if periodic {
+                reclaim_expired(state)
+                    .await
+                    .map_err(|e| ("reclaim_expired", e.code))?;
+                reconcile_at = tokio::time::Instant::now() + Duration::from_secs(1);
+            }
             Ok::<(), (&'static str, &'static str)>(())
         }
         .await;
@@ -623,13 +681,13 @@ pub async fn run(state: AppState) {
             continue;
         }
         while let Ok(permit) = state.monitoring.slots.clone().try_acquire_owned() {
-            match claim(&state).await {
+            match claim(state).await {
                 Ok(Some(job)) => {
                     let manual_permit = if job["source_kind"] == "manual" {
                         match state.monitoring.manual_slots.clone().try_acquire_owned() {
                             Ok(permit) => Some(permit),
                             Err(_) => {
-                                release_claim(&state, &job).await;
+                                release_claim(state, &job).await;
                                 break;
                             }
                         }
@@ -647,7 +705,24 @@ pub async fn run(state: AppState) {
                 Err(_) => break,
             }
         }
-        tokio::select! { _=state.cancel.cancelled()=>break, _=state.monitoring.wake.notified()=>{}, _=tokio::time::sleep(Duration::from_secs(1))=>{} }
+        tokio::select! {
+            _ = state.cancel.cancelled() => break,
+            _ = state.monitoring.wake.notified() => {},
+            _ = state.monitoring.schedule_changed.notified() => {
+                reconcile_at = tokio::time::Instant::now();
+            },
+            _ = tokio::time::sleep_until(reconcile_at) => {},
+            result = workers.join_next(), if !workers.is_empty() => {
+                if matches!(result, Some(Err(_))) {
+                    tracing::error!(code = "MONITOR_WORKER_FAILED", "monitor worker terminated");
+                }
+                // Give simultaneous completions a short window to share one refill.
+                tokio::select! {
+                    _ = state.cancel.cancelled() => break,
+                    _ = tokio::time::sleep(Duration::from_millis(25)) => {}
+                }
+            }
+        }
     }
     while workers.join_next().await.is_some() {}
 }
@@ -657,7 +732,37 @@ async fn reconcile_schedules(state: &AppState) -> Result<(), ApiError> {
     sqlx::query("INSERT INTO monitor_domain_state(domain_id,generation) SELECT domain_id,generation FROM monitored_domains ON CONFLICT(domain_id) DO UPDATE SET generation=excluded.generation,last_applied_seq=0,latest_result=NULL,last_allocated_seq=CASE WHEN monitor_domain_state.generation<>excluded.generation THEN 0 ELSE monitor_domain_state.last_allocated_seq END,last_allocated_observed_at=CASE WHEN monitor_domain_state.generation<>excluded.generation THEN NULL ELSE monitor_domain_state.last_allocated_observed_at END,active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,lease_fence_counter=monitor_domain_state.lease_fence_counter+CASE WHEN monitor_domain_state.generation<>excluded.generation THEN 1 ELSE 0 END,updated_at=clock_timestamp() WHERE monitor_domain_state.generation<>excluded.generation").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     sqlx::query("UPDATE jobs j SET status='cancelled',error_code='DOMAIN_GENERATION_CHANGED',finished_at=clock_timestamp() FROM monitored_domains d WHERE j.domain_id=d.domain_id AND j.status IN ('pending','running') AND j.generation<>d.generation").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     sqlx::query("UPDATE jobs j SET status='cancelled',error_code='SCHEDULE_REVISION_CHANGED',finished_at=clock_timestamp() FROM monitored_domains d WHERE j.domain_id=d.domain_id AND j.status='pending' AND j.source_kind='scheduled' AND j.generation=d.generation AND j.schedule_revision IS DISTINCT FROM d.schedule_revision").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    sqlx::query("INSERT INTO monitor_schedules(domain_id,generation,schedule_revision,enabled,anchor_at,interval_seconds,next_due_at) SELECT d.domain_id,d.generation,d.schedule_revision,d.is_active AND d.in_use AND d.retired_at IS NULL,date_trunc('day',clock_timestamp())+make_interval(secs=>(get_byte(uuid_send(d.domain_id),0)*256+get_byte(uuid_send(d.domain_id),1)+d.schedule_revision)%COALESCE(d.scan_interval_override,(SELECT (value::jsonb)::integer FROM app_config WHERE key='scheduler_interval'),60)),COALESCE(d.scan_interval_override,(SELECT (value::jsonb)::integer FROM app_config WHERE key='scheduler_interval'),60),clock_timestamp() FROM monitored_domains d ON CONFLICT(domain_id) DO UPDATE SET generation=excluded.generation,schedule_revision=excluded.schedule_revision,enabled=excluded.enabled,anchor_at=CASE WHEN monitor_schedules.generation<>excluded.generation OR monitor_schedules.schedule_revision<>excluded.schedule_revision THEN excluded.anchor_at ELSE monitor_schedules.anchor_at END,interval_seconds=excluded.interval_seconds,next_due_at=CASE WHEN monitor_schedules.generation<>excluded.generation OR monitor_schedules.schedule_revision<>excluded.schedule_revision THEN clock_timestamp() ELSE monitor_schedules.next_due_at END,updated_at=clock_timestamp() WHERE (monitor_schedules.generation,monitor_schedules.schedule_revision,monitor_schedules.enabled,monitor_schedules.interval_seconds) IS DISTINCT FROM (excluded.generation,excluded.schedule_revision,excluded.enabled,excluded.interval_seconds)").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    sqlx::query(
+        "WITH desired AS (
+            SELECT d.domain_id, d.generation, d.schedule_revision,
+                   d.is_active AND d.in_use AND d.retired_at IS NULL AS enabled,
+                   get_byte(uuid_send(d.domain_id),0)*256+
+                       get_byte(uuid_send(d.domain_id),1) AS phase_seed,
+                   COALESCE(d.scan_interval_override,
+                       (SELECT (value::jsonb)::integer FROM app_config
+                        WHERE key='scheduler_interval'),60) AS interval_seconds
+            FROM monitored_domains d
+         )
+         INSERT INTO monitor_schedules
+             (domain_id,generation,schedule_revision,enabled,anchor_at,interval_seconds,next_due_at)
+         SELECT domain_id,generation,schedule_revision,enabled,
+                date_trunc('day',statement_timestamp())+make_interval(secs=>
+                    (phase_seed+schedule_revision)%interval_seconds),
+                interval_seconds,statement_timestamp()+make_interval(secs=>1+phase_seed%15)
+         FROM desired
+         ON CONFLICT(domain_id) DO UPDATE
+             SET generation=excluded.generation, schedule_revision=excluded.schedule_revision,
+                 enabled=excluded.enabled, anchor_at=excluded.anchor_at,
+                 interval_seconds=excluded.interval_seconds, next_due_at=excluded.next_due_at,
+                 updated_at=statement_timestamp()
+         WHERE (monitor_schedules.generation,monitor_schedules.schedule_revision,
+                monitor_schedules.enabled,monitor_schedules.interval_seconds)
+               IS DISTINCT FROM (excluded.generation,excluded.schedule_revision,
+                                 excluded.enabled,excluded.interval_seconds)",
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| ApiError::storage())?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(())
 }
@@ -665,7 +770,33 @@ async fn enqueue_due(state: &AppState) -> Result<(), ApiError> {
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     queue_guard(&mut tx).await?;
     sqlx::query("UPDATE jobs j SET status='cancelled',error_code='COALESCED',finished_at=clock_timestamp() FROM monitor_schedules s WHERE j.domain_id=s.domain_id AND j.generation=s.generation AND j.schedule_revision=s.schedule_revision AND j.source_kind='scheduled' AND j.status='pending' AND j.scheduled_for+make_interval(secs=>s.interval_seconds)<=clock_timestamp()").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    let rows=sqlx::query("SELECT s.domain_id,s.generation,s.schedule_revision,s.interval_seconds,s.next_due_at,s.anchor_at+FLOOR(EXTRACT(EPOCH FROM (clock_timestamp()-s.anchor_at))/s.interval_seconds)::bigint*make_interval(secs=>s.interval_seconds) AS latest_slot,d.domain,d.scan_interval_override FROM monitor_schedules s JOIN monitored_domains d USING(domain_id) JOIN monitor_domain_state st USING(domain_id) WHERE s.enabled AND s.next_due_at<=clock_timestamp() AND s.generation=d.generation AND s.generation=st.generation AND d.is_active AND d.in_use AND d.retired_at IS NULL AND st.active_job_id IS NULL AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.domain_id=d.domain_id AND j.generation=d.generation AND j.status IN ('pending','running')) ORDER BY s.next_due_at,s.domain_id FOR UPDATE OF d,st,s SKIP LOCKED LIMIT 8").fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    // Critical schedules may overtake a regular schedule by at most five seconds.
+    // Due time still determines eligibility and breaks ties in favor of older work.
+    let rows = sqlx::query(
+        "SELECT s.domain_id,s.generation,s.schedule_revision,s.next_due_at,d.domain,
+                GREATEST(s.next_due_at,
+                    s.anchor_at+floor(EXTRACT(EPOCH FROM (statement_timestamp()-s.anchor_at))
+                        /s.interval_seconds)::bigint*make_interval(secs=>s.interval_seconds)) AS latest_slot
+         FROM monitor_schedules s
+         JOIN monitored_domains d USING(domain_id)
+         JOIN monitor_domain_state st USING(domain_id)
+         WHERE s.enabled AND s.next_due_at<=statement_timestamp()
+           AND s.generation=d.generation AND s.generation=st.generation
+           AND s.schedule_revision=d.schedule_revision
+           AND d.is_active AND d.in_use AND d.retired_at IS NULL
+           AND st.active_job_id IS NULL
+           AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.domain_id=d.domain_id
+               AND j.generation=d.generation AND j.status IN ('pending','running'))
+         ORDER BY s.next_due_at-CASE
+             WHEN 'monitor-critical'=ANY(regexp_split_to_array(
+                 btrim(lower(COALESCE(d.tags,''))), '[[:space:]]*,[[:space:]]*'))
+             THEN interval '5 seconds' ELSE interval '0 seconds' END,
+             s.next_due_at,s.domain_id
+         FOR UPDATE OF d,st,s SKIP LOCKED LIMIT 8",
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(|_| ApiError::storage())?;
     for row in rows {
         let host: String = row.get("domain");
         let did: Uuid = row.get("domain_id");
@@ -727,7 +858,7 @@ async fn claim(state: &AppState) -> Result<Option<Value>, ApiError> {
     }
     let allow_manual = active.get::<i64, _>("manual") < 2;
 
-    let row=sqlx::query("SELECT j.job_id,j.domain,j.domain_id,j.generation,j.schedule_revision,j.timeout_seconds,j.tls_port,j.override_pause,j.source_kind,d.generation AS current_generation,d.is_active,d.in_use,d.retired_at IS NOT NULL AS retired,st.lease_fence_counter,st.last_allocated_seq,st.last_allocated_observed_at FROM jobs j JOIN monitored_domains d ON d.domain_id=j.domain_id JOIN monitor_domain_state st ON st.domain_id=d.domain_id WHERE j.job_type='monitoring' AND j.status='pending' AND j.not_before<=clock_timestamp() AND ($1 OR j.source_kind<>'manual') AND st.active_job_id IS NULL AND j.generation=d.generation AND d.is_active AND d.retired_at IS NULL AND ((j.source_kind='scheduled' AND d.in_use) OR (j.source_kind='manual' AND (d.in_use OR j.override_pause))) ORDER BY j.submitted_at,j.job_id FOR UPDATE OF d,st,j SKIP LOCKED LIMIT 1").bind(allow_manual).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let row=sqlx::query("SELECT j.job_id,j.domain,j.domain_id,j.generation,j.schedule_revision,j.timeout_seconds,j.tls_port,j.override_pause,j.source_kind,d.generation AS current_generation,d.is_active,d.in_use,d.retired_at IS NOT NULL AS retired,st.lease_fence_counter,st.last_allocated_seq,st.last_allocated_observed_at FROM jobs j JOIN monitored_domains d ON d.domain_id=j.domain_id JOIN monitor_domain_state st ON st.domain_id=d.domain_id WHERE j.job_type='monitoring' AND j.status='pending' AND j.not_before<=clock_timestamp() AND ($1 OR j.source_kind<>'manual') AND st.active_job_id IS NULL AND j.generation=d.generation AND d.is_active AND d.retired_at IS NULL AND ((j.source_kind='scheduled' AND d.in_use AND j.schedule_revision=d.schedule_revision) OR (j.source_kind='manual' AND (d.in_use OR j.override_pause))) ORDER BY j.submitted_at,j.job_id FOR UPDATE OF d,st,j SKIP LOCKED LIMIT 1").bind(allow_manual).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
     let Some(row) = row else {
         tx.commit().await.map_err(|_| ApiError::storage())?;
         return Ok(None);
@@ -741,6 +872,17 @@ async fn claim(state: &AppState) -> Result<Option<Value>, ApiError> {
     sqlx::query("UPDATE monitor_domain_state SET active_job_id=$2,active_lease_owner=$3,active_lease_token=$4,active_lease_until=clock_timestamp()+interval '45 seconds',lease_fence_counter=$4,last_allocated_seq=$5,last_allocated_observed_at=$6,updated_at=clock_timestamp() WHERE domain_id=$1").bind(did).bind(id).bind(owner).bind(token).bind(seq).bind(observed).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     sqlx::query("INSERT INTO monitor_job_attempts(job_id,lease_token,observation_seq,network_not_after) SELECT job_id,lease_token,observation_seq,network_not_after FROM jobs WHERE job_id=$1").bind(id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
+    if job["source_kind"] == "scheduled"
+        && let (Ok(started), Ok(scheduled)) = (
+            serde_json::from_value::<chrono::DateTime<chrono::Utc>>(job["started_at"].clone()),
+            serde_json::from_value::<chrono::DateTime<chrono::Utc>>(job["scheduled_for"].clone()),
+        )
+    {
+        state
+            .monitoring
+            .schedule_lag
+            .record((started - scheduled).to_std().unwrap_or_default());
+    }
     let mut job = job;
     job["_lease_owner"] = json!(owner);
     job["_lease_token"] = json!(token);
@@ -1124,7 +1266,7 @@ mod pipeline {
         }
         let mut request = builder
             .header("content-type", "application/json")
-            .body(if method == "POST" {
+            .body(if !body.is_null() {
                 Body::from(body.to_string())
             } else {
                 Body::empty()
@@ -1141,14 +1283,19 @@ mod pipeline {
     #[tokio::test]
     #[ignore = "requires isolated phase3_ PostgreSQL database"]
     async fn login_add_check_history_and_reload_use_real_tls_transport() {
-        run_pipeline(false).await;
+        run_pipeline(false, false).await;
     }
     #[tokio::test]
     #[ignore = "requires isolated phase3_ PostgreSQL database"]
     async fn unresolved_dns_is_committed_as_down_without_any_dial() {
-        run_pipeline(true).await;
+        run_pipeline(true, false).await;
     }
-    async fn run_pipeline(dns_failed: bool) {
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn digest_failure_does_not_block_scheduled_or_manual_probes() {
+        run_pipeline(false, true).await;
+    }
+    async fn run_pipeline(dns_failed: bool, digest_failed: bool) {
         let url = std::env::var("TEST_DATABASE_URL").unwrap();
         assert!(
             url::Url::parse(&url)
@@ -1207,10 +1354,12 @@ mod pipeline {
         };
         state.monitoring = Arc::new(MonitoringService {
             wake: Notify::new(),
+            schedule_changed: Notify::new(),
             worker_health: Default::default(),
             commit_success: Default::default(),
             commit_failure: Default::default(),
             logical_duration: Default::default(),
+            schedule_lag: Default::default(),
             slots: Arc::new(Semaphore::new(8)),
             manual_slots: Arc::new(Semaphore::new(2)),
             checker,
@@ -1235,7 +1384,49 @@ mod pipeline {
         )
         .await;
         assert_eq!(status, StatusCode::OK, "{added}");
+        if digest_failed {
+            sqlx::raw_sql(
+                "CREATE SEQUENCE fixture_digest_attempts;
+                 CREATE FUNCTION pg_advisory_xact_lock(integer) RETURNS void LANGUAGE plpgsql AS $$
+                 BEGIN
+                     IF $1 = 746521905 THEN
+                         PERFORM nextval('fixture_digest_attempts');
+                         RAISE EXCEPTION 'fixture SSL digest failure';
+                     END IF;
+                     PERFORM pg_catalog.pg_advisory_xact_lock($1::bigint);
+                 END;
+                 $$;",
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        reconcile_schedules(&state).await.unwrap();
+        sqlx::query("UPDATE monitor_schedules SET anchor_at=clock_timestamp()-interval '1 second',next_due_at=clock_timestamp()-interval '1 second'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        // This fixture checks scheduled and manual results in that order.
+        enqueue_due(&state).await.unwrap();
         let worker = tokio::spawn(run(state.clone()));
+        if digest_failed {
+            tokio::time::timeout(Duration::from_secs(15), async {
+                loop {
+                    let attempted = sqlx::query_scalar::<_, bool>(
+                        "SELECT is_called FROM fixture_digest_attempts",
+                    )
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+                    if attempted {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            })
+            .await
+            .expect("SSL digest must encounter the injected failure");
+        }
         let (status, result) = call(
             &router,
             "GET",
@@ -1388,7 +1579,7 @@ mod pipeline {
                 .execute(&pool)
                 .await
                 .unwrap();
-            sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,timeout_seconds,tls_port,status,submitted_at) VALUES($1,'standalone','monitoring',$2,$3,'owner','capacity',$4,$5,1,20,443,'pending',clock_timestamp()+make_interval(secs=>$6))").bind(Uuid::new_v4()).bind(if n<3 {"manual"}else{"scheduled"}).bind(owner_id).bind(domain).bind(did).bind(n).execute(&pool).await.unwrap();
+            sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,schedule_revision,timeout_seconds,tls_port,status,submitted_at) VALUES($1,'standalone','monitoring',$2,$3,'owner','capacity',$4,$5,1,1,20,443,'pending',clock_timestamp()+make_interval(secs=>$6))").bind(Uuid::new_v4()).bind(if n<3 {"manual"}else{"scheduled"}).bind(owner_id).bind(domain).bind(did).bind(n).execute(&pool).await.unwrap();
         }
         let another = AppState::new(
             pool.clone(),
@@ -1416,11 +1607,22 @@ mod pipeline {
         let mut tx = pool.begin().await.unwrap();
         queue_guard(&mut tx).await.unwrap();
         queue_capacity(&mut tx, 1, true).await.unwrap();
+        let rejections_before = queue_capacity_rejections();
         assert_eq!(
             queue_capacity(&mut tx, 2, false).await.unwrap_err().code,
             "QUEUE_FULL"
         );
         tx.rollback().await.unwrap();
+        let status = crate::monitor_status::snapshot(&state).await.unwrap();
+        assert_eq!(status["pending_jobs"], 99);
+        assert_eq!(status["queue"]["worker_utilization_ratio"], 0.0);
+        assert!(status["queue"]["oldest_pending_seconds"].as_f64().unwrap() >= 0.0);
+        assert!(
+            status["queue"]["capacity_rejections_total"]
+                .as_u64()
+                .unwrap()
+                > rejections_before
+        );
         sqlx::query(
             "UPDATE jobs SET status='failed',finished_at=clock_timestamp() WHERE status='pending'",
         )
@@ -1428,7 +1630,12 @@ mod pipeline {
         .await
         .unwrap();
         sqlx::query("UPDATE monitor_schedules SET enabled=true,next_due_at=clock_timestamp()-interval '7 minutes',anchor_at=date_trunc('minute',clock_timestamp())-interval '10 minutes' WHERE domain_id=$1").bind(domain_id).execute(&pool).await.unwrap();
+        let status = crate::monitor_status::snapshot(&state).await.unwrap();
+        assert_eq!(status["schedule"]["due_domains"], 1);
+        assert!(status["schedule"]["overdue_slots"].as_i64().unwrap() >= 7);
         enqueue_due(&state).await.unwrap();
+        let status = crate::monitor_status::snapshot(&state).await.unwrap();
+        assert!(status["schedule"]["coalesced_slots"].as_i64().unwrap() >= 6);
         let slot=sqlx::query("SELECT j.job_id,j.scheduled_for,s.next_due_at,j.scheduled_for>clock_timestamp()-interval '60 seconds' AS latest FROM jobs j JOIN monitor_schedules s USING(domain_id) WHERE j.status='pending' AND j.domain_id=$1").bind(domain_id).fetch_one(&pool).await.unwrap();
         assert!(slot.get::<bool, _>("latest"));
         assert_eq!(
@@ -1595,6 +1802,9 @@ mod pipeline {
             "cancelled"
         );
 
+        if !dns_failed && !digest_failed {
+            verify_scheduler_policy(&state, token).await;
+        }
         fixture.abort();
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
@@ -1603,4 +1813,164 @@ mod pipeline {
             .unwrap();
         admin.close().await;
     }
+    async fn verify_scheduler_policy(previous: &AppState, token: &str) {
+        let pool = &previous.pool;
+        sqlx::query("UPDATE monitored_domains SET is_active=false")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE jobs SET status='failed' WHERE status IN ('pending','running')")
+            .execute(pool)
+            .await
+            .unwrap();
+        let state = AppState::new(
+            pool.clone(),
+            previous.auth.clone(),
+            previous.configuration.clone(),
+        );
+        let router = crate::app::router(state.clone());
+        let (status, _) = call(
+            &router,
+            "POST",
+            "/monitor/domains",
+            Some(token),
+            json!({"domains":["old.example","regular.example"]}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        tokio::time::timeout(
+            Duration::from_secs(1),
+            state.monitoring.schedule_changed.notified(),
+        )
+        .await
+        .expect("domain add must request reconciliation after commit");
+        sqlx::query(
+            "INSERT INTO monitored_domains(domain,domain_id,added_at,tags)
+             SELECT 'critical'||n||'.example',
+                    (lpad(to_hex(n),4,'0')||'0000-0000-4000-8000-000000000000')::uuid,
+                    statement_timestamp(),'prod, MONITOR-CRITICAL'
+             FROM generate_series(1,8) n",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        reconcile_schedules(&state).await.unwrap();
+        let schedules: Vec<(Uuid, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+            "SELECT domain_id,next_due_at FROM monitor_schedules WHERE enabled ORDER BY domain_id",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        assert_eq!(schedules.len(), 10);
+        assert!(
+            schedules
+                .iter()
+                .map(|(_, at)| at)
+                .collect::<BTreeSet<_>>()
+                .len()
+                >= 8
+        );
+        let future: u64 = u64::try_from(
+            sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM monitor_schedules WHERE enabled AND next_due_at>updated_at
+                 AND next_due_at<=updated_at+interval '15 seconds'",
+            )
+            .fetch_one(pool)
+            .await
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(future, 10);
+        let phases_match = sqlx::query_scalar::<_, bool>(
+            "SELECT bool_and(EXTRACT(EPOCH FROM (anchor_at-date_trunc('day',anchor_at))) =
+                (get_byte(uuid_send(domain_id),0)*256+get_byte(uuid_send(domain_id),1)
+                    +schedule_revision)%interval_seconds)
+             FROM monitor_schedules WHERE enabled",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert!(
+            phases_match,
+            "recurrence must retain the established full-interval phase"
+        );
+        reconcile_schedules(&state).await.unwrap();
+        let unchanged: Vec<(Uuid, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+            "SELECT domain_id,next_due_at FROM monitor_schedules WHERE enabled ORDER BY domain_id",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        assert_eq!(unchanged, schedules);
+
+        sqlx::query(
+            "UPDATE monitor_schedules s SET next_due_at=statement_timestamp()-
+                CASE d.domain WHEN 'old.example' THEN interval '10 seconds'
+                              WHEN 'regular.example' THEN interval '3 seconds'
+                              ELSE interval '2 seconds' END
+             FROM monitored_domains d WHERE s.domain_id=d.domain_id AND s.enabled",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        enqueue_due(&state).await.unwrap();
+        let first: Vec<String> = sqlx::query_scalar(
+            "SELECT domain FROM jobs WHERE status='pending' ORDER BY submitted_at,job_id",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        assert_eq!(first.len(), 8);
+        assert_eq!(first[0], "old.example");
+        assert!(
+            first[1..]
+                .iter()
+                .all(|domain| domain.starts_with("critical"))
+        );
+        enqueue_due(&state).await.unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM jobs WHERE status='pending' AND domain='regular.example'",
+            )
+            .fetch_one(pool)
+            .await
+            .unwrap(),
+            1
+        );
+
+        let (status, body) = call(
+            &router,
+            "PUT",
+            "/config",
+            Some(token),
+            json!({"config":{"scheduler_interval":120}}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        tokio::time::timeout(
+            Duration::from_secs(1),
+            state.monitoring.schedule_changed.notified(),
+        )
+        .await
+        .expect("configuration update must request reconciliation after commit");
+        assert!(
+            claim(&state).await.unwrap().is_none(),
+            "old schedule revision cannot be claimed"
+        );
+        reconcile_schedules(&state).await.unwrap();
+        let (interval, pending, cancelled): (i32, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT interval_seconds FROM monitor_schedules s JOIN monitored_domains d
+                     USING(domain_id) WHERE d.domain='regular.example'),
+                    (SELECT count(*) FROM jobs WHERE status='pending'),
+                    (SELECT count(*) FROM jobs WHERE error_code='SCHEDULE_REVISION_CHANGED')",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!((interval, pending, cancelled), (120, 0, 10));
+    }
 }
+
+#[cfg(test)]
+#[path = "monitoring_baseline.rs"]
+mod baseline;

@@ -49,33 +49,74 @@ function AppInner() {
   const inFlight = useRef(null);
   const text = (en, indonesia) => indonesia;
 
-  const refresh = useCallback(async (signal) => {
-    if (inFlight.current) return;
-    const pendingRequest={};
-    inFlight.current=pendingRequest;
-    try {
-      const [results, domains, status, config, intervals] = await Promise.all([
-        api.getResults({ signal }), api.getDomains({ signal }), api.getStatus({ signal }), api.getConfig({ signal }), api.getIntervals({signal}),
-      ]);
-      if (!signal?.aborted && alive.current) {
-        setSnapshot((previous) => ({ results: results.results, domains, status, intervals, config: previous?.config.revision >= config.revision ? previous.config : config }));
+  const metadataRefreshedAt = useRef(null);
+
+  const refresh = useCallback(async (signal, periodic = false) => {
+    while (inFlight.current) {
+      if (periodic) return;
+      await inFlight.current;
+    }
+    if (!alive.current || signal?.aborted) return;
+
+    const loadMetadata = !periodic || metadataRefreshedAt.current === null
+      || performance.now() - metadataRefreshedAt.current >= 30000;
+    const request = async () => {
+      try {
+        const requests = [api.getResults({ signal }), api.getStatus({ signal })];
+        if (loadMetadata) {
+          requests.push(api.getDomains({ signal }), api.getConfig({ signal }), api.getIntervals({ signal }));
+        }
+        const responses = await Promise.allSettled(requests);
+        const failure = responses.find((response) => response.status === "rejected");
+        if (failure) throw failure.reason;
+        const [results, status, domains, config, intervals] = responses.map((response) => response.value);
+        if (signal?.aborted || !alive.current) return;
+
+        if (loadMetadata) metadataRefreshedAt.current = performance.now();
+        setSnapshot((previous) => ({
+          ...previous,
+          results: results.results,
+          status,
+          ...(loadMetadata ? {
+            domains,
+            intervals,
+            config: previous?.config.revision >= config.revision ? previous.config : config,
+          } : {}),
+        }));
         setLoadError("");
+      } catch (error) {
+        if (error.name !== "AbortError" && !signal?.aborted && alive.current) setLoadError(error.message);
       }
-    } catch (error) {
-      if (error.name !== "AbortError" && alive.current) setLoadError(error.message);
+    };
+
+    const pending = request();
+    inFlight.current = pending;
+    try {
+      await pending;
     } finally {
-      if(inFlight.current===pendingRequest){inFlight.current=null;if(alive.current)setLoading(false);}
+      if (inFlight.current === pending) {
+        inFlight.current = null;
+        if (alive.current) setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     alive.current = true;
+    metadataRefreshedAt.current = null;
     const controller = new AbortController();
     refresh(controller.signal);
-    const timer = setInterval(() => { if (!document.hidden) refresh(controller.signal); }, 5000);
+    const timer = setInterval(() => {
+      if (!document.hidden) refresh(controller.signal, true);
+    }, 5000);
     const visible = () => { if (!document.hidden) refresh(controller.signal); };
     document.addEventListener("visibilitychange", visible);
-    return () => { alive.current = false; controller.abort(); inFlight.current=null; clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
+    return () => {
+      alive.current = false;
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
   }, [refresh]);
 
   useEffect(() => {

@@ -220,6 +220,21 @@ impl NetworkChecker {
         .await
     }
     #[cfg(test)]
+    pub(crate) async fn baseline_fixture(delay: Duration) -> (Self, tokio::task::JoinHandle<()>) {
+        let cert = std::fs::read(std::env::var("APPMON_BASELINE_CERT").unwrap()).unwrap();
+        let key = std::fs::read(std::env::var("APPMON_BASELINE_KEY").unwrap()).unwrap();
+        let (checker, _, task) = tests::fixture_with_identity(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec(),
+            true,
+            false,
+            cert,
+            key,
+            Some(delay),
+        )
+        .await;
+        (checker, task)
+    }
+    #[cfg(test)]
     pub(crate) async fn test_dns_failure_fixture()
     -> (Self, Arc<AtomicUsize>, tokio::task::JoinHandle<()>) {
         let (mut checker, requests, task) = Self::test_fixture().await;
@@ -1564,11 +1579,26 @@ mod tests {
         Arc<AtomicUsize>,
         tokio::task::JoinHandle<()>,
     ) {
+        fixture_with_identity(response, trusted, slow, decode(CERT), decode(KEY), None).await
+    }
+
+    pub(super) async fn fixture_with_identity(
+        response: Vec<u8>,
+        trusted: bool,
+        slow: bool,
+        cert: Vec<u8>,
+        key: Vec<u8>,
+        baseline_delay: Option<Duration>,
+    ) -> (
+        NetworkChecker,
+        Arc<AtomicUsize>,
+        tokio::task::JoinHandle<()>,
+    ) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
-        let cert = rustls::pki_types::CertificateDer::from(decode(CERT));
+        let cert = rustls::pki_types::CertificateDer::from(cert);
         let key = rustls::pki_types::PrivateKeyDer::Pkcs8(
-            rustls::pki_types::PrivatePkcs8KeyDer::from(decode(KEY)),
+            rustls::pki_types::PrivatePkcs8KeyDer::from(key),
         );
         let server = rustls::ServerConfig::builder_with_provider(Arc::new(
             rustls::crypto::ring::default_provider(),
@@ -1591,7 +1621,9 @@ mod tests {
                 let requests = requests2.clone();
                 tokio::spawn(async move {
                     if let Ok(mut tls) = acceptor.accept(tcp).await {
-                        assert_eq!(tls.get_ref().1.server_name(), Some("fixture.example"));
+                        if baseline_delay.is_none() {
+                            assert_eq!(tls.get_ref().1.server_name(), Some("fixture.example"));
+                        }
                         let mut raw = [0u8; 8192];
                         if let Ok(Ok(n)) =
                             tokio::time::timeout(Duration::from_millis(300), tls.read(&mut raw))
@@ -1600,7 +1632,11 @@ mod tests {
                         {
                             requests.fetch_add(1, Ordering::SeqCst);
                             let request = String::from_utf8_lossy(&raw[..n]);
-                            assert!(request.contains("host: fixture.example"), "{request}");
+                            if let Some(delay) = baseline_delay {
+                                tokio::time::sleep(delay).await;
+                            } else {
+                                assert!(request.contains("host: fixture.example"), "{request}");
+                            }
                             let _ = tls.write_all(&response).await;
                             if slow {
                                 tokio::time::sleep(Duration::from_secs(7)).await;

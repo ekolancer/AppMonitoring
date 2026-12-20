@@ -2,13 +2,29 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::Duration,
 };
-const BOUNDS_US: [u64; 11] = [
-    1_000, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_500_000,
+const BOUNDS_US: [u64; 18] = [
+    1_000,
+    5_000,
+    10_000,
+    25_000,
+    50_000,
+    100_000,
+    250_000,
+    500_000,
+    1_000_000,
+    2_500_000,
     5_000_000,
+    10_000_000,
+    20_000_000,
+    30_000_000,
+    60_000_000,
+    120_000_000,
+    300_000_000,
+    900_000_000,
 ];
 #[derive(Default)]
 pub struct Durations {
-    buckets: [AtomicU64; 11],
+    buckets: [AtomicU64; BOUNDS_US.len()],
     count: AtomicU64,
     sum_us: AtomicU64,
 }
