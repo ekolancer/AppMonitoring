@@ -533,14 +533,25 @@ struct Window {
     end: Option<DateTime<Utc>>,
 }
 fn window(q: &Window) -> Result<(DateTime<Utc>, DateTime<Utc>, i64), ApiError> {
+    bounded_window(q, 60, 30)
+}
+
+fn bounded_window(
+    q: &Window,
+    default_bucket: i64,
+    max_days: i64,
+) -> Result<(DateTime<Utc>, DateTime<Utc>, i64), ApiError> {
     let h = q.hours.unwrap_or(24);
-    let bucket = q.bucket_minutes.unwrap_or(60);
+    let bucket = q.bucket_minutes.unwrap_or(default_bucket);
     if !(1..=720).contains(&h) || !(5..=1440).contains(&bucket) {
         return Err(ApiError::validation());
     }
     let end = q.end.unwrap_or_else(Utc::now);
     let start = q.start.unwrap_or(end - Duration::hours(h));
-    if start >= end || end - start > Duration::days(30) || end > Utc::now() + Duration::minutes(1) {
+    if start >= end
+        || end - start > Duration::days(max_days)
+        || end > Utc::now() + Duration::minutes(1)
+    {
         return Err(ApiError::validation());
     }
     Ok((start, end, bucket))
@@ -680,9 +691,18 @@ async fn aggregated(
     Query(q): Query<Window>,
 ) -> Result<Json<Value>, ApiError> {
     let domain = canonicalize(&domain)?;
-    let (start, end, bucket) = window(&q)?;
     let source = q.source.as_deref().unwrap_or("raw");
-    if !["raw", "hourly"].contains(&source) || (source == "hourly" && bucket % 60 != 0) {
+    let aggregate = match source {
+        "raw" => None,
+        "hourly" => Some(("check_history_hourly", 60_i32)),
+        "daily" => Some(("check_history_daily", 1440_i32)),
+        _ => return Err(ApiError::validation()),
+    };
+    let default_bucket = if source == "daily" { 1440 } else { 60 };
+    let long_window = source != "hourly" && q.bucket_minutes.unwrap_or(default_bucket) == 1440;
+    let (start, end, bucket) =
+        bounded_window(&q, default_bucket, if long_window { 400 } else { 30 })?;
+    if aggregate.is_some_and(|(_, minutes)| bucket % i64::from(minutes) != 0) {
         return Err(ApiError::validation());
     }
     let exists: bool = sqlx::query_scalar(
@@ -695,33 +715,67 @@ async fn aggregated(
     if !exists {
         return Err(ApiError::not_found());
     }
-    let sql = if source == "raw" {
-        "SELECT date_bin(make_interval(mins=>$4::integer),checked_at,'1970-01-01 UTC'::timestamptz) AS bucket,count(*)::bigint AS total,count(*) FILTER(WHERE http_online=true)::bigint AS online,count(*) FILTER(WHERE http_online=false)::bigint AS offline,count(http_latency_ms)::bigint AS latency_count,sum(http_latency_ms)::float8 AS latency_sum,min(http_latency_ms)::float8 AS min_ms,max(http_latency_ms)::float8 AS max_ms FROM check_history WHERE domain=$1 AND checked_at>=$2 AND checked_at<$3 GROUP BY 1 ORDER BY 1 LIMIT 8641"
+    let rows = if let Some((view, minutes)) = aggregate {
+        // Both the CAGGs and the API use UTC-aligned buckets. Only the interior
+        // can use materialized counts because the request can cut either edge.
+        let sql = format!(
+            "WITH edges AS (
+                SELECT date_bin(make_interval(mins=>$5),$2::timestamptz,'1970-01-01 UTC') AS start_bucket,
+                       date_bin(make_interval(mins=>$5),$3::timestamptz,'1970-01-01 UTC') AS end_bucket
+             ), bounds AS (
+                SELECT start_bucket + CASE WHEN start_bucket=$2 THEN interval '0' ELSE make_interval(mins=>$5) END AS a,
+                       end_bucket AS b FROM edges
+             ), combined AS (
+                SELECT bucket,total,online,offline,latency_count,latency_sum,min_ms,max_ms
+                  FROM {view},bounds WHERE domain=$1 AND bucket>=a AND bucket<b
+                UNION ALL
+                SELECT date_bin(make_interval(mins=>$5),checked_at,'1970-01-01 UTC'),
+                       count(*),count(*) FILTER(WHERE http_online=true),count(*) FILTER(WHERE http_online=false),
+                       count(http_latency_ms),sum(http_latency_ms),min(http_latency_ms),max(http_latency_ms)
+                  FROM check_history,bounds
+                 WHERE domain=$1 AND checked_at>=$2 AND checked_at<$3 AND (checked_at<a OR checked_at>=b)
+                 GROUP BY 1
+             )
+             SELECT date_bin(make_interval(mins=>$4),bucket,'1970-01-01 UTC') AS bucket,
+                    sum(total)::bigint AS total,sum(online)::bigint AS online,sum(offline)::bigint AS offline,
+                    sum(latency_count)::bigint AS latency_count,sum(latency_sum)::float8 AS latency_sum,
+                    min(min_ms)::float8 AS min_ms,max(max_ms)::float8 AS max_ms
+               FROM combined GROUP BY 1 ORDER BY 1 LIMIT 8641"
+        );
+        sqlx::query(&sql)
+            .bind(&domain)
+            .bind(start)
+            .bind(end)
+            .bind(bucket as i32)
+            .bind(minutes)
+            .fetch_all(&s.pool)
+            .await
     } else {
-        "WITH bounds AS (SELECT date_trunc('hour',$2::timestamptz)+CASE WHEN $2::timestamptz=date_trunc('hour',$2::timestamptz) THEN interval '0' ELSE interval '1 hour' END AS a,date_trunc('hour',$3::timestamptz) AS b), combined AS (SELECT bucket,total,online,offline,latency_count,latency_sum,min_ms,max_ms FROM check_history_hourly,bounds WHERE domain=$1 AND bucket>=a AND bucket<b UNION ALL SELECT public.time_bucket(interval '1 hour',checked_at),count(*)::bigint,count(*) FILTER(WHERE http_online=true)::bigint,count(*) FILTER(WHERE http_online=false)::bigint,count(http_latency_ms)::bigint,sum(http_latency_ms)::float8,min(http_latency_ms)::float8,max(http_latency_ms)::float8 FROM check_history,bounds WHERE domain=$1 AND checked_at>=$2 AND checked_at<$3 AND (checked_at<a OR checked_at>=b) GROUP BY 1) SELECT date_bin(make_interval(mins=>$4::integer),bucket,'1970-01-01 UTC'::timestamptz) AS bucket,sum(total)::bigint AS total,sum(online)::bigint AS online,sum(offline)::bigint AS offline,sum(latency_count)::bigint AS latency_count,sum(latency_sum)::float8 AS latency_sum,min(min_ms)::float8 AS min_ms,max(max_ms)::float8 AS max_ms FROM combined GROUP BY 1 ORDER BY 1 LIMIT 8641"
-    };
-    let rows = sqlx::query(sql)
+        sqlx::query(
+            "SELECT date_bin(make_interval(mins=>$4::integer),checked_at,'1970-01-01 UTC'::timestamptz) AS bucket,count(*)::bigint AS total,count(*) FILTER(WHERE http_online=true)::bigint AS online,count(*) FILTER(WHERE http_online=false)::bigint AS offline,count(http_latency_ms)::bigint AS latency_count,sum(http_latency_ms)::float8 AS latency_sum,min(http_latency_ms)::float8 AS min_ms,max(http_latency_ms)::float8 AS max_ms FROM check_history WHERE domain=$1 AND checked_at>=$2 AND checked_at<$3 GROUP BY 1 ORDER BY 1 LIMIT 8641"
+        )
         .bind(&domain)
         .bind(start)
         .bind(end)
         .bind(bucket as i32)
         .fetch_all(&s.pool)
         .await
-        .map_err(|_| ApiError::storage())?;
+    }
+    .map_err(|_| ApiError::storage())?;
     if rows.len() > 8640 {
         return Err(bound_error());
     }
     let buckets:Vec<_>=rows.into_iter().map(|r|{let n:i64=r.get("latency_count");let sum:Option<f64>=r.get("latency_sum");let up:i64=r.get("online");let down:i64=r.get("offline");json!({"bucket":r.get::<DateTime<Utc>,_>("bucket"),"total":r.get::<i64,_>("total"),"online":up,"offline":down,"uptime_pct":ratio(up as f64,(up+down) as f64),"avg_ms":if n>0{sum.map(|s|rounded(s/n as f64))}else{None},"min_ms":r.get::<Option<f64>,_>("min_ms"),"max_ms":r.get::<Option<f64>,_>("max_ms"),"latency_count":n})}).collect();
     let raw_removed_before:Option<DateTime<Utc>>=sqlx::query_scalar("SELECT CASE WHEN raw_retention_days IS NULL THEN raw_removed_before ELSE GREATEST(raw_removed_before,clock_timestamp()-make_interval(days=>raw_retention_days)) END FROM analytics_storage_state WHERE singleton").fetch_one(&s.pool).await.map_err(|_|ApiError::storage())?;
     let mut quality_reasons = Vec::new();
-    if source == "hourly" {
+    if aggregate.is_some() {
         quality_reasons.push("aggregate_refresh_dependency");
     }
     if raw_removed_before.is_some_and(|cutoff| start < cutoff) {
         quality_reasons.push("raw_retention_boundary");
     }
     Ok(Json(
-        json!({"domain":domain,"from_ts":start,"to_ts":end,"bucket_minutes":bucket,"buckets":buckets,"source":source,"eligibility_applied":false,"semantics":"observation counts, not lifecycle-clipped SLA","completeness":if quality_reasons.is_empty(){"complete"}else{"partial"},"quality_reasons":quality_reasons,"raw_removed_before":raw_removed_before,"source_hint":if source=="hourly"{"full hourly CAGG buckets plus raw partial boundaries; refresh and retained-summary completeness are not proven"}else{"available raw observation rows; a retention boundary may omit required history"}}),
+        json!({"domain":domain,"from_ts":start,"to_ts":end,"bucket_minutes":bucket,"buckets":buckets,"source":source,"eligibility_applied":false,"semantics":"observation counts, not lifecycle-clipped SLA","completeness":if quality_reasons.is_empty(){"complete"}else{"partial"},"quality_reasons":quality_reasons,"raw_removed_before":raw_removed_before,"source_hint":match source {"hourly"=>"full hourly CAGG buckets plus raw partial boundaries; refresh and retained-summary completeness are not proven","daily"=>"full daily CAGG buckets plus raw partial boundaries; refresh and retained-summary completeness are not proven",_=>"available raw observation rows; a retention boundary may omit required history"}}),
     ))
 }
 #[derive(Deserialize)]
@@ -1281,6 +1335,122 @@ mod tests {
             .await
             .unwrap();
     }
+    async fn verify_long_range_daily_aggregation(pool: &PgPool, app: &AppState) {
+        sqlx::raw_sql(
+            "INSERT INTO monitored_domains(domain,added_at) VALUES('long-range.invalid','2025-01-01 UTC');
+             INSERT INTO check_history(domain,checked_at,http_online,http_latency_ms)
+             SELECT 'long-range.invalid',checked_at,online,latency FROM (VALUES
+                ('2025-01-31 16:59:59.999999+00'::timestamptz,false,999),
+                ('2025-01-31 17:00+00',true,10),
+                ('2025-02-01 00:00+00',false,30),
+                ('2025-02-01 12:00+00',true,20),
+                ('2025-02-01 23:59:59.999999+00',false,50),
+                ('2025-02-02 00:00+00',false,NULL),
+                ('2025-02-05 12:00+00',NULL,NULL),
+                ('2025-04-30 16:59:59.999999+00',true,40),
+                ('2025-04-30 17:00+00',false,999)
+             ) AS rows(checked_at,online,latency)",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+
+        let start = t("2025-01-31T17:00:00Z"); // 1 February 00:00 WIB
+        let end = t("2025-04-30T17:00:00Z"); // 1 May 00:00 WIB
+        let _ = refresh(
+            State(app.clone()),
+            principal(),
+            Json(Refresh { start, end }),
+        )
+        .await
+        .unwrap();
+
+        async fn query(
+            app: &AppState,
+            start: DateTime<Utc>,
+            end: DateTime<Utc>,
+            source: &str,
+        ) -> Value {
+            aggregated(
+                State(app.clone()),
+                principal(),
+                Path("long-range.invalid".into()),
+                Query(Window {
+                    start: Some(start),
+                    end: Some(end),
+                    bucket_minutes: (source == "raw").then_some(1440),
+                    source: Some(source.into()),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .unwrap()
+            .0
+        }
+        let daily = query(app, start, end, "daily").await;
+        assert_eq!(
+            daily["buckets"],
+            query(app, start, end, "raw").await["buckets"]
+        );
+        assert_eq!(daily["bucket_minutes"], 1440);
+        assert_eq!(daily["completeness"], "partial");
+        assert_eq!(
+            daily["quality_reasons"],
+            json!(["aggregate_refresh_dependency"])
+        );
+        let buckets = daily["buckets"].as_array().unwrap();
+        assert_eq!(buckets.len(), 5);
+        assert_eq!(buckets[0]["total"], 1);
+        assert_eq!(buckets[0]["avg_ms"], 10.0);
+        assert_eq!(buckets[1]["total"], 3);
+        assert_eq!(buckets[1]["online"], 1);
+        assert_eq!(buckets[1]["offline"], 2);
+        assert_eq!(buckets[1]["avg_ms"], 33.3333);
+        assert_eq!(buckets[1]["uptime_pct"], 33.3333);
+        assert_eq!(buckets[2]["uptime_pct"], 0.0);
+        assert!(buckets[2]["avg_ms"].is_null());
+        assert_eq!(buckets[3]["total"], 1);
+        assert!(buckets[3]["uptime_pct"].is_null());
+        assert_eq!(buckets[4]["total"], 1);
+        assert_eq!(buckets[4]["avg_ms"], 40.0);
+
+        for (a, b, expected) in [
+            ("2025-02-01T00:00:00Z", "2025-02-02T00:00:00Z", 1),
+            ("2025-02-01T06:00:00Z", "2025-02-01T18:00:00Z", 1),
+            ("2025-02-03T00:00:00Z", "2025-02-05T00:00:00Z", 0),
+        ] {
+            let a = t(a);
+            let b = t(b);
+            let actual = query(app, a, b, "daily").await;
+            assert_eq!(actual["buckets"], query(app, a, b, "raw").await["buckets"]);
+            assert_eq!(actual["buckets"].as_array().unwrap().len(), expected);
+        }
+
+        // Backfill a missing day inside the already materialized range.
+        sqlx::query("INSERT INTO check_history(domain,checked_at,http_online,http_latency_ms) VALUES('long-range.invalid','2025-02-04 12:00 UTC',false,60)")
+            .execute(pool)
+            .await
+            .unwrap();
+        let backfill_start = t("2025-02-04T00:00:00Z");
+        let _ = refresh(
+            State(app.clone()),
+            principal(),
+            Json(Refresh {
+                start: backfill_start,
+                end: backfill_start + Duration::days(1),
+            }),
+        )
+        .await
+        .unwrap();
+        let updated = query(app, start, end, "daily").await;
+        assert_eq!(
+            updated["buckets"],
+            query(app, start, end, "raw").await["buckets"]
+        );
+        assert_eq!(updated["buckets"][3]["offline"], 1);
+        assert_eq!(updated["buckets"][3]["avg_ms"], 60.0);
+    }
+
     #[tokio::test]
     #[ignore = "requires isolated phase3_ PostgreSQL database"]
     async fn timescale_historical_recent_partial_refresh_compression_and_retention_safety() {
@@ -1333,6 +1503,7 @@ mod tests {
             sqlx::query("INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms,completed_at) VALUES('aggregate.invalid',$1,1,$2,$3,$4,clock_timestamp())").bind(id).bind(t(stamp)).bind(online).bind(latency).execute(&pool).await.unwrap();
         }
         let app = state(pool.clone()).await;
+        verify_long_range_daily_aggregation(&pool, &app).await;
         let a = t("2026-10-10T10:15:00Z");
         let b = t("2026-10-10T12:45:00Z");
         let _ = refresh(

@@ -90,13 +90,17 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 
 ### Fase 1 · P2
 
-- [ ] **BE-10** Evaluasi kompresi dan retensi TimescaleDB. Simulasikan dampaknya sebelum mengaktifkan penghapusan dan lindungi history lama.
-- [ ] **BE-11** Bangun agregasi historis untuk laporan jangka panjang. Cocokkan hasil dengan data mentah pada batas periode, downtime dan celah data.
+- [x] **BE-10** Evaluasi kompresi dan retensi TimescaleDB. Simulasikan dampaknya sebelum mengaktifkan penghapusan dan lindungi history lama.
+- [x] **BE-11** Bangun agregasi historis untuk laporan jangka panjang. Cocokkan hasil dengan data mentah pada batas periode, downtime dan celah data.
 - [ ] **BE-12** Tambahkan SSE untuk pembaruan hasil. Uji otorisasi, reconnect, sinkronisasi ulang dan fallback polling.
 - [ ] **BE-23** Kirim heartbeat ke pemeriksa independen dan uji peringatan saat seluruh host AppMon berhenti.
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-11** Endpoint agregasi mendukung bucket harian hingga 400 hari. Hasil agregat dan raw identik pada fixture 89 hari dengan batas periode WIB, observasi tepat di batas UTC, downtime, status tak diketahui, hari kosong, serta pengisian data historis yang diikuti refresh. Sebanyak 68 tes library Rust dan 6 tes integrasi TimescaleDB untuk analytics, laporan, dan history lulus. Lihat [kontrak agregasi harian](DEVELOPMENT.md#agregasi-history-jangka-panjang).
+
+- **BE-10** Pada 518.400 observasi untuk 1.000 domain, kompresi 15 chunk mengurangi ukuran history dari 255,14 ke 104,95 MiB. Retensi berbasis umur menghapus seluruh 14.400 baris NetWatch pada skenario uji, sementara batas sebelum chunk NetWatch pertama mempertahankan seluruh baris dan mengurangi ukuran ke 96,11 MiB. Simulasi memakai database sementara dan retensi otomatis belum diaktifkan. Lihat [hasil simulasi dan pengukuran query](OFI-BE-10-TIMESCALE-STORAGE.md).
 
 - **BE-09** Konfigurasi, interval, serta daftar dan detail domain memakai ETag per sesi dan instance. Backend mengembalikan `304` tanpa body saat metadata masih cocok. Tes mencakup edit yang mengubah validator, penghapusan domain, akses dengan sesi berbeda atau dicabut, dan simulasi perpindahan ke database hasil restore dengan revisi konfigurasi lebih lama. Sebanyak 68 tes library Rust, 14 tes integrasi TimescaleDB dan impor, serta 34 tes frontend lulus. Lihat [kontrak validasi ulang metadata](DEVELOPMENT.md#validasi-ulang-metadata-dashboard).
 
