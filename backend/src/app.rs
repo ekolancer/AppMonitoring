@@ -33,6 +33,7 @@ pub struct AppState {
     pub started: Instant,
     pub active_restore_id: Option<String>,
     pub(crate) instance_epoch: Uuid,
+    pub(crate) storage_forecast: Arc<std::sync::RwLock<Option<crate::storage_forecast::Forecast>>>,
     pub(crate) result_events: Arc<crate::history::ResultEvents>,
 }
 impl AppState {
@@ -54,6 +55,7 @@ impl AppState {
             started: Instant::now(),
             active_restore_id: crate::netwatch_restore::active_restore_id(),
             instance_epoch: Uuid::new_v4(),
+            storage_forecast: Arc::default(),
             result_events: Arc::new(crate::history::ResultEvents::new()),
         }
     }

@@ -39,6 +39,7 @@ mod pilot_test;
 pub mod system_health;
 
 pub mod storage_capacity;
+pub mod storage_forecast;
 
 pub mod netwatch_restore;
 

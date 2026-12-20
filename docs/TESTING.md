@@ -77,6 +77,14 @@ python3 -B deploy/production/tests/heartbeat-outage-fixture.py
 
 Drill menolak sertifikat yang belum dipercaya, menerima heartbeat HTTPS dengan CA fixture, lalu menghentikan seluruh grup layanan AppMon fixture. Pemeriksa di container terpisah tetap hidup dan mengirim satu webhook outage ke penerima uji. Setelah AppMon kembali siap, pemeriksa mengirim satu webhook pemulihan. Ini mensimulasikan kehilangan seluruh sumber heartbeat pada satu host Docker untuk pengujian, dengan interval kirim 5 detik dan ambang outage 12 detik.
 
+### Drill proyeksi penyimpanan BE-24
+
+```sh
+python3 -B deploy/production/tests/storage-forecast-fixture.py
+```
+
+Runner membuat database dan arsip backup sintetis di lingkungan terisolasi. Setelah menguji status satu sampel, runner menambahkan riwayat sintetis lalu memulai ulang backend. Verifikasi mencakup pemakaian ulang sampel persisten, pembaruan slot UTC yang sama, sumber yang diisolasi menurut identitas, pembersihan sampel lama, serta respons berbeda untuk seri yang cukup dan kurang sampel.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

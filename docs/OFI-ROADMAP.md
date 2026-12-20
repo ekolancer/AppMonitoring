@@ -94,9 +94,11 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [x] **BE-11** Bangun agregasi historis untuk laporan jangka panjang. Cocokkan hasil dengan data mentah pada batas periode, downtime dan celah data.
 - [x] **BE-12** Tambahkan SSE untuk pembaruan hasil. Uji otorisasi, reconnect, sinkronisasi ulang dan fallback polling.
 - [x] **BE-23** Kirim heartbeat ke pemeriksa independen dan uji peringatan saat seluruh host AppMon berhenti.
-- [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
+- [x] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-24** Dialog Penyimpanan menampilkan proyeksi 30 hari dan rentang laju teramati untuk ukuran PostgreSQL, arsip backup native, dan ruang bebas filesystem yang terlihat oleh backend. Seri dengan kurang dari tiga sampel atau rentang kurang dari 48 jam menunjukkan status sampel belum cukup. Fixture PostgreSQL memverifikasi sampel aktual, slot harian tunggal, hasil setelah restart, pemisahan identitas seri, dan pembersihan sampel lama. Sebanyak 73 tes Rust, 40 tes frontend, regresi restore BE-20, serta tampilan Chrome lulus. Lihat [aturan proyeksi](DEVELOPMENT.md#proyeksi-kapasitas-penyimpanan) dan [drill verifikasi](TESTING.md#drill-proyeksi-penyimpanan-be-24).
 
 - **BE-23** Backend mengirim heartbeat HTTPS ke pemeriksa independen saat readiness sehat. Drill Docker menghentikan seluruh layanan AppMon fixture, sementara pemeriksa di container terpisah tetap hidup dan mengirim tepat satu webhook outage setelah 12,07 detik sejak ping terakhir. Setelah layanan kembali siap, pemeriksa mengirim satu webhook pemulihan. Sertifikat tanpa CA tepercaya ditolak. Sebanyak 70 tes library Rust dan regresi BE-22 lulus. Lihat [pengaturan heartbeat](DEPLOYMENT.md#heartbeat-di-pemeriksa-independen) dan [drill outage](TESTING.md#drill-heartbeat-be-23).
 

@@ -77,3 +77,11 @@ Mulai dari `x-request-id` yang dikembalikan HTTP. Log JSON `http_request_complet
 Ikuti `monitoring_job_claimed` dan `monitoring_lease_expired` untuk melihat pergantian lease. Event `monitoring_observation_committed` membawa `job_id`, pasangan `history_id` dan `checked_at`, serta urutan observasi. Event `monitoring_incident_transition` memakai identitas observasi yang sama dan menambahkan `incident_id` serta transisi `opened` atau `resolved`. Kedua event dicatat setelah transaksi berhasil commit. PostgreSQL tetap menjadi sumber bukti durabel melalui `jobs`, `check_commit_ledger`, dan `monitor_incidents`.
 
 Endpoint Prometheus internal menyediakan penghitung `app_mon_monitor_job_events_total`, `app_mon_monitor_observations_total`, dan `app_mon_monitor_incident_transitions_total`. Labelnya memakai kategori tetap agar jumlah seri terbatas. Untuk investigasi kejadian individual, gunakan ID pada log. Penghitung berlaku per proses dan mulai ulang bersama backend.
+
+## Proyeksi kapasitas penyimpanan
+
+Buka **Penyimpanan** di sidebar. Respons `GET /health` memuat hasil sampling terbaru pada `storage_forecast`. Backend mengambil sampel saat proses mulai dan setiap enam jam. Migrasi `0015` menyimpan paling banyak satu sampel per seri per tanggal UTC, memakai riwayat 30 hari untuk proyeksi, dan membersihkan sampel yang lebih lama dari 60 hari.
+
+Ukuran database berasal dari `pg_database_size` untuk database aktif. Ukuran backup native menjumlahkan file `.dump` dan manifest pendamping di `BACKUP_DIR`. Ruang tersisa diukur terpisah pada filesystem backend dan filesystem backup yang dapat diakses backend. Jika keduanya menunjuk ke penyimpanan yang sama, angkanya tidak dijumlahkan. Ruang bebas filesystem server PostgreSQL yang berada di host lain memerlukan metrik dari host tersebut.
+
+Proyeksi 30 hari muncul setelah tersedia tiga sampel dengan rentang minimal 48 jam. Laju tengah dihitung dari perubahan sampel pertama ke terakhir. Rentang memakai laju minimum dan maksimum antar sampel sebagai gambaran variasi teramati. Nilai ruang kosong dibatasi antara nol dan kapasitas filesystem. Perkiraan hari sampai penuh muncul jika tren ruang kosong menurun dan mencapai nol dalam horizon 30 hari. Panel membedakan sampel kurang dari sumber yang belum tersedia serta menampilkan waktu pengukuran terakhir.

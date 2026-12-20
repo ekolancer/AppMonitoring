@@ -120,7 +120,7 @@ fn separated_directory(primary: &Path, destination: &Path) -> Result<PathBuf, Ap
     private_directory(&destination)
 }
 
-fn safe_name(name: &str) -> bool {
+pub(crate) fn safe_name(name: &str) -> bool {
     name.starts_with("appmon-")
         && name.ends_with(".dump")
         && name.len() <= 100

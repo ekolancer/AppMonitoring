@@ -37,6 +37,11 @@ async fn health(State(s): State<AppState>, _: Principal) -> Result<Json<Value>, 
         v["status"] = json!("degraded");
     }
     v["storage"] = json!(storage);
+    v["storage_forecast"] = json!(
+        &*s.storage_forecast
+            .read()
+            .unwrap_or_else(|error| error.into_inner())
+    );
     v["storage_scope"] = json!(
         "Backend root and configured backup filesystem; remote database filesystem must be checked on its host"
     );

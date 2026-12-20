@@ -299,7 +299,10 @@ async fn run() -> Result<(), &'static str> {
     let worker = tokio::spawn(app_mon_backend::monitoring::run(background.clone()));
     let delivery = tokio::spawn(app_mon_backend::alert_delivery::run(background.clone()));
     let alert_jobs = tokio::spawn(app_mon_backend::alert_jobs::run(background.clone()));
-    let result_events = tokio::spawn(app_mon_backend::history::watch_result_revisions(background));
+    let result_events = tokio::spawn(app_mon_backend::history::watch_result_revisions(
+        background.clone(),
+    ));
+    let storage_forecast = tokio::spawn(app_mon_backend::storage_forecast::run(background));
     let heartbeat = tokio::spawn(app_mon_backend::heartbeat::run(state.clone()));
     let api_cancel = state.cancel.clone();
     let metrics_cancel = state.cancel.clone();
@@ -335,6 +338,9 @@ async fn run() -> Result<(), &'static str> {
         delivery.await.map_err(|_| "ALERT_DELIVERY_FAILED")?;
         result_events.await.map_err(|_| "RESULT_EVENTS_FAILED")?;
         heartbeat.await.map_err(|_| "HEARTBEAT_TASK_FAILED")?;
+        storage_forecast
+            .await
+            .map_err(|_| "STORAGE_FORECAST_TASK_FAILED")?;
         tokio::join!(pool.close(), worker_pool.close());
         result
     })

@@ -3,6 +3,12 @@ import { ArrowUpRight, HelpCircle } from "lucide-react";
 
 const number = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 const segmentCount = 20;
+const forecastLabels = {
+  database: "Ukuran database",
+  native_backup: "Ukuran arsip backup native",
+  backend_root_filesystem: "Sisa ruang filesystem backend",
+  backup_filesystem: "Sisa ruang filesystem backup",
+};
 const storageLabels = {
   backend_root_filesystem: "Filesystem host backend",
   backup_filesystem: "Filesystem backup",
@@ -24,6 +30,36 @@ function hasCapacity(volume) {
 
 function percentOf(bytes, total) {
   return Math.min(100, Math.max(0, 100 * bytes / total));
+}
+
+function StorageForecast({ forecast }) {
+  if (!forecast?.series) return <p>Sampel tren penyimpanan sedang dikumpulkan.</p>;
+  return <>
+    <h3 className="font-medium">Proyeksi {forecast.horizon_days} hari</h3>
+    {forecast.sampled_at && <p>Sampel terakhir <time dateTime={forecast.sampled_at}>
+      {new Date(forecast.sampled_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB
+    </time></p>}
+    <dl className="shell-storage-details">
+      {forecast.series.map((series) => {
+        const estimate = series.estimate;
+        const trend = estimate?.bytes_per_day ?? 0;
+        return <div key={series.scope}>
+          <dt>{forecastLabels[series.scope] || "Penyimpanan"}</dt>
+          {estimate ? <dd>
+            {formatBytes(series.current_bytes)} saat disampel
+            {" · "}{trend < 0 ? "−" : trend > 0 ? "+" : ""}{formatBytes(Math.abs(trend))}/hari
+            <br />Perkiraan {formatBytes(estimate.projected_bytes)}
+            {" · rentang "}{formatBytes(estimate.lower_bytes)}–{formatBytes(estimate.upper_bytes)}
+            {estimate.days_until_full != null && (
+              <><br />Perkiraan penuh dalam {number.format(estimate.days_until_full)} hari</>
+            )}
+          </dd> : <dd>{series.status === "insufficient_samples"
+            ? `Sampel belum cukup (${series.sample_count}/${forecast.min_samples} sampel, rentang ${series.span_hours}/${forecast.min_span_hours} jam).`
+            : "Sampel tidak tersedia."}</dd>}
+        </div>;
+      })}
+    </dl>
+  </>;
 }
 
 function StorageSummary({ health, loading }) {
@@ -53,7 +89,8 @@ function StorageSummary({ health, loading }) {
                 : "Kapasitas tidak tersedia"}</dd>
             </div>)}
           </dl> : <p>Data penyimpanan belum tersedia.</p>}
-          <p>Penggunaan database dan log tidak dirinci oleh API kesehatan.</p>
+          <StorageForecast forecast={health?.storage_forecast} />
+          <p>Ukuran database PostgreSQL dilaporkan terpisah dari kapasitas filesystem yang terlihat oleh backend.</p>
           <Dialog.Close className="shell-control">Tutup</Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>
