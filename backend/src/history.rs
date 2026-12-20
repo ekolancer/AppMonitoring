@@ -913,8 +913,31 @@ async fn global_trend(
     ))
 }
 
-async fn latest(pool: &PgPool) -> Result<Vec<Value>, ApiError> {
-    let rows=sqlx::query("SELECT d.domain,d.in_use,d.generation,l.generation AS result_generation,COALESCE(l.result_json,h.row) AS result FROM monitored_domains d LEFT JOIN monitor_latest_results l ON l.domain_id=d.domain_id LEFT JOIN LATERAL (SELECT to_jsonb(h) AS row FROM check_history h WHERE l.domain_id IS NULL AND h.domain=d.domain AND h.result_json IS NULL ORDER BY h.checked_at DESC,h.id DESC LIMIT 1) h ON true WHERE d.retired_at IS NULL AND d.managed ORDER BY d.domain LIMIT 1001").fetch_all(pool).await.map_err(ApiError::storage_from)?;
+async fn latest<'e, E>(executor: E, domains: Option<Vec<String>>) -> Result<Vec<Value>, ApiError>
+where
+    E: sqlx::PgExecutor<'e>,
+{
+    let mut query = QueryBuilder::new(
+        "SELECT d.domain,d.in_use,d.generation,l.generation AS result_generation,
+                COALESCE(l.result_json,h.row) AS result
+         FROM monitored_domains d LEFT JOIN monitor_latest_results l ON l.domain_id=d.domain_id
+         LEFT JOIN LATERAL (SELECT to_jsonb(h) AS row FROM check_history h
+             WHERE l.domain_id IS NULL AND h.domain=d.domain AND h.result_json IS NULL
+             ORDER BY h.checked_at DESC,h.id DESC LIMIT 1) h ON true
+         WHERE d.retired_at IS NULL AND d.managed",
+    );
+    if let Some(domains) = domains {
+        query
+            .push(" AND d.domain=ANY(")
+            .push_bind(domains)
+            .push(")");
+    }
+    let rows = query
+        .push(" ORDER BY d.domain LIMIT 1001")
+        .build()
+        .fetch_all(executor)
+        .await
+        .map_err(ApiError::storage_from)?;
     if rows.len() > 1000 {
         return Err(ApiError::conflict(
             "RESULT_SET_TOO_LARGE",
@@ -935,6 +958,7 @@ async fn latest(pool: &PgPool) -> Result<Vec<Value>, ApiError> {
                     json!({"domain":domain,"checked_at":null,"http":null,"ssl":null,"error":null})
                 }
             };
+            result["domain"] = json!(domain);
             result["monitoring_paused"] = json!(paused);
             result["stale"] =
                 json!(paused || result_generation != Some(row.get::<i64, _>("generation")));
@@ -943,21 +967,117 @@ async fn latest(pool: &PgPool) -> Result<Vec<Value>, ApiError> {
         .collect())
 }
 async fn results(State(state): State<AppState>, _: Principal) -> Result<Json<Value>, ApiError> {
-    let results = latest(&state.pool).await?;
+    let results = latest(&state.pool, None).await?;
     Ok(Json(json!({"total":results.len(),"results":results})))
 }
-async fn summary(State(state): State<AppState>, _: Principal) -> Result<Json<Value>, ApiError> {
-    let rows = latest(&state.pool).await?;
-    let rows:Vec<Value>=rows.into_iter().map(|r|json!({"domain":r["domain"],"checked_at":r["checked_at"],"monitoring_paused":r["monitoring_paused"],"stale":r["stale"],"error":r["error"],"http":if r["http"].is_null(){Value::Null}else{json!({"online":r["http"]["online"],"status_code":r["http"]["status_code"],"latency_ms":r["http"]["latency_ms"],"resolved_ip":r["http"]["resolved_ip"]})},"ssl":if r["ssl"].is_null(){Value::Null}else{json!({"valid":r["ssl"]["valid"],"grade":r["ssl"]["grade"],"days_remaining":r["ssl"]["days_remaining"],"issuer":r["ssl"]["issuer"]})}})).collect();
-    Ok(Json(json!({"total":rows.len(),"results":rows})))
+fn summarize_result(r: Value) -> Value {
+    json!({
+        "domain":r["domain"], "checked_at":r["checked_at"],
+        "monitoring_paused":r["monitoring_paused"], "stale":r["stale"], "error":r["error"],
+        "http":if r["http"].is_null() { Value::Null } else {
+            json!({"online":r["http"]["online"], "status_code":r["http"]["status_code"],
+                   "latency_ms":r["http"]["latency_ms"], "resolved_ip":r["http"]["resolved_ip"]})
+        },
+        "ssl":if r["ssl"].is_null() { Value::Null } else {
+            json!({"valid":r["ssl"]["valid"], "grade":r["ssl"]["grade"],
+                   "days_remaining":r["ssl"]["days_remaining"], "issuer":r["ssl"]["issuer"]})
+        }
+    })
 }
+
+#[derive(Deserialize)]
+struct SummaryQuery {
+    since: Option<String>,
+}
+
+const MAX_RESULT_DELTA: usize = 1000;
+
+fn result_revision(cursor: &str, epoch: Uuid) -> Option<i64> {
+    if cursor.len() > 64 {
+        return None;
+    }
+    let (scope, revision) = cursor.split_once(':')?;
+    if Uuid::parse_str(scope).ok()? != epoch {
+        return None;
+    }
+    revision.parse::<i64>().ok().filter(|value| *value >= 0)
+}
+
+async fn summary(
+    State(state): State<AppState>,
+    _: Principal,
+    Query(query): Query<SummaryQuery>,
+) -> Result<Json<Value>, ApiError> {
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    let (revision, floor): (i64, i64) =
+        sqlx::query_as("SELECT revision,min_revision FROM monitor_result_revision WHERE singleton")
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(ApiError::storage_from)?;
+    let cursor = format!("{}:{revision}", state.result_epoch);
+    if let Some(since) = query.since
+        && let Some(base) = result_revision(&since, state.result_epoch)
+        && (floor..=revision).contains(&base)
+    {
+        let changed: Vec<String> = sqlx::query_scalar(
+            "SELECT domain FROM monitor_result_changes WHERE revision > $1
+             ORDER BY domain LIMIT $2",
+        )
+        .bind(base)
+        .bind(MAX_RESULT_DELTA as i64 + 1)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+        if changed.len() <= MAX_RESULT_DELTA {
+            let rows = if changed.is_empty() {
+                Vec::new()
+            } else {
+                latest(&mut *tx, Some(changed.clone())).await?
+            };
+            let visible: std::collections::HashSet<&str> = rows
+                .iter()
+                .filter_map(|row| row["domain"].as_str())
+                .collect();
+            let removed: Vec<&str> = changed
+                .iter()
+                .map(String::as_str)
+                .filter(|domain| !visible.contains(domain))
+                .collect();
+            let total: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM monitored_domains WHERE retired_at IS NULL AND managed",
+            )
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(ApiError::storage_from)?;
+            if total <= MAX_RESULT_DELTA as i64 {
+                tx.commit().await.map_err(ApiError::storage_from)?;
+                return Ok(Json(json!({
+                    "mode":"delta", "revision":cursor, "base_revision":since, "total":total,
+                    "results":rows.into_iter().map(summarize_result).collect::<Vec<_>>(),
+                    "removed_domains":removed
+                })));
+            }
+        }
+    }
+    let rows = latest(&mut *tx, None).await?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok(Json(json!({
+        "mode":"full", "revision":cursor, "total":rows.len(),
+        "results":rows.into_iter().map(summarize_result).collect::<Vec<_>>()
+    })))
+}
+
 async fn detail(
     State(state): State<AppState>,
     _: Principal,
     Path(raw): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let domain = canonicalize(&raw)?;
-    let result = latest(&state.pool)
+    let result = latest(&state.pool, None)
         .await?
         .into_iter()
         .find(|r| r["domain"] == domain && !r["checked_at"].is_null())

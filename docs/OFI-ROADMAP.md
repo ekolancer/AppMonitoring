@@ -75,7 +75,7 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [x] **BE-05** Hitung kapasitas antrean per batch dan masukkan job secara atomik. Uji persaingan transaksi, batas antrean dan duplikasi.
 - [x] **BE-06** Sesuaikan ukuran pool, batas waktu akuisisi dan cadangan koneksi untuk API serta worker berdasarkan pengukuran.
 - [x] **BE-07** Pisahkan interval polling per jenis data. Pertahankan jeda saat tab tersembunyi dan cegah request tumpang tindih.
-- [ ] **BE-08** Ambil perubahan hasil sejak revisi terakhir, termasuk penghapusan domain. Muat ulang penuh jika revisi terlewat.
+- [x] **BE-08** Ambil perubahan hasil sejak revisi terakhir, termasuk penghapusan domain. Muat ulang penuh jika revisi terlewat.
 - [ ] **BE-09** Gunakan revision atau ETag untuk konfigurasi, domain dan interval. Uji invalidasi setelah edit, restore dan perubahan sesi.
 - [x] **BE-13** Pisahkan kegagalan digest SSL dan tugas pendukung dari pengambilan job. Pertahankan pemeriksaan konsistensi wajib sebelum eksekusi.
 - [ ] **BE-14** Tampilkan kesehatan mesin monitoring per worker, siklus terakhir, observasi sukses terakhir, kegagalan dan pemakaian pool.
@@ -97,6 +97,8 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-08** Dashboard meminta perubahan hasil dari cursor terakhir yang berhasil diterapkan. API mengirim domain yang berubah dan daftar penghapusan, serta mengembalikan snapshot penuh ketika cursor tidak bisa dilanjutkan. Tes memverifikasi urutan commit, rollback, penghapusan dan penambahan ulang, reset hasil, restart, serta cursor di luar jendela 4.096 revisi. Sebanyak 67 tes library Rust, 10 tes integrasi TimescaleDB dan impor, satu regresi beban scheduler dan API, serta 29 tes frontend lulus. Lihat [kontrak sinkronisasi hasil](DEVELOPMENT.md#sinkronisasi-hasil-monitoring).
 
 - **BE-06** Runtime memakai dua pool terpisah, masing-masing 6 koneksi untuk API dan worker, dengan batas akuisisi 1.200 ms dan 800 ms. Pada beban ulang dengan kuota database Compose, hasil scheduler naik dari 77 menjadi 120 dan respons API sukses berubah dari 4.987 menjadi 4.676. Tidak ada timeout akuisisi pada sampel kedua run. Uji kejenuhan memverifikasi timeout serta cadangan koneksi di kedua arah. Lihat [profil pool BE-06](OFI-BE-06-DB-POOL.md).
 

@@ -232,3 +232,11 @@ test('HTTP internal origins submit all manual jobs without randomUUID', async ()
     else delete globalThis.crypto;
   }
 });
+
+test('monitoring summary requests changes only when a cursor is available', async () => {
+  const paths = [];
+  globalThis.fetch = async (url) => { paths.push(url); return json({ results: [] }); };
+  await api.getResults({ since: null });
+  await api.getResults({ since: 'fixture-epoch:42' });
+  assert.deepEqual(paths, ['/api/monitor/results/summary', '/api/monitor/results/summary?since=fixture-epoch%3A42']);
+});

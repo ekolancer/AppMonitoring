@@ -25,3 +25,11 @@ Buka http://127.0.0.1:3223. Proxy Vite meneruskan API melalui nginx stack lokal;
 Workspace Cargo berisi backend dan agent. Gunakan toolchain pada `rust-toolchain.toml`, lalu jalankan format, clippy dan tes sesuai [panduan pengujian](TESTING.md). Pengembangan langsung dengan Cargo memerlukan database disposable dan environment sendiri; contoh field tersedia di `.env.example`. Secret Compose dibuat oleh initializer dan tidak dibaca dari placeholder Cargo pada file contoh tersebut.
 
 Hasil tes/log/build masuk `artifacts/` atau direktori temporary, bukan dokumentasi historis di repository. Runtime produksi tidak memakai Python; beberapa harness pengujian developer masih memakai Python/Node.
+
+## Sinkronisasi hasil monitoring
+
+Ambil snapshot dari `GET /monitor/results/summary`, lalu kirim nilai `revision` yang terakhir berhasil diterapkan melalui parameter `since`. Perlakukan token revisi sebagai string opak.
+
+- Respons `mode: "delta"` membawa `base_revision`, hasil domain yang berubah di `results`, dan nama yang harus dihapus dari cache di `removed_domains`. Terapkan delta hanya bila revisi lokal cocok dengan `base_revision`.
+- Respons `mode: "full"` mengganti seluruh cache. Server mengembalikannya saat cursor tidak ada, berasal dari proses lain, melampaui jendela 4.096 revisi, atau data hasil telah direset. `total` selalu menunjukkan jumlah domain yang terlihat pada snapshot tersebut.
+- Migrasi `0013` mencatat perubahan hasil dan lifecycle domain pada akhir transaksi penulis. Pembacaan cursor dan hasil memakai snapshot database yang sama agar respons tidak melewatkan transaksi yang baru commit.

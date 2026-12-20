@@ -19,6 +19,7 @@ import { Topbar } from "./components/shell/Topbar";
 import { ConfigModal } from "./components/modals/ConfigModal";
 import { UserManageModal } from "./components/modals/UserManageModal";
 import { api } from "./lib/api";
+import { mergeMonitoringResults } from "./lib/monitoring-results.js";
 
 const terminal = (status) => ["completed", "failed", "cancelled", "unavailable"].includes(status);
 function readJobs(username) {
@@ -50,6 +51,7 @@ function AppInner() {
   const text = (en, indonesia) => indonesia;
 
   const metadataRefreshedAt = useRef(null);
+  const resultSet = useRef({ revision: null, results: [] });
 
   const refresh = useCallback(async (signal, periodic = false) => {
     while (inFlight.current) {
@@ -62,23 +64,35 @@ function AppInner() {
       || performance.now() - metadataRefreshedAt.current >= 30000;
     const request = async () => {
       try {
-        const requests = [api.getResults({ signal }), api.getStatus({ signal })];
+        const previousResults = resultSet.current;
+        const requests = [api.getResults({ signal, since: previousResults.revision }), api.getStatus({ signal })];
         if (loadMetadata) {
           requests.push(api.getDomains({ signal }), api.getConfig({ signal }), api.getIntervals({ signal }));
         }
         const responses = await Promise.allSettled(requests);
         const failure = responses.find((response) => response.status === "rejected");
         if (failure) throw failure.reason;
-        const [results, status, domains, config, intervals] = responses.map((response) => response.value);
+        const [response, status, domains, config, intervals] = responses.map((item) => item.value);
+        let merged = mergeMonitoringResults(previousResults, response);
+        if (!merged && !signal?.aborted && alive.current) {
+          merged = mergeMonitoringResults(previousResults, await api.getResults({ signal }));
+        }
         if (signal?.aborted || !alive.current) return;
+        if (!merged) throw new Error("Hasil monitoring tidak dapat disinkronkan.");
 
+        let updatedDomains = domains;
+        if (!loadMetadata && merged.refreshDomains) {
+          updatedDomains = await api.getDomains({ signal });
+        }
+        if (signal?.aborted || !alive.current) return;
         if (loadMetadata) metadataRefreshedAt.current = performance.now();
+        resultSet.current = merged;
         setSnapshot((previous) => ({
           ...previous,
-          results: results.results,
+          results: merged.results,
           status,
+          ...(updatedDomains ? { domains: updatedDomains } : {}),
           ...(loadMetadata ? {
-            domains,
             intervals,
             config: previous?.config.revision >= config.revision ? previous.config : config,
           } : {}),
@@ -104,6 +118,7 @@ function AppInner() {
   useEffect(() => {
     alive.current = true;
     metadataRefreshedAt.current = null;
+    resultSet.current = { revision: null, results: [] };
     const controller = new AbortController();
     refresh(controller.signal);
     const timer = setInterval(() => {

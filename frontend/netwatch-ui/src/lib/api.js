@@ -138,7 +138,7 @@ export const api = {
   getDomains: (options) => apiRequest("/monitor/domains", options),
   getDomainDetail: (domain, options) => apiRequest(`/monitor/domains/${enc(domain)}`, options),
   updateDomainMeta: (domain, body, options = {}) => apiRequest(`/monitor/domains/${enc(domain)}`, { ...options, method: "PUT", body }),
-  getResults: (options) => apiRequest("/monitor/results/summary", options),
+  getResults: ({ since, ...options } = {}) => apiRequest(`/monitor/results/summary${query({ since })}`, options),
   getResultDetail: (domain, options) => apiRequest(`/monitor/results/${enc(domain)}`, options),
   addDomains: (domains, options = {}) => apiRequest("/monitor/domains", { ...options, method: "POST", body: { domains } }),
   removeDomain: (domain, purgeData = false, options = {}) => apiRequest(`/monitor/domains/${enc(domain)}${query({ purge_data: purgeData })}`, { ...options, method: "DELETE" }),

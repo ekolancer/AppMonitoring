@@ -353,3 +353,172 @@ async fn history_filters_and_dashboard_legacy_fallback_remain_compatible() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn summary_delta_recovers_from_missed_revisions_and_tracks_commit_order() {
+    let (admin, pool, schema, state, token) = isolated().await;
+    let router = app::router(state.clone());
+    let alpha: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES('alpha.example',now()) RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO monitored_domains(domain,added_at) VALUES('beta.example',now())")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let (status, initial) = get(&router, "/monitor/results/summary", Some(&token)).await;
+    assert_eq!(status, StatusCode::OK, "{initial}");
+    assert_eq!(initial["mode"], "full");
+    assert_eq!(initial["total"], 2);
+    let initial_cursor = initial["revision"].as_str().unwrap();
+    let empty = summary_since(&router, &token, initial_cursor).await;
+    assert_eq!(empty["mode"], "delta");
+    assert_eq!(empty["revision"], initial_cursor);
+    assert_eq!(empty["results"], json!([]));
+
+    let config_revision = state.configuration.snapshot().await.revision;
+    history::commit(
+        &pool,
+        "alpha.example",
+        alpha,
+        1,
+        config_revision,
+        result("2026-01-01T00:00:00Z", 200),
+    )
+    .await
+    .unwrap();
+    let update = summary_since(&router, &token, initial_cursor).await;
+    assert_eq!(update["base_revision"], initial_cursor);
+    assert_eq!(update["total"], 2);
+    assert_eq!(update["results"].as_array().unwrap().len(), 1);
+    assert_eq!(update["results"][0]["domain"], "alpha.example");
+    assert_eq!(update["results"][0]["http"]["status_code"], 200);
+    assert_eq!(update["removed_domains"], json!([]));
+    let native_cursor = update["revision"].as_str().unwrap();
+
+    let mut early = pool.begin().await.unwrap();
+    sqlx::query("UPDATE monitored_domains SET in_use=false WHERE domain='alpha.example'")
+        .execute(&mut *early)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE monitored_domains SET in_use=false WHERE domain='beta.example'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let while_open = summary_since(&router, &token, native_cursor).await;
+    assert_eq!(while_open["results"].as_array().unwrap().len(), 1);
+    assert_eq!(while_open["results"][0]["domain"], "beta.example");
+    early.commit().await.unwrap();
+    let after_commit =
+        summary_since(&router, &token, while_open["revision"].as_str().unwrap()).await;
+    assert_eq!(after_commit["results"].as_array().unwrap().len(), 1);
+    assert_eq!(after_commit["results"][0]["domain"], "alpha.example");
+    assert_eq!(after_commit["results"][0]["monitoring_paused"], true);
+
+    let mut rollback = pool.begin().await.unwrap();
+    sqlx::query("UPDATE monitored_domains SET managed=false WHERE domain='beta.example'")
+        .execute(&mut *rollback)
+        .await
+        .unwrap();
+    rollback.rollback().await.unwrap();
+    let before_delete = after_commit["revision"].as_str().unwrap();
+    assert_eq!(
+        summary_since(&router, &token, before_delete).await["revision"],
+        before_delete
+    );
+
+    let response = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri("/monitor/domains/alpha.example")
+                .header("authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let removed = summary_since(&router, &token, before_delete).await;
+    assert_eq!(removed["mode"], "delta");
+    assert_eq!(removed["total"], 1);
+    assert_eq!(removed["results"], json!([]));
+    assert_eq!(removed["removed_domains"], json!(["alpha.example"]));
+
+    let response = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/monitor/domains")
+                .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {token}"))
+                .body(Body::from(r#"{"domains":["alpha.example"]}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let restored = summary_since(&router, &token, before_delete).await;
+    assert_eq!(restored["removed_domains"], json!([]));
+    assert_eq!(restored["results"][0]["domain"], "alpha.example");
+    assert_eq!(restored["results"][0]["stale"], true);
+    let restored_cursor = restored["revision"].as_str().unwrap();
+
+    let scope = restored_cursor.split_once(':').unwrap().0;
+    assert_eq!(
+        summary_since(&router, &token, &format!("{scope}:9223372036854775807")).await["mode"],
+        "full"
+    );
+    assert_eq!(
+        summary_since(&router, &token, "bad-cursor").await["mode"],
+        "full"
+    );
+    sqlx::query("UPDATE monitor_result_revision SET revision=revision+4097")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let expired = summary_since(&router, &token, restored_cursor).await;
+    assert_eq!(expired["mode"], "full");
+    assert_eq!(expired["results"].as_array().unwrap().len(), 2);
+
+    sqlx::query("TRUNCATE monitor_latest_results")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let reset = summary_since(&router, &token, expired["revision"].as_str().unwrap()).await;
+    assert_eq!(reset["mode"], "full");
+    assert_eq!(reset["results"][0]["checked_at"], Value::Null);
+    let restarted = app::router(AppState::new(
+        pool.clone(),
+        state.auth.clone(),
+        state.configuration.clone(),
+    ));
+    assert_eq!(
+        summary_since(&restarted, &token, reset["revision"].as_str().unwrap()).await["mode"],
+        "full"
+    );
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
+
+async fn summary_since(router: &Router, token: &str, since: &str) -> Value {
+    let (status, result) = get(
+        router,
+        &format!("/monitor/results/summary?since={since}"),
+        Some(token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    result
+}
