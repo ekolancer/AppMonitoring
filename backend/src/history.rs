@@ -1018,9 +1018,9 @@ async fn summary(
             .fetch_one(&mut *tx)
             .await
             .map_err(ApiError::storage_from)?;
-    let cursor = format!("{}:{revision}", state.result_epoch);
+    let cursor = format!("{}:{revision}", state.instance_epoch);
     if let Some(since) = query.since
-        && let Some(base) = result_revision(&since, state.result_epoch)
+        && let Some(base) = result_revision(&since, state.instance_epoch)
         && (floor..=revision).contains(&base)
     {
         let changed: Vec<String> = sqlx::query_scalar(

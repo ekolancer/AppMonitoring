@@ -94,7 +94,8 @@ function AppInner() {
           ...(updatedDomains ? { domains: updatedDomains } : {}),
           ...(loadMetadata ? {
             intervals,
-            config: previous?.config.revision >= config.revision ? previous.config : config,
+            config: previous?.config?.instance_epoch === config.instance_epoch
+              && previous?.config?.revision >= config.revision ? previous.config : config,
           } : {}),
         }));
         setLoadError("");
@@ -285,6 +286,6 @@ function AppInner() {
 }
 function AuthGate() {
   const { auth, isAuth } = useAuth();
-  return isAuth ? <AppInner key={auth.username} /> : <LoginPage />;
+  return isAuth ? <AppInner key={auth.sessionId} /> : <LoginPage />;
 }
 export default function App() { return <AuthProvider><AuthGate /></AuthProvider>; }

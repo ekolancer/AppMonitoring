@@ -33,3 +33,9 @@ Ambil snapshot dari `GET /monitor/results/summary`, lalu kirim nilai `revision` 
 - Respons `mode: "delta"` membawa `base_revision`, hasil domain yang berubah di `results`, dan nama yang harus dihapus dari cache di `removed_domains`. Terapkan delta hanya bila revisi lokal cocok dengan `base_revision`.
 - Respons `mode: "full"` mengganti seluruh cache. Server mengembalikannya saat cursor tidak ada, berasal dari proses lain, melampaui jendela 4.096 revisi, atau data hasil telah direset. `total` selalu menunjukkan jumlah domain yang terlihat pada snapshot tersebut.
 - Migrasi `0013` mencatat perubahan hasil dan lifecycle domain pada akhir transaksi penulis. Pembacaan cursor dan hasil memakai snapshot database yang sama agar respons tidak melewatkan transaksi yang baru commit.
+
+## Validasi ulang metadata dashboard
+
+`GET /config`, `GET /config/intervals`, `GET /monitor/domains`, dan `GET /monitor/domains/{domain}` memakai `ETag`. Jika `If-None-Match` cocok dengan respons yang berhak dilihat sesi aktif, endpoint mengembalikan `304` dengan body kosong. Validator terikat pada isi respons, resource, sesi, dan instance backend. `If-Match` dengan nomor revisi tetap dipakai untuk edit konfigurasi. [RFC 9110 §13.1.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.2)
+
+Respons tetap memakai `Cache-Control: no-store`. Frontend menyimpan salinan metadata dalam memori selama sesi aktif dan memvalidasinya setiap kali meminta ulang data. Edit membatalkan pembacaan yang dimulai sebelumnya. Aktivasi restore dan pergantian sesi membuang salinan lokal. Backend hasil restore memakai identitas instance baru, sehingga validator lama tidak cocok walaupun nomor revisi yang dipulihkan sama atau lebih kecil. [RFC 9111 §6](https://www.rfc-editor.org/rfc/rfc9111.html#section-6)

@@ -76,7 +76,7 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [x] **BE-06** Sesuaikan ukuran pool, batas waktu akuisisi dan cadangan koneksi untuk API serta worker berdasarkan pengukuran.
 - [x] **BE-07** Pisahkan interval polling per jenis data. Pertahankan jeda saat tab tersembunyi dan cegah request tumpang tindih.
 - [x] **BE-08** Ambil perubahan hasil sejak revisi terakhir, termasuk penghapusan domain. Muat ulang penuh jika revisi terlewat.
-- [ ] **BE-09** Gunakan revision atau ETag untuk konfigurasi, domain dan interval. Uji invalidasi setelah edit, restore dan perubahan sesi.
+- [x] **BE-09** Gunakan revision atau ETag untuk konfigurasi, domain dan interval. Uji invalidasi setelah edit, restore dan perubahan sesi.
 - [x] **BE-13** Pisahkan kegagalan digest SSL dan tugas pendukung dari pengambilan job. Pertahankan pemeriksaan konsistensi wajib sebelum eksekusi.
 - [ ] **BE-14** Tampilkan kesehatan mesin monitoring per worker, siklus terakhir, observasi sukses terakhir, kegagalan dan pemakaian pool.
 - [x] **BE-15** Ukur selisih waktu mulai pemeriksaan terhadap jadwal, termasuk P95, jadwal terlewat dan slot yang digabung.
@@ -97,6 +97,8 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-09** Konfigurasi, interval, serta daftar dan detail domain memakai ETag per sesi dan instance. Backend mengembalikan `304` tanpa body saat metadata masih cocok. Tes mencakup edit yang mengubah validator, penghapusan domain, akses dengan sesi berbeda atau dicabut, dan simulasi perpindahan ke database hasil restore dengan revisi konfigurasi lebih lama. Sebanyak 68 tes library Rust, 14 tes integrasi TimescaleDB dan impor, serta 34 tes frontend lulus. Lihat [kontrak validasi ulang metadata](DEVELOPMENT.md#validasi-ulang-metadata-dashboard).
 
 - **BE-08** Dashboard meminta perubahan hasil dari cursor terakhir yang berhasil diterapkan. API mengirim domain yang berubah dan daftar penghapusan, serta mengembalikan snapshot penuh ketika cursor tidak bisa dilanjutkan. Tes memverifikasi urutan commit, rollback, penghapusan dan penambahan ulang, reset hasil, restart, serta cursor di luar jendela 4.096 revisi. Sebanyak 67 tes library Rust, 10 tes integrasi TimescaleDB dan impor, satu regresi beban scheduler dan API, serta 29 tes frontend lulus. Lihat [kontrak sinkronisasi hasil](DEVELOPMENT.md#sinkronisasi-hasil-monitoring).
 

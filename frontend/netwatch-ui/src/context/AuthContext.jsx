@@ -8,6 +8,7 @@ export function AuthProvider({ children }) {
   const [sessionMessage, setSessionMessage] = useState("");
   const [authNotice, setAuthNotice] = useState("");
   const current = useRef(null);
+  const sessionId = useRef(0);
   const restoring = useRef(false);
 
   const logout = useCallback((reason = "") => {
@@ -25,6 +26,7 @@ export function AuthProvider({ children }) {
     }
     const next = {
       token: payload.access_token,
+      sessionId: ++sessionId.current,
       username: payload.username,
       role: payload.role,
       expiresAt: Date.now() + payload.expires_in * 1000,

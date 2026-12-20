@@ -2,7 +2,24 @@
 /** @typedef {import('./api-types').Job} Job */
 const API_BASE = "/api";
 let token = null;
-export function setApiToken(value) { token = value || null; }
+const MAX_METADATA_ENTRIES = 64;
+const newMetadataSession = () => ({ entries: new Map(), version: 0, sequence: 0 });
+let metadataSession = newMetadataSession();
+
+export function setApiToken(value) {
+  token = value || null;
+  metadataSession = newMetadataSession();
+}
+
+function invalidateMetadata(session, method, path) {
+  const restore = method === "POST" && /^\/backup\/netwatch\/[^/]+\/activate$/.test(path);
+  const resource = path.split("?", 1)[0];
+  const editedConfig = resource === "/config" && ["PATCH", "PUT"].includes(method);
+  const editedDomain = (resource === "/monitor/domains" && method === "POST")
+    || (resource.startsWith("/monitor/domains/") && ["PUT", "DELETE"].includes(method));
+  if (editedConfig || editedDomain || restore) session.version++;
+  if (restore) session.entries.clear();
+}
 
 export class ApiError extends Error {
   constructor(message, { status = 0, code = "REQUEST_FAILED", request_id = null, job = null } = {}) {
@@ -23,9 +40,15 @@ export class NotMigratedError extends ApiError {
 }
 
 function abortError() { return new DOMException("Request dibatalkan", "AbortError"); }
-export async function apiRequest(path, { method = "GET", body, rawBody, signal, headers = {}, auth = true, timeoutMs = 15000, expectedStatus, responseType = "json", token: explicitToken } = {}) {
+export async function apiRequest(path, { method = "GET", body, rawBody, signal, headers = {}, auth = true, timeoutMs = 15000, expectedStatus, responseType = "json", token: explicitToken, revalidate = false } = {}) {
   if (signal?.aborted) throw abortError();
   const bearer = auth ? (explicitToken ?? token) : null;
+  const session = metadataSession;
+  const version = session.version;
+  const canRevalidate = revalidate && method === "GET" && bearer && bearer === token;
+  const readId = canRevalidate ? ++session.sequence : 0;
+  const cached = canRevalidate ? session.entries.get(path) : undefined;
+  const currentRead = () => session === metadataSession && version === session.version;
   const controller = new AbortController();
   const cancel = () => controller.abort();
   signal?.addEventListener("abort", cancel, { once: true });
@@ -34,9 +57,24 @@ export async function apiRequest(path, { method = "GET", body, rawBody, signal, 
   try {
     const response = await fetch(`${API_BASE}${path}`, {
       method, signal: controller.signal, credentials: "same-origin", cache: "no-store",
-      headers: { Accept: "application/json", ...headers, ...(body !== undefined ? { "Content-Type": "application/json" } : rawBody !== undefined ? { "Content-Type": "application/octet-stream" } : {}), ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
+      headers: { Accept: "application/json", ...headers, ...(body !== undefined ? { "Content-Type": "application/json" } : rawBody !== undefined ? { "Content-Type": "application/octet-stream" } : {}), ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), ...(cached ? { "If-None-Match": cached.etag } : {}) },
       ...(rawBody !== undefined ? { body: rawBody } : body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
+    const responseTag = canRevalidate ? response.headers.get("etag") : null;
+    const verifyMetadataRead = () => {
+      const newer = session.entries.get(path);
+      const superseded = (response.ok || response.status === 304)
+        && newer?.readId > readId && newer.etag !== responseTag;
+      if (canRevalidate && (!currentRead() || controller.signal.aborted || superseded)) throw abortError();
+    };
+    verifyMetadataRead();
+    if (response.status === 304 && canRevalidate) {
+      if (cached && responseTag === cached.etag) {
+        return structuredClone(cached.data);
+      }
+      if (session.entries.get(path) === cached) session.entries.delete(path);
+      throw new ApiError("Validasi cache metadata gagal.", { status: 304, code: "INVALID_RESPONSE" });
+    }
     let data;
     try {
       if (response.ok && responseType === "pdf") {
@@ -50,6 +88,7 @@ export async function apiRequest(path, { method = "GET", body, rawBody, signal, 
       if (response.ok) throw new ApiError("Respons server tidak valid.", { status: response.status, code: "INVALID_RESPONSE", request_id: response.headers.get("x-request-id") });
       data = null;
     }
+    verifyMetadataRead();
     if (!response.ok) {
       if (response.status === 401 && bearer && bearer === token && typeof window !== "undefined") {
         window.dispatchEvent(new Event("netwatch:unauthorized"));
@@ -60,6 +99,21 @@ export async function apiRequest(path, { method = "GET", body, rawBody, signal, 
     }
     if (expectedStatus !== undefined && response.status !== expectedStatus) {
       throw new ApiError("Status respons tidak sesuai kontrak pekerjaan.", { status: response.status, code: "INVALID_JOB_RESPONSE" });
+    }
+    if (canRevalidate) {
+      const newer = session.entries.get(path);
+      if (!newer || newer.readId <= readId) {
+        session.entries.delete(path);
+        if (responseTag && response.status === 200) {
+          session.entries.set(path, { etag: responseTag, data: structuredClone(data), readId });
+          if (session.entries.size > MAX_METADATA_ENTRIES) {
+            session.entries.delete(session.entries.keys().next().value);
+          }
+        }
+      }
+    }
+    if (method !== "GET" && bearer && bearer === token && session === metadataSession) {
+      invalidateMetadata(session, method, path);
     }
     return data;
   } catch (error) {
@@ -135,8 +189,8 @@ export const api = {
   deleteUser: (name, options = {}) => apiRequest(`/auth/users/${enc(name)}`, { ...options, method: "DELETE" }),
   getSystemHealth: (options) => apiRequest("/health", options),
   health: (options = {}) => apiRequest("/health/ready", { ...options, auth: false }),
-  getDomains: (options) => apiRequest("/monitor/domains", options),
-  getDomainDetail: (domain, options) => apiRequest(`/monitor/domains/${enc(domain)}`, options),
+  getDomains: (options) => apiRequest("/monitor/domains", { ...options, revalidate: true }),
+  getDomainDetail: (domain, options) => apiRequest(`/monitor/domains/${enc(domain)}`, { ...options, revalidate: true }),
   updateDomainMeta: (domain, body, options = {}) => apiRequest(`/monitor/domains/${enc(domain)}`, { ...options, method: "PUT", body }),
   getResults: ({ since, ...options } = {}) => apiRequest(`/monitor/results/summary${query({ since })}`, options),
   getResultDetail: (domain, options) => apiRequest(`/monitor/results/${enc(domain)}`, options),
@@ -148,8 +202,8 @@ export const api = {
   getStatus: (options) => apiRequest("/monitor/status", options),
   getJob: (id, options) => apiRequest(`/jobs/${enc(id)}`, options),
   waitForJob,
-  getConfig: (options) => apiRequest("/config", options),
-  getIntervals: (options) => apiRequest("/config/intervals", options),
+  getConfig: (options) => apiRequest("/config", { ...options, revalidate: true }),
+  getIntervals: (options) => apiRequest("/config/intervals", { ...options, revalidate: true }),
   /** @param {Partial<ConfigEnvelope> & {secrets?: object}} patch */
   saveConfig: async (patch, revision = patch?.revision, options = {}) => {
     if (!Number.isSafeInteger(revision) || revision < 1) throw new ApiError("Muat ulang konfigurasi sebelum menyimpan.", { status: 428, code: "CONFIG_REVISION_REQUIRED" });

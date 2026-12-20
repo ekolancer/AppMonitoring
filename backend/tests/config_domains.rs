@@ -625,3 +625,271 @@ async fn bnpb_offline_update_is_audited_idempotent_and_reversible() {
         .unwrap();
     admin.close().await;
 }
+
+async fn metadata_read(
+    router: &Router,
+    path: &str,
+    token: Option<&str>,
+    etag: Option<&str>,
+) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
+    let mut builder = Request::builder().uri(path);
+    if let Some(token) = token {
+        builder = builder.header("authorization", format!("Bearer {token}"));
+    }
+    if let Some(etag) = etag {
+        builder = builder.header("if-none-match", etag);
+    }
+    let response = router
+        .clone()
+        .oneshot(builder.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let headers = response.headers().clone();
+    let body = to_bytes(response.into_body(), 1_048_576)
+        .await
+        .unwrap()
+        .to_vec();
+    (status, headers, body)
+}
+
+async fn cache_tag(router: &Router, path: &str, token: &str) -> String {
+    let (status, headers, body) = metadata_read(router, path, Some(token), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["cache-control"], "no-store");
+    assert_eq!(headers["vary"], "Authorization");
+    assert!(serde_json::from_slice::<Value>(&body).is_ok());
+    let tag = headers["etag"].to_str().unwrap().to_owned();
+    let (status, headers, body) = metadata_read(router, path, Some(token), Some(&tag)).await;
+    assert_eq!(status, StatusCode::NOT_MODIFIED);
+    assert_eq!(headers["cache-control"], "no-store");
+    assert_eq!(headers["etag"], tag.as_str());
+    assert!(body.is_empty());
+    tag
+}
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn metadata_validators_follow_edits_and_only_validate_an_authenticated_session() {
+    let (admin, pool, schema, state, owner, reader) = isolated().await;
+    let router = app::router(state);
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/monitor/domains",
+            Some(&owner),
+            Some(json!({"domains":["cache.example"]})),
+            None
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let config = cache_tag(&router, "/config", &owner).await;
+    let intervals = cache_tag(&router, "/config/intervals", &owner).await;
+    let domains = cache_tag(&router, "/monitor/domains", &owner).await;
+    let domain = cache_tag(&router, "/monitor/domains/cache.example", &owner).await;
+
+    let (status, _, _) = metadata_read(&router, "/config", None, Some(&config)).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, headers, body) =
+        metadata_read(&router, "/config", Some(&reader), Some(&config)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_ne!(headers["etag"], config.as_str());
+    let reader_config: Value = serde_json::from_slice(&body).unwrap();
+    assert!(reader_config.get("secret_status").is_none());
+    assert!(reader_config["settings"].get("network_policy").is_none());
+    assert_ne!(
+        cache_tag(&router, "/monitor/domains", &reader).await,
+        domains
+    );
+
+    let (status, written) = request(
+        &router,
+        "PATCH",
+        "/config",
+        Some(&owner),
+        Some(json!({"settings":{"scheduler_interval": 300}})),
+        Some(1),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{written}");
+    let (status, _, body) = metadata_read(&router, "/config", Some(&owner), Some(&config)).await;
+    assert_eq!(status, StatusCode::OK);
+    let read: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(read["revision"], written["revision"]);
+    assert_eq!(read["instance_epoch"], written["instance_epoch"]);
+    let (status, _, body) =
+        metadata_read(&router, "/config/intervals", Some(&owner), Some(&intervals)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&body).unwrap()["current_seconds"],
+        300
+    );
+
+    let before_tags = cache_tag(&router, "/monitor/domains", &owner).await;
+    assert_eq!(
+        request(
+            &router,
+            "PUT",
+            "/monitor/domains/cache.example",
+            Some(&owner),
+            Some(json!({"tags":"production"})),
+            None
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let (status, _, body) = metadata_read(
+        &router,
+        "/monitor/domains",
+        Some(&owner),
+        Some(&before_tags),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&body).unwrap()[0]["tags"],
+        "production"
+    );
+    let (status, _, body) = metadata_read(
+        &router,
+        "/monitor/domains/cache.example",
+        Some(&owner),
+        Some(&domain),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&body).unwrap()["tags"],
+        "production"
+    );
+    let updated_domain = cache_tag(&router, "/monitor/domains/cache.example", &owner).await;
+    assert_eq!(
+        request(
+            &router,
+            "DELETE",
+            "/monitor/domains/cache.example",
+            Some(&owner),
+            None,
+            None
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        metadata_read(
+            &router,
+            "/monitor/domains/cache.example",
+            Some(&owner),
+            Some(&updated_domain)
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    sqlx::query("UPDATE users SET auth_revision=auth_revision+1 WHERE username='owner'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        metadata_read(&router, "/monitor/domains", Some(&owner), Some(&domains))
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn metadata_cache_reloads_after_switching_to_restored_data_with_an_older_revision() {
+    let (admin, pool, schema, state, token, _) = isolated().await;
+    let original = app::router(state);
+    let (restore_admin, restore_pool, restore_schema, restore_state, restore_token, _) =
+        isolated().await;
+    let restored = app::router(restore_state);
+    for (router, credential, domain) in [
+        (&original, &token, "current.example"),
+        (&restored, &restore_token, "restored.example"),
+    ] {
+        assert_eq!(
+            request(
+                router,
+                "POST",
+                "/monitor/domains",
+                Some(credential),
+                Some(json!({"domains":[domain]})),
+                None
+            )
+            .await
+            .0,
+            StatusCode::OK
+        );
+    }
+    let (status, current_config) = request(
+        &original,
+        "PATCH",
+        "/config",
+        Some(&token),
+        Some(json!({"settings":{"timeout":8}})),
+        Some(1),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let validators = [
+        cache_tag(&original, "/config", &token).await,
+        cache_tag(&original, "/config/intervals", &token).await,
+        cache_tag(&original, "/monitor/domains", &token).await,
+    ];
+
+    // An archive can restore the original user identity while returning an older config revision.
+    let owner: Uuid = sqlx::query_scalar("SELECT user_id FROM users WHERE username='owner'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE users SET user_id=$1 WHERE username='owner'")
+        .bind(owner)
+        .execute(&restore_pool)
+        .await
+        .unwrap();
+    let mut bodies = Vec::new();
+    for (path, tag) in ["/config", "/config/intervals", "/monitor/domains"]
+        .into_iter()
+        .zip(validators)
+    {
+        let (status, headers, body) =
+            metadata_read(&restored, path, Some(&token), Some(&tag)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_ne!(headers["etag"], tag.as_str());
+        bodies.push(serde_json::from_slice::<Value>(&body).unwrap());
+    }
+    assert_eq!(current_config["revision"], 2);
+    assert_eq!(bodies[0]["revision"], 1);
+    assert_ne!(
+        bodies[0]["instance_epoch"],
+        current_config["instance_epoch"]
+    );
+    assert_eq!(bodies[1]["current_seconds"], 60);
+    assert_eq!(bodies[2][0]["domain"], "restored.example");
+
+    for (admin, pool, schema) in [
+        (admin, pool, schema),
+        (restore_admin, restore_pool, restore_schema),
+    ] {
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+}

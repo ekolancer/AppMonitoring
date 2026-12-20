@@ -7,6 +7,7 @@ use axum::{
     Json, Router,
     extract::State,
     http::{HeaderMap, header},
+    response::Response,
     routing::get,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -510,25 +511,31 @@ fn view(snapshot: RuntimeSnapshot, admin: bool) -> Value {
 async fn read(
     State(state): State<AppState>,
     principal: Principal,
-) -> Result<Json<Value>, ApiError> {
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
     state.configuration.initialize(&state.pool).await?;
-    Ok(Json(view(
+    let mut value = view(
         state.configuration.snapshot().await,
         principal.role == "admin",
-    )))
+    );
+    value["instance_epoch"] = json!(state.instance_epoch);
+    crate::metadata_cache::json(&headers, state.instance_epoch, "config", &value)
 }
 async fn intervals(
     State(state): State<AppState>,
     _principal: Principal,
-) -> Result<Json<Value>, ApiError> {
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
     state.configuration.initialize(&state.pool).await?;
     let snapshot = state.configuration.snapshot().await;
     let current = snapshot.settings["scheduler_interval"]
         .as_i64()
         .unwrap_or(60);
-    Ok(Json(
-        json!({"options":([60,300,600,900,1800,3600,7200,21600,43200,86400].into_iter().map(|seconds|json!({"label":interval_label(seconds),"seconds":seconds,"active":seconds==current})).collect::<Vec<_>>()),"current_label":interval_label(current),"current_seconds":current}),
-    ))
+    let options = [60,300,600,900,1800,3600,7200,21600,43200,86400].into_iter()
+        .map(|seconds| json!({"label":interval_label(seconds),"seconds":seconds,"active":seconds==current}))
+        .collect::<Vec<_>>();
+    let value = json!({"options":options,"current_label":interval_label(current),"current_seconds":current});
+    crate::metadata_cache::json(&headers, state.instance_epoch, "config/intervals", &value)
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -623,7 +630,7 @@ async fn mutate(
     expected: i64,
     patch: Patch,
 ) -> Result<Json<Value>, ApiError> {
-    let response = persist(
+    let mut response = persist(
         &state.pool,
         &state.configuration,
         principal,
@@ -631,6 +638,7 @@ async fn mutate(
         patch,
     )
     .await?;
+    response.0["instance_epoch"] = json!(state.instance_epoch);
     state.monitoring.request_schedule_reconciliation();
     Ok(response)
 }

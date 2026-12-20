@@ -66,9 +66,11 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
   const [polling, setPolling] = useState(false);
   const [testMessage, setTestMessage] = useState("");
   const pollController = useRef(null);
+  const configWhenLoaded = useRef(config);
   useEffect(() => () => pollController.current?.abort(), []);
   const available = Number.isInteger(baseline?.revision) && !!baseline?.settings;
-  const stale = conflict || (available && config?.revision > baseline.revision);
+  const stale = conflict || (available && config && config !== configWhenLoaded.current
+    && (config.instance_epoch !== baseline.instance_epoch || config.revision > baseline.revision));
   const choices = intervalOptions?.length ? intervalOptions : [60, 300, 600, 900, 1800, 3600, 7200, 21600, 43200, 86400].map((seconds) => ({ seconds, label: seconds < 3600 ? `${seconds / 60}m` : `${seconds / 3600}h` }));
   const set = (name, value) => setDraft((previous) => ({ ...previous, [name]: value }));
   const dirty = available && (
@@ -79,6 +81,7 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
   );
   const apply = (next) => {
     if (!Number.isInteger(next?.revision) || !next.settings) throw new Error("Respons konfigurasi tidak valid.");
+    configWhenLoaded.current = config;
     setBaseline(next); setDraft({ ...next.settings }); setSecrets(newSecrets()); setVisible({});
     setNetworkText(pretty(next.settings.network_policy ?? { private_target_allowlist: [] }));
     setCommandText(pretty(next.settings.telegram_command_allowlist ?? [])); setConflict(false);

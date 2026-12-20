@@ -32,7 +32,7 @@ pub struct AppState {
     pub backup_worker_running: Arc<AtomicBool>,
     pub started: Instant,
     pub active_restore_id: Option<String>,
-    pub(crate) result_epoch: Uuid,
+    pub(crate) instance_epoch: Uuid,
 }
 impl AppState {
     pub fn new(
@@ -52,7 +52,7 @@ impl AppState {
             backup_worker_running: Arc::default(),
             started: Instant::now(),
             active_restore_id: crate::netwatch_restore::active_restore_id(),
-            result_epoch: Uuid::new_v4(),
+            instance_epoch: Uuid::new_v4(),
         }
     }
 

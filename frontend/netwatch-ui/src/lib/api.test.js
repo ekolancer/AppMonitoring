@@ -240,3 +240,114 @@ test('monitoring summary requests changes only when a cursor is available', asyn
   await api.getResults({ since: 'fixture-epoch:42' });
   assert.deepEqual(paths, ['/api/monitor/results/summary', '/api/monitor/results/summary?since=fixture-epoch%3A42']);
 });
+
+test('metadata sends its own validator and reuses the last response on a matching 304', async () => {
+  setApiToken('metadata-fixture-session');
+  const bodies = {
+    '/api/config': { revision: 1, settings: { scheduler_interval: 60 } },
+    '/api/config/intervals': { current_seconds: 60 },
+    '/api/monitor/domains': [{ domain: 'cache.example', tags: '' }],
+    '/api/monitor/domains/cache.example': { domain: 'cache.example', tags: '' },
+  };
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    const etag = `W/"${url}-${JSON.stringify(bodies[url]).length}"`;
+    if (options.headers['If-None-Match'] === etag) return new Response(null, { status: 304, headers: { etag } });
+    return json(bodies[url], 200, { etag });
+  };
+  for (const read of [api.getConfig, api.getIntervals, api.getDomains, () => api.getDomainDetail('cache.example')]) {
+    const first = await read();
+    assert.deepEqual(await read(), first);
+    assert.equal(calls.at(-2).options.headers['If-None-Match'], undefined);
+    assert.ok(calls.at(-1).options.headers['If-None-Match']);
+    assert.equal(calls.at(-1).options.cache, 'no-store');
+  }
+  const domains = await api.getDomains();
+  domains[0].tags = 'local edit';
+  assert.equal((await api.getDomains())[0].tags, '');
+  bodies['/api/monitor/domains'][0].tags = 'remote change';
+  assert.equal((await api.getDomains())[0].tags, 'remote change');
+});
+
+test('a metadata read started before an edit cannot overwrite the updated configuration', async () => {
+  setApiToken('editor-fixture-session');
+  const first = { revision: 7, settings: { scheduler_interval: 60 } };
+  const saved = { revision: 8, settings: { scheduler_interval: 300 } };
+  let finishPreviousRead;
+  let reads = 0;
+  globalThis.fetch = async (_url, options) => {
+    if (options.method === 'PATCH') return json(saved);
+    if (++reads === 1) return json(first, 200, { etag: 'W/"before"' });
+    if (reads === 2) {
+      assert.equal(options.headers['If-None-Match'], 'W/"before"');
+      return new Promise(resolve => { finishPreviousRead = resolve; });
+    }
+    return json(saved, 200, { etag: 'W/"after"' });
+  };
+  await api.getConfig();
+  const stale = api.getConfig();
+  await api.saveConfig(saved, 7);
+  finishPreviousRead(new Response(null, { status: 304, headers: { etag: 'W/"before"' } }));
+  await assert.rejects(stale, { name: 'AbortError' });
+  assert.deepEqual(await api.getConfig(), saved);
+});
+
+test('changing sessions discards validators and rejects an in-flight response from the previous session', async () => {
+  setApiToken('old-fixture-session');
+  let finishOld;
+  const requests = [];
+  globalThis.fetch = async (_url, { headers }) => {
+    requests.push(headers);
+    if (requests.length === 2) {
+      return new Promise(resolve => { finishOld = resolve; });
+    }
+    return json({ revision: 1, settings: {} }, 200, { etag: 'W/"only-this-session"' });
+  };
+  await api.getConfig();
+  const oldRead = api.getConfig();
+  assert.equal(requests[1]['If-None-Match'], 'W/"only-this-session"');
+  setApiToken(null);
+  setApiToken('new-fixture-session');
+  finishOld(new Response(null, { status: 304, headers: { etag: 'W/"only-this-session"' } }));
+  await assert.rejects(oldRead, { name: 'AbortError' });
+  await api.getConfig();
+  assert.equal(requests[2]['If-None-Match'], undefined);
+  setApiToken('new-fixture-session');
+  await api.getConfig();
+  assert.equal(requests[3]['If-None-Match'], undefined);
+});
+
+test('restore activation clears stored metadata and accepts a lower configuration revision', async () => {
+  setApiToken('restore-fixture-session');
+  let restoring = false;
+  globalThis.fetch = async (url, { headers }) => {
+    if (url.endsWith('/activate')) {
+      restoring = true;
+      return json({ status: 'activating' }, 202);
+    }
+    assert.equal(headers['If-None-Match'], undefined);
+    return restoring
+      ? json({ revision: 1, instance_epoch: 'restored', settings: { timeout: 10 } }, 200, { etag: 'W/"restored"' })
+      : json({ revision: 9, instance_epoch: 'previous', settings: { timeout: 8 } }, 200, { etag: 'W/"previous"' });
+  };
+  assert.equal((await api.getConfig()).revision, 9);
+  await api.activateNetwatchRestore('fixture');
+  assert.equal((await api.getConfig()).revision, 1);
+});
+
+test('an older conditional read cannot undo a newer response from a restored instance', async () => {
+  setApiToken('concurrent-restore-fixture-session');
+  let finishOld;
+  let requests = 0;
+  globalThis.fetch = async () => {
+    if (++requests === 1) return json({ revision: 9, instance_epoch: 'old', settings: {} }, 200, { etag: 'W/"old"' });
+    if (requests === 2) return new Promise(resolve => { finishOld = resolve; });
+    return json({ revision: 1, instance_epoch: 'restored', settings: {} }, 200, { etag: 'W/"restored"' });
+  };
+  await api.getConfig();
+  const older = api.getConfig();
+  assert.equal((await api.getConfig()).instance_epoch, 'restored');
+  finishOld(new Response(null, { status: 304, headers: { etag: 'W/"old"' } }));
+  await assert.rejects(older, { name: 'AbortError' });
+});

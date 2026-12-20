@@ -1,8 +1,9 @@
 use crate::{app::AppState, audit, auth::Principal, error::ApiError};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
+    response::Response,
     routing::get,
 };
 use serde::Deserialize;
@@ -111,7 +112,8 @@ fn view(mut value: Value) -> Value {
 async fn list(
     State(state): State<AppState>,
     _principal: Principal,
-) -> Result<Json<Vec<Value>>, ApiError> {
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
     let rows = sqlx::query_scalar::<_, Value>(
         "SELECT to_jsonb(d) FROM monitored_domains d WHERE retired_at IS NULL AND managed=true ORDER BY domain LIMIT 1001",
     )
@@ -125,23 +127,30 @@ async fn list(
             "Domain list exceeds the configured response limit",
         ));
     }
-    Ok(Json(rows.into_iter().map(view).collect()))
+    let value = rows.into_iter().map(view).collect::<Vec<_>>();
+    crate::metadata_cache::json(&headers, state.instance_epoch, "monitor/domains", &value)
 }
 async fn detail(
     State(state): State<AppState>,
     _principal: Principal,
     Path(raw): Path<String>,
-) -> Result<Json<Value>, ApiError> {
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
     let host = canonicalize(&raw)?;
     let row = sqlx::query_scalar::<_, Value>(
         "SELECT to_jsonb(d) FROM monitored_domains d WHERE domain=$1 AND retired_at IS NULL AND managed=true",
     )
-    .bind(host)
+    .bind(&host)
     .fetch_optional(&state.pool)
     .await
     .map_err(ApiError::storage_from)?
     .ok_or_else(ApiError::not_found)?;
-    Ok(Json(view(row)))
+    crate::metadata_cache::json(
+        &headers,
+        state.instance_epoch,
+        &format!("monitor/domains/{host}"),
+        &view(row),
+    )
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

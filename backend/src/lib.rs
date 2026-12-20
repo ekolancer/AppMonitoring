@@ -29,6 +29,7 @@ pub mod security_scanning;
 pub mod webshield;
 
 mod canonical;
+mod metadata_cache;
 
 mod observation_metrics;
 #[cfg(test)]
