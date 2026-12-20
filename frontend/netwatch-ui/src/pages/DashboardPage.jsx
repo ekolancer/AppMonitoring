@@ -12,6 +12,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { T } from "../lib/i18n";
 import { api } from "../lib/api";
+import { isCurrentObservation } from "../lib/observation-freshness.js";
 import { GlobalTrend } from "../components/GlobalTrend";
 import { MonitorRow } from "../components/MonitorRow";
 import { TagFilterBar } from "../components/TagFilter";
@@ -48,9 +49,9 @@ export function DashboardPage({
 
   const statusFiltered = useMemo(() => {
     let list = entries;
-    if (filter === "online") list = list.filter((e) => e.http?.online === true && !e.stale);
-    if (filter === "offline") list = list.filter((e) => e.http?.online === false && !e.stale);
-    if (filter === "ssl-warn") list = list.filter((e) => e.ssl?.days_remaining != null && e.ssl.days_remaining <= warnDays);
+    if (filter === "online") list = list.filter((e) => e.http?.online === true && isCurrentObservation(e));
+    if (filter === "offline") list = list.filter((e) => e.http?.online === false && isCurrentObservation(e));
+    if (filter === "ssl-warn") list = list.filter((e) => isCurrentObservation(e) && e.ssl?.days_remaining != null && e.ssl.days_remaining <= warnDays);
     return list;
   }, [entries, filter, warnDays]);
 
@@ -63,12 +64,14 @@ export function DashboardPage({
   const setDashboardSort = (value) => { setSortOrder(value); try { localStorage.setItem("appmon-dashboard-sort", value); } catch { /* Sort still works for this session. */ } };
 
   const stats = useMemo(() => {
-    const next = { total: entries.length, online: 0, offline: 0, sslInfo: 0, sslCritical: 0, sslOk: 0 };
+    const next = { total: entries.length, online: 0, offline: 0, sslInfo: 0, sslCritical: 0, sslOk: 0, stale: 0, missing: 0 };
     for (const e of entries) {
-      if (!e.stale && e.http?.online === true) next.online += 1;
-      else if (!e.stale && e.http?.online === false) next.offline += 1;
+      if (e.observationState === "stale") next.stale += 1;
+      if (e.observationState === "missing") next.missing += 1;
+      if (isCurrentObservation(e) && e.http?.online === true) next.online += 1;
+      else if (isCurrentObservation(e) && e.http?.online === false) next.offline += 1;
       const daysLeft = e.ssl?.days_remaining;
-      if (e.stale || !Number.isFinite(daysLeft)) continue;
+      if (!isCurrentObservation(e) || !Number.isFinite(daysLeft)) continue;
       if (daysLeft <= criticalDays) next.sslCritical += 1;
       else if (daysLeft <= warnDays) next.sslInfo += 1;
       else if (e.ssl.valid === true) next.sslOk += 1;
@@ -78,9 +81,9 @@ export function DashboardPage({
 
   const sslWarn = stats.sslInfo + stats.sslCritical;
   const observed = stats.online + stats.offline;
-  const unknown = stats.total - observed;
+  const refreshFailed = entries.some((entry) => entry.refreshFailed);
   const uptime = observed > 0 ? (stats.online / observed) * 100 : null;
-  const [healthLabel, healthTone] = uptime === null ? ["Belum ada data", "unknown"]
+  const [healthLabel, healthTone] = uptime === null ? [refreshFailed ? "Gagal memperbarui" : "Status belum diketahui", "unknown"]
     : uptime > 90 ? ["Healthy", "healthy"]
     : uptime > 75 ? ["Degraded", "degraded"]
     : uptime > 50 ? ["Unstable", "unstable"]
@@ -92,7 +95,7 @@ export function DashboardPage({
     let sum = 0;
     let count = 0;
     for (const e of entries) {
-      if (!e.stale && Number.isFinite(e.http?.latency_ms)) {
+      if (isCurrentObservation(e) && Number.isFinite(e.http?.latency_ms)) {
         sum += e.http.latency_ms;
         count += 1;
       }
@@ -199,7 +202,8 @@ export function DashboardPage({
                       { name: "Online", count: stats.online, tone: "online", icon: CircleCheck },
                       { name: "Offline", count: stats.offline, tone: "offline", icon: CircleX },
                     ]} />
-                  {unknown > 0 && <p className="dashboard-count-note">{unknown} tanpa hasil terkini</p>}
+                  {stats.stale > 0 && <p className="dashboard-count-note">{stats.stale} hasil lama</p>}
+                  {stats.missing > 0 && <p className="dashboard-count-note">{stats.missing} belum ada observasi</p>}
                 </div>
               </section>
               <section className="dashboard-panel dashboard-spotlight-gauge" aria-labelledby="dashboard-gauge-title">

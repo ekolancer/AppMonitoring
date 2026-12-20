@@ -14,18 +14,28 @@ export const monitoringFailure = (entry) => {
   return `Pemeriksaan gagal: ${code}`;
 };
 
-export const statusOf = (e) =>
-  e._checking
-    ? "checking"
-    : e.stale
-      ? "unknown"
-    : e.checked_at == null
-      ? "never"
-      : e.http?.online
-        ? "online"
-        : e.http
-          ? "offline"
-          : "unknown";
+export function statusOf(entry) {
+  if (entry._checking) return "checking";
+  if (entry.monitoring_paused) return "paused";
+  if (entry.observationState === "missing" || entry.checked_at == null) return "never";
+  if (entry.observationState === "stale" || (!entry.observationState && entry.stale)) return "stale";
+  if (entry.refreshFailed) return "refresh_failed";
+  if (entry.observationState === "unknown") return "unknown";
+  if (entry.http?.online === true) return "online";
+  if (entry.http?.online === false) return "offline";
+  return "unknown";
+}
+
+export const monitoringStatusLabels = {
+  checking: "Memeriksa…",
+  paused: "Dijeda",
+  never: "Belum ada observasi",
+  stale: "Hasil lama",
+  refresh_failed: "Gagal memperbarui",
+  online: "Online",
+  offline: "Offline",
+  unknown: "Belum diketahui",
+};
 
 export const sslDaysV = (d) =>
   d == null ? "neutral" : d > 60 ? "green" : d > 14 ? "amber" : "red";

@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test src/lib/api.test.js src/lib/sla-pagination.test.js src/lib/clipboard.test.js src/lib/health-matrix.test.js src/lib/monitoring-results.test.js src/lib/monitoring-stream.test.js",
+    "test": "node --test src/lib/api.test.js src/lib/sla-pagination.test.js src/lib/clipboard.test.js src/lib/health-matrix.test.js src/lib/monitoring-results.test.js src/lib/monitoring-stream.test.js src/lib/observation-freshness.test.js",
     "lint:pilot": "node scripts/lint-pilot.mjs"
   },
   "dependencies": {

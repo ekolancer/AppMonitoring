@@ -32,6 +32,7 @@ import { saveDownload } from "../lib/download";
 import { api } from "../lib/api";
 import {
   statusOf,
+  monitoringStatusLabels,
   sslDaysV,
   gradeV,
   fmtDt,
@@ -215,29 +216,11 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
   const detailLoading = currentDetail === null;
   const histData = currentHistory?.data || null;
   const histStats = currentStats?.data;
-  const status = entry._checking
-    ? "checking"
-    : entry.checked_at == null
-      ? "never"
-      : typeof entry.http?.online === "boolean"
-        ? statusOf(entry)
-        : "unknown";
+  const status = statusOf(entry);
   const paused = entry.monitoring_paused === true;
   const sslV = sslDaysV(ssl?.days_remaining);
-  const statusLabel = {
-    online: t.online,
-    offline: t.offline,
-    checking: t.checking,
-    never: t.neverChecked,
-    unknown: "Belum diketahui",
-  }[status];
-  const statusPill = {
-    online: "green",
-    offline: "red",
-    checking: "blue",
-    never: "neutral",
-    unknown: "neutral",
-  }[status];
+  const statusLabel = monitoringStatusLabels[status];
+  const statusPill = { online: "green", offline: "red", checking: "blue" }[status] || "neutral";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -471,10 +454,13 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
           </div>
 
           <div className="monitoring-notices" aria-live="polite">
-            {entry.stale && (
+            {entry.observationState === "stale" && !paused && (
               <p className="monitoring-notice tone-amber">
-                Hasil tersimpan sudah lama; menunggu pemeriksaan terbaru.
+                Hasil tersimpan sudah lama atau berasal dari konfigurasi pemeriksaan sebelumnya.
               </p>
+            )}
+            {entry.refreshFailed && (
+              <p className="monitoring-notice tone-amber">Pembaruan gagal. Hasil terakhir tetap ditampilkan.</p>
             )}
             {typeof failure === "string" && failure && (
               <p role="status" className="monitoring-notice tone-red">
@@ -525,7 +511,7 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                   <MonitoringBadge tone={statusPill}>
                     {statusLabel}
                   </MonitoringBadge>
-                  {paused && (
+                  {paused && status !== "paused" && (
                     <MonitoringBadge dot={false}>
                       <PauseCircle size={14} />
                       {t.paused}

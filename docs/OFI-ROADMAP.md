@@ -81,7 +81,7 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [x] **BE-14** Tampilkan kesehatan mesin monitoring per worker, siklus terakhir, observasi sukses terakhir, kegagalan dan pemakaian pool.
 - [x] **BE-15** Ukur selisih waktu mulai pemeriksaan terhadap jadwal, termasuk P95, jadwal terlewat dan slot yang digabung.
 - [x] **BE-16** Pantau kedalaman antrean, umur job tertua, utilisasi worker dan jumlah penolakan saat penuh.
-- [ ] **BE-17** Hitung umur observasi terhadap interval dan toleransi. Pisahkan hasil lama, belum ada data dan kegagalan refresh UI.
+- [x] **BE-17** Hitung umur observasi terhadap interval dan toleransi. Pisahkan hasil lama, belum ada data dan kegagalan refresh UI.
 - [x] **BE-18** Verifikasi outbox persisten, deduplikasi, retry dengan backoff, batas percobaan dan visibilitas pengiriman gagal setelah restart.
 - [ ] **BE-19** Jadwalkan backup, atur retensi dan salinan terpisah. Verifikasi setiap arsip, tampilkan umur backup valid terakhir dan beri tahu jika gagal.
 - [ ] **BE-20** Uji pemulihan native dan NetWatch di database terisolasi, termasuk interupsi, aktivasi, history, pengamatan baru dan pemulihan ke kondisi semula.
@@ -97,6 +97,8 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-17** Dashboard dan Detail membedakan hasil lama, domain tanpa observasi, dan gagal refresh. Batas usia adalah interval efektif domain ditambah toleransi 30 detik. Tes memverifikasi batas tepat dan terlampaui, override interval, status HTTP tak diketahui, penuaan ketika refresh gagal, serta pemulihan setelah refresh berhasil. Sebanyak 40 tes frontend, lint, build, dan pemeriksaan Dashboard serta Detail di Chrome dengan API fixture lulus. Lihat [aturan kesegaran hasil](DEVELOPMENT.md#kesegaran-hasil-monitoring).
 
 - **BE-14** Dashboard menampilkan kesehatan scheduler/pemeriksaan dan digest SSL, siklus terakhir, observasi tersimpan dan online terakhir, kegagalan, serta penggunaan pool API dan worker. Tes TimescaleDB memverifikasi diagnostik saat startup, koneksi worker sedang dipakai, digest SSL gagal sementara pemeriksaan tetap berjalan, dan hasil DNS offline tetap tersimpan. Sebanyak 69 tes library Rust, 10 tes integrasi TimescaleDB, dan 37 tes frontend lulus. Panel juga tampil di Chrome pada lebar 390 dan 1.440 px dengan fixture tanpa domain. Lihat [kontrak kesehatan mesin monitoring](DEVELOPMENT.md#kesehatan-mesin-monitoring).
 

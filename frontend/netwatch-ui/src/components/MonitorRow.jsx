@@ -3,7 +3,7 @@ import { RefreshCw, Trash2, ArrowUpRight, Activity, Clock, Satellite, Globe, Glo
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { statusOf, fmtShort, sslDaysV, gradeV, monitoringFailure } from "../lib/helpers";
+import { statusOf, fmtShort, sslDaysV, gradeV, monitoringFailure, monitoringStatusLabels } from "../lib/helpers";
 import { Sparkline } from "./ui/Sparkline";
 import { Pill } from "./ui/Pill";
 import { PulseDot } from "./LivePulse";
@@ -46,9 +46,9 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
           <span className={cn(
             !entry.http.status_code && "monitor-domain-http-empty",
             "monitor-domain-http px-1.5 py-0.5 text-[10px] font-semibold rounded-sm tabular-nums",
-            entry.http.online
-              ? "bg-nw-success/15 text-nw-success-ink"
-              : "bg-nw-danger/15 text-nw-danger-ink"
+            st === "online" ? "bg-nw-success/15 text-nw-success-ink"
+              : st === "offline" ? "bg-nw-danger/15 text-nw-danger-ink"
+                : "text-nw-text-secondary"
           )}>
             {entry.http.status_code || "—"}
           </span>
@@ -90,13 +90,7 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
                   : st === "offline" ? "text-nw-danger-ink"
                     : "text-nw-primary-ink"
             )}>
-              {paused ? "Dijeda"
-                : entry.stale ? "Data lama / stale"
-                : st === "unknown" ? "Unknown"
-                : st === "online" ? "Online"
-                  : st === "offline" ? "Offline"
-                    : neverChecked ? "Belum pernah dicek"
-                      : "Checking..."}
+              {monitoringStatusLabels[paused ? "paused" : st]}
             </span>
           </div>
         </div>
@@ -130,7 +124,7 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
               <Satellite size={22} className={cn("mb-1.5", entry._checking && "animate-pulse")} />
             )}
             <span className="text-xs text-center text-nw-text-secondary" title={failure || undefined}>
-              {entry._checking ? "Memeriksa..." : entry.stale ? "Data lama; menunggu hasil baru" : failure || (st === "offline" ? "Target offline" : neverChecked ? "Belum pernah dicek" : "Hasil belum tersedia")}
+              {["stale", "refresh_failed", "never", "checking", "paused"].includes(st) ? monitoringStatusLabels[st] : failure || (st === "offline" ? "Target offline" : "Hasil belum tersedia")}
             </span>
           </div>
         )}
@@ -218,6 +212,8 @@ export const MonitorRow = memo(MonitorRowBase, (prev, next) => {
     a.checked_at === b.checked_at &&
     a._checking === b._checking &&
     a.stale === b.stale &&
+    a.observationState === b.observationState &&
+    a.refreshFailed === b.refreshFailed &&
     a.environment === b.environment &&
     a.monitoring_paused === b.monitoring_paused &&
     a.http?.online === b.http?.online &&

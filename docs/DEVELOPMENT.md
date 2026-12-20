@@ -63,3 +63,9 @@ Buka **Kesehatan mesin monitoring** pada Dashboard. Panel memakai respons `GET /
 Observasi dihitung setelah transaksi penyimpanan berhasil. Hasil domain offline tetap masuk sebagai observasi tersimpan dan menambah penghitung offline. Waktu observasi online terakhir hanya diperbarui oleh hasil dengan status online. Penghitung kegagalan job mencatat kegagalan eksekusi mesin, termasuk kegagalan penyimpanan. Jika sebuah hasil belum tersedia, panel menampilkannya sebagai nilai kosong.
 
 Pool API dan worker memakai snapshot SQLx yang sama dengan metrik Prometheus untuk koneksi terbuka, idle, sedang digunakan, dan batas maksimum. Diagnostik worker dan observasi berlaku untuk proses backend yang menjawab dan dimulai kembali dari nol saat proses restart. Data history tetap tersimpan di database. Kontrak status lama, termasuk `worker` dan `queue`, tetap tersedia bagi klien yang sudah ada.
+
+## Kesegaran hasil monitoring
+
+Dashboard dan Detail menilai usia `checked_at` terhadap interval efektif domain ditambah toleransi 30 detik. Override interval domain didahulukan, kemudian interval scheduler. Toleransi mencakup batas pemeriksaan jaringan 20 detik, hingga 5 detik untuk penyelesaian job, dan satu siklus pembaruan UI 5 detik. Hasil masih berlaku tepat pada batas usia dan menjadi lama setelah melewatinya. Penanda backend untuk hasil terdahulu atau impor tetap berlaku.
+
+UI memperbarui penilaian usia setiap 5 detik pada tab aktif dengan acuan `observed_at` dari status server dan waktu berjalan di browser. Usia tetap bertambah ketika SSE diam atau request gagal. Domain tanpa `checked_at` tampil sebagai **Belum ada observasi**. Observasi dengan status HTTP yang belum diketahui tidak dihitung sebagai offline. Jika refresh gagal, UI menampilkan pesan tersendiri dan mempertahankan data terakhir yang berhasil dimuat. Ringkasan status saat ini mengecualikan hasil lama, domain tanpa observasi, dan data dari refresh yang gagal sampai pembaruan berikutnya berhasil.

@@ -21,6 +21,7 @@ import { UserManageModal } from "./components/modals/UserManageModal";
 import { api } from "./lib/api";
 import { mergeMonitoringResults } from "./lib/monitoring-results.js";
 import { startMonitoringUpdates } from "./lib/monitoring-stream.js";
+import { isCurrentObservation, observationState } from "./lib/observation-freshness.js";
 
 const terminal = (status) => ["completed", "failed", "cancelled", "unavailable"].includes(status);
 function readJobs(username) {
@@ -54,6 +55,8 @@ function AppInner() {
   const metadataRefreshedAt = useRef(null);
   const resultSet = useRef({ revision: null, results: [] });
   const retryResults = useRef(false);
+  const serverClock = useRef(null);
+  const [observationNow, setObservationNow] = useState(() => Date.now());
 
   const refresh = useCallback(async (signal, { periodic = false, includeResults = true, includeStatus = true } = {}) => {
     while (inFlight.current) {
@@ -69,7 +72,7 @@ function AppInner() {
         const fetchResults = includeResults || retryResults.current || !previousResults.revision;
         const requests = [
           fetchResults ? api.getResults({ signal, since: previousResults.revision }) : null,
-          includeStatus ? api.getStatus({ signal }) : null,
+          includeStatus ? api.getStatus({ signal }).then((data) => ({ data, receivedAt: performance.now() })) : null,
         ];
         if (loadMetadata) {
           requests.push(api.getDomains({ signal }), api.getConfig({ signal }), api.getIntervals({ signal }));
@@ -77,7 +80,8 @@ function AppInner() {
         const responses = await Promise.allSettled(requests);
         const failure = responses.find((response) => response.status === "rejected");
         if (failure) throw failure.reason;
-        const [response, status, domains, config, intervals] = responses.map((item) => item.value);
+        const [response, statusResult, domains, config, intervals] = responses.map((item) => item.value);
+        const status = statusResult?.data;
         let merged = fetchResults ? mergeMonitoringResults(previousResults, response) : previousResults;
         if (!merged && !signal?.aborted && alive.current) {
           merged = mergeMonitoringResults(previousResults, await api.getResults({ signal }));
@@ -91,6 +95,11 @@ function AppInner() {
         }
         if (signal?.aborted || !alive.current) return;
         if (loadMetadata) metadataRefreshedAt.current = performance.now();
+        const serverObservedAt = Date.parse(status?.observed_at);
+        if (Number.isFinite(serverObservedAt)) {
+          serverClock.current = { time: serverObservedAt, receivedAt: statusResult.receivedAt };
+          setObservationNow(serverObservedAt + performance.now() - statusResult.receivedAt);
+        }
         resultSet.current = merged;
         retryResults.current = false;
         setSnapshot((previous) => ({
@@ -139,11 +148,22 @@ function AppInner() {
       isVisible: () => !document.hidden,
       signal: controller.signal,
     });
-    const visible = () => { if (!document.hidden) refresh(controller.signal); };
+    const updateClock = () => {
+      if (document.hidden) return;
+      const reference = serverClock.current;
+      setObservationNow(reference ? reference.time + performance.now() - reference.receivedAt : Date.now());
+    };
+    const clockTimer = setInterval(updateClock, 5000);
+    const visible = () => {
+      if (document.hidden) return;
+      updateClock();
+      refresh(controller.signal);
+    };
     document.addEventListener("visibilitychange", visible);
     return () => {
       alive.current = false;
       controller.abort();
+      clearInterval(clockTimer);
       document.removeEventListener("visibilitychange", visible);
     };
   }, [refresh]);
@@ -211,19 +231,25 @@ function AppInner() {
   }, [pendingJobIds, refresh]);
 
   const domains = useMemo(() => new Map((snapshot?.domains || []).map((domain) => [domain.domain, domain])), [snapshot?.domains]);
-  const entries = useMemo(() => (snapshot?.results || []).filter((entry) => domains.has(entry.domain)).map((entry) => ({
-    ...entry,
-    stale: entry.stale || Boolean(loadError),
-    _checking: jobs.some((job) => !terminal(job.status) && job.domains.includes(entry.domain)),
-    is_active: domains.get(entry.domain).is_active,
-    in_use: domains.get(entry.domain).in_use,
-    environment: domains.get(entry.domain).environment,
-  })), [snapshot?.results, domains, jobs, loadError]);
+  const settings = snapshot?.config.settings;
+  const schedulerInterval = settings?.scheduler_interval ?? snapshot?.status?.interval;
+  const entries = useMemo(() => (snapshot?.results || []).flatMap((entry) => {
+    const domain = domains.get(entry.domain);
+    if (!domain) return [];
+    return [{
+      ...entry,
+      observationState: observationState(entry, domain.scan_interval_override, schedulerInterval, observationNow),
+      refreshFailed: Boolean(loadError),
+      _checking: jobs.some((job) => !terminal(job.status) && job.domains.includes(entry.domain)),
+      is_active: domain.is_active,
+      in_use: domain.in_use,
+      environment: domain.environment,
+    }];
+  }), [snapshot?.results, domains, jobs, loadError, schedulerInterval, observationNow]);
   const activeEntries = useMemo(() => entries.filter((entry) => entry.in_use && entry.is_active), [entries]);
   const current = entries.find((entry) => entry.domain === page);
-  const settings = snapshot?.config.settings;
-  const known = activeEntries.filter((entry) => !entry.stale && entry.http?.online !== null && entry.http?.online !== undefined);
-  const stats = { all: activeEntries.length, online: known.filter((entry) => entry.http.online).length, offline: known.filter((entry) => !entry.http.online).length, "ssl-warn": activeEntries.filter((entry) => entry.ssl?.days_remaining != null && entry.ssl.days_remaining <= (settings?.ssl_warn_days ?? 30)).length };
+  const known = activeEntries.filter((entry) => isCurrentObservation(entry) && typeof entry.http?.online === "boolean");
+  const stats = { all: activeEntries.length, online: known.filter((entry) => entry.http.online).length, offline: known.filter((entry) => !entry.http.online).length, "ssl-warn": activeEntries.filter((entry) => isCurrentObservation(entry) && entry.ssl?.days_remaining != null && entry.ssl.days_remaining <= (settings?.ssl_warn_days ?? 30)).length };
 
   function navigate(next) { setAnalyticsDomain(null); setAddRequest(0); setPage(next); setMobileNav(false); }
   function track(accepted, checkedDomains) {
@@ -275,7 +301,7 @@ function AppInner() {
     <div className="flex flex-col min-w-0 flex-1">
       <Topbar onOpenAdd={() => { setPage("domain-management"); setMobileNav(false); setAddRequest(value => value + 1); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onLogout={logout} />
       {authNotice && <p role="status" className="p-3 text-sm border-b border-nw-border">{authNotice}</p>}
-      {loadError && <div role="alert" className="p-3 border-b border-nw-danger/30 bg-nw-danger/10 text-sm flex flex-wrap gap-3 items-center"><span>{loadError} {text("Last loaded data is marked stale.", "Data terakhir ditandai lama.")}</span><button className="underline" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div>}
+      {loadError && <div role="alert" className="p-3 border-b border-nw-danger/30 bg-nw-danger/10 text-sm flex flex-wrap gap-3 items-center"><span>Pembaruan dashboard gagal. {loadError} {snapshot && "Menampilkan data terakhir yang berhasil dimuat."}</span><button className="underline" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div>}
       {actionError && <div role="alert" className="p-3 text-sm bg-nw-danger/10 border-b border-nw-danger/30 flex gap-3"><span>{actionError}</span><button className="ml-auto" onClick={() => setActionError("")} aria-label={text("Dismiss error", "Tutup pesan error")}>×</button></div>}
       {jobs.length > 0 && <div className="border-b border-nw-border px-4 py-2 space-y-1 max-h-36 overflow-auto" aria-live="polite">{jobs.map((job) => <div key={job.id} className="text-xs flex flex-wrap gap-2 items-center"><RefreshCw size={12} className={!terminal(job.status) ? "animate-spin" : ""} /><span className="break-all">{job.domains.join(", ")}: {job.status}{job.progress ? ` ${job.progress.completed}/${job.progress.total}` : ""}{job.error ? ` · ${job.error}` : ""}</span><span className="text-nw-text-secondary">{job.id}</span>{terminal(job.status) && <button className="underline" onClick={() => setJobs((items) => items.filter((item) => item.id !== job.id))}>{text("Dismiss", "Tutup")}</button>}</div>)}</div>}
       <main className="flex-1 overflow-hidden relative min-h-0" aria-busy={loading || submitting}>
