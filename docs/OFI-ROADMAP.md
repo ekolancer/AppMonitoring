@@ -93,10 +93,12 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - [x] **BE-10** Evaluasi kompresi dan retensi TimescaleDB. Simulasikan dampaknya sebelum mengaktifkan penghapusan dan lindungi history lama.
 - [x] **BE-11** Bangun agregasi historis untuk laporan jangka panjang. Cocokkan hasil dengan data mentah pada batas periode, downtime dan celah data.
 - [x] **BE-12** Tambahkan SSE untuk pembaruan hasil. Uji otorisasi, reconnect, sinkronisasi ulang dan fallback polling.
-- [ ] **BE-23** Kirim heartbeat ke pemeriksa independen dan uji peringatan saat seluruh host AppMon berhenti.
+- [x] **BE-23** Kirim heartbeat ke pemeriksa independen dan uji peringatan saat seluruh host AppMon berhenti.
 - [ ] **BE-24** Proyeksikan pertumbuhan database, backup dan sisa ruang disk berdasarkan tren. Tampilkan ketidakpastian jika sampel kurang.
 
 ### Verifikasi fase 1
+
+- **BE-23** Backend mengirim heartbeat HTTPS ke pemeriksa independen saat readiness sehat. Drill Docker menghentikan seluruh layanan AppMon fixture, sementara pemeriksa di container terpisah tetap hidup dan mengirim tepat satu webhook outage setelah 12,07 detik sejak ping terakhir. Setelah layanan kembali siap, pemeriksa mengirim satu webhook pemulihan. Sertifikat tanpa CA tepercaya ditolak. Sebanyak 70 tes library Rust dan regresi BE-22 lulus. Lihat [pengaturan heartbeat](DEPLOYMENT.md#heartbeat-di-pemeriksa-independen) dan [drill outage](TESTING.md#drill-heartbeat-be-23).
 
 - **BE-22** Log JSON menghubungkan request HTTP, job dan batch, observasi yang sudah commit, serta transisi incident lewat ID operasional. Metrik Prometheus menghitung kejadian pada label berkategori tetap. Drill terisolasi memverifikasi lima observasi, pembukaan dan penutupan satu incident, dua job anak, replay idempoten, job terjadwal tanpa request HTTP, dan pengecualian nilai sensitif dari log. Sebanyak 69 tes library Rust serta regresi restore BE-20 dan pemulihan lease BE-21 lulus. Lihat [kontrak penelusuran](DEVELOPMENT.md#penelusuran-hasil-monitoring) dan [runner verifikasi](TESTING.md#drill-log-dan-metrik-be-22).
 

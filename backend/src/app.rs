@@ -58,6 +58,16 @@ impl AppState {
         }
     }
 
+    pub(crate) async fn is_ready(&self) -> bool {
+        !self.cancel.is_cancelled()
+            && tokio::time::timeout(Duration::from_secs(2), async {
+                database::schema_ready(&self.pool).await
+                    && self.configuration.initialize(&self.pool).await.is_ok()
+            })
+            .await
+            .unwrap_or(false)
+    }
+
     pub fn with_worker_pool(mut self, pool: PgPool) -> Self {
         self.worker_pool = Some(pool);
         self
@@ -193,14 +203,7 @@ async fn ready(
     State(state): State<AppState>,
     axum::Extension(id): axum::Extension<String>,
 ) -> Response {
-    let ready = !state.cancel.is_cancelled()
-        && tokio::time::timeout(Duration::from_secs(2), async {
-            database::schema_ready(&state.pool).await
-                && state.configuration.initialize(&state.pool).await.is_ok()
-        })
-        .await
-        .unwrap_or(false);
-    if ready {
+    if state.is_ready().await {
         Json(serde_json::json!({"status":"ready","restore_id":state.active_restore_id}))
             .into_response()
     } else {

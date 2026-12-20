@@ -67,6 +67,16 @@ python3 -B deploy/production/tests/monitoring-trace-fixture.py
 
 Drill memakai image lokal dan isolasi yang sama dengan BE-20. Target fixture beralih dari HTTP 503 ke 200 agar pembukaan dan pemulihan incident dapat dicocokkan dengan request, job, serta history yang benar-benar tersimpan. Runner juga menguji batch, replay idempoten, pemeriksaan terjadwal, penghitung Prometheus, dan ketiadaan nilai header atau query sensitif dalam log.
 
+### Drill heartbeat BE-23
+
+Gunakan image lokal untuk fixture BE-20 dan `python:3.12-slim-bookworm`. Runner memerlukan OpenSSL untuk membuat CA dan sertifikat TLS fixture sementara.
+
+```sh
+python3 -B deploy/production/tests/heartbeat-outage-fixture.py
+```
+
+Drill menolak sertifikat yang belum dipercaya, menerima heartbeat HTTPS dengan CA fixture, lalu menghentikan seluruh grup layanan AppMon fixture. Pemeriksa di container terpisah tetap hidup dan mengirim satu webhook outage ke penerima uji. Setelah AppMon kembali siap, pemeriksa mengirim satu webhook pemulihan. Ini mensimulasikan kehilangan seluruh sumber heartbeat pada satu host Docker untuk pengujian, dengan interval kirim 5 detik dan ambang outage 12 detik.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

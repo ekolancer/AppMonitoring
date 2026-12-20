@@ -97,6 +97,24 @@ Sebelum aktivasi, simpan konfigurasi pemilihan database saat ini. Untuk native, 
 
 Pada rollback native, arahkan `DATABASE_URL` kembali ke database awal. Pada rollback NetWatch, pulihkan pointer sebelumnya. Jika aktivasi pertama berangkat dari konfigurasi tanpa pointer, pindahkan pointer aktivasi ke lokasi arsip privat agar backend kembali memakai `DATABASE_URL`. Jalankan layanan dan verifikasi readiness, akun yang dapat login, serta histori dari database yang dipilih. Observasi setelah cutover tersimpan pada database hasil restore. Untuk melihat kembali observasi tersebut, pertahankan database hasil restore selama periode verifikasi.
 
+## Heartbeat di pemeriksa independen
+
+Buat check periodik di Healthchecks atau pemeriksa sejenis pada host lain. Konfigurasikan penerima peringatan di pemeriksa tersebut, dengan jalur pengiriman yang tetap tersedia ketika host AppMon berhenti. Gunakan periode **60 detik** dan grace **30 detik** sebagai konfigurasi awal. Untuk Healthchecks, pilih jadwal dengan periode dan grace yang sama, lalu verifikasi check sudah menerima ping pertama dan berstatus **Up**. [API ping Healthchecks](https://healthchecks.io/docs/http_api/) · [Konfigurasi check](https://healthchecks.io/docs/configuring_checks/)
+
+Simpan URL ping HTTPS di file privat. URL memuat kredensial capability check. Pasang file ke backend sebagai volume read-only yang dapat dibaca akun runtime. Contoh override Compose:
+
+```yaml
+services:
+  backend:
+    environment:
+      APPMON_HEARTBEAT_URL_FILE: /run/appmon-heartbeat-url
+      APPMON_HEARTBEAT_INTERVAL_SECONDS: "60"
+    volumes:
+      - ./private/appmon-heartbeat-url:/run/appmon-heartbeat-url:ro
+```
+
+Backend mengirim POST kosong hanya ketika readiness sehat. Pengiriman diberi batas 5 detik dan kegagalan akan dicoba kembali pada interval berikutnya. HTTPS memverifikasi identitas pemeriksa. Jika pemeriksa memakai CA privat, pasang sertifikat CA dalam format DER dan arahkan `APPMON_HEARTBEAT_CA_DER_FILE` ke path dalam container. Konfigurasi opsional ini aktif setelah restart backend. Peringatan outage dan pemulihan dikelola oleh pemeriksa independen.
+
 ## Instalasi yang sudah berjalan
 
 Gunakan direktori, project, volume dan konfigurasi instalasi tersebut sampai pemindahan data/key direncanakan dan diverifikasi. Compose root tidak otomatis mengambil alih instalasi lain. Jangan menghentikan layanan lama sebelum hasil restore terverifikasi. Perubahan repository tidak menjalankan cutover server.
