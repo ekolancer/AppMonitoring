@@ -126,9 +126,10 @@ fi
         return docker("run", "--pull", "never", "--rm", *self.command_args(database),
                       "-e", "APPMON_MAINTENANCE=1", BACKEND_IMAGE, *args).stdout.decode()
 
-    def start_backend(self, database="phase3_be20_original", pause=False, restore_id=None):
+    def start_backend(self, database="phase3_be20_original", pause=False, restore_id=None, network_alias=None):
+        aliases = ["--network-alias", network_alias] if network_alias else []
         docker("run", "--pull", "never", "-d", "--name", self.server,
-               *self.command_args(database, pause), BACKEND_IMAGE)
+               *self.command_args(database, pause), *aliases, BACKEND_IMAGE)
 
         def ready():
             try:

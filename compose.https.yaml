@@ -1,0 +1,19 @@
+services:
+  frontend:
+    entrypoint: ["/bin/sh", "/etc/nginx/appmon/https-entrypoint.sh"]
+    command: []
+    environment:
+      APPMON_TLS_HOST: "${APPMON_TLS_HOST:?Set the DNS name in the certificate SAN}"
+      APPMON_HTTPS_PORT: "${APPMON_HTTPS_PORT:-443}"
+    ports: !override
+      - "${APPMON_BIND_IP:-127.0.0.1}:${APPMON_HTTP_PORT:-3223}:8080"
+      - "${APPMON_BIND_IP:-127.0.0.1}:${APPMON_HTTPS_PORT:-443}:8443"
+    volumes:
+      - type: bind
+        source: "${APPMON_TLS_CERT_DIR:?Set the directory with fullchain.pem and privkey.pem}"
+        target: /run/appmon-tls
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8082/api/health/ready"]

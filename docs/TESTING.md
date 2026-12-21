@@ -85,6 +85,16 @@ python3 -B deploy/production/tests/storage-forecast-fixture.py
 
 Runner membuat database dan arsip backup sintetis di lingkungan terisolasi. Setelah menguji status satu sampel, runner menambahkan riwayat sintetis lalu memulai ulang backend. Verifikasi mencakup pemakaian ulang sampel persisten, pembaruan slot UTC yang sama, sumber yang diisolasi menurut identitas, pembersihan sampel lama, serta respons berbeda untuk seri yang cukup dan kurang sampel.
 
+### Drill HTTPS internal SEC-01
+
+Siapkan image frontend dari Dockerfile repository, image fixture backend dan database untuk BE-20, serta `python:3.12-slim-bookworm` dan OpenSSL lokal. Jalankan:
+
+```sh
+python3 -B deploy/production/tests/https-fixture.py
+```
+
+Runner memakai CA dan arsip NetWatch sintetis di jaringan Docker internal. Tes mencakup verifikasi chain dan nama DNS, redirect HTTP ke nama tetap, penolakan POST melalui HTTP, login dan otorisasi API melalui HTTPS, unggahan NetWatch sampai histori staging terverifikasi, serta frame SSE dan delta aktual melalui Nginx. Runner juga memeriksa mode HTTP dasar. Gunakan `APPMON_HTTPS_FIXTURE_IMAGE` untuk menguji tag frontend lain dari source yang sama.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

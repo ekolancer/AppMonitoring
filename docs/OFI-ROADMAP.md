@@ -154,7 +154,7 @@ Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/sr
 
 ### Fase 2 · P1
 
-- [ ] **SEC-01** Siapkan HTTPS untuk deployment internal, sertifikat tepercaya dan transisi dari HTTP. Verifikasi login, API, unggahan restore dan pembaruan realtime.
+- [x] **SEC-01** Siapkan HTTPS untuk deployment internal, sertifikat tepercaya dan transisi dari HTTP. Verifikasi login, API, unggahan restore dan pembaruan realtime.
 - [ ] **SEC-02** Wajibkan MFA administrator setelah pendaftaran dan pemulihan akun teruji. Sediakan kode pemulihan sekali pakai.
 - [ ] **SEC-03** Tampilkan sesi aktif dan riwayat login. Uji kedaluwarsa, pencabutan seluruh sesi dan autentikasi ulang sebelum tindakan sensitif.
 - [ ] **SEC-04** Petakan hak admin dan operator ke role lama. Tambahkan viewer bila diperlukan. Uji izin di API dan UI tanpa memperluas hak akun impor.
@@ -173,6 +173,8 @@ Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/sr
 - [ ] **SEC-12** Batasi hak proses, volume tulis dan sumber daya container. Verifikasi startup, update dan restore dengan Compose.
 
 ### Verifikasi fase 2
+
+- **SEC-01** Override Compose HTTPS memakai sertifikat internal, mengarahkan GET/HEAD HTTP ke origin HTTPS tetap, dan menolak POST melalui HTTP. Drill Nginx terisolasi memverifikasi sertifikat CA fixture dan nama DNS, login dan autentikasi API, unggahan NetWatch sampai dua baris histori staging terverifikasi, serta pengiriman SSE revision dan delta hasil. Mode HTTP dasar, konfigurasi Compose, 40 tes frontend, lint, dan build juga lulus. Lihat [panduan HTTPS internal](DEPLOYMENT.md#https-internal) dan [drill verifikasi](TESTING.md#drill-https-internal-sec-01).
 
 - [ ] Uji admin dan pengguna biasa lewat UI serta API. Cakup sesi dicabut, pemulihan MFA, akses ditolak, akun impor dan restore backup lama.
 - [ ] Hak lama tidak meluas, jalur pemulihan admin teruji dan tindakan sensitif tercatat tanpa nilai rahasia. Periksa juga artefak log dan ekspor.

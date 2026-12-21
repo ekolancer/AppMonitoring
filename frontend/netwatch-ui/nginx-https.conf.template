@@ -1,0 +1,29 @@
+server {
+    listen 8080 default_server;
+    server_name _;
+
+    if ($request_method !~ ^(GET|HEAD)$) { return 426; }
+    return 308 https://__APPMON_TLS_AUTHORITY__$request_uri;
+}
+
+server {
+    listen 8443 ssl;
+    server_name __APPMON_TLS_HOST__;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_certificate /run/appmon-tls/fullchain.pem;
+    ssl_certificate_key /run/appmon-tls/privkey.pem;
+
+    if ($host != __APPMON_TLS_HOST__) { return 421; }
+    include /etc/nginx/appmon/locations.conf;
+}
+
+server {
+    listen 127.0.0.1:8082;
+    server_name _;
+    location = /api/health/ready {
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 2s;
+        proxy_pass http://backend:8000/health/ready;
+    }
+    location / { return 404; }
+}

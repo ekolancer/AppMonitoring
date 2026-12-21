@@ -23,6 +23,31 @@ Ganti melalui pengelolaan pengguna. Perintah ini membaca password bootstrap, buk
 
 HTTP internal diizinkan. Izin target monitoring private harus disetujui secara eksplisit di Konfigurasi; pesan “Target is not allowed by network policy” berarti izin target belum sesuai. TLS target monitoring tetap diverifikasi. Panduan ini untuk jaringan internal; akses internet publik memerlukan konfigurasi dan pengujian tersendiri.
 
+## HTTPS internal
+
+Deployment HTTPS memakai `compose.https.yaml` bersama Compose dasar. Siapkan nama DNS internal yang mengarah ke alamat bind AppMon dan tercantum di SAN sertifikat. Siapkan `fullchain.pem` dengan sertifikat server diikuti intermediate, serta `privkey.pem` yang dapat dibaca UID/GID 101 dari container frontend. Simpan direktori sertifikat di luar repository, pasang read-only, dan distribusikan CA internal ke trust store perangkat pengguna sebelum cutover. [Konfigurasi HTTPS Nginx](https://nginx.org/en/docs/http/configuring_https_servers.html)
+
+Tambahkan pengaturan berikut pada lingkungan Compose instalasi. Gunakan Docker Compose yang mendukung `!override`. [Merge Compose files](https://docs.docker.com/reference/compose-file/merge/)
+
+```dotenv
+APPMON_BIND_IP=127.0.0.1
+APPMON_TLS_HOST=appmon.internal.example
+APPMON_TLS_CERT_DIR=/jalur/privat/appmon-tls
+APPMON_HTTPS_PORT=443
+APPMON_HTTP_PORT=3223
+```
+
+Contoh bind di atas membatasi akses ke host lokal. Untuk akses dari perangkat tim, gunakan IP privat host yang sesuai DNS internal. Jalankan di project Compose instalasi yang sedang dipakai:
+
+```sh
+docker compose -f compose.yaml -f compose.https.yaml config --quiet
+docker compose -f compose.yaml -f compose.https.yaml up -d --build --no-deps --wait frontend
+```
+
+Nginx menerima TLS 1.2 dan 1.3 di port HTTPS. Akses GET dan HEAD ke port HTTP diarahkan ke nama HTTPS yang dikonfigurasi. Request tulis pada port HTTP ditolak. Ubah base URL klien API ke HTTPS sebelum cutover dan masuk kembali dari origin HTTPS. Readiness proxy untuk Docker memakai listener loopback di dalam container.
+
+Verifikasi dari perangkat yang sudah mempercayai CA internal. Buka URL HTTPS, login, periksa API, unggah fixture restore yang sah, dan konfirmasi update realtime muncul. Jika perlu mengembalikan layanan ke mode HTTP internal, jalankan `docker compose -f compose.yaml up -d --no-deps --force-recreate --wait frontend` pada project yang sama. Sesudah rotasi file sertifikat, restart frontend dengan kedua file Compose dan verifikasi chain baru dari klien.
+
 ## Update
 
 Cadangkan terlebih dahulu, gunakan source yang sudah ditinjau dan diuji, lalu jalankan dari direktori/project yang sama:

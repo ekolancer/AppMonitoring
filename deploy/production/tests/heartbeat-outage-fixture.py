@@ -84,12 +84,12 @@ def serve_checker():
             state["down"] = down
 
 
-def fixture_certificates(directory):
+def fixture_certificates(directory, host=CHECKER):
     def openssl(*args):
         subprocess.run(["openssl", *args], cwd=directory, capture_output=True, check=True)
 
     config = directory / "fixture.cnf"
-    config.write_text("""
+    config.write_text(f"""
 [req]
 distinguished_name=subject
 prompt=no
@@ -102,11 +102,11 @@ keyUsage=critical,keyCertSign,cRLSign
 basicConstraints=critical,CA:FALSE
 keyUsage=critical,digitalSignature,keyEncipherment
 extendedKeyUsage=serverAuth
-subjectAltName=DNS:watchdog.fixture.test
+subjectAltName=DNS:{host}
 """)
     openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-x509", "-days", "2",
             "-config", config.name, "-extensions", "ca", "-keyout", "ca.key", "-out", "ca.pem")
-    openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", f"/CN={CHECKER}",
+    openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", f"/CN={host}",
             "-keyout", "leaf.key", "-out", "leaf.csr")
     openssl("x509", "-req", "-in", "leaf.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial",
             "-days", "2", "-extfile", config.name, "-extensions", "leaf", "-out", "leaf.pem")
