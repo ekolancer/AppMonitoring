@@ -34,6 +34,14 @@ jobs:
       - run: docker run --rm --entrypoint sh app-mon-rust-frontend:phase10-amd64 -c '! command -v python3 && ! command -v python'
       - run: python3 agent/tests/linux-package-check.py
       - run: python3 agent/tests/integration-check.py
+      - name: Verify production Compose isolation and restore
+        env:
+          APPMON_COMPOSE_FIXTURE_BACKEND: app-mon-rust-backend:phase10-amd64
+          APPMON_COMPOSE_FIXTURE_FRONTEND: app-mon-rust-frontend:phase10-amd64
+          APPMON_COMPOSE_FIXTURE_DATABASE: appmon-database:ci
+        run: |
+          python3 -B deploy/production/tests/compose-isolation-fixture.py
+          python3 -B deploy/production/tests/compose-isolation-fixture.py --roles
   frontend:
     runs-on: ubuntu-latest
     defaults:

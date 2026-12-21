@@ -23,6 +23,32 @@ Ganti melalui pengelolaan pengguna. Perintah ini membaca password bootstrap, buk
 
 HTTP internal diizinkan. Izin target monitoring private harus disetujui secara eksplisit di Konfigurasi; pesan “Target is not allowed by network policy” berarti izin target belum sesuai. TLS target monitoring tetap diverifikasi. Panduan ini untuk jaringan internal; akses internet publik memerlukan konfigurasi dan pengujian tersendiri.
 
+## Isolasi container Compose
+
+Root filesystem semua layanan di Compose produksi bersifat read-only. Backend, frontend, setup, maintenance, dan worker recovery memakai pengguna non-root tanpa capability Linux. PostgreSQL memakai capability bootstrap yang diperlukan untuk membaca file password, menyiapkan direktori, dan berpindah ke pengguna `postgres`. Postmaster berjalan tanpa capability efektif. `config-init` memakai `CHOWN` dan `DAC_OVERRIDE` untuk provisioning volume. Semua layanan memakai `no-new-privileges`. [Spesifikasi layanan Compose](https://docs.docker.com/reference/compose-file/services/)
+
+Setup membaca konfigurasi dan volume backup untuk memilih database aktif. Backend, maintenance, dan worker recovery dapat menulis ke volume backup. Layanan Rust menutup mount data PostgreSQL yang diwarisi dari image induk dengan tmpfs read-only. PostgreSQL memakai volume data bernama serta tmpfs untuk socket dan file sementara.
+
+| Layanan | CPU | Memori | Batas PID |
+| --- | ---: | ---: | ---: |
+| PostgreSQL | 1,5 | 3 GiB | 256 |
+| Backend | 2 | 1.536 MiB | 128 |
+| Frontend | 0,25 | 128 MiB | 64 |
+| Config-init | 0,5 | 128 MiB | 32 |
+| Setup | 2 | 1.536 MiB | 64 |
+| Maintenance | 2 | 1.536 MiB | 128 |
+| Recovery pada profil role | 1 | 1.536 MiB | 128 |
+
+Untuk update pertama dari Compose sebelum SEC-12, gunakan project dan file override instalasi yang sama. Pastikan data aplikasi berada pada volume bernama yang didefinisikan repository, lalu jalankan:
+
+```sh
+docker compose up -d --build --force-recreate --renew-anon-volumes --wait
+```
+
+Opsi `--renew-anon-volumes` mencegah Compose membawa kembali volume data PostgreSQL anonim dari container Rust lama. Volume database, konfigurasi dan backup bernama tetap dipakai pada project yang sama. [Dokumentasi Docker Compose up](https://docs.docker.com/reference/cli/docker/compose/up/)
+
+Shared memory PostgreSQL dibatasi 128 MiB. Jika konfigurasi lokal menaikkan jumlah koneksi atau worker database, tinjau batas PID dan memori saat menguji startup dan pemulihan. Pada update, pakai nama project dan volume yang sama lalu periksa readiness, akses backup, dan histori. [Batas sumber daya Docker](https://docs.docker.com/engine/containers/resource_constraints/)
+
 ## HTTPS internal
 
 Deployment HTTPS memakai `compose.https.yaml` bersama Compose dasar. Siapkan nama DNS internal yang mengarah ke alamat bind AppMon dan tercantum di SAN sertifikat. Siapkan `fullchain.pem` dengan sertifikat server diikuti intermediate, serta `privkey.pem` yang dapat dibaca UID/GID 101 dari container frontend. Simpan direktori sertifikat di luar repository, pasang read-only, dan distribusikan CA internal ke trust store perangkat pengguna sebelum cutover. [Konfigurasi HTTPS Nginx](https://nginx.org/en/docs/http/configuring_https_servers.html)

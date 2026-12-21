@@ -170,7 +170,7 @@ Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/sr
 ### Fase 2 · P2
 
 - [x] **SEC-11** Pantau dependensi Rust, npm dan image dalam CI. Catat komponen, prioritas pembaruan dan hasil uji regresi.
-- [ ] **SEC-12** Batasi hak proses, volume tulis dan sumber daya container. Verifikasi startup, update dan restore dengan Compose.
+- [x] **SEC-12** Batasi hak proses, volume tulis dan sumber daya container. Verifikasi startup, update dan restore dengan Compose.
 
 ### Verifikasi fase 2
 
@@ -199,6 +199,8 @@ Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/sr
 - **SEC-14** Drill dengan nilai sintetis memverifikasi log Nginx, backend dan PostgreSQL, row audit, histori dan incident, bukti WebShield baru dan lama, serta ekspor PDF. ID korelasi, aktor, status, origin dan ID temuan tetap tersedia untuk penelusuran. Tes notifikasi memverifikasi penyamaran isi pesan sebelum pengiriman. Sebanyak 85 tes backend dan drill HTTPS, SSE serta unggahan NetWatch lulus. Arsip backup dan ekspor migrasi tetap diperlakukan sebagai artefak pemulihan privat. Lihat [aturan keluaran operasional](DEPLOYMENT.md#penyamaran-data-pada-keluaran-operasional) dan [drill verifikasi](TESTING.md#penyamaran-keluaran-sec-14).
 
 - **SEC-11** Dependabot dan workflow Dependency monitoring menambahkan pemantauan Cargo, npm serta image backend, frontend, database, dan agent. Workflow menyimpan JSON dan ringkasan prioritas per komponen. Sintaks workflow, dua pemindaian lockfile, empat pemindaian image, dan empat smoke test diverifikasi lokal dengan helper CI yang sama. Baseline menempatkan image database pada P0 karena Alpine 3.21 sudah melampaui dukungan reguler. Sebanyak 85 tes backend, 40 tes frontend, dan drill HTTPS, SSE serta unggahan NetWatch lulus. Run hosted tersedia setelah workflow dipublikasikan. Lihat [prioritas pembaruan dan hasil regresi](DEPENDENCY-MONITORING.md).
+
+- **SEC-12** Compose membatasi capability, mount tulis, dan PID per layanan. PostgreSQL memakai root filesystem read-only serta menjalankan postmaster non-root tanpa capability efektif. Setup membaca volume backup dan mount data anonim warisan image Rust diganti tmpfs read-only. Drill Compose dasar dan profil role memverifikasi startup, cgroup, restore native, aktivasi history NetWatch terkompresi, dan recreate setelah aktivasi. Upgrade dari Compose lama lulus dengan pembaruan volume anonim, sementara data, credential dan backup pada volume bernama tetap tersedia. Readiness HTTPS lulus dengan CA fixture. Tes dasar dan profil role ditambahkan ke CI dan diverifikasi lokal. Lihat [isolasi dan update Compose](DEPLOYMENT.md#isolasi-container-compose) dan [drill verifikasi](TESTING.md#isolasi-container-dan-lifecycle-compose-sec-12).
 
 - [ ] Uji admin dan pengguna biasa lewat UI serta API. Cakup sesi dicabut, pemulihan MFA, akses ditolak, akun impor dan restore backup lama.
 - [ ] Hak lama tidak meluas, jalur pemulihan admin teruji dan tindakan sensitif tercatat tanpa nilai rahasia. Periksa juga artefak log dan ekspor.

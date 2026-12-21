@@ -5,7 +5,12 @@ services:
       POSTGRES_PASSWORD_FILE: /run/appmon-db/postgres-password
     volumes: !override
       - database:/var/lib/postgresql/data
-      - ${APPMON_DB_ROLE_DIR:?Supply the private database role directory}/postgres-password:/run/appmon-db/postgres-password:ro
+      - type: bind
+        source: ${APPMON_DB_ROLE_DIR:?Supply the private database role directory}/postgres-password
+        target: /run/appmon-db/postgres-password
+        read_only: true
+        bind:
+          create_host_path: false
   backend:
     environment:
       APPMON_SEPARATE_RECOVERY: "1"
@@ -16,13 +21,23 @@ services:
     environment:
       APPMON_MIGRATION_DATABASE_URL_FILE: /run/appmon-db/migration-url
     volumes:
-      - ${APPMON_DB_ROLE_DIR:?Supply the private database role directory}/migration-url:/run/appmon-db/migration-url:ro
+      - type: bind
+        source: ${APPMON_DB_ROLE_DIR:?Supply the private database role directory}/migration-url
+        target: /run/appmon-db/migration-url
+        read_only: true
+        bind:
+          create_host_path: false
   maintenance:
     environment:
       APPMON_SEPARATE_RECOVERY: "1"
       APPMON_RECOVERY_DATABASE_URL_FILE: /run/appmon-db/recovery-url
     volumes:
-      - ${APPMON_DB_ROLE_DIR:?Supply the private database role directory}/recovery-url:/run/appmon-db/recovery-url:ro
+      - type: bind
+        source: ${APPMON_DB_ROLE_DIR:?Supply the private database role directory}/recovery-url
+        target: /run/appmon-db/recovery-url
+        read_only: true
+        bind:
+          create_host_path: false
   recovery:
     image: appmon-repo-backend:local
     platform: linux/amd64
@@ -34,16 +49,29 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    tmpfs: ["/tmp:rw,nosuid,noexec,size=32m,mode=1777"]
+    tmpfs:
+      - "/tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777"
     volumes:
+      - type: tmpfs
+        target: /var/lib/postgresql/data
+        read_only: true
+        tmpfs:
+          size: 65536
+          mode: 365
       - configuration:/run/appmon:ro
       - backups:/var/lib/appmon/backups
-      - ${APPMON_DB_ROLE_DIR:?Supply the private database role directory}/recovery-url:/run/appmon-db/recovery-url:ro
+      - type: bind
+        source: ${APPMON_DB_ROLE_DIR:?Supply the private database role directory}/recovery-url
+        target: /run/appmon-db/recovery-url
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       setup:
         condition: service_completed_successfully
     restart: unless-stopped
     cpus: 1.0
+    pids_limit: 128
     mem_limit: 1536m
     logging:
       driver: json-file

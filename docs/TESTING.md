@@ -222,6 +222,16 @@ bash deploy/ci/scan-dependencies.sh image /tmp/appmon-dependencies/backend appmo
 
 Workflow menggunakan helper yang sama untuk backend, frontend, database, dan agent. Lihat [prioritas dan hasil regresi baseline](DEPENDENCY-MONITORING.md).
 
+### Isolasi container dan lifecycle Compose SEC-12
+
+```sh
+docker compose build backend db frontend
+python3 -B deploy/production/tests/compose-isolation-fixture.py
+python3 -B deploy/production/tests/compose-isolation-fixture.py --roles
+```
+
+Fixture membuat project dan volume khusus tes dengan nama acak serta port frontend yang hanya di-bind ke loopback. Runner menghapus sumber daya fixture setelah selesai. Pemeriksaan mencakup UID dan capability proses, no-new-privileges, batas cgroup, mount efektif, percobaan tulis ke root filesystem, dan recreate sambil mempertahankan credential serta histori. Runner memverifikasi arsip native sebelum restore, mengaktifkan hasil impor NetWatch dengan histori terkompresi, lalu menjalankan setup kembali saat database hasil restore dipilih. Untuk uji update, opsi `--previous-compose /jalur/ke/compose-lama.yaml` memulai instalasi dasar dengan Compose lama lalu mengganti container dengan opsi `--renew-anon-volumes` pada project yang sama.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

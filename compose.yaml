@@ -12,6 +12,15 @@
           "max-file": "3"
         }
       },
+      "read_only": true,
+      "cap_drop": ["ALL"],
+      "cap_add": ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"],
+      "security_opt": ["no-new-privileges:true"],
+      "tmpfs": [
+        "/tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777",
+        "/run/postgresql:rw,nosuid,nodev,noexec,size=8m,mode=3775"
+      ],
+      "shm_size": "128m",
       "image": "appmon-repo-db:local",
       "pull_policy": "never",
       "environment": {
@@ -24,6 +33,7 @@
         "configuration:/run/appmon:ro"
       ],
       "cpus": 1.5,
+      "pids_limit": 256,
       "mem_limit": "3g",
       "healthcheck": {
         "test": [
@@ -75,15 +85,22 @@
         "no-new-privileges:true"
       ],
       "tmpfs": [
-        "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
+        "/tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777"
       ],
       "image": "appmon-repo-backend:local",
       "pull_policy": "never",
       "volumes": [
+        {
+          "type": "tmpfs",
+          "target": "/var/lib/postgresql/data",
+          "read_only": true,
+          "tmpfs": {"size": 65536, "mode": 365}
+        },
         "configuration:/run/appmon:ro",
         "backups:/var/lib/appmon/backups"
       ],
       "cpus": 2,
+      "pids_limit": 128,
       "mem_limit": "1536m",
       "stop_grace_period": "40s",
       "depends_on": {
@@ -137,7 +154,7 @@
         "no-new-privileges:true"
       ],
       "tmpfs": [
-        "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
+        "/tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777"
       ],
       "image": "appmon-repo-frontend:local",
       "pull_policy": "never",
@@ -145,6 +162,7 @@
         "${APPMON_BIND_IP:-127.0.0.1}:${APPMON_HTTP_PORT:-3223}:8080"
       ],
       "cpus": 0.25,
+      "pids_limit": 64,
       "mem_limit": "128m",
       "depends_on": {
         "backend": {
@@ -180,8 +198,7 @@
       ],
       "cap_add": [
         "CHOWN",
-        "DAC_OVERRIDE",
-        "FOWNER"
+        "DAC_OVERRIDE"
       ],
       "security_opt": [
         "no-new-privileges:true"
@@ -191,6 +208,12 @@
         "init-config"
       ],
       "volumes": [
+        {
+          "type": "tmpfs",
+          "target": "/var/lib/postgresql/data",
+          "read_only": true,
+          "tmpfs": {"size": 65536, "mode": 365}
+        },
         "configuration:/run/appmon",
         "backups:/var/lib/appmon/backups"
       ],
@@ -202,6 +225,7 @@
         }
       },
       "cpus": 0.5,
+      "pids_limit": 32,
       "mem_limit": "128m",
       "build": {
         "context": ".",
@@ -220,11 +244,17 @@
         "no-new-privileges:true"
       ],
       "tmpfs": [
-        "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
+        "/tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777"
       ],
       "volumes": [
+        {
+          "type": "tmpfs",
+          "target": "/var/lib/postgresql/data",
+          "read_only": true,
+          "tmpfs": {"size": 65536, "mode": 365}
+        },
         "configuration:/run/appmon:ro",
-        "backups:/var/lib/appmon/backups"
+        "backups:/var/lib/appmon/backups:ro"
       ],
       "logging": {
         "driver": "json-file",
@@ -234,6 +264,7 @@
         }
       },
       "cpus": 2,
+      "pids_limit": 64,
       "mem_limit": "1536m",
       "restart": "no",
       "command": [
@@ -262,9 +293,15 @@
         "no-new-privileges:true"
       ],
       "tmpfs": [
-        "/tmp:rw,nosuid,noexec,size=32m,mode=1777"
+        "/tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777"
       ],
       "volumes": [
+        {
+          "type": "tmpfs",
+          "target": "/var/lib/postgresql/data",
+          "read_only": true,
+          "tmpfs": {"size": 65536, "mode": 365}
+        },
         "configuration:/run/appmon:ro",
         "backups:/var/lib/appmon/backups"
       ],
@@ -276,6 +313,7 @@
         }
       },
       "cpus": 2,
+      "pids_limit": 128,
       "mem_limit": "1536m",
       "restart": "no",
       "command": [
