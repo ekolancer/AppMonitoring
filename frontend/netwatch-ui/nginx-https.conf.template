@@ -1,6 +1,12 @@
+map $https $appmon_hsts {
+    default "";
+    on "__APPMON_HSTS__";
+}
+
 server {
     listen 8080 default_server;
     server_name _;
+    include /etc/nginx/appmon/security-headers.conf;
 
     if ($request_method !~ ^(GET|HEAD)$) { return 426; }
     return 308 https://__APPMON_TLS_AUTHORITY__$request_uri;
@@ -20,6 +26,7 @@ server {
 server {
     listen 127.0.0.1:8082;
     server_name _;
+    include /etc/nginx/appmon/security-headers.conf;
     location = /api/health/ready {
         proxy_connect_timeout 2s;
         proxy_read_timeout 2s;

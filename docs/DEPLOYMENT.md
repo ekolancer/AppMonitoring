@@ -35,6 +35,7 @@ APPMON_TLS_HOST=appmon.internal.example
 APPMON_TLS_CERT_DIR=/jalur/privat/appmon-tls
 APPMON_HTTPS_PORT=443
 APPMON_HTTP_PORT=3223
+APPMON_HSTS_MODE=off
 ```
 
 Contoh bind di atas membatasi akses ke host lokal. Untuk akses dari perangkat tim, gunakan IP privat host yang sesuai DNS internal. Jalankan di project Compose instalasi yang sedang dipakai:
@@ -46,7 +47,17 @@ docker compose -f compose.yaml -f compose.https.yaml up -d --build --no-deps --w
 
 Nginx menerima TLS 1.2 dan 1.3 di port HTTPS. Akses GET dan HEAD ke port HTTP diarahkan ke nama HTTPS yang dikonfigurasi. Request tulis pada port HTTP ditolak. Ubah base URL klien API ke HTTPS sebelum cutover dan masuk kembali dari origin HTTPS. Readiness proxy untuk Docker memakai listener loopback di dalam container.
 
-Verifikasi dari perangkat yang sudah mempercayai CA internal. Buka URL HTTPS, login, periksa API, unggah fixture restore yang sah, dan konfirmasi update realtime muncul. Jika perlu mengembalikan layanan ke mode HTTP internal, jalankan `docker compose -f compose.yaml up -d --no-deps --force-recreate --wait frontend` pada project yang sama. Sesudah rotasi file sertifikat, restart frontend dengan kedua file Compose dan verifikasi chain baru dari klien.
+Verifikasi dari perangkat yang sudah mempercayai CA internal. Buka URL HTTPS, login, periksa API, unggah fixture restore yang sah, dan konfirmasi update realtime muncul. Sesudah rotasi file sertifikat, restart frontend dengan kedua file Compose dan verifikasi chain baru dari klien.
+
+### Header keamanan dan HSTS
+
+Nginx mengirim CSP, Permissions-Policy, X-Content-Type-Options, X-Frame-Options, dan Referrer-Policy di HTTP dan HTTPS. CSP membatasi script, API, dan SSE ke origin AppMon. Stylesheet Google Fonts, font dari domain Google Fonts, dan style inline yang dipakai UI tetap diizinkan. Aset bernama hash mempertahankan cache immutable.
+
+Pertahankan `APPMON_HSTS_MODE=off` sampai tim memverifikasi DNS, SAN, rantai sertifikat, dan alur UI dari perangkat pengguna. Pastikan nama DNS itu khusus untuk akses HTTPS. HSTS berlaku untuk seluruh hostname, termasuk ketika pengguna membuka alamat HTTP lama pada port nonstandar. Arahkan bookmark dan klien API ke URL HTTPS kanonis sebelum mengaktifkannya. [Perilaku HSTS di browser](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security)
+
+Set `APPMON_HSTS_MODE=on` lalu jalankan ulang `docker compose -f compose.yaml -f compose.https.yaml up -d --no-deps --wait frontend` dengan nilai tersebut di lingkungan Compose. Pastikan respons HTTPS memuat `Strict-Transport-Security: max-age=300` dan respons HTTP 308 tetap bebas header HSTS. Gunakan trust store perangkat atau `curl --cacert /jalur/ke/ca.pem` untuk memverifikasi HTTPS. Kebijakan berlaku lima menit untuk hostname yang diperiksa. Subdomain dan preload di luar cakupan kebijakan ini.
+
+Untuk mundur ke HTTP, sajikan dulu HTTPS tepercaya dengan `APPMON_HSTS_MODE=clear` sehingga browser menerima `max-age=0`. Pertahankan HTTPS hingga setidaknya lima menit sejak respons HSTS positif terakhir, agar masa cache klien yang belum menerima respons penghapusan berakhir. Setelah itu, jalankan `docker compose -f compose.yaml up -d --no-deps --force-recreate --wait frontend` pada project yang sama.
 
 ## Network policy untuk target monitoring
 

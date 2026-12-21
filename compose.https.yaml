@@ -3,6 +3,7 @@ services:
     entrypoint: ["/bin/sh", "/etc/nginx/appmon/https-entrypoint.sh"]
     command: []
     environment:
+      APPMON_HSTS_MODE: "${APPMON_HSTS_MODE:-off}"
       APPMON_TLS_HOST: "${APPMON_TLS_HOST:?Set the DNS name in the certificate SAN}"
       APPMON_HTTPS_PORT: "${APPMON_HTTPS_PORT:-443}"
     ports: !override

@@ -174,6 +174,19 @@ python3 -B deploy/production/tests/database-role-fixture.py
 
 Drill memulai PostgreSQL disposable, memindahkan objek dari pemilik lama, lalu mencoba operasi dengan login runtime, migrator dan recovery. Pengujian memeriksa DDL terlarang, pembacaan ledger migrasi, pembatasan audit, monitoring, refresh, backup, dan pemulihan native serta NetWatch. Drill NetWatch mencakup penghentian worker saat `pg_restore` berjalan, pembersihan staging setelah restart, pembatalan hasil staging, aktivasi histori terkompresi, dan observasi baru setelah aktivasi.
 
+### Header keamanan HTTP dan HSTS SEC-10
+
+Gunakan prasyarat yang sama dengan [drill HTTPS SEC-01](#drill-https-internal-sec-01). Uji browser juga memerlukan Node, Playwright Core, dan Chromium.
+
+```sh
+docker compose build frontend backend db
+python3 -B deploy/production/tests/https-fixture.py
+APPMON_HTTPS_BROWSER=1 PLAYWRIGHT_MODULE=/jalur/ke/playwright-core \
+  CHROME_EXECUTABLE=/jalur/ke/chromium python3 -B deploy/production/tests/https-fixture.py
+```
+
+Fixture memeriksa TLS dengan CA sintetis dan menolak sertifikat yang tidak dipercaya atau nama DNS yang salah. Respons halaman, aset immutable, SSE, API, redirect, 401, 404, 421, 426, dan 429 diperiksa. Fixture menyelesaikan login dan unggahan NetWatch sebelum menyalakan HSTS, lalu memeriksa mode aktif dan penghapusan serta memastikan semua respons HTTP tetap tanpa HSTS. Uji Chromium opsional memakai pin sertifikat fixture dan menguji login MFA, SSE dashboard, serta unduhan PDF dengan CSP aktif. Permintaan stylesheet Google Fonts memakai respons sintetis agar pengujian dapat berjalan tanpa akses internet.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.
