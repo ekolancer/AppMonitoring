@@ -165,6 +165,15 @@ APPMON_RESTORE_FIXTURE_IMAGE=appmon-sec08:local APPMON_RATE_FRONTEND_IMAGE=appmo
 
 Runner menghabiskan kuota pemeriksaan manual, menguji replay idempotent, lalu mengamati satu hasil scheduler baru dan membaca status job serta dashboard. Pengujian juga menghabiskan kuota diagnostik dengan domain yang tidak terdaftar, menguji pembatas laporan dan unggahan, serta memverifikasi respons 429 dengan `Retry-After`. Dua klien di jaringan internal Docker memeriksa isolasi batas login di Nginx dan polling setelah penolakan. Tes Rust memeriksa jendela, kuota berbobot, batas agregat, serta bahwa penolakan `OPERATION_BUSY` terjadi sebelum kuota dikurangi.
 
+### Pemisahan role database SEC-09
+
+```sh
+docker compose build backend db frontend
+python3 -B deploy/production/tests/database-role-fixture.py
+```
+
+Drill memulai PostgreSQL disposable, memindahkan objek dari pemilik lama, lalu mencoba operasi dengan login runtime, migrator dan recovery. Pengujian memeriksa DDL terlarang, pembacaan ledger migrasi, pembatasan audit, monitoring, refresh, backup, dan pemulihan native serta NetWatch. Drill NetWatch mencakup penghentian worker saat `pg_restore` berjalan, pembersihan staging setelah restart, pembatalan hasil staging, aktivasi histori terkompresi, dan observasi baru setelah aktivasi.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

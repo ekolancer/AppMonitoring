@@ -71,3 +71,138 @@ pub async fn schema_ready(pool: &PgPool) -> bool {
             .zip(expected)
             .all(|((v, c, s), m)| *s && *v == m.version && c.as_slice() == m.checksum.as_ref())
 }
+
+pub(crate) fn role_url(var: &str) -> Result<Option<String>, &'static str> {
+    let Some(path) = std::env::var_os(var) else {
+        return Ok(None);
+    };
+    let metadata =
+        std::fs::symlink_metadata(&path).map_err(|_| "DATABASE_ROLE_FILE_UNAVAILABLE")?;
+    if !metadata.is_file() || metadata.len() > 4096 {
+        return Err("DATABASE_ROLE_FILE_INVALID");
+    }
+    let value = std::fs::read_to_string(path).map_err(|_| "DATABASE_ROLE_FILE_UNAVAILABLE")?;
+    let url = value.trim().to_owned();
+    Settings::parse(|key| (key == "DATABASE_URL").then(|| url.clone()))?;
+    Ok(Some(url))
+}
+
+pub(crate) fn separated_recovery() -> bool {
+    std::env::var("APPMON_SEPARATE_RECOVERY").as_deref() == Ok("1")
+}
+
+pub(crate) async fn grant_runtime(pool: &PgPool) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    let connect: Option<String> = sqlx::query_scalar(
+        "SELECT format('GRANT CONNECT ON DATABASE %I TO appmon_runtime',current_database())
+         FROM pg_database WHERE datname=current_database() AND datdba=current_user::regrole",
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    if let Some(connect) = connect {
+        sqlx::query(&connect).execute(&mut *tx).await?;
+    }
+    sqlx::raw_sql(include_str!("runtime-grants.sql"))
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await
+}
+
+pub(crate) async fn restore_destination(url: &str, separated: bool) -> Result<PgPool, sqlx::Error> {
+    PgPoolOptions::new()
+        .max_connections(2)
+        .after_connect(move |conn, _| {
+            Box::pin(async move {
+                if separated {
+                    sqlx::query("SET ROLE appmon_migrator")
+                        .execute(conn)
+                        .await?;
+                }
+                Ok(())
+            })
+        })
+        .connect(url)
+        .await
+}
+
+pub(crate) async fn set_restoring(
+    pool: &PgPool,
+    enabled: bool,
+    separated: bool,
+) -> Result<(), sqlx::Error> {
+    match (enabled, separated) {
+        (_, true) => {
+            sqlx::query("SELECT appmon_restore_control.set_restoring($1)")
+                .bind(enabled)
+                .execute(pool)
+                .await?
+        }
+        (true, false) => {
+            sqlx::query("SELECT public.timescaledb_pre_restore()")
+                .execute(pool)
+                .await?
+        }
+        (false, false) => {
+            sqlx::query("SELECT public.timescaledb_post_restore()")
+                .execute(pool)
+                .await?
+        }
+    };
+    Ok(())
+}
+
+/// Transfer a verified staging database to the non-login owner.
+pub(crate) async fn seal_destination(pool: &PgPool) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT appmon_restore_control.seal_destination()")
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Keep a new staging database closed until its connect ACL is restricted.
+pub(crate) async fn create_staging(
+    pool: &PgPool,
+    name: &str,
+    migration_owner: bool,
+) -> Result<(), crate::error::ApiError> {
+    use crate::error::ApiError;
+    if !name.starts_with("appmon_restore_")
+        || name.len() > 63
+        || !name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        || name == "appmon_restore_template"
+    {
+        return Err(ApiError::validation());
+    }
+    let mut conn = pool.acquire().await.map_err(ApiError::storage_from)?;
+    conn.close_on_drop();
+    let owner = if migration_owner {
+        " OWNER appmon_migrator"
+    } else {
+        ""
+    };
+    sqlx::query(&format!(
+        "CREATE DATABASE {name} TEMPLATE appmon_restore_template{owner} ALLOW_CONNECTIONS false"
+    ))
+    .execute(&mut *conn)
+    .await
+    .map_err(ApiError::storage_from)?;
+    if migration_owner {
+        sqlx::query("SET ROLE appmon_migrator")
+            .execute(&mut *conn)
+            .await
+            .map_err(ApiError::storage_from)?;
+    }
+    for sql in [
+        format!("REVOKE ALL ON DATABASE {name} FROM PUBLIC"),
+        format!("GRANT CONNECT ON DATABASE {name} TO appmon_recovery"),
+        format!("ALTER DATABASE {name} ALLOW_CONNECTIONS true"),
+    ] {
+        sqlx::query(&sql)
+            .execute(&mut *conn)
+            .await
+            .map_err(ApiError::storage_from)?;
+    }
+    Ok(())
+}

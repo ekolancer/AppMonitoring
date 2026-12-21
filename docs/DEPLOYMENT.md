@@ -165,6 +165,10 @@ docker compose logs --tail 100 backend frontend
 
 Build memasukkan perubahan source ke image baru. Volume database, backups dan configuration tetap dipakai; setup tidak mengganti akun/settings yang sudah ada. Migration schema dapat berjalan pada update, jadi rollback binary harus mempertimbangkan kompatibilitas schema. Jangan memakai `down -v`, mengganti key atau nama project untuk mengatasi kegagalan startup.
 
+## Role database
+
+Lihat [profil pemisahan role PostgreSQL](DATABASE-ROLES.md) untuk setup, upgrade, dan pemulihan dengan kredensial layanan terpisah.
+
 ## Backup
 
 Lihat [inventaris secret, rotasi dan pemulihan kunci arsip](SECRET-OPERATIONS.md).

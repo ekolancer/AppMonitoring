@@ -16,6 +16,7 @@ use std::{
 };
 use uuid::Uuid;
 
+static DECISION: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 const MAX_UPLOAD: usize = 50 * 1024 * 1024;
 fn enabled() -> bool {
     std::env::var("APPMON_UI_RESTORE_ENABLED").as_deref() == Ok("true")
@@ -126,10 +127,28 @@ pub fn active_restore_id() -> Option<String> {
 }
 
 pub async fn recover() -> Result<(), &'static str> {
-    if !enabled() && !backup_dir().join("ui-active-database.json").exists() {
+    if crate::database::separated_recovery()
+        || (!enabled() && !backup_dir().join("ui-active-database.json").exists())
+    {
         return Ok(());
     }
     crate::netwatch_restore_worker::recover().await
+}
+pub async fn wait_for_role_handoff(pool: &sqlx::PgPool) -> Result<(), &'static str> {
+    if !crate::database::separated_recovery() || active_restore_id().is_none() {
+        return Ok(());
+    }
+    tokio::time::timeout(Duration::from_secs(30), async {
+        loop {
+            let sealed = sqlx::query_scalar::<_, bool>(
+                "SELECT datdba='appmon_database_owner'::regrole FROM pg_database WHERE datname=current_database()",
+            ).fetch_one(pool).await;
+            if matches!(sealed, Ok(true)) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+    }).await.map_err(|_| "RESTORE_HANDOFF_PENDING")
 }
 fn check_enabled() -> Result<(), ApiError> {
     if enabled() {
@@ -288,6 +307,14 @@ async fn upload_attempt(
         let _ = fs::remove_dir_all(&dir);
         return Err(error);
     }
+    if crate::database::separated_recovery() {
+        if let Err(error) = write_json(&dir.join("dispatch.json"), &json!({"job_id":id})) {
+            let _ = fs::remove_file(&pending);
+            let _ = fs::remove_dir_all(&dir);
+            return Err(error);
+        }
+        return Ok((StatusCode::ACCEPTED, Json(value)));
+    }
     let pool = state.pool.clone();
     let actor = principal.username.clone();
     tokio::spawn(async move {
@@ -403,10 +430,28 @@ async fn activate_attempt(
         .rollback()
         .await
         .map_err(ApiError::storage_from)?;
+    let _decision = DECISION
+        .try_lock()
+        .map_err(|_| ApiError::conflict("RESTORE_BUSY", "Restore is already being finalized"))?;
     let root = roots()?;
     let dir = root.join(id.to_string());
     let mut job = read_json(&dir.join("status.json"))?;
+    if dir.join("discard.json").exists() {
+        return Err(ApiError::conflict(
+            "RESTORE_STALE",
+            "Restore discard is already pending",
+        ));
+    }
     let expected = format!("appmon_restore_ui_{}", id.simple());
+    if pointer()
+        .map_err(|_| failure("RESTORE_POINTER_INVALID"))?
+        .is_some_and(|v| v["database"] == expected)
+    {
+        return Err(ApiError::conflict(
+            "RESTORE_ALREADY_ACTIVE",
+            "Database ini sudah digunakan.",
+        ));
+    }
     if job["phase"] != "ready"
         || job["result"]["database"].as_str() != Some(expected.as_str())
         || job["result"]["history_content_verified"] != true
@@ -497,15 +542,21 @@ async fn activate_attempt(
         &dir.join("activation-audit.json"),
         &json!({"actor":principal.username,"database":expected}),
     )?;
-    job["phase"] = json!("activating");
-    write_json(&dir.join("status.json"), &job)?;
-    // Publishing this pointer is the commit point. No fallible status write follows it.
+    let separated = crate::database::separated_recovery();
+    if !separated {
+        job["phase"] = json!("activating");
+        write_json(&dir.join("status.json"), &job)?;
+    }
+    // In split mode the pointer is also the worker's activation signal.
+    // This avoids an intermediate state that a restarting worker could roll back.
     if let Err(error) = write_json(
         &backup_dir().join("ui-active-database.json"),
         &json!({"job_id":id,"database":expected,"previous_database":previous,"activated_at":chrono::Utc::now()}),
     ) {
-        job["phase"] = json!("ready");
-        let _ = write_json(&dir.join("status.json"), &job);
+        if !separated {
+            job["phase"] = json!("ready");
+            let _ = write_json(&dir.join("status.json"), &job);
+        }
         return Err(error);
     }
     let cancel = state.cancel.clone();
@@ -545,6 +596,9 @@ async fn discard_attempt(
         state
             .operations
             .admit(crate::rate_limit::Operation::Archive, principal.user_id, 1)?;
+    let _decision = DECISION
+        .try_lock()
+        .map_err(|_| ApiError::conflict("RESTORE_BUSY", "Restore is already being finalized"))?;
     let root = roots()?;
     let dir = root.join(id.to_string());
     let mut job = read_json(&dir.join("status.json"))?;
@@ -579,6 +633,23 @@ async fn discard_attempt(
         &json!({"outcome":"started","changed":{"target":expected}}),
     )
     .await?;
+    if crate::database::separated_recovery() {
+        write_json(
+            &dir.join("discard.json"),
+            &json!({"actor":principal.username}),
+        )?;
+        return tokio::time::timeout(Duration::from_secs(8), async {
+            loop {
+                let status = read_json(&dir.join("status.json"))?;
+                if status["phase"] == "cancelled" {
+                    return Ok(Json(status));
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await
+        .map_err(|_| failure("RESTORE_DISCARD_PENDING"))?;
+    }
     // Only our generated staging name is interpolated; no request-supplied SQL identifier.
     let mut connection = state
         .pool

@@ -59,16 +59,33 @@ fn ident(s: &str) -> Result<String> {
     }
     Ok(format!("\"{s}\""))
 }
-fn options(db: &str) -> Result<sqlx::postgres::PgConnectOptions> {
+fn connection_url() -> Result<String> {
+    crate::database::role_url("APPMON_RECOVERY_DATABASE_URL_FILE")?
+        .map(Ok)
+        .unwrap_or_else(|| std::env::var("DATABASE_URL").map_err(|_| "RESTORE_SETTINGS_INVALID"))
+}
+fn options(db: &str, runtime: bool) -> Result<sqlx::postgres::PgConnectOptions> {
     use std::str::FromStr;
-    Ok(sqlx::postgres::PgConnectOptions::from_str(
-        &std::env::var("DATABASE_URL").map_err(|_| "RESTORE_SETTINGS_INVALID")?,
-    )
-    .map_err(|_| "RESTORE_SETTINGS_INVALID")?
-    .database(db))
+    let url = if runtime {
+        std::env::var("DATABASE_URL").map_err(|_| "RESTORE_SETTINGS_INVALID")?
+    } else {
+        connection_url()?
+    };
+    Ok(sqlx::postgres::PgConnectOptions::from_str(&url)
+        .map_err(|_| "RESTORE_SETTINGS_INVALID")?
+        .database(db))
+}
+async fn pool_for(db: &str, runtime: bool, migration_owner: bool) -> Result<PgPool> {
+    sqlx::postgres::PgPoolOptions::new().max_connections(2).after_connect(move |c,_|Box::pin(async move {
+        if migration_owner {
+            sqlx::query("SET ROLE appmon_migrator").execute(&mut *c).await?;
+        }
+        sqlx::query("SELECT set_config('timezone','UTC',false),set_config('statement_timeout','600s',false),set_config('lock_timeout','5s',false),set_config('timescaledb.enable_bulk_decompression','off',false),set_config('timescaledb.enable_decompression_sorted_merge','off',false)").execute(c).await?;
+        Ok(())
+    })).connect_with(options(db,runtime)?).await.map_err(|_|"RESTORE_DATABASE_FAILED")
 }
 async fn pool(db: &str) -> Result<PgPool> {
-    sqlx::postgres::PgPoolOptions::new().max_connections(2).after_connect(|c,_|Box::pin(async move {sqlx::query("SELECT set_config('timezone','UTC',false),set_config('statement_timeout','600s',false),set_config('lock_timeout','5s',false),set_config('timescaledb.enable_bulk_decompression','off',false),set_config('timescaledb.enable_decompression_sorted_merge','off',false)").execute(c).await?;Ok(())})).connect_with(options(db)?).await.map_err(|_|"RESTORE_DATABASE_FAILED")
+    pool_for(db, false, false).await
 }
 async fn sql(p: &PgPool, q: &str) -> Result<()> {
     sqlx::raw_sql(q)
@@ -103,20 +120,52 @@ async fn drop_owned(p: &PgPool, name: &str) -> Result<()> {
     {
         return Err("RESTORE_CLEANUP_INVALID");
     }
-    sql(
-        p,
-        &format!("DROP DATABASE IF EXISTS {} WITH (FORCE)", ident(name)?),
-    )
-    .await
+    let separated = crate::database::separated_recovery();
+    let target = name.starts_with("appmon_restore_ui_");
+    if separated {
+        let accepting_connections: Option<bool> =
+            sqlx::query_scalar("SELECT datallowconn FROM pg_database WHERE datname=$1")
+                .bind(name)
+                .fetch_optional(p)
+                .await
+                .map_err(|_| "RESTORE_SQL_FAILED")?;
+        let Some(accepting_connections) = accepting_connections else {
+            return Ok(());
+        };
+        if accepting_connections {
+            // Stop staging workers without terminating other roles' sessions.
+            let staging = pool_for(name, false, target).await?;
+            crate::database::set_restoring(&staging, true, true)
+                .await
+                .map_err(|_| "RESTORE_CLEANUP_FAILED")?;
+            staging.close().await;
+        }
+    }
+    let mut conn = p.acquire().await.map_err(|_| "RESTORE_DATABASE_FAILED")?;
+    if separated && target {
+        // Return no session with a restored ownership role to the pool.
+        conn.close_on_drop();
+        sqlx::query("SET ROLE appmon_migrator")
+            .execute(&mut *conn)
+            .await
+            .map_err(|_| "RESTORE_SQL_FAILED")?;
+    }
+    let force = if separated { "" } else { " WITH (FORCE)" };
+    sqlx::query(&format!("DROP DATABASE IF EXISTS {}{force}", ident(name)?))
+        .execute(&mut *conn)
+        .await
+        .map_err(|_| "RESTORE_SQL_FAILED")?;
+    Ok(())
 }
 async fn restore_archive(source: &str, path: &Path) -> Result<()> {
-    let u =
-        url::Url::parse(&std::env::var("DATABASE_URL").map_err(|_| "RESTORE_SETTINGS_INVALID")?)
-            .map_err(|_| "RESTORE_SETTINGS_INVALID")?;
+    let u = url::Url::parse(&connection_url()?).map_err(|_| "RESTORE_SETTINGS_INVALID")?;
     let pg = PathBuf::from(
         std::env::var("APPMON_PG_BIN_DIR").unwrap_or_else(|_| "/usr/lib/postgresql/16/bin".into()),
     );
     let mut command = tokio::process::Command::new(pg.join("pg_restore"));
+    if crate::database::separated_recovery() {
+        command.arg("--no-comments");
+    }
     command.args(["--exit-on-error","--no-owner","--no-privileges","--dbname",source]).arg(path)
         .env("PGHOST",u.host_str().ok_or("RESTORE_SETTINGS_INVALID")?).env("PGPORT",u.port().unwrap_or(5432).to_string())
         .env("PGUSER",percent_encoding::percent_decode_str(u.username()).decode_utf8_lossy().as_ref())
@@ -232,24 +281,42 @@ async fn perform(id: Uuid, admin: &PgPool, state: &mut Value) -> Result<()> {
         return Err("RESTORE_DISK_LOW");
     }
     phase(&path, state, "restoring")?;
-    sql(
-        admin,
-        &format!("CREATE DATABASE {} TEMPLATE template0", ident(&source)?),
-    )
-    .await?;
+    let separated = crate::database::separated_recovery();
+    if separated {
+        crate::database::create_staging(admin, &source, false)
+            .await
+            .map_err(|_| "RESTORE_CREATE_FAILED")?;
+    } else {
+        sql(
+            admin,
+            &format!("CREATE DATABASE {} TEMPLATE template0", ident(&source)?),
+        )
+        .await?;
+    }
     let legacy = pool(&source).await?;
-    sql(
-        &legacy,
-        "CREATE EXTENSION IF NOT EXISTS timescaledb; SELECT timescaledb_pre_restore()",
-    )
-    .await?;
-    sql(admin,"DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='netwatch') THEN CREATE ROLE netwatch NOLOGIN; END IF; END $$").await?;
+    sql(&legacy, "CREATE EXTENSION IF NOT EXISTS timescaledb").await?;
+    crate::database::set_restoring(&legacy, true, separated)
+        .await
+        .map_err(|_| "RESTORE_PREPARE_FAILED")?;
+    if !separated {
+        sql(admin,"DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='netwatch') THEN CREATE ROLE netwatch NOLOGIN; END IF; END $$").await?;
+    }
     restore_archive(&source, &dir.join("upload.dump")).await?;
     sql(
         &legacy,
-        "UPDATE _timescaledb_config.bgw_job SET scheduled=false; SELECT timescaledb_post_restore()",
+        "UPDATE _timescaledb_config.bgw_job SET scheduled=false",
     )
     .await?;
+    crate::database::set_restoring(&legacy, false, separated)
+        .await
+        .map_err(|_| "RESTORE_PREPARE_FAILED")?;
+    // Open fresh sessions after Timescale clears the database-wide restore setting.
+    let legacy = if separated {
+        legacy.close().await;
+        pool(&source).await?
+    } else {
+        legacy
+    };
     phase(&path, state, "preparing")?;
     let mut physical = count(&legacy, "SELECT count(*) FROM ONLY public.check_history").await?;
     let mut compressed = 0;
@@ -381,6 +448,11 @@ async fn perform(id: Uuid, admin: &PgPool, state: &mut Value) -> Result<()> {
     )
     .await?;
     if rows != physical {
+        tracing::warn!(
+            rows,
+            physical,
+            "restore export row count differs from physical row count"
+        );
         return Err("RESTORE_HISTORY_MISMATCH");
     }
     write(
@@ -389,12 +461,18 @@ async fn perform(id: Uuid, admin: &PgPool, state: &mut Value) -> Result<()> {
     )?;
     legacy.close().await;
     phase(&path, state, "importing")?;
-    sql(
-        admin,
-        &format!("CREATE DATABASE {} TEMPLATE template0", ident(&target)?),
-    )
-    .await?;
-    let dest = pool(&target).await?;
+    if separated {
+        crate::database::create_staging(admin, &target, true)
+            .await
+            .map_err(|_| "RESTORE_CREATE_FAILED")?;
+    } else {
+        sql(
+            admin,
+            &format!("CREATE DATABASE {} TEMPLATE template0", ident(&target)?),
+        )
+        .await?;
+    }
+    let dest = pool_for(&target, false, separated).await?;
     crate::database::MIGRATOR
         .run(&dest)
         .await
@@ -411,7 +489,13 @@ async fn perform(id: Uuid, admin: &PgPool, state: &mut Value) -> Result<()> {
         .await
         .map_err(|_| "RESTORE_IMPORT_FAILED")?;
     phase(&path, state, "verifying")?;
-    if count(&dest, "SELECT count(*) FROM check_history").await? != rows {
+    let imported_rows = count(&dest, "SELECT count(*) FROM check_history").await?;
+    if imported_rows != rows {
+        tracing::warn!(
+            imported_rows,
+            rows,
+            "restore import row count differs from export row count"
+        );
         return Err("RESTORE_HISTORY_MISMATCH");
     }
     let cols = specs
@@ -434,6 +518,11 @@ async fn perform(id: Uuid, admin: &PgPool, state: &mut Value) -> Result<()> {
     }
     let date = |v: &Value| v.as_str().map(utc).transpose();
     state["result"] = json!({"database":target,"history_rows":rows,"domains":counts["monitored_domains"],"users":counts["users"],"first_checked_at":date(&bounds["first"])? ,"last_checked_at":date(&bounds["last"])? ,"history_content_verified":true,"pending_outbox_held":true,"source_physical_history_rows":physical,"compressed_history_rows":compressed,"import_decisions":imported.decisions});
+    if separated {
+        crate::database::grant_runtime(&dest)
+            .await
+            .map_err(|_| "RUNTIME_GRANTS_FAILED")?;
+    }
     dest.close().await;
     phase(&path, state, "ready")
 }
@@ -492,7 +581,7 @@ async fn audit_recovery_stage(dir: &Path, id: Uuid, state: &Value, failure: Opti
         return;
     };
     let result = async {
-        let source = pool(database).await?;
+        let source = pool_for(database, true, false).await?;
         audit_stage(&source, id, actor, state, failure).await
     };
     if !matches!(
@@ -535,7 +624,18 @@ pub async fn recover() -> Result<()> {
     if switched {
         let receipt = read(&dir.join("activation-audit.json")).unwrap_or_default();
         let actor = receipt["actor"].as_str().unwrap_or("restore-worker");
-        let destination = pool(&target).await?;
+        let destination = pool_for(&target, true, false).await?;
+        if crate::database::separated_recovery() {
+            let sealed: bool = sqlx::query_scalar(
+                "SELECT datdba='appmon_database_owner'::regrole FROM pg_database WHERE datname=current_database()",
+            ).fetch_one(&destination).await.map_err(|_| "RESTORE_HANDOFF_FAILED")?;
+            if !sealed {
+                let owner = pool_for(&target, false, true).await?;
+                crate::database::seal_destination(&owner)
+                    .await
+                    .map_err(|_| "RESTORE_HANDOFF_FAILED")?;
+            }
+        }
         crate::audit::restore_milestone(&destination, actor, "backup.netwatch.complete", id,
             &json!({"outcome":"succeeded","changed":{"active_database":target,"phase":"completed"}}))
             .await.map_err(|_| "RESTORE_AUDIT_FAILED")?;
@@ -566,6 +666,94 @@ pub async fn recover() -> Result<()> {
     admin.close().await;
     Ok(())
 }
+pub async fn serve(cancel: tokio_util::sync::CancellationToken) -> Result<()> {
+    if !crate::database::separated_recovery()
+        || crate::database::role_url("APPMON_RECOVERY_DATABASE_URL_FILE")?.is_none()
+    {
+        return Err("RESTORE_RECOVERY_ROLE_REQUIRED");
+    }
+    let root = root()?.join("netwatch-restore");
+    let pending = root.join("pending.json");
+    let mut startup = true;
+    loop {
+        if cancel.is_cancelled() {
+            return Ok(());
+        }
+        if !pending.exists() {
+            startup = false;
+        } else if let Err(code) = service_tick(&root, startup).await {
+            tracing::warn!(code, "restore service will retry");
+        } else {
+            startup = false;
+        }
+        tokio::select! {
+            _ = cancel.cancelled() => return Ok(()),
+            _ = tokio::time::sleep(Duration::from_millis(250)) => {}
+        }
+    }
+}
+
+async fn service_tick(root: &Path, startup: bool) -> Result<()> {
+    let pending = root.join("pending.json");
+    let reservation = read(&pending)?;
+    let id = reservation["job_id"]
+        .as_str()
+        .and_then(|value| Uuid::parse_str(value).ok())
+        .ok_or("RESTORE_STATE_INVALID")?;
+    let dir = root.join(id.to_string());
+    let path = dir.join("status.json");
+    let mut state = read(&path)?;
+    let (_, target) = names(id);
+    let active = root
+        .parent()
+        .ok_or("RESTORE_DIRECTORY_INVALID")?
+        .join("ui-active-database.json");
+    if active.exists() && read(&active)?["database"] == target {
+        return recover().await;
+    }
+    if state["phase"] == "cancelled" {
+        fs::remove_file(&pending).map_err(|_| "RESTORE_CLEANUP_FAILED")?;
+    } else if state["phase"] == "queued" && dir.join("dispatch.json").exists() {
+        let result = restore(id).await;
+        let latest = read(&path)?;
+        audit_recovery_stage(
+            &dir,
+            id,
+            &latest,
+            result.err().map(|_| "RESTORE_WORKER_FAILED"),
+        )
+        .await;
+        if result.is_err() {
+            recover().await?;
+        }
+    } else if state["phase"] == "ready" && dir.join("discard.json").exists() {
+        let admin = pool("postgres").await?;
+        drop_owned(&admin, &target).await?;
+        state["phase"] = json!("cancelled");
+        let upload_receipt = read(&dir.join("upload-audit.json"))?;
+        let discard_receipt = read(&dir.join("discard.json"))?;
+        let source = pool_for(
+            upload_receipt["database"]
+                .as_str()
+                .ok_or("RESTORE_STATE_INVALID")?,
+            true,
+            false,
+        )
+        .await?;
+        let actor = discard_receipt["actor"]
+            .as_str()
+            .ok_or("RESTORE_STATE_INVALID")?;
+        crate::audit::restore_milestone(&source, actor, "backup.netwatch.discard.completed", id,
+            &json!({"outcome":"succeeded","changed":{"removed_database":target,"phase":"cancelled"}}))
+            .await.map_err(|_| "RESTORE_AUDIT_FAILED")?;
+        write(&path, &state)?;
+        fs::remove_file(&pending).map_err(|_| "RESTORE_CLEANUP_FAILED")?;
+    } else if (startup && state["phase"] != "queued") || state["phase"] == "failed" {
+        recover().await?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

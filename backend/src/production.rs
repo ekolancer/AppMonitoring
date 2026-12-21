@@ -320,6 +320,20 @@ pub fn early(args: &[String]) -> Option<Result<()>> {
                     values.insert(name.into(), value);
                 }
             }
+            if let Some(url) = crate::database::role_url("APPMON_MIGRATION_DATABASE_URL_FILE")? {
+                if args.get(1).is_some_and(|arg| {
+                    matches!(
+                        arg.as_str(),
+                        "setup-production"
+                            | "migrate"
+                            | "storage-policy"
+                            | "import-legacy"
+                            | "import-legacy-stream"
+                    )
+                }) {
+                    values.insert("DATABASE_URL".into(), url);
+                }
+            }
             let error = std::process::Command::new(
                 std::env::current_exe().map_err(|_| "EXECUTABLE_UNAVAILABLE")?,
             )
@@ -357,6 +371,11 @@ pub async fn setup() -> Result<()> {
         .run(&pool)
         .await
         .map_err(|_| "MIGRATION_FAILED")?;
+    if std::env::var_os("APPMON_MIGRATION_DATABASE_URL_FILE").is_some() {
+        crate::database::grant_runtime(&pool)
+            .await
+            .map_err(|_| "RUNTIME_GRANTS_FAILED")?;
+    }
     let users: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
         .fetch_one(&pool)
         .await

@@ -1,0 +1,55 @@
+# Opt-in deployment with separately provisioned database credentials.
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/appmon-db/postgres-password
+    volumes: !override
+      - database:/var/lib/postgresql/data
+      - ${APPMON_DB_ROLE_DIR:?Supply the private database role directory}/postgres-password:/run/appmon-db/postgres-password:ro
+  backend:
+    environment:
+      APPMON_SEPARATE_RECOVERY: "1"
+    depends_on:
+      recovery:
+        condition: service_started
+  setup:
+    environment:
+      APPMON_MIGRATION_DATABASE_URL_FILE: /run/appmon-db/migration-url
+    volumes:
+      - ${APPMON_DB_ROLE_DIR:?Supply the private database role directory}/migration-url:/run/appmon-db/migration-url:ro
+  maintenance:
+    environment:
+      APPMON_SEPARATE_RECOVERY: "1"
+      APPMON_RECOVERY_DATABASE_URL_FILE: /run/appmon-db/recovery-url
+    volumes:
+      - ${APPMON_DB_ROLE_DIR:?Supply the private database role directory}/recovery-url:/run/appmon-db/recovery-url:ro
+  recovery:
+    image: appmon-repo-backend:local
+    platform: linux/amd64
+    pull_policy: never
+    command: ["configured", "restore-service"]
+    environment:
+      APPMON_SEPARATE_RECOVERY: "1"
+      APPMON_RECOVERY_DATABASE_URL_FILE: /run/appmon-db/recovery-url
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,nosuid,noexec,size=32m,mode=1777"]
+    volumes:
+      - configuration:/run/appmon:ro
+      - backups:/var/lib/appmon/backups
+      - ${APPMON_DB_ROLE_DIR:?Supply the private database role directory}/recovery-url:/run/appmon-db/recovery-url:ro
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 1536m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+volumes:
+  configuration:
+    name: ${APPMON_ROLE_CONFIG_VOLUME:?Supply a runtime-only configuration volume name}

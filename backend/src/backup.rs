@@ -504,6 +504,7 @@ async fn create(pool: &PgPool, id: Uuid, cancel: CancellationToken) -> Result<Ma
         "--encoding=UTF8",
         "--no-owner",
         "--no-privileges",
+        "--exclude-schema=appmon_restore_control",
         "--snapshot",
         &snapshot,
     ]);
@@ -1224,7 +1225,14 @@ async fn restore_new(
         std::env::var("DATABASE_URL").map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
     let raw = crate::netwatch_restore::selected_database_url(&configured)
         .map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
-    let mut source = Connection::parse(&raw)?;
+    let recovery = crate::database::role_url("APPMON_RECOVERY_DATABASE_URL_FILE")
+        .map_err(|_| fail("RESTORE_SETTINGS_INVALID"))?;
+    if crate::database::separated_recovery() && recovery.is_none() {
+        return Err(fail("RESTORE_RECOVERY_ROLE_REQUIRED"));
+    }
+    let separated = recovery.is_some();
+    let restore_url = recovery.as_deref().unwrap_or(&raw);
+    let mut source = Connection::parse(restore_url)?;
     if source.database == new_db {
         return Err(ApiError::validation());
     }
@@ -1241,30 +1249,79 @@ async fn restore_new(
             "Restore destination must be a new database",
         ));
     }
-    let mut maintenance = pool.acquire().await.map_err(|_| ApiError::storage())?;
-    // CREATE DATABASE can wait for checkpoint IO; never return this session's
-    // maintenance timeouts to the request pool.
-    maintenance.close_on_drop();
-    sqlx::query("SET statement_timeout='600s'")
-        .execute(&mut *maintenance)
-        .await
-        .map_err(|_| ApiError::storage())?;
-    sqlx::query(&format!("CREATE DATABASE \"{new_db}\" TEMPLATE template0"))
-        .execute(&mut *maintenance)
-        .await
-        .map_err(|_| ApiError::storage())?;
-    drop(maintenance);
-    let mut url = url::Url::parse(&raw).map_err(|_| ApiError::validation())?;
+    let recovery_pool = match &recovery {
+        Some(url) => sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(url)
+            .await
+            .map_err(ApiError::storage_from)?,
+        None => pool.clone(),
+    };
+    if separated {
+        crate::database::create_staging(&recovery_pool, new_db, true).await?;
+    } else {
+        let mut maintenance = recovery_pool
+            .acquire()
+            .await
+            .map_err(|_| ApiError::storage())?;
+        // CREATE DATABASE can wait for checkpoint IO; never return these timeouts to the request pool.
+        maintenance.close_on_drop();
+        sqlx::query("SET statement_timeout='600s'")
+            .execute(&mut *maintenance)
+            .await
+            .map_err(ApiError::storage_from)?;
+        sqlx::query(&format!("CREATE DATABASE \"{new_db}\" TEMPLATE template0"))
+            .execute(&mut *maintenance)
+            .await
+            .map_err(ApiError::storage_from)?;
+    }
+    let mut url = url::Url::parse(restore_url).map_err(|_| ApiError::validation())?;
     url.set_path(new_db);
-    let target = sqlx::postgres::PgPoolOptions::new()
-        .max_connections(2)
-        .connect(url.as_str())
+    let mut target = crate::database::restore_destination(url.as_str(), separated)
         .await
-        .map_err(|_| ApiError::storage())?;
-    let operation=async{
- if manifest.timescale_version.is_some(){sqlx::query("CREATE EXTENSION IF NOT EXISTS timescaledb").execute(&target).await.map_err(|_|ApiError::storage())?;let actual:String=sqlx::query_scalar("SELECT extversion::text FROM pg_extension WHERE extname='timescaledb'").fetch_one(&target).await.map_err(|_|ApiError::storage())?;if Some(actual)!=manifest.timescale_version{return Err(ApiError::conflict("RESTORE_EXTENSION_VERSION","Restore requires matching TimescaleDB version"));}sqlx::query("SELECT timescaledb_pre_restore()").execute(&target).await.map_err(|_|ApiError::storage())?;}
- source.database=new_db.into();let mut command=source.command("pg_restore");command.args(["--dbname",new_db,"--exit-on-error","--no-owner","--no-privileges"]).arg(&path);let workdir=dir.to_owned();tokio::task::spawn_blocking(move||process(command,&workdir,None,TIMEOUT,&CancellationToken::new())).await.map_err(|_|fail("BACKUP_WORKER_FAILED"))??;
- if manifest.timescale_version.is_some(){sqlx::query("SELECT timescaledb_post_restore()").execute(&target).await.map_err(|_|ApiError::storage())?;}
+        .map_err(ApiError::storage_from)?;
+    let operation = async {
+        if manifest.timescale_version.is_some() {
+            sqlx::query("CREATE EXTENSION IF NOT EXISTS timescaledb")
+                .execute(&target)
+                .await
+                .map_err(|_| ApiError::storage())?;
+            let actual: String = sqlx::query_scalar(
+                "SELECT extversion::text FROM pg_extension WHERE extname='timescaledb'"
+            ).fetch_one(&target).await.map_err(|_| ApiError::storage())?;
+            if Some(actual) != manifest.timescale_version {
+                return Err(ApiError::conflict(
+                    "RESTORE_EXTENSION_VERSION",
+                    "Restore requires matching TimescaleDB version"
+                ));
+            }
+            crate::database::set_restoring(&target, true, separated)
+                .await
+                .map_err(ApiError::storage_from)?;
+        }
+        source.database = new_db.into();
+        let mut command = source.command("pg_restore");
+        command.args(["--dbname", new_db, "--exit-on-error", "--no-owner", "--no-privileges"]);
+        if separated {
+            command.args(["--role", "appmon_migrator", "--no-comments"]);
+        }
+        command.arg(&path);
+        let workdir = dir.to_owned();
+        tokio::task::spawn_blocking(
+            move || process(command, &workdir, None, TIMEOUT, &CancellationToken::new())
+        ).await.map_err(|_| fail("BACKUP_WORKER_FAILED"))??;
+
+        if manifest.timescale_version.is_some() {
+            crate::database::set_restoring(&target, false, separated)
+                .await
+                .map_err(ApiError::storage_from)?;
+            if separated {
+                target.close().await;
+                target = crate::database::restore_destination(url.as_str(), true)
+                    .await
+                    .map_err(ApiError::storage_from)?;
+            }
+        }
  let mut tx=target.begin().await.map_err(|_|ApiError::storage())?;sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;sqlx::query("SET LOCAL statement_timeout='600s'").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
  let actual=proof(&mut tx).await?;let sequences=sequence_values(&mut tx).await?;let schema:i64=sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations WHERE success").fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
  if actual!=manifest.tables||schema!=manifest.schema_version{return Err(ApiError::conflict("RESTORE_INTEGRITY_MISMATCH","Restored table count/checksum/schema differs"));}
@@ -1287,6 +1344,26 @@ async fn restore_new(
  reconcile.commit().await.map_err(|_|ApiError::storage())?;
  Ok(json!({"restored_database":new_db,"verified_tables":actual.len(),"table_counts_and_checksums_match":true,"sequences_verified":true,"schema_version":schema,"pending_outbox_held":true,"pending_jobs_cancelled":true,"active_database_untouched":true,"restore_audited":true,"attempt_id":attempt_id,"admin_mfa_reenrollment_required":true}))
  }.await;
+    if separated && operation.is_ok() {
+        if manifest.schema_version
+            != crate::database::MIGRATOR
+                .iter()
+                .map(|entry| entry.version)
+                .max()
+                .unwrap_or_default()
+        {
+            crate::database::MIGRATOR
+                .run(&target)
+                .await
+                .map_err(|_| fail("RESTORE_MIGRATION_FAILED"))?;
+        }
+        crate::database::grant_runtime(&target)
+            .await
+            .map_err(ApiError::storage_from)?;
+        crate::database::seal_destination(&target)
+            .await
+            .map_err(ApiError::storage_from)?;
+    }
     target.close().await;
     // Failed destinations remain separate for investigation; never promoted or reused.
     operation

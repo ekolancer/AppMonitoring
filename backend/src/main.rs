@@ -63,6 +63,12 @@ async fn run() -> Result<(), &'static str> {
     if args.first().is_some_and(|s| s == "setup-production") {
         return app_mon_backend::production::setup().await;
     }
+    if args == ["restore-service"] {
+        return tokio::select! {
+            _ = signal() => Ok(()),
+            result = app_mon_backend::netwatch_restore_worker::serve(tokio_util::sync::CancellationToken::new()) => result,
+        };
+    }
     if args.first().is_some_and(|s| s == "netwatch-restore-worker") {
         let id = args
             .get(1)
@@ -298,6 +304,7 @@ async fn run() -> Result<(), &'static str> {
         );
     }
     app_mon_backend::netwatch_restore::recover().await?;
+    app_mon_backend::netwatch_restore::wait_for_role_handoff(&pool).await?;
     // An unavailable DB does not take down liveness; readiness retries initialization.
     if !matches!(
         tokio::time::timeout(Duration::from_secs(2), configuration.initialize(&pool)).await,
