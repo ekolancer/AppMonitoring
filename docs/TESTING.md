@@ -232,6 +232,23 @@ python3 -B deploy/production/tests/compose-isolation-fixture.py --roles
 
 Fixture membuat project dan volume khusus tes dengan nama acak serta port frontend yang hanya di-bind ke loopback. Runner menghapus sumber daya fixture setelah selesai. Pemeriksaan mencakup UID dan capability proses, no-new-privileges, batas cgroup, mount efektif, percobaan tulis ke root filesystem, dan recreate sambil mempertahankan credential serta histori. Runner memverifikasi arsip native sebelum restore, mengaktifkan hasil impor NetWatch dengan histori terkompresi, lalu menjalankan setup kembali saat database hasil restore dipilih. Untuk uji update, opsi `--previous-compose /jalur/ke/compose-lama.yaml` memulai instalasi dasar dengan Compose lama lalu mengganti container dengan opsi `--renew-anon-volumes` pada project yang sama.
 
+### Verifikasi penutup Fase 2
+
+Jalankan tes `auth_phase3`, `config_domains`, dan `importer` pada database TimescaleDB terisolasi seperti pada SEC-02, SEC-04, dan SEC-05. Gunakan image runtime dari source yang sama untuk drill berikut:
+
+```sh
+docker compose build backend db frontend
+PLAYWRIGHT_MODULE=/jalur/ke/playwright-core CHROME_EXECUTABLE=/jalur/ke/chromium \
+  python3 -B deploy/production/tests/phase2-browser-fixture.py
+APPMON_RESTORE_FIXTURE_REQUIRE_AUDIT=1 APPMON_RESTORE_FIXTURE_REQUIRE_NETWORK_POLICY=1 \
+  python3 -B deploy/production/tests/restore-roundtrip-fixture.py
+python3 -B deploy/production/tests/secret-rotation-fixture.py
+python3 -B deploy/production/tests/encrypted-backup-fixture.py
+python3 -B deploy/production/tests/redaction-fixture.py
+```
+
+Browser memakai frontend dan backend Compose yang nyata dengan akun sintetis. Uji membandingkan menu Administrator dan Operator, menguji izin API di balik kontrol UI, mencoba autentikasi ulang dengan kata sandi salah, mencabut dua sesi admin, dan menolak penggunaan ulang kode pemulihan MFA. Runner juga memeriksa audit pencabutan sesi. Drill NetWatch memverifikasi login Operator impor, penolakan endpoint administratif, serta akun nonaktif dan role tak dikenal. Drill rotasi memulihkan backup native yang dibuat dengan kunci lama. Drill redaksi memeriksa audit, log, dan PDF dengan penanda sintetis.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

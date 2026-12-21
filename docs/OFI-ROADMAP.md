@@ -202,8 +202,10 @@ Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/sr
 
 - **SEC-12** Compose membatasi capability, mount tulis, dan PID per layanan. PostgreSQL memakai root filesystem read-only serta menjalankan postmaster non-root tanpa capability efektif. Setup membaca volume backup dan mount data anonim warisan image Rust diganti tmpfs read-only. Drill Compose dasar dan profil role memverifikasi startup, cgroup, restore native, aktivasi history NetWatch terkompresi, dan recreate setelah aktivasi. Upgrade dari Compose lama lulus dengan pembaruan volume anonim, sementara data, credential dan backup pada volume bernama tetap tersedia. Readiness HTTPS lulus dengan CA fixture. Tes dasar dan profil role ditambahkan ke CI dan diverifikasi lokal. Lihat [isolasi dan update Compose](DEPLOYMENT.md#isolasi-container-compose) dan [drill verifikasi](TESTING.md#isolasi-container-dan-lifecycle-compose-sec-12).
 
-- [ ] Uji admin dan pengguna biasa lewat UI serta API. Cakup sesi dicabut, pemulihan MFA, akses ditolak, akun impor dan restore backup lama.
-- [ ] Hak lama tidak meluas, jalur pemulihan admin teruji dan tindakan sensitif tercatat tanpa nilai rahasia. Periksa juga artefak log dan ekspor.
+- **Verifikasi penutup Fase 2** Chromium dengan Compose nyata memverifikasi kontrol Administrator dan Operator, akses API baca dan penolakan administratif, autentikasi ulang yang gagal sebelum pencabutan, pencabutan dua sesi admin, serta penolakan replay kode pemulihan. Sesi Operator tetap aktif. Audit menyimpan penolakan dan hasil pencabutan dua sesi. Sebanyak 18 tes autentikasi, konfigurasi, dan impor serta 40 tes frontend lulus. Drill memverifikasi akun impor tanpa promosi hak, restore native dan NetWatch termasuk interupsi dan rollback, pemulihan backup native pra-rotasi, penolakan kunci age yang salah, HTTPS dan SSE, serta pemeriksaan nilai sintetis pada audit, log dan PDF. Lihat [drill penutup Fase 2](TESTING.md#verifikasi-penutup-fase-2).
+
+- [x] Uji admin dan pengguna biasa lewat UI serta API. Cakup sesi dicabut, pemulihan MFA, akses ditolak, akun impor dan restore backup lama.
+- [x] Hak lama tidak meluas, jalur pemulihan admin teruji dan tindakan sensitif tercatat tanpa nilai rahasia. Periksa juga artefak log dan ekspor.
 
 <a id="fase-3"></a>
 
