@@ -1083,10 +1083,7 @@ async fn resolve(url: &Url, policy: &Value) -> Result<ConnectionPlan, &'static s
     authorize_plan(host, port, url.scheme(), &answers, policy)
 }
 fn sanitize(url: &Url) -> String {
-    let mut v = url.clone();
-    v.set_query(None);
-    v.set_fragment(None);
-    v.to_string()
+    crate::redaction::origin(url.as_str())
 }
 fn stage(code: &str) -> &'static str {
     if code.starts_with("DNS") {

@@ -225,7 +225,7 @@ pub async fn get_job(s: &AppState, p: &Principal, id: Uuid) -> Result<Option<Val
         .filter(|r| r.get::<String, _>("status") == "failed")
         .count();
     Ok(Some(
-        json!({"job_id":id,"job_type":"security","status":status,"running":status=="pending"||status=="running","total":items.len(),"completed":completed,"failed":failed,"error_code":r.get::<Option<String>,_>("error_code"),"claim_count":r.get::<i32,_>("claim_count"),"recovery_count":r.get::<i32,_>("recovery_count"),"results":items.iter().filter_map(|r|r.get::<Option<Value>,_>("result")).collect::<Vec<_>>()}),
+        json!({"job_id":id,"job_type":"security","status":status,"running":status=="pending"||status=="running","total":items.len(),"completed":completed,"failed":failed,"error_code":r.get::<Option<String>,_>("error_code"),"claim_count":r.get::<i32,_>("claim_count"),"recovery_count":r.get::<i32,_>("recovery_count"),"results":items.iter().filter_map(|r|r.get::<Option<Value>,_>("result")).map(|mut result| { crate::redaction::evidence(&mut result); result }).collect::<Vec<_>>()}),
     ))
 }
 async fn batch(State(s): State<AppState>, p: Principal) -> Result<Json<Value>, ApiError> {
@@ -283,7 +283,8 @@ async fn latest(
     Path(domain): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let domain = crate::domains::canonicalize(&domain).map_err(|_| ApiError::validation())?;
-    let result=sqlx::query_scalar("SELECT result_json FROM security_scans WHERE domain=$1 ORDER BY scanned_at DESC,id DESC LIMIT 1").bind(domain).fetch_optional(&s.pool).await.map_err(|_|ApiError::storage())?.ok_or_else(ApiError::not_found)?;
+    let mut result=sqlx::query_scalar::<_, Value>("SELECT result_json FROM security_scans WHERE domain=$1 ORDER BY scanned_at DESC,id DESC LIMIT 1").bind(domain).fetch_optional(&s.pool).await.map_err(|_|ApiError::storage())?.ok_or_else(ApiError::not_found)?;
+    crate::redaction::evidence(&mut result);
     Ok(Json(result))
 }
 
@@ -500,11 +501,12 @@ async fn tick(s: &AppState) -> Result<(), ApiError> {
             .await
             .map_err(|_| ApiError::storage())?;
         let valid:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM monitored_domains WHERE domain_id=$1 AND generation=$2 AND managed AND is_active AND in_use AND retired_at IS NULL)").bind(domain_id).bind(generation).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
-        let result = if valid && auth_valid && committed_revision == revision {
+        let mut result = if valid && auth_valid && committed_revision == revision {
             result
         } else {
             json!({"domain":domain,"error_code":"STALE_TARGET","completeness":"partial"})
         };
+        crate::redaction::evidence(&mut result);
         let failed = result["error_code"].is_string();
         if !failed && blackbox_url.is_some() {
             crate::webshield::persist_blackbox(
@@ -841,7 +843,9 @@ async fn blackbox_scan(
                 let body = fetched["body"].as_str().unwrap_or("").to_owned();
                 fetched.as_object_mut().unwrap().remove("body");
                 let analysis = crate::webshield::detect_blackbox(&body, target);
-                json!({"domain":host,"scan_type":"blackbox","url":target,"scanned_at":chrono::Utc::now(),"completeness":if fetched["body_truncated"]==true||fetched["status_code"]!=200{"partial"}else{"complete"},"evidence":fetched,"analysis":analysis,"overall_score":null,"overall_grade":null})
+                let mut result = json!({"domain":host,"scan_type":"blackbox","url":crate::redaction::origin(target),"scanned_at":chrono::Utc::now(),"completeness":if fetched["body_truncated"]==true||fetched["status_code"]!=200{"partial"}else{"complete"},"evidence":fetched,"analysis":analysis,"overall_score":null,"overall_grade":null});
+                crate::redaction::evidence(&mut result);
+                result
             }
             Err(code) => {
                 json!({"domain":host,"scan_type":"blackbox","error_code":code,"completeness":"partial"})

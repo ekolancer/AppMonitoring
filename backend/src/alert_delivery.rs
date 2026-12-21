@@ -311,7 +311,7 @@ async fn process_next(state: &AppState, transport: &impl Transport) -> Result<bo
         }
         credentials.chat = chat.clone();
     }
-    let text = format!("{}\n[event:{}]", claim.payload, claim.event);
+    let text = notification_text(&claim.payload, &credentials, claim.event);
     if text.encode_utf16().count() > 4000 {
         return finish(&state.pool, &claim, Delivery::Failed("MESSAGE_TOO_LONG")).await;
     }
@@ -321,6 +321,16 @@ async fn process_next(state: &AppState, transport: &impl Transport) -> Result<bo
     };
     finish(&state.pool, &claim, outcome).await
 }
+fn notification_text(payload: &str, credentials: &Credentials, event: Uuid) -> String {
+    let mut message = crate::redaction::text(payload).into_owned();
+    for secret in [&credentials.token, &credentials.chat] {
+        if !secret.is_empty() {
+            message = message.replace(secret.as_str(), crate::redaction::MASK);
+        }
+    }
+    format!("{message}\n[event:{event}]")
+}
+
 pub async fn enabled(state: &AppState) -> bool {
     matches!(credentials(state).await, Ok(Some(_)))
 }
@@ -391,6 +401,30 @@ mod tests {
         assert_eq!(retry_delay(2, Some(41)), 41);
         assert!((900..=903).contains(&retry_delay(9, None)));
     }
+    #[test]
+    fn notification_masks_provider_credentials_and_secrets_in_the_message() {
+        let credentials = Credentials {
+            token: "fixture-provider-token".into(),
+            chat: "-9012345678".into(),
+        };
+        let id = Uuid::new_v4();
+        let text = notification_text(
+            "HTTP unavailable: password='synth pass'; fixture-provider-token -9012345678 ops@example.test",
+            &credentials,
+            id,
+        );
+        for marker in [
+            "synth pass",
+            &credentials.token,
+            &credentials.chat,
+            "ops@example.test",
+        ] {
+            assert!(!text.contains(marker));
+        }
+        assert!(text.contains("HTTP unavailable"));
+        assert!(text.contains(&format!("[event:{id}]")));
+    }
+
     #[tokio::test]
     async fn local_http_sink_checks_payload_caps_and_redirect_refusal() {
         for (response,expected) in [

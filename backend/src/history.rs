@@ -94,6 +94,7 @@ async fn commit_inner(
     if !result.is_object() || result.to_string().len() > 131072 {
         return Err(ApiError::validation());
     }
+    crate::redaction::evidence(&mut result);
     let mut checked_at = result
         .get("checked_at")
         .and_then(Value::as_str)
@@ -600,7 +601,9 @@ async fn enqueue_transition(
 
 fn legacy(row: Value) -> Value {
     if row["result_json"].is_object() {
-        return row["result_json"].clone();
+        let mut result = row["result_json"].clone();
+        crate::redaction::evidence(&mut result);
+        return result;
     }
     let mut result = json!({"domain":row["domain"],"checked_at":row["checked_at"],"http":null,"ssl":null,"error":null,"monitoring_paused":false,"origin":"legacy_import","stale":true});
     if let Some(timestamp) = row["checked_at"]
@@ -619,6 +622,7 @@ fn legacy(row: Value) -> Value {
     if !row["ssl_valid"].is_null() {
         result["ssl"] = json!({"valid":row["ssl_valid"],"subject":row["ssl_subject"],"issuer":row["ssl_issuer"],"issuer_detail":{},"subject_detail":{},"expiry_date":row["ssl_expiry_date"],"issued_date":row["ssl_issued_date"],"days_remaining":row["ssl_days_remaining"],"tls_version":row["ssl_tls_version"],"cipher_suite":row["ssl_cipher_suite"],"cipher_bits":null,"san_domains":[],"wildcard":row["ssl_wildcard"].as_bool().unwrap_or(false),"grade":row["ssl_grade"],"serial_number":null,"self_signed":row["ssl_self_signed"].as_bool().unwrap_or(false),"verified":row["ssl_verified"],"note":row["ssl_note"],"error":row["ssl_error"]});
     }
+    crate::redaction::evidence(&mut result);
     result
 }
 fn history_view(row: Value) -> Value {
@@ -1006,6 +1010,7 @@ where
                     json!({"domain":domain,"checked_at":null,"http":null,"ssl":null,"error":null})
                 }
             };
+            crate::redaction::evidence(&mut result);
             result["domain"] = json!(domain);
             result["monitoring_paused"] = json!(paused);
             result["stale"] =

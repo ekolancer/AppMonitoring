@@ -119,7 +119,16 @@ async fn boundary(State(state): State<AppState>, mut request: Request, next: Nex
     request.extensions_mut().insert(tokio::time::Instant::now());
     state.requests.fetch_add(1, Ordering::Relaxed);
     let started = Instant::now();
-    let method = request.method().clone();
+    let method = match request.method().as_str() {
+        "GET" => "GET",
+        "HEAD" => "HEAD",
+        "POST" => "POST",
+        "PUT" => "PUT",
+        "PATCH" => "PATCH",
+        "DELETE" => "DELETE",
+        "OPTIONS" => "OPTIONS",
+        _ => "OTHER",
+    };
     let route = request.extensions().get::<MatchedPath>().cloned();
     let sensitive_response =
         request.uri().path().starts_with("/auth/") || request.uri().path() == "/config";

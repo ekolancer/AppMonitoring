@@ -165,7 +165,7 @@ Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/sr
 - [x] **SEC-09** Pisahkan hak database untuk runtime, migrasi dan pemulihan. Uji fungsi minimum setiap peran.
 - [x] **SEC-10** Terapkan header keamanan HTTP yang kompatibel dengan UI. Aktifkan HSTS setelah kesiapan HTTPS diverifikasi.
 - [x] **SEC-13** Enkripsi backup dan periksa integritas sebelum aktivasi. Simpan kunci terpisah dan uji pemulihan dengan kunci yang sesuai.
-- [ ] **SEC-14** Samarkan credential, token dan data sensitif pada log, audit, notifikasi, ekspor serta bukti incident. Uji dengan nilai sintetis.
+- [x] **SEC-14** Samarkan credential, token dan data sensitif pada log, audit, notifikasi, ekspor serta bukti incident. Uji dengan nilai sintetis.
 
 ### Fase 2 · P2
 
@@ -195,6 +195,8 @@ Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/sr
 - **SEC-10** Nginx menerapkan CSP, Permissions-Policy, nosniff, kebijakan referrer, dan proteksi framing pada HTTP dan HTTPS. Drill memeriksa halaman, cache aset, API, SSE, unggahan NetWatch, redirect, dan respons galat termasuk 429. Chromium lulus login MFA, SSE dashboard, dan unduhan PDF tanpa pelanggaran CSP. Sebanyak 40 tes frontend lulus. Fixture dengan CA tepercaya memverifikasi HSTS mati secara bawaan, aktif dengan `max-age=300` khusus HTTPS setelah verifikasi, dan dapat dihapus dengan `max-age=0`. HSTS produksi mengikuti verifikasi dari perangkat pengguna. Lihat [runbook deployment](DEPLOYMENT.md#header-keamanan-dan-hsts) dan [drill verifikasi](TESTING.md#header-keamanan-http-dan-hsts-sec-10).
 
 - **SEC-13** Backup native mendukung ciphertext age dengan recipient publik pada runtime dan identitas privat pada maintenance. Drill PostgreSQL terisolasi memverifikasi job manual, unggahan native lama yang menjadi terenkripsi, salinan ciphertext di volume terpisah, dan restore dengan kunci benar. Kunci hilang, salah, atau ditempatkan bersama arsip ditolak sebelum database tujuan dibuat. Perubahan ciphertext tetap ditolak setelah SHA-256 pada manifest dihitung ulang. Bukti tabel yang diubah mencegah verifikasi setelah restore. Regresi backup lama, NetWatch, dan profil role database lulus, bersama 82 tes backend dan 40 tes frontend. Lihat [runbook enkripsi](DEPLOYMENT.md#enkripsi-backup-native) dan [drill verifikasi](TESTING.md#enkripsi-dan-pemulihan-backup-sec-13).
+
+- **SEC-14** Drill dengan nilai sintetis memverifikasi log Nginx, backend dan PostgreSQL, row audit, histori dan incident, bukti WebShield baru dan lama, serta ekspor PDF. ID korelasi, aktor, status, origin dan ID temuan tetap tersedia untuk penelusuran. Tes notifikasi memverifikasi penyamaran isi pesan sebelum pengiriman. Sebanyak 85 tes backend dan drill HTTPS, SSE serta unggahan NetWatch lulus. Arsip backup dan ekspor migrasi tetap diperlakukan sebagai artefak pemulihan privat. Lihat [aturan keluaran operasional](DEPLOYMENT.md#penyamaran-data-pada-keluaran-operasional) dan [drill verifikasi](TESTING.md#penyamaran-keluaran-sec-14).
 
 - [ ] Uji admin dan pengguna biasa lewat UI serta API. Cakup sesi dicabut, pemulihan MFA, akses ditolak, akun impor dan restore backup lama.
 - [ ] Hak lama tidak meluas, jalur pemulihan admin teruji dan tindakan sensitif tercatat tanpa nilai rahasia. Periksa juga artefak log dan ekspor.

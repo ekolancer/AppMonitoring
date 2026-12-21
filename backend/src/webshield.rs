@@ -393,8 +393,9 @@ fn normalize_event(r: &Event, v2: bool) -> Result<(Value, String), ApiError> {
     ))
 }
 async fn ingest_inner(s: AppState, h: HeaderMap, r: Event, v2: bool) -> Result<Response, ApiError> {
-    let (v, detail) = normalize_event(&r, v2)?;
+    let (mut v, detail) = normalize_event(&r, v2)?;
     let digest = hash(&crate::canonical::bytes(&v).map_err(|_| ApiError::validation())?);
+    crate::redaction::evidence(&mut v);
     let mut t = s.pool.begin().await.map_err(|_| ApiError::storage())?;
     let aid = agent(&mut t, &h).await?;
     // Serialize each agent's event insertion so concurrent replay gets one durable ack identity.
@@ -405,7 +406,7 @@ async fn ingest_inner(s: AppState, h: HeaderMap, r: Event, v2: bool) -> Result<R
         .map_err(|_| ApiError::storage())?;
     if let Some(eid) = r.event_id
         && let Some(row)=sqlx::query("SELECT id,payload_sha256,scanned_at FROM scan_results WHERE agent_id=$1 AND event_id=$2").bind(aid).bind(eid).fetch_optional(&mut *t).await.map_err(|_|ApiError::storage())?{if row.get::<Option<String>,_>("payload_sha256").as_deref()!=Some(&digest){return Err(ApiError::conflict("EVENT_PAYLOAD_CONFLICT","Event identity already has another payload"));}let id:Uuid=row.get("id");let at:DateTime<Utc>=row.get("scanned_at");t.commit().await.map_err(|_|ApiError::storage())?;return Ok(Json(json!({"id":id,"result_id":id,"event_id":eid,"status":"duplicate","received_at":at})).into_response());}
-    let row=sqlx::query("INSERT INTO scan_results(agent_id,event_id,event_type,observed_at,payload_sha256,evidence_detail,rule_version,file_path,file_hash,file_size,risk_score,risk_level,threat_type,yara_matches,ast_findings,entropy_score,ml_confidence,metadata_json,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'pending') RETURNING id,scanned_at").bind(aid).bind(r.event_id).bind(v["event_type"].as_str()).bind(r.observed_at).bind(digest).bind(detail).bind(r.rule_version).bind(r.file_path).bind(r.file_hash).bind(r.file_size.map(|x|x as i32)).bind(r.risk_score).bind(&r.risk_level).bind(r.threat_type).bind(&v["yara_matches"]).bind(&v["ast_findings"]).bind(r.entropy_score).bind(r.ml_confidence).bind(&v["metadata"]).fetch_one(&mut *t).await.map_err(|_|ApiError::storage())?;
+    let row=sqlx::query("INSERT INTO scan_results(agent_id,event_id,event_type,observed_at,payload_sha256,evidence_detail,rule_version,file_path,file_hash,file_size,risk_score,risk_level,threat_type,yara_matches,ast_findings,entropy_score,ml_confidence,metadata_json,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'pending') RETURNING id,scanned_at").bind(aid).bind(r.event_id).bind(v["event_type"].as_str()).bind(r.observed_at).bind(digest).bind(detail).bind(r.rule_version).bind(v["file_path"].as_str()).bind(r.file_hash).bind(r.file_size.map(|x|x as i32)).bind(r.risk_score).bind(&r.risk_level).bind(r.threat_type).bind(&v["yara_matches"]).bind(&v["ast_findings"]).bind(r.entropy_score).bind(r.ml_confidence).bind(&v["metadata"]).fetch_one(&mut *t).await.map_err(|_|ApiError::storage())?;
     let id: Uuid = row.get("id");
     let at: DateTime<Utc> = row.get("scanned_at");
     if r.risk_score >= 60 {
@@ -458,7 +459,9 @@ async fn result_rows(
     {
         return Err(ApiError::validation());
     }
-    sqlx::query_scalar::<_,Value>("SELECT (to_jsonb(r)-'payload_sha256') || jsonb_build_object('agent_name',coalesce(a.name,'Unknown'),'server_hostname',a.server_hostname,'metadata',r.metadata_json,'filesystem_action_confirmed',false) FROM scan_results r LEFT JOIN agents a ON a.id=r.agent_id WHERE ($1::uuid IS NULL OR r.agent_id=$1) AND ($2::text IS NULL OR r.risk_level=$2) AND ($3::text IS NULL OR r.threat_type=$3) AND ($4::uuid IS NULL OR r.id=$4) ORDER BY r.scanned_at DESC,r.id LIMIT $5").bind(f.agent_id).bind(&f.risk_level).bind(&f.threat_type).bind(detail).bind(limit).fetch_all(&s.pool).await.map_err(|_|ApiError::storage())
+    let mut rows = sqlx::query_scalar::<_,Value>("SELECT (to_jsonb(r)-'payload_sha256') || jsonb_build_object('agent_name',coalesce(a.name,'Unknown'),'server_hostname',a.server_hostname,'metadata',r.metadata_json,'filesystem_action_confirmed',false) FROM scan_results r LEFT JOIN agents a ON a.id=r.agent_id WHERE ($1::uuid IS NULL OR r.agent_id=$1) AND ($2::text IS NULL OR r.risk_level=$2) AND ($3::text IS NULL OR r.threat_type=$3) AND ($4::uuid IS NULL OR r.id=$4) ORDER BY r.scanned_at DESC,r.id LIMIT $5").bind(f.agent_id).bind(&f.risk_level).bind(&f.threat_type).bind(detail).bind(limit).fetch_all(&s.pool).await.map_err(|_|ApiError::storage())?;
+    rows.iter_mut().for_each(crate::redaction::evidence);
+    Ok(rows)
 }
 async fn results(
     State(s): State<AppState>,
@@ -518,7 +521,7 @@ async fn action(
         .await
         .map_err(|_| ApiError::storage())?;
     sqlx::query("UPDATE alerts_webshield SET acknowledged=true,acknowledged_by=$2,acknowledged_at=now() WHERE scan_result_id=$1").bind(id).bind(&u.username).execute(&mut *t).await.map_err(|_|ApiError::storage())?;
-    audit::record(&mut t,&u.username,"webshield.result.triage",&id.to_string(),&json!({"previous":prev,"action":r.action,"reason":r.reason,"filesystem_action_confirmed":false})).await?;
+    audit::record(&mut t,&u.username,"webshield.result.triage",&id.to_string(),&json!({"previous":prev,"action":r.action,"reason_supplied":true,"filesystem_action_confirmed":false})).await?;
     t.commit().await.map_err(|_| ApiError::storage())?;
     Ok(Json(
         json!({"status":"updated","action":r.action,"filesystem_action_confirmed":false}),
@@ -822,7 +825,7 @@ async fn report(
         .iter()
         .map(|v| {
             vec![
-                v["file_path"].as_str().unwrap_or("unknown").to_owned(),
+                v["id"].as_str().unwrap_or("unknown").to_owned(),
                 format!(
                     "{} / {}",
                     v["risk_score"],
@@ -832,7 +835,7 @@ async fn report(
             ]
         })
         .collect();
-    crate::reports::render("WebShield Evidence Report",vec![format!("Recent-N scope: at most {} committed records; not a complete lifetime report.",f.limit.unwrap_or(100)),"Agent evidence/score is not a malware verdict. Triage does not confirm filesystem actions.".into()],vec![("File",49),("Score / level",20),("Triage",18)],rows,Utc::now(),"attachment; filename=\"AppMon-WebShield.pdf\"").await
+    crate::reports::render("WebShield Evidence Report",vec![format!("Recent-N scope: at most {} committed records; not a complete lifetime report.",f.limit.unwrap_or(100)),"Agent evidence/score is not a malware verdict. Triage does not confirm filesystem actions.".into()],vec![("Result ID",49),("Score / level",20),("Triage",18)],rows,Utc::now(),"attachment; filename=\"AppMon-WebShield.pdf\"").await
 }
 async fn v2_response_id(request: axum::extract::Request, next: axum::middleware::Next) -> Response {
     let request_id = request.extensions().get::<String>().cloned();
@@ -992,7 +995,7 @@ pub fn detect_blackbox(body: &str, url: &str) -> Value {
             || compact.contains("visibility:hidden")
             || compact.contains("width=0")
         {
-            findings.push(json!({"type":"hidden_iframe","byte_offset":begin,"evidence":body.get(begin..end).unwrap_or("").chars().take(200).collect::<String>(),"interpretation":"hidden frame is suspicious context, not proof of compromise"}));
+            findings.push(json!({"type":"hidden_iframe","byte_offset":begin,"interpretation":"hidden frame is suspicious context, not proof of compromise"}));
         }
         offset = end;
         if offset >= lower.len() || findings.len() >= 100 {
@@ -1009,7 +1012,7 @@ pub fn detect_blackbox(body: &str, url: &str) -> Value {
         if let Some(href) = tag.find("href") {
             let attr = &tag[href + 4..];
             if ["slot", "jackpot", "bet"].iter().any(|k| attr.contains(k)) {
-                findings.push(json!({"type":"suspicious_link","byte_offset":begin,"evidence":body.get(begin..end).unwrap_or("").chars().take(200).collect::<String>(),"interpretation":"link token may be benign; requires operator review"}));
+                findings.push(json!({"type":"suspicious_link","byte_offset":begin,"interpretation":"link token may be benign; requires operator review"}));
             }
         }
         offset = end;
@@ -1018,7 +1021,7 @@ pub fn detect_blackbox(body: &str, url: &str) -> Value {
         }
     }
     let score = (findings.len() * 20).min(100);
-    json!({"url":url,"findings_count":findings.len(),"findings":findings,"risk_score":score,"risk_level":if score>=80{"critical"}else if score>=60{"high"}else if score>=40{"medium"}else{"low"},"decision":"operator_review_required","analysis":"bounded_keyword_and_hidden_iframe_heuristics","malware_confirmed":false,"coverage":"HTML substring heuristics; script-generated or obfuscated content can evade detection"})
+    json!({"url":crate::redaction::origin(url),"findings_count":findings.len(),"findings":findings,"risk_score":score,"risk_level":if score>=80{"critical"}else if score>=60{"high"}else if score>=40{"medium"}else{"low"},"decision":"operator_review_required","analysis":"bounded_keyword_and_hidden_iframe_heuristics","malware_confirmed":false,"coverage":"HTML substring heuristics; script-generated or obfuscated content can evade detection"})
 }
 pub async fn persist_blackbox(
     c: &mut PgConnection,
@@ -1028,7 +1031,7 @@ pub async fn persist_blackbox(
 ) -> Result<Uuid, ApiError> {
     let full_result = analysis;
     let analysis = analysis.get("analysis").unwrap_or(analysis);
-    let id=sqlx::query_scalar::<_,Uuid>("INSERT INTO scan_results(file_path,risk_score,risk_level,threat_type,metadata_json,evidence_detail,status,event_type) VALUES($1,$2,$3,'blackbox_heuristic',$4,'server_blackbox','pending','http_content') RETURNING id").bind(url).bind(analysis["risk_score"].as_i64().unwrap_or(0) as i32).bind(analysis["risk_level"].as_str().unwrap_or("low")).bind(json!({"source":"security_job","job_id":job_id,"analysis":analysis,"scan":full_result})).fetch_one(&mut *c).await.map_err(|_|ApiError::storage())?;
+    let id=sqlx::query_scalar::<_,Uuid>("INSERT INTO scan_results(file_path,risk_score,risk_level,threat_type,metadata_json,evidence_detail,status,event_type) VALUES($1,$2,$3,'blackbox_heuristic',$4,'server_blackbox','pending','http_content') RETURNING id").bind(crate::redaction::origin(url)).bind(analysis["risk_score"].as_i64().unwrap_or(0) as i32).bind(analysis["risk_level"].as_str().unwrap_or("low")).bind(json!({"source":"security_job","job_id":job_id,"analysis":analysis,"scan":full_result})).fetch_one(&mut *c).await.map_err(|_|ApiError::storage())?;
     if analysis["risk_score"].as_i64().unwrap_or(0) >= 60 {
         sqlx::query("INSERT INTO alerts_webshield(scan_result_id,level,message) VALUES($1,$2,'Blackbox heuristic evidence requires operator review')").bind(id).bind(analysis["risk_level"].as_str().unwrap_or("high")).execute(&mut *c).await.map_err(|_|ApiError::storage())?;
         sqlx::query("INSERT INTO alert_outbox(event_id,event_key,domain,payload,severity,event_type,status) VALUES($1,$2,'webshield',$3,$4,'webshield_evidence','pending') ON CONFLICT(event_key) WHERE event_key IS NOT NULL DO NOTHING").bind(Uuid::new_v4()).bind(format!("webshield:{id}")).bind(format!("WebShield blackbox evidence result {id} requires operator review; not proof of malware.")).bind(analysis["risk_level"].as_str().unwrap_or("high")).execute(c).await.map_err(|_|ApiError::storage())?;

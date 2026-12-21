@@ -8,11 +8,13 @@ pub async fn record(
     object_id: &str,
     details: &Value,
 ) -> Result<(), ApiError> {
+    let mut details = details.clone();
+    crate::redaction::json(&mut details);
     sqlx::query("INSERT INTO audit_events(actor, action, object_id, details) VALUES($1,$2,$3,$4)")
-        .bind(actor)
+        .bind(crate::redaction::text(actor).as_ref())
         .bind(action)
-        .bind(object_id)
-        .bind(details)
+        .bind(crate::redaction::text(object_id).as_ref())
+        .bind(&details)
         .execute(connection)
         .await
         .map_err(|_| ApiError::storage())?;
@@ -71,9 +73,11 @@ pub(crate) async fn best_effort(
         .await,
         Ok(Ok(()))
     ) {
-        // Only callers' allowlisted fields are used. Never format a database error or request body.
-        tracing::warn!(event = "audit_persistence_failed", %actor, audit_action = action,
-            %object_id, audit_details = %details, "audit event could not be persisted");
+        tracing::warn!(
+            event = "audit_persistence_failed",
+            audit_action = action,
+            "audit event could not be persisted"
+        );
     }
 }
 

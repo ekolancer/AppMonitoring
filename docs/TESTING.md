@@ -196,6 +196,16 @@ python3 -B deploy/production/tests/encrypted-backup-fixture.py
 
 Fixture memakai identitas age sintetis yang dimount read-only pada maintenance. Drill memeriksa ciphertext dan salinan di volume lain, penolakan kunci hilang, salah dan tersimpan bersama arsip, serta perubahan ciphertext dengan checksum manifest yang sudah dihitung ulang. Penolakan diverifikasi sebelum database target dibuat. Drill juga memulihkan backup lama, mengenkripsi ulang unggahan native lama saat diterima, dan membuka salinan yang telah lolos verifikasi tabel serta sequence dengan kunci benar.
 
+### Penyamaran keluaran SEC-14
+
+```sh
+docker compose build frontend backend db
+python3 -B deploy/production/tests/redaction-fixture.py
+cargo test --locked -p app-mon-backend --lib
+```
+
+Gunakan nilai sintetis pada path, query, header, autentikasi agent, alasan triage, bukti baru dan historis, serta statement PostgreSQL yang gagal. Drill memeriksa log, row audit, API incident/histori, dan PDF. Tes backend memeriksa masker struktural, redaksi pesan notifikasi sebelum pengiriman, serta sink HTTP lokal tanpa menghubungi Telegram.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

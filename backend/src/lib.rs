@@ -47,3 +47,5 @@ pub mod netwatch_restore;
 
 pub mod netwatch_restore_worker;
 pub mod production;
+
+mod redaction;

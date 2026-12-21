@@ -164,6 +164,14 @@ ORDER BY id DESC
 LIMIT 100;
 ```
 
+### Penyamaran data pada keluaran operasional
+
+Log backend mempertahankan ID korelasi, template route, status, dan kategori galat. Nginx mencatat kelas route, status, serta durasi tanpa URI mentah atau alamat klien. Galat Nginx yang terikat request tidak ditulis karena format bawaannya dapat menyertakan request mentah. Compose PostgreSQL memakai galat ringkas dan membatasi pencatatan statement serta parameter. Gunakan status proxy dan log backend untuk menyelidiki kegagalan request. [Panduan logging OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#data-to-exclude)
+
+Audit mempertahankan aktor, aksi, objek, dan hasil. Pada triage WebShield, audit mencatat bahwa alasan telah diberikan tanpa menyalin teksnya. Notifikasi menyamarkan kredensial provider dan pola rahasia yang dikenali pada isi pesan serta mempertahankan ID event. PDF WebShield memakai ID temuan sebagai pengganti lokasi file. Bukti temuan dan histori menampilkan origin URL tanpa path, query, fragmen atau userinfo. Bukti Blackbox menyimpan jenis dan offset temuan tanpa cuplikan HTML.
+
+Penyamaran saat membaca melindungi tampilan bukti lama. Arsip dan database lama masih perlu disimpan sesuai klasifikasi aslinya. Snapshot backup dan ekspor migrasi `export-legacy` membawa data pemulihan yang diperlukan dan harus diperlakukan sebagai artefak privat.
+
 ## Update
 
 Cadangkan terlebih dahulu, gunakan source yang sudah ditinjau dan diuji, lalu jalankan dari direktori/project yang sama:

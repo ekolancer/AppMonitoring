@@ -138,6 +138,7 @@ dependencies = [
  "libc",
  "percent-encoding",
  "rand 0.8.8",
+ "regex",
  "rustls",
  "serde",
  "serde_json",

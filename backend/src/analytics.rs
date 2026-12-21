@@ -301,7 +301,7 @@ async fn load_on(
     if rows.len() > EVENT_CAP as usize {
         return Err(bound_error());
     }
-    let incidents=rows.into_iter().map(|r|json!({"id":r.get::<String,_>("id"),"domain":domain,"started_at":r.get::<DateTime<Utc>,_>("opened_at"),"resolved_at":r.get::<Option<DateTime<Utc>>,_>("resolved_at"),"resolved":r.get::<bool,_>("resolved"),"trigger_reason":r.get::<String,_>("trigger_reason"),"source":r.get::<String,_>("source"),"duration_secs":r.get::<Option<i64>,_>("duration_secs")})).collect();
+    let incidents=rows.into_iter().map(|r|json!({"id":r.get::<String,_>("id"),"domain":domain,"started_at":r.get::<DateTime<Utc>,_>("opened_at"),"resolved_at":r.get::<Option<DateTime<Utc>>,_>("resolved_at"),"resolved":r.get::<bool,_>("resolved"),"trigger_reason":crate::redaction::text(&r.get::<String,_>("trigger_reason")),"source":r.get::<String,_>("source"),"duration_secs":r.get::<Option<i64>,_>("duration_secs")})).collect();
     let raw_removed_before:Option<DateTime<Utc>>=sqlx::query_scalar("SELECT CASE WHEN raw_retention_days IS NULL THEN raw_removed_before ELSE GREATEST(raw_removed_before,clock_timestamp()-make_interval(days=>raw_retention_days)) END FROM analytics_storage_state WHERE singleton").fetch_one(&mut *conn).await.map_err(|_|ApiError::storage())?;
     Ok(Data {
         samples,

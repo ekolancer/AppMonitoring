@@ -246,9 +246,9 @@ fn pdf(
 }
 pub(crate) async fn render(
     title: &'static str,
-    scope: Vec<String>,
+    mut scope: Vec<String>,
     columns: Vec<(&'static str, usize)>,
-    rows: Vec<Vec<String>>,
+    mut rows: Vec<Vec<String>>,
     generated: DateTime<Utc>,
     filename: &'static str,
 ) -> Result<Response, ApiError> {
@@ -256,6 +256,11 @@ pub(crate) async fn render(
     let permit = RENDER.clone().try_acquire_owned().map_err(|_| busy())?;
     let worker = tokio::task::spawn_blocking(move || {
         let _permit = permit;
+        for cell in scope.iter_mut().chain(rows.iter_mut().flatten()) {
+            if let std::borrow::Cow::Owned(safe) = crate::redaction::text(cell) {
+                *cell = safe;
+            }
+        }
         pdf(title, &scope, &columns, &rows, generated)
     });
     let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), worker)
