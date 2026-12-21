@@ -169,7 +169,7 @@ Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/sr
 
 ### Fase 2 · P2
 
-- [ ] **SEC-11** Pantau dependensi Rust, npm dan image dalam CI. Catat komponen, prioritas pembaruan dan hasil uji regresi.
+- [x] **SEC-11** Pantau dependensi Rust, npm dan image dalam CI. Catat komponen, prioritas pembaruan dan hasil uji regresi.
 - [ ] **SEC-12** Batasi hak proses, volume tulis dan sumber daya container. Verifikasi startup, update dan restore dengan Compose.
 
 ### Verifikasi fase 2
@@ -197,6 +197,8 @@ Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/sr
 - **SEC-13** Backup native mendukung ciphertext age dengan recipient publik pada runtime dan identitas privat pada maintenance. Drill PostgreSQL terisolasi memverifikasi job manual, unggahan native lama yang menjadi terenkripsi, salinan ciphertext di volume terpisah, dan restore dengan kunci benar. Kunci hilang, salah, atau ditempatkan bersama arsip ditolak sebelum database tujuan dibuat. Perubahan ciphertext tetap ditolak setelah SHA-256 pada manifest dihitung ulang. Bukti tabel yang diubah mencegah verifikasi setelah restore. Regresi backup lama, NetWatch, dan profil role database lulus, bersama 82 tes backend dan 40 tes frontend. Lihat [runbook enkripsi](DEPLOYMENT.md#enkripsi-backup-native) dan [drill verifikasi](TESTING.md#enkripsi-dan-pemulihan-backup-sec-13).
 
 - **SEC-14** Drill dengan nilai sintetis memverifikasi log Nginx, backend dan PostgreSQL, row audit, histori dan incident, bukti WebShield baru dan lama, serta ekspor PDF. ID korelasi, aktor, status, origin dan ID temuan tetap tersedia untuk penelusuran. Tes notifikasi memverifikasi penyamaran isi pesan sebelum pengiriman. Sebanyak 85 tes backend dan drill HTTPS, SSE serta unggahan NetWatch lulus. Arsip backup dan ekspor migrasi tetap diperlakukan sebagai artefak pemulihan privat. Lihat [aturan keluaran operasional](DEPLOYMENT.md#penyamaran-data-pada-keluaran-operasional) dan [drill verifikasi](TESTING.md#penyamaran-keluaran-sec-14).
+
+- **SEC-11** Dependabot dan workflow Dependency monitoring menambahkan pemantauan Cargo, npm serta image backend, frontend, database, dan agent. Workflow menyimpan JSON dan ringkasan prioritas per komponen. Sintaks workflow, dua pemindaian lockfile, empat pemindaian image, dan empat smoke test diverifikasi lokal dengan helper CI yang sama. Baseline menempatkan image database pada P0 karena Alpine 3.21 sudah melampaui dukungan reguler. Sebanyak 85 tes backend, 40 tes frontend, dan drill HTTPS, SSE serta unggahan NetWatch lulus. Run hosted tersedia setelah workflow dipublikasikan. Lihat [prioritas pembaruan dan hasil regresi](DEPENDENCY-MONITORING.md).
 
 - [ ] Uji admin dan pengguna biasa lewat UI serta API. Cakup sesi dicabut, pemulihan MFA, akses ditolak, akun impor dan restore backup lama.
 - [ ] Hak lama tidak meluas, jalur pemulihan admin teruji dan tindakan sensitif tercatat tanpa nilai rahasia. Periksa juga artefak log dan ekspor.

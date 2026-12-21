@@ -206,6 +206,22 @@ cargo test --locked -p app-mon-backend --lib
 
 Gunakan nilai sintetis pada path, query, header, autentikasi agent, alasan triage, bukti baru dan historis, serta statement PostgreSQL yang gagal. Drill memeriksa log, row audit, API incident/histori, dan PDF. Tes backend memeriksa masker struktural, redaksi pesan notifikasi sebelum pengiriman, serta sink HTTP lokal tanpa menghubungi Telegram.
 
+### Pemantauan dependensi SEC-11
+
+Jalankan perintah dari root repository. Siapkan Docker dan Python. Gunakan direktori laporan lokal di luar repository.
+
+```sh
+actionlint .github/workflows/dependency-monitor.yml
+python3 -B -m unittest discover -s deploy/ci -p 'test_*.py'
+bash deploy/ci/scan-dependencies.sh rust /tmp/appmon-dependencies
+bash deploy/ci/scan-dependencies.sh npm /tmp/appmon-dependencies
+docker build --platform linux/amd64 -t appmon-scan:backend .
+bash deploy/ci/check-runtime-image.sh backend appmon-scan:backend
+bash deploy/ci/scan-dependencies.sh image /tmp/appmon-dependencies/backend appmon-scan:backend
+```
+
+Workflow menggunakan helper yang sama untuk backend, frontend, database, dan agent. Lihat [prioritas dan hasil regresi baseline](DEPENDENCY-MONITORING.md).
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.
