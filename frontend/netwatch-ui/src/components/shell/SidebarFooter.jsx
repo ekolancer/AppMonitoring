@@ -1,3 +1,4 @@
+import { accountRoleLabel } from "../../lib/account-roles";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpRight, HelpCircle } from "lucide-react";
 
@@ -123,7 +124,7 @@ function workerState(worker) {
 }
 
 export function SidebarFooter({
-  auth, isAdmin, loadError, connected, systemHealth, worker,
+  auth, loadError, connected, systemHealth, worker,
   helpActive, onHelp,
 }) {
   const health = systemHealth?.data;
@@ -161,7 +162,7 @@ export function SidebarFooter({
       <span className="shell-footer-avatar" aria-hidden="true">{initials}</span>
       <div className="shell-footer-identity">
         <strong title={auth.username}>{auth.username}</strong>
-        <p className="shell-footer-meta">{isAdmin ? "Administrator" : auth.role}</p>
+        <p className="shell-footer-meta">{accountRoleLabel(auth.role)}</p>
       </div>
     </div>
   </footer>;

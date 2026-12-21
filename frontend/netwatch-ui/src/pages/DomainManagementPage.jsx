@@ -1124,8 +1124,7 @@ export function DomainManagementPage({
   initialAddOpen = false,
 }) {
   const t = T.ID;
-  const { role } = useRole();
-  const isAdmin = role === "admin";
+  const { isAdmin } = useRole();
 
   // ── Build entryMap from entries prop ───────────────────────────────────────
   const entryMap = useMemo(() => {

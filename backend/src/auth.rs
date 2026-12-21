@@ -313,8 +313,25 @@ fn hash_busy() -> ApiError {
         "Authentication workers are busy",
     )
 }
+/// Stored and API roles shared with NetWatch. Operator is the product label for "user".
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AccountRole {
+    Administrator,
+    Operator,
+}
+
+impl AccountRole {
+    pub(crate) fn parse(role: &str) -> Option<Self> {
+        match role {
+            "admin" => Some(Self::Administrator),
+            "user" => Some(Self::Operator),
+            _ => None,
+        }
+    }
+}
+
 fn valid_role(role: &str) -> bool {
-    matches!(role, "admin" | "user")
+    AccountRole::parse(role).is_some()
 }
 pub(crate) fn valid_username(username: &str) -> bool {
     !username.is_empty()
@@ -340,8 +357,12 @@ pub struct Principal {
     pub session_id: Option<uuid::Uuid>,
 }
 impl Principal {
+    pub(crate) fn is_admin(&self) -> bool {
+        AccountRole::parse(&self.role) == Some(AccountRole::Administrator)
+    }
+
     pub fn require_admin(&self) -> Result<(), ApiError> {
-        if self.role == "admin" {
+        if self.is_admin() {
             Ok(())
         } else {
             Err(ApiError::forbidden())
@@ -759,7 +780,7 @@ async fn reauthenticate(
     if lock_session_user(&mut tx, &principal).await? != hash {
         return Err(ApiError::unauthorized());
     }
-    if principal.role == "admin" {
+    if principal.is_admin() {
         if let Err(error) = crate::admin_mfa::verify(
             &mut tx,
             &state.configuration,

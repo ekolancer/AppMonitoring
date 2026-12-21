@@ -84,7 +84,7 @@ fn unsupported_roles_are_disabled_and_unreviewed_statuses_are_rejected() {
             .iter()
             .any(|x| x.contains("unsupported roles disabled as user: 1"))
     );
-    source["role_mapping"]["operator"] = json!({"role":"admin","is_active":true});
+    source["role_mapping"]["operator"] = json!({"role":"user","is_active":false});
     assert!(parse(&source).is_ok());
     source["tables"]["scan_results"][0]["status"] = json!("reviewed_legacy");
     assert_eq!(
@@ -94,6 +94,37 @@ fn unsupported_roles_are_disabled_and_unreviewed_statuses_are_rejected() {
     source["reviewed_status_values"]["scan_results.status"] = json!(["reviewed_legacy"]);
     assert!(parse(&source).is_ok());
 }
+#[test]
+fn import_mappings_can_only_preserve_or_reduce_access() {
+    for (legacy, role, active) in [
+        ("user", "admin", true),
+        ("user", "admin", false),
+        ("operator", "admin", true),
+        ("operator", "user", true),
+        ("viewer", "user", true),
+        ("unrecognized", "user", true),
+    ] {
+        let mut source = fixture();
+        source["role_mapping"][legacy] = json!({"role":role,"is_active":active});
+        assert_eq!(
+            parse(&source).err().unwrap().code,
+            "ROLE_MAPPING_PRIVILEGE_EXPANSION",
+            "{legacy} -> {role}",
+        );
+    }
+    for (legacy, role, active) in [
+        ("admin", "admin", true),
+        ("admin", "user", true),
+        ("user", "user", false),
+        ("viewer", "user", false),
+    ] {
+        let mut source = fixture();
+        source["tables"]["users"][0]["role"] = json!(legacy);
+        source["role_mapping"][legacy] = json!({"role":role,"is_active":active});
+        assert!(parse(&source).is_ok(), "{legacy} -> {role}");
+    }
+}
+
 #[test]
 fn malformed_credentials_and_unknown_config_never_echo_values() {
     let mut source = fixture();
@@ -164,7 +195,24 @@ async fn import_preserves_ids_timezones_uuid_and_rolls_back_failures() {
         .execute(&pool)
         .await
         .unwrap();
-    let report = importer::apply(&pool, parse(&fixture()).unwrap(), &service)
+    let mut source = fixture();
+    let users = source["tables"]["users"].as_array_mut().unwrap();
+    let original = users[0].clone();
+    for (name, role, active) in [
+        ("legacy-user", "user", true),
+        ("legacy-disabled", "user", false),
+        ("legacy-unrecognized", "viewer", true),
+        ("legacy-mapped-disabled", "operator", true),
+    ] {
+        let mut row = original.clone();
+        row["username"] = json!(name);
+        row["role"] = json!(role);
+        row["is_active"] = json!(active);
+        users.push(row);
+    }
+    source["role_mapping"]["user"] = json!({"role":"user","is_active":true});
+    source["role_mapping"]["operator"] = json!({"role":"user","is_active":false});
+    let report = importer::apply(&pool, parse(&source).unwrap(), &service)
         .await
         .unwrap();
     assert!(report.applied);
@@ -241,6 +289,21 @@ async fn import_preserves_ids_timezones_uuid_and_rolls_back_failures() {
             .unwrap()
             .code,
         "DESTINATION_NOT_EMPTY"
+    );
+    let imported_roles: Vec<(String, String, bool)> =
+        sqlx::query_as("SELECT username,role,is_active FROM users ORDER BY username")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        imported_roles,
+        [
+            ("legacy-admin".into(), "admin".into(), true),
+            ("legacy-disabled".into(), "user".into(), false),
+            ("legacy-mapped-disabled".into(), "user".into(), false),
+            ("legacy-unrecognized".into(), "user".into(), false),
+            ("legacy-user".into(), "user".into(), true),
+        ]
     );
     pool.close().await;
 }

@@ -533,10 +533,7 @@ async fn read(
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     state.configuration.initialize(&state.pool).await?;
-    let mut value = view(
-        state.configuration.snapshot().await,
-        principal.role == "admin",
-    );
+    let mut value = view(state.configuration.snapshot().await, principal.is_admin());
     value["instance_epoch"] = json!(state.instance_epoch);
     crate::metadata_cache::json(&headers, state.instance_epoch, "config", &value)
 }

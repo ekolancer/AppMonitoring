@@ -111,6 +111,20 @@ Jalankan matriks autentikasi `auth_phase3` dengan database `phase3_` disposable 
 
 Ulangi drill restore dengan backend SEC-03. Periksa aktivasi NetWatch ditolak sebelum autentikasi ulang, lalu berhasil sesudahnya. Drill juga memeriksa sesi pada salinan native sudah dicabut. Di browser, buka **Sesi dan riwayat login**, jalankan **Keluar dari semua perangkat**, uji kredensial salah, lalu verifikasi kredensial benar mengembalikan pengguna ke halaman login.
 
+### Matriks hak akses dan impor SEC-04
+
+Gunakan `TEST_DATABASE_URL` dan `TEST_IMPORT_DATABASE_URL` pada dua database `phase3_` disposable yang terpisah.
+
+```sh
+cargo test --locked -p app-mon-backend --test api_boundary_phase3
+cargo test --locked -p app-mon-backend --test auth_phase3 -- --ignored --test-threads=1
+cargo test --locked -p app-mon-backend --test importer -- --include-ignored --test-threads=1
+```
+
+Matriks API memeriksa bahwa kedua role lama dapat membaca monitoring dan insiden, sementara Operator ditolak saat mengubah domain, menjalankan pemeriksaan, mengelola alert, mengakses backup, atau mengubah konfigurasi dan akun. Tes impor memeriksa penolakan pemetaan yang memperluas hak, status nonaktif setelah impor, dan perilaku transaksi saat impor gagal.
+
+Ulangi drill restore native dan NetWatch dengan backend SEC-04. Arsip sintetis berisi Administrator, Operator, akun nonaktif, dan akun dengan role tak dikenal. Setelah aktivasi, Operator dapat membaca histori dan ditolak di endpoint administratif. Akun nonaktif atau tak dikenal gagal login. Di browser, bandingkan bilah atas, navigasi, pencarian perintah, manajemen domain, dan kontrol pemindaian keamanan antara kedua role.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

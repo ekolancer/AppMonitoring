@@ -30,7 +30,7 @@ export function Sidebar({ page, filter, stats, isAdmin, auth, loadError, connect
       {item("security", ShieldAlert, "Security scan")}
       {item("webshield", ShieldAlert, "WebShield")}
     </nav>
-    <SidebarFooter auth={auth} isAdmin={isAdmin} loadError={loadError} connected={connected}
+    <SidebarFooter auth={auth} loadError={loadError} connected={connected}
       systemHealth={systemHealth} worker={worker} helpActive={page === "help"}
       onHelp={() => onNavigate("help")} />
   </>;

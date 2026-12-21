@@ -218,7 +218,7 @@ function NotificationQueue({ outbox, error, admin, busy, onRetry }) {
 }
 
 export function IncidentsPage({ onSelect }) {
-  const { role } = useRole();
+  const { isAdmin } = useRole();
   const [domain, setDomain] = useState("");
   const [status, setStatus] = useState("all");
   const [offset, setOffset] = useState(0);
@@ -248,7 +248,7 @@ export function IncidentsPage({ onSelect }) {
     return () => controller.abort();
   }, [domain, status, offset, revision]);
   async function action(key, operation) {
-    if (role !== "admin" || actionInFlight.current) return;
+    if (!isAdmin || actionInFlight.current) return;
     actionInFlight.current = true;
     setBusy(key); setActionError(null); setNotice(null);
     try { await operation(); setNotice("Perubahan tersimpan. Status dimuat ulang."); refresh(); }
@@ -256,7 +256,6 @@ export function IncidentsPage({ onSelect }) {
     finally { actionInFlight.current = false; setBusy(null); }
   }
   const incidents = data?.incidents ?? [];
-  const admin = role === "admin";
 
   return (
     <ScrollArea className="h-full custom-scrollbar">
@@ -309,9 +308,9 @@ export function IncidentsPage({ onSelect }) {
         </section>
 
         <div className="inc-support-grid">
-          <AlertStates alerts={alerts} error={errors.alerts} admin={admin} busy={busy}
+          <AlertStates alerts={alerts} error={errors.alerts} admin={isAdmin} busy={busy}
             onReset={target => action(`reset:${target}`, () => api.resetAlert(target))} />
-          <NotificationQueue outbox={outbox} error={errors.outbox} admin={admin} busy={busy}
+          <NotificationQueue outbox={outbox} error={errors.outbox} admin={isAdmin} busy={busy}
             onRetry={id => action(`retry:${id}`, () => api.retryAlert(id))} />
         </div>
       </div>

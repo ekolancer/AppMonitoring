@@ -238,7 +238,11 @@ fi
         self.sql(legacy_schema() + f"""
 CREATE EXTENSION IF NOT EXISTS timescaledb;
 SELECT create_hypertable('check_history','checked_at',chunk_time_interval=>interval '1 day');
-INSERT INTO users(username,password_hash,role,is_active) VALUES('fixture-legacy','{password_hash}','admin',true);
+INSERT INTO users(username,password_hash,role,is_active) VALUES
+    ('fixture-legacy','{password_hash}','admin',true),
+    ('fixture-operator','{password_hash}','user',true),
+    ('fixture-disabled','{password_hash}','user',false),
+    ('fixture-unknown-role','{password_hash}','viewer',true);
 INSERT INTO monitored_domains(domain,added_at,is_public,is_active,in_use)
 VALUES('{LEGACY}','2025-01-01 08:00',true,true,false);
 INSERT INTO check_history(id,domain,checked_at,http_online,http_status_code,http_latency_ms)
@@ -363,6 +367,20 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
     assert chosen["database"] == target and chosen["previous_database"] == original
     f.start_backend(restore_id=job)
     f.api("/auth/me", token, expected=401)
+    assert f.sql("SELECT username||':'||role||':'||is_active FROM users ORDER BY username", target).splitlines() == [
+        "fixture-disabled:user:false",
+        "fixture-legacy:admin:true",
+        "fixture-operator:user:true",
+        "fixture-unknown-role:user:false",
+    ]
+    operator = f.api("/auth/login", payload={"username": "fixture-operator", "password": f.login_password})
+    assert operator["role"] == "user"
+    operator_token = operator["access_token"]
+    assert f.history(operator_token, LEGACY)["total"] == 2
+    for endpoint in ("/auth/users", "/backup", "/backup/netwatch", "/check/" + LEGACY):
+        f.api(endpoint, operator_token, expected=403)
+    for username in ("fixture-disabled", "fixture-unknown-role"):
+        f.api("/auth/login", payload={"username": username, "password": f.login_password}, expected=401)
     legacy_token = f.login("fixture-legacy")
     assert f.api(f"/backup/netwatch/{job}", legacy_token)["phase"] == "completed"
     history = f.history(legacy_token, LEGACY)

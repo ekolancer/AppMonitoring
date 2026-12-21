@@ -43,7 +43,8 @@ async fn request(
     let mut builder = Request::builder()
         .method(method)
         .uri(path)
-        .header("content-type", "application/json");
+        .header("content-type", "application/json")
+        .header("idempotency-key", "role-matrix");
     if let Some(token) = token {
         builder = builder.header("authorization", format!("Bearer {token}"));
     }
@@ -229,6 +230,74 @@ async fn auth_role_matrix_revocation_recreation_and_last_admin_transactions() {
             .0,
         StatusCode::UNAUTHORIZED
     );
+    for path in [
+        "/monitor/domains",
+        "/monitor/results/summary",
+        "/history",
+        "/incidents",
+        "/alerts/outbox",
+        "/sla",
+        "/auth/sessions",
+    ] {
+        for token in [&legacy, &owner] {
+            let (status, _) = request(&router, "GET", path, Some(token), None).await;
+            assert_eq!(status, StatusCode::OK, "GET {path}");
+        }
+    }
+    let (_, operator_config) = request(&router, "GET", "/config", Some(&legacy), None).await;
+    let (_, admin_config) = request(&router, "GET", "/config", Some(&owner), None).await;
+    assert!(operator_config.get("secret_status").is_none());
+    assert!(admin_config.get("secret_status").is_some());
+    assert_eq!(
+        request(&router, "GET", "/backup", Some(&owner), None)
+            .await
+            .0,
+        StatusCode::OK,
+    );
+    for (method, path, input) in [
+        (
+            "POST",
+            "/monitor/domains",
+            json!({"domains":["fixture.invalid"]}),
+        ),
+        ("DELETE", "/monitor/domains/fixture.invalid", json!({})),
+        (
+            "POST",
+            "/jobs/monitoring",
+            json!({"domains":["fixture.invalid"]}),
+        ),
+        ("GET", "/check/fixture.invalid", json!({})),
+        ("PATCH", "/config", json!({"settings":{}})),
+        (
+            "POST",
+            "/timeseries/refresh",
+            json!({"start":"2026-12-01T00:00:00Z","end":"2026-12-02T00:00:00Z"}),
+        ),
+        ("POST", "/alerts/test", json!({})),
+        ("POST", "/alerts/outbox/1/retry", json!({})),
+        ("GET", "/backup", json!({})),
+        ("POST", "/backup", json!({})),
+        ("GET", "/backup/netwatch", json!({})),
+        (
+            "POST",
+            "/backup/netwatch/00000000-0000-0000-0000-000000000001/activate",
+            json!({"confirmed":true}),
+        ),
+        (
+            "POST",
+            "/jobs/security",
+            json!({"domains":["fixture.invalid"]}),
+        ),
+        (
+            "POST",
+            "/v1/webshield/agents/register",
+            json!({"name":"fixture"}),
+        ),
+    ] {
+        let (status, error) = request(&router, method, path, Some(&legacy), Some(input)).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{method} {path}: {error}");
+    }
+
     let (status, users) = request(&router, "GET", "/auth/users", Some(&owner), None).await;
     assert_eq!(status, StatusCode::OK);
     assert!(!users.to_string().contains("password_hash"));

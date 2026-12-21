@@ -1,4 +1,5 @@
 use crate::{
+    auth::AccountRole,
     configuration::{self, ConfigurationService},
     domains,
 };
@@ -310,8 +311,16 @@ pub fn parse_snapshot(bytes: &[u8]) -> Result<PreparedImport, ImportError> {
         }
     }
     for (legacy, mapping) in &snapshot.role_mapping {
-        if legacy.is_empty() || !["admin", "user"].contains(&mapping.role.as_str()) {
+        let source = AccountRole::parse(legacy);
+        let target = AccountRole::parse(&mapping.role);
+        if legacy.is_empty() || target.is_none() {
             return Err(issue("INVALID_ROLE_MAPPING", "users", "role"));
+        }
+        if (target == Some(AccountRole::Administrator)
+            && source != Some(AccountRole::Administrator))
+            || (source.is_none() && mapping.is_active)
+        {
+            return Err(issue("ROLE_MAPPING_PRIVILEGE_EXPANSION", "users", "role"));
         }
     }
     for (path, values) in &snapshot.reviewed_status_values {
@@ -420,7 +429,7 @@ pub fn parse_snapshot(bytes: &[u8]) -> Result<PreparedImport, ImportError> {
                         Value::Bool(mapping.is_active && row["is_active"] == true),
                     );
                     mapped_roles += 1;
-                } else if !["admin", "user"].contains(&role.as_str()) {
+                } else if AccountRole::parse(&role).is_none() {
                     row.insert("role".into(), Value::String("user".into()));
                     row.insert("is_active".into(), Value::Bool(false));
                     disabled_roles += 1;

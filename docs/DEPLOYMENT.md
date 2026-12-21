@@ -70,6 +70,21 @@ Buka **Sesi dan riwayat login** dari bilah atas. Panel menampilkan sesi aktif ak
 
 Autentikasi ulang berlaku selama lima menit pada sesi yang memintanya. Masa berlaku token dihitung sejak login. Restore native mencabut sesi pada salinan database sebelum aktivasi.
 
+## Hak akses Administrator dan Operator
+
+| Fitur | Administrator (`admin`) | Operator (`user`) |
+| --- | --- | --- |
+| Dashboard, domain, histori, laporan, insiden, dan status keamanan | Lihat | Lihat |
+| Status notifikasi dan antrean alert | Lihat dan kelola | Lihat |
+| Sesi dan riwayat login akun sendiri | Lihat dan cabut | Lihat dan cabut |
+| Perubahan domain, pemeriksaan manual, dan pemindaian keamanan | Jalankan | Ditolak |
+| Konfigurasi sistem, pengguna, aturan dan kredensial agent WebShield | Kelola | Ditolak |
+| Backup dan restore | Kelola | Ditolak |
+
+Nilai role di API dan database tetap `admin` dan `user`. Operator sudah mencakup akses baca yang diperlukan sehingga tersedia dua pilihan role. Otorisasi tetap diperiksa oleh API meskipun tombol disembunyikan di UI. [Panduan otorisasi OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
+
+Impor NetWatch mempertahankan role dan status aktif dari akun yang dikenali. Pemetaan eksplisit hanya boleh mempertahankan atau mengurangi hak. Role sumber yang tidak dikenali, termasuk nilai mentah `operator` dan `viewer`, diimpor sebagai `user` nonaktif. Pemetaan yang meminta promosi ke `admin` dari role lain atau akses aktif dari role tak dikenal ditolak dengan `ROLE_MAPPING_PRIVILEGE_EXPANSION`. Administrator yang diimpor tetap mengikuti pendaftaran MFA sebelum login.
+
 ## Update
 
 Cadangkan terlebih dahulu, gunakan source yang sudah ditinjau dan diuji, lalu jalankan dari direktori/project yang sama:
