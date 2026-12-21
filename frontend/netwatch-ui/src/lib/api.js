@@ -181,7 +181,9 @@ async function waitForJob(id, { signal, timeoutMs = 30000, pollIntervalMs = 1000
 const unavailable = (feature) => async () => { throw new NotMigratedError(feature); };
 
 export const api = {
-  login: (username, password, options = {}) => apiRequest("/auth/login", { ...options, method: "POST", body: { username, password }, auth: false }),
+  login: (username, password, { mfaCode, ...options } = {}) => apiRequest("/auth/login", {
+    ...options, method: "POST", body: { username, password, ...(mfaCode ? { mfa_code: mfaCode } : {}) }, auth: false,
+  }),
   me: (options) => apiRequest("/auth/me", options),
   listUsers: (options) => apiRequest("/auth/users", options),
   createUser: (body, options = {}) => apiRequest("/auth/users", { ...options, method: "POST", body }),

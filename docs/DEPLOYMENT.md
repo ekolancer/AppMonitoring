@@ -48,6 +48,20 @@ Nginx menerima TLS 1.2 dan 1.3 di port HTTPS. Akses GET dan HEAD ke port HTTP di
 
 Verifikasi dari perangkat yang sudah mempercayai CA internal. Buka URL HTTPS, login, periksa API, unggah fixture restore yang sah, dan konfirmasi update realtime muncul. Jika perlu mengembalikan layanan ke mode HTTP internal, jalankan `docker compose -f compose.yaml up -d --no-deps --force-recreate --wait frontend` pada project yang sama. Sesudah rotasi file sertifikat, restart frontend dengan kedua file Compose dan verifikasi chain baru dari klien.
 
+## MFA administrator
+
+Setiap administrator wajib memakai MFA. Siapkan pendaftaran untuk setiap akun admin dari terminal privat pada host deployment. Pakai project dan file Compose yang sama dengan instalasi.
+
+```sh
+docker compose run --rm --no-deps -T -e APPMON_MAINTENANCE=1 maintenance configured mfa-enroll admin
+```
+
+Masukkan `setup_key` dari keluaran perintah ke aplikasi autentikator sebagai kunci berbasis waktu. Dalam 30 menit, masuk ke AppMon dengan kata sandi dan kode enam digit. AppMon menampilkan delapan kode pemulihan sekali setelah pendaftaran. Simpan kode di tempat terpisah dari autentikator dan hindari menyalin keluaran perintah ke log bersama.
+
+Jika autentikator tidak tersedia, masukkan salah satu kode pemulihan pada kolom MFA. Setiap kode berlaku untuk satu login. Jika perangkat hilang atau kode habis, operator yang memiliki akses ke host dapat menambahkan `--reset` pada perintah tersebut. Reset mencabut sesi admin terkait dan menghapus faktor serta kode lama. Administrator kemudian mendaftar ulang dengan kata sandinya.
+
+Setelah update, sesi admin dari versi sebelumnya perlu login ulang dengan MFA. Setelah pemulihan native atau impor NetWatch, jalankan pendaftaran untuk setiap administrator pada database yang dipulihkan. Backup lama dapat memuat kode yang telah digunakan sehingga restore native menghapus faktor dari salinan yang dipulihkan. Alur login pengguna biasa tetap memakai kata sandi.
+
 ## Update
 
 Cadangkan terlebih dahulu, gunakan source yang sudah ditinjau dan diuji, lalu jalankan dari direktori/project yang sama:

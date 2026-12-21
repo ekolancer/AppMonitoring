@@ -257,6 +257,23 @@ async fn run() -> Result<(), &'static str> {
         pool.close().await;
         return Ok(());
     }
+    if args.first().is_some_and(|arg| arg == "mfa-enroll") {
+        if std::env::var("APPMON_MAINTENANCE").as_deref() != Ok("1") {
+            return Err("MFA_ENROLL_REQUIRES_MAINTENANCE");
+        }
+        let (username, reset) = match &args[1..] {
+            [username] => (username, false),
+            [username, flag] if flag == "--reset" => (username, true),
+            _ => return Err("usage: mfa-enroll <administrator> [--reset]"),
+        };
+        let enrollment =
+            app_mon_backend::admin_mfa::provision(&pool, &configuration, username, reset)
+                .await
+                .map_err(|error| error.code)?;
+        println!("{enrollment}");
+        pool.close().await;
+        return Ok(());
+    }
     if args == ["bootstrap-admin"] {
         let username = std::env::var("BOOTSTRAP_ADMIN_USERNAME")
             .map_err(|_| "BOOTSTRAP_ADMIN_USERNAME is required")?;

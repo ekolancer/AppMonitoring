@@ -117,6 +117,8 @@ struct Claims {
     user_id: uuid::Uuid,
     role: String,
     auth_revision: i64,
+    #[serde(default)]
+    mfa_verified: bool,
     exp: u64,
     iat: u64,
     iss: String,
@@ -144,6 +146,7 @@ impl AuthService {
             limiter: Mutex::new(LoginLimiter::default()),
         })
     }
+    /// Issue a session after all required factors have been verified by the caller.
     pub fn issue_token(
         &self,
         username: &str,
@@ -157,6 +160,7 @@ impl AuthService {
             user_id,
             role: role.to_owned(),
             auth_revision: revision,
+            mfa_verified: role == "admin",
             exp: now + self.options.ttl_seconds,
             iat: now,
             iss: self.options.issuer.clone(),
@@ -342,6 +346,9 @@ pub(crate) fn bearer_token(headers: &axum::http::HeaderMap) -> Result<&str, ApiE
 impl Principal {
     pub(crate) async fn authenticate(state: &AppState, token: &str) -> Result<Self, ApiError> {
         let claims = state.auth.decode(token)?;
+        if claims.role == "admin" && !claims.mfa_verified {
+            return Err(ApiError::unauthorized());
+        }
         let user = sqlx::query_as::<_, UserRow>("SELECT username,user_id,password_hash,role,is_active,created_at,auth_revision FROM users WHERE username=$1")
             .bind(&claims.sub).fetch_optional(&state.pool).await.map_err(|_| ApiError::storage())?.ok_or_else(ApiError::unauthorized)?;
         if !user.is_active
@@ -402,6 +409,7 @@ impl From<UserRow> for UserPublic {
 struct LoginRequest {
     username: String,
     password: String,
+    mfa_code: Option<String>,
 }
 #[derive(Serialize)]
 struct LoginResponse {
@@ -410,6 +418,8 @@ struct LoginResponse {
     username: String,
     role: String,
     expires_in: u64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    recovery_codes: Vec<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -469,7 +479,8 @@ async fn login(
         failure: false,
     };
     let outcome = login_accepted(&state, &input).await;
-    attempt.failure = matches!(&outcome, Ok(None));
+    attempt.failure = matches!(&outcome, Ok(None))
+        || matches!(&outcome, Err(error) if error.code == "MFA_CODE_INVALID");
     drop(attempt);
     match outcome? {
         Some(response) => Ok(Json(response)),
@@ -508,12 +519,25 @@ async fn login_accepted(
     if updated.rows_affected() != 1 {
         return Ok(None);
     }
+    let factor = if user.role == "admin" {
+        Some(
+            crate::admin_mfa::verify(
+                &mut tx,
+                &state.configuration,
+                user.user_id,
+                input.mfa_code.as_deref(),
+            )
+            .await?,
+        )
+    } else {
+        None
+    };
     crate::audit::record(
         &mut tx,
         &user.username,
         "auth.login",
         &user.username,
-        &json!({}),
+        &json!({"factor":factor.as_ref().map(|factor| factor.method).unwrap_or("password")}),
     )
     .await?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
@@ -528,6 +552,9 @@ async fn login_accepted(
         username: user.username,
         role: user.role,
         expires_in: state.auth.options.ttl_seconds,
+        recovery_codes: factor
+            .map(|factor| factor.recovery_codes)
+            .unwrap_or_default(),
     }))
 }
 async fn me(
@@ -751,6 +778,7 @@ mod tests {
             user_id: uuid::Uuid::new_v4(),
             role: "admin".into(),
             auth_revision: 1,
+            mfa_verified: true,
             exp: now + 3600,
             iat: now,
             iss: "app-mon-tests".into(),

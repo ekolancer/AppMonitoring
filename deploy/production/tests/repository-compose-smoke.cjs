@@ -23,6 +23,16 @@ function keyFingerprint() {
 function mounts() {
   return JSON.parse(docker(['inspect', dc(['ps', '-q', 'db'])]))[0].Mounts.filter(m => m.Type === 'volume').map(m => m.Name).sort();
 }
+function fixtureTotp(setupKey) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const bits = [...setupKey].map(char => alphabet.indexOf(char).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g).map(byte => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const digest = crypto.createHmac('sha1', key).update(counter).digest();
+  const offset = digest.at(-1) & 15;
+  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
 (async () => {
   dc(['config', '--quiet']);
   dc(['up', '-d', '--build', '--wait', '--wait-timeout', '180'], {stdio: 'inherit'});
@@ -32,22 +42,30 @@ function mounts() {
   sql(`INSERT INTO check_history(domain, checked_at, http_online, http_status_code) VALUES ('${marker}', clock_timestamp(), true, 200)`);
   dc(['exec', '-T', 'backend', 'sh', '-c', 'printf compose-backup-marker > /var/lib/appmon/backups/compose-smoke-marker.txt']);
   const password = dc(['run', '--rm', '--no-deps', 'config-init', 'initial-admin-password']);
-  async function checkHTTP() {
+  const enrollment = JSON.parse(dc([
+    'run', '--rm', '--no-deps', '-T', '-e', 'APPMON_MAINTENANCE=1',
+    'maintenance', 'configured', 'mfa-enroll', 'admin',
+  ]));
+  const recoveryCodes = [];
+  async function checkHTTP(mfaCode) {
     const base = 'http://127.0.0.1:' + port;
     assert.equal((await fetch(base, {headers: {Connection: 'close'}})).status, 200);
     assert.equal((await fetch(base + '/api/health/ready', {headers: {Connection: 'close'}})).status, 200);
-    const login = await fetch(base + '/api/auth/login', {method: 'POST', headers: {'Content-Type': 'application/json', Connection: 'close'}, body: JSON.stringify({username: 'admin', password})});
+    const login = await fetch(base + '/api/auth/login', {method: 'POST', headers: {'Content-Type': 'application/json', Connection: 'close'}, body: JSON.stringify({username: 'admin', password, mfa_code: mfaCode})});
     assert.equal(login.status, 200);
-    const token = (await login.json()).access_token;
+    const session = await login.json();
+    if (session.recovery_codes) recoveryCodes.push(...session.recovery_codes);
+    const token = session.access_token;
     assert(token);
     assert.equal((await fetch(base + '/api/history?limit=1', {headers: {Authorization: 'Bearer ' + token, Connection: 'close'}})).status, 200);
   }
-  await checkHTTP();
+  await checkHTTP(fixtureTotp(enrollment.setup_key));
+  assert.equal(recoveryCodes.length, 8);
   dc(['up', '-d', '--build', '--wait', '--wait-timeout', '180'], {stdio: 'inherit'});
-  await checkHTTP();
+  await checkHTTP(recoveryCodes.shift());
   // Recreate all service containers while keeping the same named volumes.
   dc(['up', '-d', '--force-recreate', '--wait', '--wait-timeout', '180'], {stdio: 'inherit'});
-  await checkHTTP();
+  await checkHTTP(recoveryCodes.shift());
   assert.equal(sql(`SELECT count(*) FROM check_history WHERE domain='${marker}'`), '1');
   assert.equal(keyFingerprint(), beforeKeys);
   assert.deepEqual(mounts(), beforeMounts);

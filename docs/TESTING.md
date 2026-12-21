@@ -95,6 +95,16 @@ python3 -B deploy/production/tests/https-fixture.py
 
 Runner memakai CA dan arsip NetWatch sintetis di jaringan Docker internal. Tes mencakup verifikasi chain dan nama DNS, redirect HTTP ke nama tetap, penolakan POST melalui HTTP, login dan otorisasi API melalui HTTPS, unggahan NetWatch sampai histori staging terverifikasi, serta frame SSE dan delta aktual melalui Nginx. Runner juga memeriksa mode HTTP dasar. Gunakan `APPMON_HTTPS_FIXTURE_IMAGE` untuk menguji tag frontend lain dari source yang sama.
 
+### MFA administrator SEC-02
+
+Gunakan PostgreSQL atau TimescaleDB khusus pengujian untuk `TEST_DATABASE_URL`. Tes integrasi membuat schema sementara.
+
+```sh
+cargo test --locked -p app-mon-backend --test auth_phase3 -- --ignored --test-threads=1
+```
+
+Tes mencakup login admin sebelum pendaftaran, konfirmasi TOTP, penolakan token admin lama dan replay TOTP, dua login paralel dengan kode pemulihan yang sama, serta reset yang mencabut sesi dan kode lama. Jalankan juga drill HTTPS dan restore dengan image backend yang memuat migrasi MFA. Drill restore memeriksa faktor dan kode yang terhapus dari salinan native serta login admin setelah pendaftaran ulang.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

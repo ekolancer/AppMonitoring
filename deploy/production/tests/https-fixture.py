@@ -77,6 +77,11 @@ def check_client():
     status, _, raw = call("POST", "/api/auth/login", tls=trusted,
                           body=json.dumps({"username": "fixture-native", "password": password}),
                           headers={"Content-Type": "application/json"})
+    assert status == 403 and json.loads(raw)["code"] == "MFA_CODE_REQUIRED"
+    code = (root / "mfa_code").read_text()
+    status, _, raw = call("POST", "/api/auth/login", tls=trusted,
+                          body=json.dumps({"username": "fixture-native", "password": password, "mfa_code": code}),
+                          headers={"Content-Type": "application/json"})
     assert status == 200, (status, raw)
     auth = {"Authorization": "Bearer " + json.loads(raw)["access_token"]}
     status, _, raw = call("GET", "/api/monitor/results/summary", tls=trusted, headers=auth)
@@ -169,6 +174,8 @@ def drill(root):
                            "http://127.0.0.1:8082/api/health/ready", check=False).returncode == 0,
             "isolated frontend readiness",
         )
+        setup = json.loads(fixture.cli("mfa-enroll", "fixture-native").splitlines()[-1])
+        (client / "mfa_code").write_text(fixtures.fixture_totp(setup["setup_key"]))
         result = docker("run", "--pull", "never", "--rm", "--network", fixture.network,
                         "--mount", f"type=bind,src={client},dst=/fixture,readonly",
                         "--mount", f"type=bind,src={Path(__file__).resolve()},dst=/https-fixture.py,readonly",

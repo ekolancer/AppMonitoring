@@ -1711,12 +1711,16 @@ mod pipeline {
             checker,
         });
         let router = crate::app::router(state.clone());
+        let setup = crate::admin_mfa::provision(&pool, &configuration, "owner", false)
+            .await
+            .unwrap();
+        let code = crate::admin_mfa::fixture_code(setup["setup_key"].as_str().unwrap());
         let (status, login) = call(
             &router,
             "POST",
             "/auth/login",
             None,
-            json!({"username":"owner","password":"fixture-password-admin"}),
+            json!({"username":"owner","password":"fixture-password-admin","mfa_code":code}),
         )
         .await;
         assert_eq!(status, StatusCode::OK, "{login}");

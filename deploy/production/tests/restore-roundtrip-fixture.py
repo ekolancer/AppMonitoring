@@ -1,5 +1,6 @@
 """Exercise both restore paths with synthetic data in disposable Docker resources."""
 import base64
+import hmac
 import json
 import os
 from pathlib import Path
@@ -48,6 +49,15 @@ def legacy_schema():
     return "\n".join(statements)
 
 
+def fixture_totp(seed):
+    key = base64.b32decode(seed)
+    step = int(time.time()) // 30
+    digest = hmac.digest(key, step.to_bytes(8, "big"), "sha1")
+    offset = digest[-1] & 15
+    value = int.from_bytes(digest[offset:offset + 4], "big") & 0x7fffffff
+    return f"{value % 1_000_000:06d}"
+
+
 class Fixture:
     def __init__(self, root, label="be20"):
         self.root = root
@@ -60,6 +70,8 @@ class Fixture:
         self.db_password = secrets.token_hex(16)
         self.login_password = secrets.token_hex(10)
         self.environment = root / "fixture.env"
+        self.admin_sessions = {}
+        self.login_scope = ("phase3_be20_original", None)
         self.env = {
             "JWT_SIGNING_KEYS_JSON": json.dumps({"fixture": base64.b64encode(secrets.token_bytes(32)).decode()}),
             "JWT_ACTIVE_KID": "fixture",
@@ -127,6 +139,7 @@ fi
                       "-e", "APPMON_MAINTENANCE=1", BACKEND_IMAGE, *args).stdout.decode()
 
     def start_backend(self, database="phase3_be20_original", pause=False, restore_id=None, network_alias=None):
+        self.login_scope = (database, restore_id)
         aliases = ["--network-alias", network_alias] if network_alias else []
         docker("run", "--pull", "never", "-d", "--name", self.server,
                *self.command_args(database, pause), *aliases, BACKEND_IMAGE)
@@ -174,7 +187,20 @@ fi
         return body
 
     def login(self, username="fixture-native"):
-        return self.api("/auth/login", payload={"username": username, "password": self.login_password})["access_token"]
+        scope = (self.login_scope, username)
+        if scope in self.admin_sessions:
+            return self.admin_sessions[scope]
+        payload = {"username": username, "password": self.login_password}
+        status, auth = self.api("/auth/login", payload=payload, expected=None)
+        if status == 403 and auth["code"] == "MFA_ENROLLMENT_REQUIRED":
+            result = self.cli("mfa-enroll", username, database=self.login_scope[0])
+            setup = json.loads(result.splitlines()[-1])
+            payload["mfa_code"] = fixture_totp(setup["setup_key"])
+            auth = self.api("/auth/login", payload=payload)
+        else:
+            assert status == 200, (status, auth.get("code"))
+        self.admin_sessions[scope] = auth["access_token"]
+        return self.admin_sessions[scope]
 
     def observe(self, token, domain, database):
         job = self.api("/jobs/monitoring", token, {"domains": [domain], "override_pause": True},
@@ -267,6 +293,10 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
 
     native_report = json.loads(f.cli("backup-restore", backup["file"], native, "--trusted-archive").splitlines()[-1])
     assert native_report["table_counts_and_checksums_match"] and native_report["sequences_verified"]
+    if native_report.get("admin_mfa_reenrollment_required"):
+        assert f.sql("SELECT count(*) FROM admin_mfa", native) == "0"
+        assert f.sql("SELECT count(*) FROM admin_mfa_recovery_codes", native) == "0"
+        assert int(f.sql("SELECT count(*) FROM admin_mfa")) > 0
     assert f.sql("SELECT count(*) FROM alert_outbox WHERE import_hold", native) == "1"
     assert f.sql("SELECT error_code FROM jobs WHERE job_type='backup'", native) == "RESTORE_RECONCILIATION_REQUIRED"
     assert f.sql("SELECT status FROM jobs WHERE job_type='backup'") == "pending"

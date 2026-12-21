@@ -3,6 +3,7 @@ pub mod app;
 pub mod config;
 pub mod database;
 
+pub mod admin_mfa;
 pub mod audit;
 pub mod auth;
 pub mod configuration;

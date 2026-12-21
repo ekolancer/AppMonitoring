@@ -1,4 +1,5 @@
 use app_mon_backend::{
+    admin_mfa,
     app::{self, AppState},
     auth::{self, AuthOptions, AuthService},
     configuration::ConfigurationService,
@@ -77,6 +78,40 @@ async fn login(router: &axum::Router, username: &str, password: &str) -> String 
     assert_eq!(status, StatusCode::OK, "{value}");
     value["access_token"].as_str().unwrap().to_owned()
 }
+fn fixture_totp(seed: &str) -> String {
+    use hmac::{Hmac, Mac};
+    let seed = data_encoding::BASE32_NOPAD.decode(seed.as_bytes()).unwrap();
+    let step = (chrono::Utc::now().timestamp() / 30) as u64;
+    let mut mac = Hmac::<sha1::Sha1>::new_from_slice(&seed).unwrap();
+    mac.update(&step.to_be_bytes());
+    let digest = mac.finalize().into_bytes();
+    let offset = (digest[19] & 15) as usize;
+    let value = u32::from_be_bytes(digest[offset..offset + 4].try_into().unwrap()) & 0x7fff_ffff;
+    format!("{:06}", value % 1_000_000)
+}
+
+async fn login_admin(
+    router: &axum::Router,
+    state: &AppState,
+    username: &str,
+    password: &str,
+) -> String {
+    let enrollment = admin_mfa::provision(&state.pool, &state.configuration, username, false)
+        .await
+        .unwrap();
+    let code = fixture_totp(enrollment["setup_key"].as_str().unwrap());
+    let (status, response) = request(
+        router,
+        "POST",
+        "/auth/login",
+        None,
+        Some(json!({"username":username,"password":password,"mfa_code":code})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{response}");
+    response["access_token"].as_str().unwrap().into()
+}
+
 async fn isolated_pool() -> (PgPool, PgPool, String) {
     let url = std::env::var("TEST_DATABASE_URL")
         .expect("TEST_DATABASE_URL must point to disposable phase3_ database");
@@ -140,7 +175,7 @@ async fn auth_role_matrix_revocation_recreation_and_last_admin_transactions() {
     sqlx::query("INSERT INTO users(username,password_hash,role,is_active,created_at) VALUES($1,$2,'user',true,now())")
   .bind(fixture["username"].as_str().unwrap()).bind(fixture["password_hash"].as_str().unwrap()).execute(&pool).await.unwrap();
     let legacy = login(&router, "legacy-fixture", "legacy-fixture-password").await;
-    let owner = login(&router, "owner", "owner-fixture-password").await;
+    let owner = login_admin(&router, &state, "owner", "owner-fixture-password").await;
     for (method, path, body) in [
         ("GET", "/auth/me", None),
         ("GET", "/auth/users", None),
@@ -381,7 +416,7 @@ async fn auth_role_matrix_revocation_recreation_and_last_admin_transactions() {
         .0,
         StatusCode::OK
     );
-    let coowner = login(&router, "coowner", "coowner-fixture-password").await;
+    let coowner = login_admin(&router, &state, "coowner", "coowner-fixture-password").await;
     let first = request(&router, "DELETE", "/auth/users/owner", Some(&owner), None);
     let second = request(
         &router,
@@ -418,7 +453,13 @@ async fn auth_role_matrix_revocation_recreation_and_last_admin_transactions() {
     };
     // Admin role change also invalidates prior sessions.
     assert_eq!(request(&router,"POST","/auth/users",Some(active_token),Some(json!({"username":"temporary-admin","password":"temporary-admin-password","role":"admin"}))).await.0,StatusCode::OK);
-    let temporary = login(&router, "temporary-admin", "temporary-admin-password").await;
+    let temporary = login_admin(
+        &router,
+        &state,
+        "temporary-admin",
+        "temporary-admin-password",
+    )
+    .await;
     assert_eq!(
         request(
             &router,
@@ -451,6 +492,145 @@ async fn auth_role_matrix_revocation_recreation_and_last_admin_transactions() {
             .0,
         StatusCode::SERVICE_UNAVAILABLE
     );
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL TEST_DATABASE_URL phase3_ database"]
+async fn admin_mfa_enrollment_recovery_replay_and_reset() {
+    let (pool, admin, schema) = isolated_pool().await;
+    let auth = Arc::new(auth_service());
+    let password = "fixture-sec02-password";
+    auth::bootstrap(&pool, &auth, "administrator", password.into())
+        .await
+        .unwrap();
+    let state = AppState::new(
+        pool.clone(),
+        auth,
+        Arc::new(ConfigurationService::new([2; 32], "test".into()).unwrap()),
+    );
+    let router = app::router(state.clone());
+    let login = |code: Option<&str>| {
+        request(
+            &router,
+            "POST",
+            "/auth/login",
+            None,
+            Some(json!({"username":"administrator","password":password,"mfa_code":code})),
+        )
+    };
+
+    let before = login(None).await;
+    assert_eq!(before.0, StatusCode::FORBIDDEN);
+    assert_eq!(before.1["code"], "MFA_ENROLLMENT_REQUIRED");
+    assert!(before.1.get("access_token").is_none());
+    let id: uuid::Uuid =
+        sqlx::query_scalar("SELECT user_id FROM users WHERE username='administrator'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let now = chrono::Utc::now().timestamp();
+    let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
+    header.kid = Some("test".into());
+    let legacy = jsonwebtoken::encode(
+        &header,
+        &json!({
+            "sub":"administrator","user_id":id,"role":"admin","auth_revision":1,
+            "iat":now,"exp":now+3600,"iss":"auth-tests","aud":"dashboard",
+        }),
+        &jsonwebtoken::EncodingKey::from_secret(&[41; 32]),
+    )
+    .unwrap();
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(&legacy), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+
+    let setup = admin_mfa::provision(&pool, &state.configuration, "administrator", false)
+        .await
+        .unwrap();
+    let seed = setup["setup_key"].as_str().unwrap();
+    assert!(setup["otpauth_uri"].as_str().unwrap().contains(seed));
+    assert!(
+        admin_mfa::provision(&pool, &state.configuration, "administrator", false)
+            .await
+            .is_err()
+    );
+    assert_eq!(login(None).await.1["code"], "MFA_CODE_REQUIRED");
+    let code = fixture_totp(seed);
+    let (status, enrollment) = login(Some(&code)).await;
+    assert_eq!(status, StatusCode::OK, "{enrollment}");
+    let recovery = enrollment["recovery_codes"].as_array().unwrap();
+    assert_eq!(recovery.len(), 8);
+    let code1 = recovery[0].as_str().unwrap();
+    let code2 = recovery[1].as_str().unwrap();
+    let token = enrollment["access_token"].as_str().unwrap();
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(token), None)
+            .await
+            .0,
+        StatusCode::OK
+    );
+    assert_eq!(login(Some(&code)).await.1["code"], "MFA_CODE_INVALID");
+    let (a, b) = tokio::join!(login(Some(code1)), login(Some(code1)));
+    let recovered = match (a, b) {
+        ((StatusCode::OK, accepted), (StatusCode::FORBIDDEN, rejected))
+        | ((StatusCode::FORBIDDEN, rejected), (StatusCode::OK, accepted)) => {
+            assert_eq!(rejected["code"], "MFA_CODE_INVALID");
+            accepted
+        }
+        other => panic!("exactly one recovery attempt must succeed: {other:?}"),
+    };
+    assert!(recovered.get("recovery_codes").is_none());
+    let recovered_token = recovered["access_token"].as_str().unwrap();
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(recovered_token), None)
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let stored: (String, i64) = sqlx::query_as(
+        "SELECT seed_envelope,(SELECT count(*) FROM admin_mfa_recovery_codes WHERE user_id=$1) FROM admin_mfa WHERE user_id=$1",
+    ).bind(id).fetch_one(&pool).await.unwrap();
+    assert!(!stored.0.contains(seed));
+    assert_eq!(stored.1, 7);
+
+    let new_setup = admin_mfa::provision(&pool, &state.configuration, "administrator", true)
+        .await
+        .unwrap();
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(recovered_token), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(login(Some(code2)).await.1["code"], "MFA_CODE_INVALID");
+    let replacement = fixture_totp(new_setup["setup_key"].as_str().unwrap());
+    let (status, response) = login(Some(&replacement)).await;
+    assert_eq!(status, StatusCode::OK, "{response}");
+    assert_eq!(response["recovery_codes"].as_array().unwrap().len(), 8);
+    let audit: String =
+        sqlx::query_scalar("SELECT json_agg(to_jsonb(a))::text FROM audit_events a")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    for secret in [
+        seed,
+        code1,
+        code2,
+        password,
+        new_setup["setup_key"].as_str().unwrap(),
+    ] {
+        assert!(!audit.contains(secret));
+    }
+
+    pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)
         .await

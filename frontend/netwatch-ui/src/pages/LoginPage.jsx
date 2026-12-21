@@ -8,6 +8,9 @@ export function LoginPage() {
   const { login, sessionMessage } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [needsMfa, setNeedsMfa] = useState(false);
+  const [mfaCode, setMfaCode] = useState("");
+  const [enrollment, setEnrollment] = useState(null);
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -33,15 +36,26 @@ export function LoginPage() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (loading || !username.trim() || !password) return;
+    if (loading || !username.trim() || !password || (needsMfa && !mfaCode.trim())) return;
     setLoading(true);
     setError("");
     try {
-      const data = await api.login(username.trim(), password);
-      login(data);
+      const data = await api.login(username.trim(), password, { mfaCode: mfaCode.trim() });
       setPassword("");
+      setMfaCode("");
+      const { recovery_codes: codes, ...session } = data;
+      if (codes?.length) setEnrollment({ codes, session });
+      else login(session);
     } catch (err) {
-      if (err.status === 401) setError("Username atau password tidak sesuai.");
+      if (err.code === "MFA_CODE_REQUIRED") {
+        setNeedsMfa(true);
+      } else if (err.code === "MFA_ENROLLMENT_REQUIRED") {
+        setError("Pendaftaran MFA diperlukan. Hubungi operator untuk menyiapkan autentikator.");
+      } else if (err.code === "MFA_CODE_INVALID") {
+        setNeedsMfa(true);
+        setMfaCode("");
+        setError("Kode tidak valid, kedaluwarsa, atau sudah dipakai.");
+      } else if (err.status === 401) setError("Username atau password tidak sesuai.");
       else if (err.status === 429) setError("Terlalu banyak percobaan masuk. Tunggu sebentar sebelum mencoba lagi.");
       else if (err.status === 503) setError("Server belum siap. Coba lagi setelah layanan tersedia.");
       else setError(err.message || "Tidak dapat terhubung ke server.");
@@ -49,6 +63,20 @@ export function LoginPage() {
       setLoading(false);
     }
   }
+
+  if (enrollment) return <main className="min-h-screen grid place-items-center bg-nw-bg p-6">
+    <section className="w-full max-w-md space-y-4 rounded-md border border-nw-border bg-nw-surface p-6">
+      <h1 className="text-xl font-semibold text-nw-text">Simpan kode pemulihan MFA</h1>
+      <p className="text-sm text-nw-text-secondary">Simpan kode ini di tempat privat. Setiap kode hanya dapat dipakai sekali dan hanya ditampilkan sekarang.</p>
+      <ul className="space-y-1">{enrollment.codes.map(code => <li key={code}>
+        <code className="break-all">{code.match(/.{4}/g).join("-")}</code>
+      </li>)}</ul>
+      <button type="button" className="nw-btn-primary" onClick={() => {
+        setEnrollment(null);
+        login(enrollment.session);
+      }}>Saya sudah menyimpan kode</button>
+    </section>
+  </main>;
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-6 relative overflow-hidden bg-nw-bg">
@@ -91,7 +119,7 @@ export function LoginPage() {
                   aria-describedby={error ? "login-error" : undefined}
                   placeholder="Enter username"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  onChange={e => { setUsername(e.target.value); setNeedsMfa(false); setMfaCode(""); }}
                   autoComplete="username"
                   autoFocus
                   className="w-full nw-input pl-10 border-[#718096] placeholder:text-nw-text-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a5b4fc]"
@@ -130,6 +158,16 @@ export function LoginPage() {
               </div>
             </div>
 
+            {needsMfa && <div className="space-y-1.5">
+              <label htmlFor="login-mfa-code" className="text-xs font-semibold text-nw-text-secondary">
+                Kode autentikator atau kode pemulihan
+              </label>
+              <input id="login-mfa-code" className="nw-input w-full" value={mfaCode}
+                autoComplete="one-time-code" autoFocus maxLength={48}
+                onChange={event => setMfaCode(event.target.value)}
+                aria-describedby={error ? "login-error" : undefined} />
+            </div>}
+
             {/* Error */}
             {error && (
               <div className="flex items-center gap-2.5 p-3 rounded-sm border" style={{ background: "rgba(239,68,68,0.08)", borderColor: "rgba(239,68,68,0.2)" }}>
@@ -141,7 +179,7 @@ export function LoginPage() {
             {/* Submit */}
             <button
               type="submit"
-              disabled={loading || !username.trim() || !password}
+              disabled={loading || !username.trim() || !password || (needsMfa && !mfaCode.trim())}
               className={cn(
                 "w-full py-3 rounded-sm text-sm font-semibold transition-all duration-150 flex items-center justify-center gap-2",
                 loading || !username.trim() || !password

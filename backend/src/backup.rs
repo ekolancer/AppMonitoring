@@ -1261,11 +1261,16 @@ async fn restore_new(
  verify_serial_safety(&target).await?;
  // Restored queues are held until an operator reconciles the cutover boundary.
  let mut reconcile=target.begin().await.map_err(|_|ApiError::storage())?;
+ // A snapshot can contain credentials that were consumed or revoked after it was taken.
+ if schema >= 16 {
+     sqlx::query("DELETE FROM admin_mfa").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
+ }
+ sqlx::query("UPDATE users SET auth_revision=auth_revision+1 WHERE role='admin'").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
  sqlx::query("UPDATE alert_outbox SET import_hold=true WHERE status='pending'").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
  sqlx::query("UPDATE jobs SET status='cancelled',error_code='RESTORE_RECONCILIATION_REQUIRED',finished_at=clock_timestamp(),lease_owner=NULL,lease_until=NULL WHERE status IN ('pending','running')").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
- audit::record(&mut reconcile,"maintenance-cli","backup.restore_verified",new_db,&json!({"filename":manifest.filename,"sha256":manifest.sha256,"schema_version":schema,"outbox_held":true,"pending_jobs_cancelled":true})).await?;
+ audit::record(&mut reconcile,"maintenance-cli","backup.restore_verified",new_db,&json!({"filename":manifest.filename,"sha256":manifest.sha256,"schema_version":schema,"outbox_held":true,"pending_jobs_cancelled":true,"admin_mfa_reenrollment_required":true})).await?;
  reconcile.commit().await.map_err(|_|ApiError::storage())?;
- Ok(json!({"restored_database":new_db,"verified_tables":actual.len(),"table_counts_and_checksums_match":true,"sequences_verified":true,"schema_version":schema,"pending_outbox_held":true,"pending_jobs_cancelled":true,"active_database_untouched":true,"restore_audited":true}))
+ Ok(json!({"restored_database":new_db,"verified_tables":actual.len(),"table_counts_and_checksums_match":true,"sequences_verified":true,"schema_version":schema,"pending_outbox_held":true,"pending_jobs_cancelled":true,"active_database_untouched":true,"restore_audited":true,"admin_mfa_reenrollment_required":true}))
  }.await;
     target.close().await;
     // Failed destinations remain separate for investigation; never promoted or reused.

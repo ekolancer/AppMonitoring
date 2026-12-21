@@ -68,6 +68,9 @@ impl ConfigurationService {
         if !SECRET_KEYS.contains(&name) {
             return Err(ApiError::validation());
         }
+        self.seal(name, plaintext)
+    }
+    fn seal(&self, name: &str, plaintext: &str) -> Result<String, ApiError> {
         let mut nonce = [0u8; 12];
         OsRng.fill_bytes(&mut nonce);
         let ciphertext = self
@@ -89,9 +92,25 @@ impl ConfigurationService {
         .map_err(|_| ApiError::storage())
     }
     pub fn decrypt_secret(&self, name: &str, envelope: &str) -> Result<String, ApiError> {
+        if !SECRET_KEYS.contains(&name) {
+            return Err(ApiError::storage());
+        }
+        self.open(name, envelope)
+    }
+    pub(crate) fn seal_mfa_seed(&self, user: uuid::Uuid, seed: &str) -> Result<String, ApiError> {
+        self.seal(&format!("admin-mfa:{user}"), seed)
+    }
+    pub(crate) fn open_mfa_seed(
+        &self,
+        user: uuid::Uuid,
+        envelope: &str,
+    ) -> Result<String, ApiError> {
+        self.open(&format!("admin-mfa:{user}"), envelope)
+    }
+    fn open(&self, name: &str, envelope: &str) -> Result<String, ApiError> {
         let value: SecretEnvelope =
             serde_json::from_str(envelope).map_err(|_| ApiError::storage())?;
-        if value.version != 1 || value.key_id != self.key_id || !SECRET_KEYS.contains(&name) {
+        if value.version != 1 || value.key_id != self.key_id {
             return Err(ApiError::storage());
         }
         let nonce = STANDARD
