@@ -200,7 +200,36 @@ docker compose run --rm --no-deps maintenance configured backup-create
 docker compose up -d --wait
 ```
 
-Backup native menghasilkan pasangan `.dump` dan `.dump.json`. Verifikasi dengan `docker compose run --rm --no-deps maintenance configured backup-verify NAMA.dump`. Jika backup gagal, periksa penyebab dan jalankan kembali layanan secara eksplisit; jangan menghapus database atau configuration.
+Deployment yang mengaktifkan enkripsi menghasilkan pasangan `.dump.age` dan `.dump.age.json`. Arsip lama tetap memakai `.dump` dan `.dump.json`. Verifikasi arsip sebelum pemulihan. Jika backup gagal, periksa penyebab dan jalankan kembali layanan secara eksplisit.
+
+### Enkripsi backup native
+
+Buat pasangan kunci di workstation operator dengan `age-keygen -o identity.txt`. Simpan identitas privat dengan izin `0600` di secret manager atau penyimpanan yang aksesnya terpisah dari backup utama dan salinan. Ambil recipient publik dengan `age-keygen -y identity.txt`. Gunakan keypair X25519 native yang didukung oleh age di image AppMon. Untuk age 1.4 atau lebih baru, buat identitas kompatibel dengan `age-keygen -pq=false -o identity.txt`. [Dokumentasi age](https://github.com/FiloSottile/age#usage)
+
+Set nilai berikut di lingkungan Compose, lalu buat ulang container backend. Container backup rutin hanya menerima recipient publik. Mode wajib menghentikan pekerjaan bila recipient belum tersedia.
+
+```dotenv
+APPMON_BACKUP_AGE_RECIPIENT=age1...
+APPMON_BACKUP_ENCRYPTION_REQUIRED=true
+```
+
+Backup terjadwal, manual dan unggahan native lama menyimpan ciphertext apabila enkripsi aktif. AppMon memeriksa dump sebelum mengenkripsinya. Selama pembuatan dan pemulihan, dump sementara memakai file privat tanpa nama pada filesystem volume backup. Sediakan ruang untuk dua salinan selama pembuatan dan gunakan volume terenkripsi di tingkat filesystem bila perlindungan media fisik saat proses berjalan diperlukan. Pasangan ciphertext dan manifest diperlukan untuk pemulihan. Manifest berisi metadata, jumlah baris dan checksum tabel dalam JSON yang dapat dibaca. Gunakan arsip dari sumber tepercaya karena recipient publik juga memungkinkan pihak lain membuat ciphertext baru.
+
+Pasang file identitas dari penyimpanan terpisah hanya pada container maintenance sekali jalan, dengan akses baca untuk UID `65532`. Simpan kunci aplikasi dari SEC-06 secara terpisah karena kunci itu juga diperlukan untuk konfigurasi dan secret yang dipulihkan dari database.
+
+```sh
+docker compose run --rm --no-deps \
+  -v /jalur/privat/identity.txt:/run/appmon-age/identity:ro \
+  -e APPMON_BACKUP_IDENTITY_FILE=/run/appmon-age/identity \
+  maintenance configured backup-verify NAMA.dump.age
+
+docker compose run --rm --no-deps \
+  -v /jalur/privat/identity.txt:/run/appmon-age/identity:ro \
+  -e APPMON_BACKUP_IDENTITY_FILE=/run/appmon-age/identity \
+  maintenance configured backup-restore NAMA.dump.age appmon_restore_recovery --trusted-archive
+```
+
+Hentikan writer sebelum restore dan pengalihan database aktif. CLI memverifikasi ukuran, SHA-256, autentikasi ciphertext age, serta pembacaan penuh dump sebelum membuat database target. Setelah restore, bandingkan bukti tabel dan sequence sebelum memakai salinan tersebut. Arsip native lama tetap dapat dipulihkan dengan perintah maintenance semula. NetWatch tetap memakai alur unggah dan verifikasi staging yang terpisah.
 
 ### Jadwal, salinan terpisah, dan kesehatan backup
 

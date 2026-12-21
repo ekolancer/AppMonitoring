@@ -90,7 +90,9 @@
       },
       "environment": {
         "APPMON_UI_RESTORE_ENABLED": "${APPMON_UI_RESTORE_ENABLED:-true}",
-        "APPMON_LOGIN_PEER_BUDGET": "120"
+        "APPMON_LOGIN_PEER_BUDGET": "120",
+        "APPMON_BACKUP_AGE_RECIPIENT": "${APPMON_BACKUP_AGE_RECIPIENT:-}",
+        "APPMON_BACKUP_ENCRYPTION_REQUIRED": "${APPMON_BACKUP_ENCRYPTION_REQUIRED:-false}"
       },
       "command": [
         "configured"
@@ -283,7 +285,9 @@
         "maintenance"
       ],
       "environment": {
-        "APPMON_MAINTENANCE": "1"
+        "APPMON_MAINTENANCE": "1",
+        "APPMON_BACKUP_AGE_RECIPIENT": "${APPMON_BACKUP_AGE_RECIPIENT:-}",
+        "APPMON_BACKUP_ENCRYPTION_REQUIRED": "${APPMON_BACKUP_ENCRYPTION_REQUIRED:-false}"
       },
       "build": {
         "context": ".",

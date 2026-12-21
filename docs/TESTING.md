@@ -187,6 +187,15 @@ APPMON_HTTPS_BROWSER=1 PLAYWRIGHT_MODULE=/jalur/ke/playwright-core \
 
 Fixture memeriksa TLS dengan CA sintetis dan menolak sertifikat yang tidak dipercaya atau nama DNS yang salah. Respons halaman, aset immutable, SSE, API, redirect, 401, 404, 421, 426, dan 429 diperiksa. Fixture menyelesaikan login dan unggahan NetWatch sebelum menyalakan HSTS, lalu memeriksa mode aktif dan penghapusan serta memastikan semua respons HTTP tetap tanpa HSTS. Uji Chromium opsional memakai pin sertifikat fixture dan menguji login MFA, SSE dashboard, serta unduhan PDF dengan CSP aktif. Permintaan stylesheet Google Fonts memakai respons sintetis agar pengujian dapat berjalan tanpa akses internet.
 
+### Enkripsi dan pemulihan backup SEC-13
+
+```sh
+docker compose build backend db frontend
+python3 -B deploy/production/tests/encrypted-backup-fixture.py
+```
+
+Fixture memakai identitas age sintetis yang dimount read-only pada maintenance. Drill memeriksa ciphertext dan salinan di volume lain, penolakan kunci hilang, salah dan tersimpan bersama arsip, serta perubahan ciphertext dengan checksum manifest yang sudah dihitung ulang. Penolakan diverifikasi sebelum database target dibuat. Drill juga memulihkan backup lama, mengenkripsi ulang unggahan native lama saat diterima, dan membuka salinan yang telah lolos verifikasi tabel serta sequence dengan kunci benar.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

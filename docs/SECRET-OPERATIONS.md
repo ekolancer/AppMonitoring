@@ -14,6 +14,10 @@ Simpan kredensial deployment dalam volume konfigurasi atau penyimpanan privat op
 | Private key TLS | `privkey.pem` pada direktori sertifikat host, dipasang read-only | Ganti pasangan sertifikat dan private key, restart frontend HTTPS, lalu verifikasi chain dan nama DNS. Kelola file di luar arsip database. |
 | Kredensial WebShield agent jika dipasang | File API key privat pada agent dan hash di database | Rotasi dari halaman Agent, pasang nilai baru, lalu verifikasi heartbeat. Tinjau dan rotasi kembali jika backup membawa status kredensial agent lama. |
 
+## Identitas enkripsi backup native
+
+Catat recipient publik dan daftar checkpoint yang memakainya. Simpan identitas age dengan akses terbatas di luar volume konfigurasi, backup utama dan salinan. Untuk rotasi, buat keypair baru, ubah recipient deployment, buat dan verifikasi backup baru melalui maintenance. Pertahankan identitas sebelumnya sampai seluruh arsip terkait kedaluwarsa. Lakukan uji pemulihan berkala dari salinan arsip dan salinan kunci yang disimpan terpisah. [Runbook enkripsi dan restore native](DEPLOYMENT.md#enkripsi-backup-native)
+
 ## Menyiapkan perubahan
 
 Gunakan project dan file Compose dari deployment yang sedang dipelihara. Siapkan file kandidat dalam direktori privat dengan mode `0600`. Gunakan editor privat atau secret manager untuk memasukkan nilai. Perintah berikut hanya membawa path kandidat, bukan nilai kunci.

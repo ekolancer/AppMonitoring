@@ -16,7 +16,7 @@ use sqlx::{Acquire, PgPool, Row};
 use std::{
     collections::BTreeMap,
     fs::{self, File, OpenOptions},
-    io::{Read, Write},
+    io::{Read, Seek, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     time::{Duration, Instant},
@@ -36,6 +36,11 @@ fn tool(name: &str) -> PathBuf {
 }
 const MAX_UPLOAD: u64 = 50 * 1024 * 1024;
 const MAX_DUMP: u64 = 2 * 1024 * 1024 * 1024;
+// Leave room for the age header and authentication tags at the current dump limit.
+const MAX_ENCRYPTED_DUMP: u64 = MAX_DUMP + 2 * 1024 * 1024;
+const PLAIN_FORMAT: &str = "pg_dump_custom_v1";
+const ENCRYPTED_FORMAT: &str = "pg_dump_custom_age_v1";
+const AGE_MAGIC: &[u8] = b"age-encryption.org/v1\n";
 const MAX_DIRECTORY: u64 = 20 * 1024 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(600);
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
@@ -122,7 +127,7 @@ fn separated_directory(primary: &Path, destination: &Path) -> Result<PathBuf, Ap
 
 pub(crate) fn safe_name(name: &str) -> bool {
     name.starts_with("appmon-")
-        && name.ends_with(".dump")
+        && (name.ends_with(".dump") || name.ends_with(".dump.age"))
         && name.len() <= 100
         && name
             .bytes()
@@ -238,20 +243,42 @@ impl Connection {
     }
 }
 fn process(
-    mut command: Command,
+    command: Command,
     dir: &Path,
     output: Option<&Path>,
     timeout: Duration,
     cancel: &CancellationToken,
 ) -> Result<(), ApiError> {
-    let errpath = dir.join(format!(".stderr-{}", Uuid::new_v4()));
-    let error = secure_file(&errpath)?;
-    command.stdin(Stdio::null()).stderr(Stdio::from(error));
-    if let Some(path) = output {
-        command.stdout(Stdio::from(secure_file(path)?));
+    let output = output.map(secure_file).transpose()?;
+    process_io(
+        command,
+        dir,
+        None,
+        output.as_ref().map(|file| (file, MAX_DUMP)),
+        timeout,
+        cancel,
+    )
+}
+
+fn process_io(
+    mut command: Command,
+    dir: &Path,
+    input: Option<File>,
+    output: Option<(&File, u64)>,
+    timeout: Duration,
+    cancel: &CancellationToken,
+) -> Result<(), ApiError> {
+    command.stdin(input.map_or_else(Stdio::null, Stdio::from));
+    if let Some((file, _)) = output {
+        command.stdout(Stdio::from(
+            file.try_clone().map_err(|_| fail("BACKUP_WRITE_FAILED"))?,
+        ));
     } else {
         command.stdout(Stdio::null());
     }
+    let errpath = dir.join(format!(".stderr-{}", Uuid::new_v4()));
+    let error = secure_file(&errpath)?;
+    command.stderr(Stdio::from(error));
     let mut child = command.spawn().map_err(|_| {
         let _ = fs::remove_file(&errpath);
         fail("BACKUP_TOOL_UNAVAILABLE")
@@ -261,7 +288,7 @@ fn process(
         if cancel.is_cancelled()
             || started.elapsed() > timeout
             || fs::metadata(&errpath).is_ok_and(|m| m.len() > 65536)
-            || output.is_some_and(|p| fs::metadata(p).is_ok_and(|m| m.len() > MAX_DUMP))
+            || output.is_some_and(|(file, limit)| file.metadata().is_ok_and(|m| m.len() > limit))
         {
             let _ = child.kill();
             let _ = child.wait();
@@ -269,7 +296,11 @@ fn process(
         }
         match child.try_wait() {
             Ok(Some(s)) => {
-                break if s.success() {
+                break if output
+                    .is_some_and(|(file, limit)| file.metadata().is_ok_and(|m| m.len() > limit))
+                {
+                    Err(fail("BACKUP_TOOL_TIMEOUT_OR_SIZE"))
+                } else if s.success() {
                     Ok(())
                 } else {
                     Err(fail("BACKUP_TOOL_FAILED"))
@@ -286,21 +317,102 @@ fn process(
     let _ = fs::remove_file(errpath);
     result
 }
-fn verify_file(dir: &Path, manifest: &Manifest) -> Result<PathBuf, ApiError> {
-    verify_file_cancel(dir, manifest, &CancellationToken::new())
+#[derive(Debug)]
+enum VerifiedArchive {
+    Legacy(PathBuf),
+    Decrypted(File),
 }
-fn verify_file_cancel(
-    dir: &Path,
-    manifest: &Manifest,
-    cancel: &CancellationToken,
-) -> Result<PathBuf, ApiError> {
+
+impl VerifiedArchive {
+    fn attach(&self, command: &mut Command) -> Result<Option<File>, ApiError> {
+        match self {
+            Self::Legacy(path) => {
+                command.arg(path);
+                Ok(None)
+            }
+            Self::Decrypted(file) => Ok(Some(rewind_clone(file)?)),
+        }
+    }
+}
+
+fn recipient() -> Result<Option<String>, ApiError> {
+    let value = std::env::var("APPMON_BACKUP_AGE_RECIPIENT").unwrap_or_default();
+    if value.is_empty() {
+        if std::env::var("APPMON_BACKUP_ENCRYPTION_REQUIRED").as_deref() == Ok("true") {
+            return Err(fail("BACKUP_ENCRYPTION_RECIPIENT_REQUIRED"));
+        }
+        return Ok(None);
+    }
+    // Accept one native age recipient. age validates the public key itself.
+    if !value.starts_with("age1")
+        || value.len() > 2048
+        || !value
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+    {
+        return Err(fail("BACKUP_ENCRYPTION_RECIPIENT_INVALID"));
+    }
+    Ok(Some(value))
+}
+
+fn private_identity(archive_dir: &Path) -> Result<PathBuf, ApiError> {
+    if std::env::var("APPMON_MAINTENANCE").as_deref() != Ok("1") {
+        return Err(fail("BACKUP_IDENTITY_REQUIRES_MAINTENANCE"));
+    }
+    let path = std::env::var_os("APPMON_BACKUP_IDENTITY_FILE")
+        .map(PathBuf::from)
+        .ok_or_else(|| fail("BACKUP_IDENTITY_REQUIRED"))?;
+    let meta = fs::symlink_metadata(&path).map_err(|_| fail("BACKUP_IDENTITY_INVALID"))?;
+    use std::os::unix::fs::PermissionsExt;
+    if !path.is_absolute()
+        || !meta.is_file()
+        || meta.len() > 16384
+        || meta.permissions().mode() & 0o077 != 0
+    {
+        return Err(fail("BACKUP_IDENTITY_INVALID"));
+    }
+    let path = fs::canonicalize(path).map_err(|_| fail("BACKUP_IDENTITY_INVALID"))?;
+    let copy = std::env::var_os("APPMON_BACKUP_COPY_DIR")
+        .and_then(|directory| fs::canonicalize(directory).ok());
+    if path.starts_with(archive_dir) || copy.is_some_and(|directory| path.starts_with(directory)) {
+        return Err(fail("BACKUP_IDENTITY_NOT_SEPARATE"));
+    }
+    Ok(path)
+}
+
+fn anonymous_dump(dir: &Path) -> Result<File, ApiError> {
+    // Unlink the empty file before passing it to any process that writes plaintext.
+    let path = dir.join(format!(".scratch-{}", Uuid::new_v4()));
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)
+        .map_err(|_| fail("BACKUP_WORKSPACE_UNAVAILABLE"))?;
+    fs::remove_file(path).map_err(|_| fail("BACKUP_WORKSPACE_UNAVAILABLE"))?;
+    Ok(file)
+}
+
+fn rewind_clone(file: &File) -> Result<File, ApiError> {
+    let mut input = file.try_clone().map_err(|_| fail("BACKUP_READ_FAILED"))?;
+    input.rewind().map_err(|_| fail("BACKUP_READ_FAILED"))?;
+    Ok(input)
+}
+
+fn validate_manifest(manifest: &Manifest) -> Result<(), ApiError> {
+    let maximum = match manifest.format.as_str() {
+        PLAIN_FORMAT if manifest.filename.ends_with(".dump") => MAX_DUMP,
+        ENCRYPTED_FORMAT if manifest.filename.ends_with(".dump.age") => MAX_ENCRYPTED_DUMP,
+        _ => return Err(ApiError::validation()),
+    };
     if !crate::database::MIGRATOR
         .iter()
         .any(|m| m.version == manifest.schema_version)
         || !manifest.postgres_version.starts_with("16.")
         || !manifest.sha256.bytes().all(|b| b.is_ascii_hexdigit())
-        || manifest.format != "pg_dump_custom_v1"
-        || manifest.size_bytes > MAX_DUMP
+        || manifest.size_bytes > maximum
         || manifest.size_bytes < 5
         || manifest.sha256.len() != 64
         || manifest.tables.len() > 200
@@ -308,13 +420,55 @@ fn verify_file_cancel(
     {
         return Err(ApiError::validation());
     }
-    let path = check_archive_bytes(dir, manifest)?;
+    Ok(())
+}
+
+fn decode_archive(
+    dir: &Path,
+    archive: &VerifiedArchive,
+    cancel: &CancellationToken,
+) -> Result<(), ApiError> {
     // Decode the complete archive without connecting to a database or producing a SQL file.
     let mut decode = Command::new(tool("pg_restore"));
-    decode.args(["--file", "/dev/null"]).arg(&path);
-    process(decode, dir, None, TIMEOUT, cancel)?;
-    Ok(path)
+    decode.args(["--file", "/dev/null"]);
+    let input = archive.attach(&mut decode)?;
+    process_io(decode, dir, input, None, TIMEOUT, cancel)
 }
+
+fn verify_file(dir: &Path, manifest: &Manifest) -> Result<VerifiedArchive, ApiError> {
+    validate_manifest(manifest)?;
+    let path = check_archive_bytes(dir, manifest)?;
+    let cancel = CancellationToken::new();
+    let archive = if manifest.format == ENCRYPTED_FORMAT {
+        let identity = private_identity(dir)?;
+        crate::storage_capacity::admit(dir, manifest.size_bytes)?;
+        let plaintext = anonymous_dump(dir)?;
+        let mut decrypt = Command::new("/usr/bin/age");
+        decrypt.args(["--decrypt", "--identity"]).arg(identity);
+        let ciphertext = File::open(path).map_err(|_| fail("BACKUP_READ_FAILED"))?;
+        process_io(
+            decrypt,
+            dir,
+            Some(ciphertext),
+            Some((&plaintext, MAX_DUMP)),
+            TIMEOUT,
+            &cancel,
+        )
+        .map_err(|error| {
+            if error.code == "BACKUP_TOOL_FAILED" {
+                fail("BACKUP_DECRYPT_FAILED")
+            } else {
+                error
+            }
+        })?;
+        VerifiedArchive::Decrypted(plaintext)
+    } else {
+        VerifiedArchive::Legacy(path)
+    };
+    decode_archive(dir, &archive, &cancel)?;
+    Ok(archive)
+}
+
 fn check_archive_bytes(dir: &Path, manifest: &Manifest) -> Result<PathBuf, ApiError> {
     let path = file_path(dir, &manifest.filename)?;
     let metadata = fs::symlink_metadata(&path).map_err(|_| ApiError::not_found())?;
@@ -324,14 +478,58 @@ fn check_archive_bytes(dir: &Path, manifest: &Manifest) -> Result<PathBuf, ApiEr
             "Backup checksum or size differs",
         ));
     }
-    let mut magic = [0; 5];
+    let expected = if manifest.format == ENCRYPTED_FORMAT {
+        AGE_MAGIC
+    } else {
+        b"PGDMP"
+    };
+    let mut magic = [0; AGE_MAGIC.len()];
+    let bytes = &mut magic[..expected.len()];
     File::open(&path)
-        .and_then(|mut f| f.read_exact(&mut magic))
+        .and_then(|mut file| file.read_exact(bytes))
         .map_err(|_| ApiError::validation())?;
-    if &magic != b"PGDMP" {
+    if bytes != expected {
         return Err(ApiError::validation());
     }
     Ok(path)
+}
+
+fn seal_dump(
+    dir: &Path,
+    mut manifest: Manifest,
+    plaintext: File,
+    recipient: &str,
+    cancel: &CancellationToken,
+) -> Result<Manifest, ApiError> {
+    let archive = VerifiedArchive::Decrypted(plaintext);
+    decode_archive(dir, &archive, cancel)?;
+    let mut encrypt = Command::new("/usr/bin/age");
+    encrypt.args(["--encrypt", "--recipient", recipient]);
+    let input = archive.attach(&mut encrypt)?;
+    manifest.filename.push_str(".age");
+    manifest.format = ENCRYPTED_FORMAT.into();
+    let path = file_path(dir, &manifest.filename)?;
+    let output = secure_file(&path)?;
+    let result = (|| {
+        process_io(
+            encrypt,
+            dir,
+            input,
+            Some((&output, MAX_ENCRYPTED_DUMP)),
+            TIMEOUT,
+            cancel,
+        )?;
+        manifest.size_bytes = output
+            .metadata()
+            .map_err(|_| fail("BACKUP_READ_FAILED"))?
+            .len();
+        manifest.sha256 = checksum(&path)?;
+        finalize_archive(dir, &manifest, cancel)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(path);
+    }
+    result.map(|()| manifest)
 }
 
 fn write_manifest(dir: &Path, manifest: &Manifest) -> Result<(), ApiError> {
@@ -397,7 +595,11 @@ fn finalize_archive(
 ) -> Result<(), ApiError> {
     let path = file_path(dir, &manifest.filename)?;
     let result = (|| {
-        verify_file_cancel(dir, manifest, cancel)?;
+        validate_manifest(manifest)?;
+        check_archive_bytes(dir, manifest)?;
+        if manifest.format == PLAIN_FORMAT {
+            decode_archive(dir, &VerifiedArchive::Legacy(path.clone()), cancel)?;
+        }
         File::open(&path)
             .and_then(|file| file.sync_all())
             .map_err(|_| fail("BACKUP_WRITE_FAILED"))?;
@@ -453,6 +655,10 @@ async fn sequence_values(
 async fn create(pool: &PgPool, id: Uuid, cancel: CancellationToken) -> Result<Manifest, ApiError> {
     let dir = directory()?;
     disk_budget(&dir)?;
+    let recipient = recipient()?;
+    if recipient.is_some() {
+        crate::storage_capacity::admit(&dir, MAX_DUMP + MAX_ENCRYPTED_DUMP)?;
+    }
     let name = format!("appmon-{}-{id}.dump", Utc::now().format("%Y%m%dT%H%M%SZ"));
     let path = file_path(&dir, &name)?;
     let raw = std::env::var("DATABASE_URL").map_err(|_| fail("BACKUP_DATABASE_NOT_CONFIGURED"))?;
@@ -510,22 +716,42 @@ async fn create(pool: &PgPool, id: Uuid, cancel: CancellationToken) -> Result<Ma
     ]);
     let command_cancel = cancel.clone();
     let outcome = tokio::task::spawn_blocking(move || {
-        process(command, &workdir, Some(&output), TIMEOUT, &command_cancel)
+        if recipient.is_some() {
+            let plaintext = anonymous_dump(&workdir)?;
+            process_io(
+                command,
+                &workdir,
+                None,
+                Some((&plaintext, MAX_DUMP)),
+                TIMEOUT,
+                &command_cancel,
+            )?;
+            Ok((recipient, Some(plaintext)))
+        } else {
+            process(command, &workdir, Some(&output), TIMEOUT, &command_cancel)?;
+            Ok((None, None))
+        }
     })
     .await
     .map_err(|_| fail("BACKUP_WORKER_FAILED"))?;
-    if let Err(error) = outcome {
-        let _ = fs::remove_file(path);
-        return Err(error);
+    let (recipient, plaintext) = match outcome {
+        Ok(output) => output,
+        Err(error) => {
+            let _ = fs::remove_file(path);
+            return Err(error);
+        }
+    };
+    if tx.commit().await.is_err() {
+        if plaintext.is_none() {
+            let _ = fs::remove_file(path);
+        }
+        return Err(ApiError::storage());
     }
-    tx.commit().await.map_err(|_| ApiError::storage())?;
     let manifest = Manifest {
-        format: "pg_dump_custom_v1".into(),
+        format: PLAIN_FORMAT.into(),
         filename: name,
-        size_bytes: fs::metadata(&path)
-            .map_err(|_| fail("BACKUP_READ_FAILED"))?
-            .len(),
-        sha256: checksum(&path)?,
+        size_bytes: 0,
+        sha256: String::new(),
         created_at: Utc::now(),
         schema_version,
         postgres_version: version,
@@ -533,11 +759,22 @@ async fn create(pool: &PgPool, id: Uuid, cancel: CancellationToken) -> Result<Ma
         tables,
         sequence_values: sequences,
     };
-    let workdir = dir.clone();
-    let checked = manifest.clone();
-    tokio::task::spawn_blocking(move || finalize_archive(&workdir, &checked, &cancel))
-        .await
-        .map_err(|_| fail("BACKUP_WORKER_FAILED"))??;
+    let manifest = tokio::task::spawn_blocking(move || match (recipient, plaintext) {
+        (Some(recipient), Some(plaintext)) => {
+            seal_dump(&dir, manifest, plaintext, &recipient, &cancel)
+        }
+        _ => {
+            let mut manifest = manifest;
+            manifest.size_bytes = fs::metadata(&path)
+                .map_err(|_| fail("BACKUP_READ_FAILED"))?
+                .len();
+            manifest.sha256 = checksum(&path)?;
+            finalize_archive(&dir, &manifest, &cancel)?;
+            Ok(manifest)
+        }
+    })
+    .await
+    .map_err(|_| fail("BACKUP_WORKER_FAILED"))??;
     Ok(manifest)
 }
 async fn enqueue(
@@ -770,24 +1007,49 @@ async fn upload(
     }
     let dir = directory()?;
     disk_budget(&dir)?;
-    let path = file_path(&dir, &input.manifest.filename)?;
-    let mut file = secure_file(&path)?;
-    file.write_all(&bytes)
-        .and_then(|_| file.sync_all())
-        .map_err(|_| fail("BACKUP_WRITE_FAILED"))?;
-    drop(file);
-    drop(bytes);
-    let checked = input.manifest.clone();
-    let workdir = dir.clone();
+    let configured_recipient = recipient()?;
+    let manifest = input.manifest;
+    validate_manifest(&manifest)?;
+    if manifest.format != PLAIN_FORMAT {
+        return Err(ApiError::conflict(
+            "BACKUP_ENCRYPTED_OFFLINE_ONLY",
+            "Use maintenance to verify and restore encrypted archives",
+        ));
+    }
+    if bytes.len() as u64 != manifest.size_bytes
+        || format!("{:x}", Sha256::digest(&bytes)) != manifest.sha256
+    {
+        return Err(ApiError::conflict(
+            "BACKUP_CHECKSUM_MISMATCH",
+            "Backup checksum or size differs",
+        ));
+    }
     let cancel = state.cancel.child_token();
     let _cancel_on_drop = cancel.clone().drop_guard();
-    tokio::task::spawn_blocking(move || finalize_archive(&workdir, &checked, &cancel))
-        .await
-        .map_err(|_| fail("BACKUP_WORKER_FAILED"))??;
+    let manifest = tokio::task::spawn_blocking(move || {
+        if let Some(recipient) = configured_recipient {
+            let mut plaintext = anonymous_dump(&dir)?;
+            plaintext
+                .write_all(&bytes)
+                .map_err(|_| fail("BACKUP_WRITE_FAILED"))?;
+            seal_dump(&dir, manifest, plaintext, &recipient, &cancel)
+        } else {
+            let path = file_path(&dir, &manifest.filename)?;
+            let mut file = secure_file(&path)?;
+            if file.write_all(&bytes).is_err() {
+                let _ = fs::remove_file(path);
+                return Err(fail("BACKUP_WRITE_FAILED"));
+            }
+            finalize_archive(&dir, &manifest, &cancel)?;
+            Ok(manifest)
+        }
+    })
+    .await
+    .map_err(|_| fail("BACKUP_WORKER_FAILED"))??;
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     sqlx::query("INSERT INTO backup_artifacts(filename,manifest) VALUES($1,$2)")
-        .bind(&input.manifest.filename)
-        .bind(json!(input.manifest))
+        .bind(&manifest.filename)
+        .bind(json!(manifest))
         .execute(&mut *tx)
         .await
         .map_err(|_| ApiError::storage())?;
@@ -795,13 +1057,13 @@ async fn upload(
         &mut tx,
         &principal.username,
         "backup.upload",
-        &input.manifest.filename,
-        &json!({"sha256":input.manifest.sha256}),
+        &manifest.filename,
+        &json!({"sha256":manifest.sha256}),
     )
     .await?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(Json(
-        json!({"file":input.manifest.filename,"validated":true,"restore_mode":"offline-new-database-only"}),
+        json!({"file":manifest.filename,"validated":true,"restore_mode":"offline-new-database-only"}),
     ))
 }
 async fn restore_http(
@@ -1236,7 +1498,11 @@ async fn restore_new(
     if source.database == new_db {
         return Err(ApiError::validation());
     }
-    let path = verify_file(dir, manifest)?;
+    let workdir = dir.to_owned();
+    let checked = manifest.clone();
+    let archive = tokio::task::spawn_blocking(move || verify_file(&workdir, &checked))
+        .await
+        .map_err(|_| fail("BACKUP_WORKER_FAILED"))??;
     let exists: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname=$1)")
             .bind(new_db)
@@ -1305,10 +1571,10 @@ async fn restore_new(
         if separated {
             command.args(["--role", "appmon_migrator", "--no-comments"]);
         }
-        command.arg(&path);
+        let input = archive.attach(&mut command)?;
         let workdir = dir.to_owned();
         tokio::task::spawn_blocking(
-            move || process(command, &workdir, None, TIMEOUT, &CancellationToken::new())
+            move || process_io(command, &workdir, input, None, TIMEOUT, &CancellationToken::new())
         ).await.map_err(|_| fail("BACKUP_WORKER_FAILED"))??;
 
         if manifest.timescale_version.is_some() {

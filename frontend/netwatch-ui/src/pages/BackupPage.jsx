@@ -213,7 +213,7 @@ export function BackupPage({ username }) {
               <p className="data-muted">CLI menolak database yang sudah ada. Database aktif tetap digunakan hingga hasil pemulihan diaktifkan.</p>
             </section>
           </div>
-          <p className="data-muted">Aktivasi deployment memakai APPMON_BACKUPS_ENABLED=true. Signing key dan master encryption key dipulihkan dari provisioning terpisah.</p>
+          <p className="data-muted">Aktivasi deployment memakai APPMON_BACKUPS_ENABLED=true. Kunci aplikasi dan identitas age untuk restore arsip terenkripsi disimpan terpisah. Arsip .dump.age dipulihkan lewat CLI maintenance.</p>
         </>}
       </section>
     </div>
