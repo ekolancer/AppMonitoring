@@ -571,6 +571,102 @@ async fn auth_role_matrix_revocation_recreation_and_last_admin_transactions() {
         .await
         .unwrap();
     assert!(hash.starts_with("$2b$"));
+    let audits: Vec<(String, String, String, Value, chrono::DateTime<chrono::Utc>)> =
+        sqlx::query_as("SELECT actor,action,object_id,details,created_at FROM audit_events
+                        WHERE action IN ('auth.user_create','auth.user_update','auth.user_delete') ORDER BY id")
+            .fetch_all(&pool).await.unwrap();
+    for (action, flag) in [
+        ("auth.user_create", "created"),
+        ("auth.user_delete", "deleted"),
+    ] {
+        assert!(
+            audits
+                .iter()
+                .any(|(actor, actual, object, details, at)| actor == "owner"
+                    && actual == action
+                    && object == "reader"
+                    && *at <= chrono::Utc::now()
+                    && details["outcome"] == "succeeded"
+                    && details["changed"][flag] == true
+                    && details["user_id"].as_str().is_some())
+        );
+    }
+    assert!(
+        audits
+            .iter()
+            .any(|(actor, action, object, details, _)| actor == active_name
+                && action == "auth.user_update"
+                && object == "temporary-admin"
+                && details["changed"]["before"]["role"] == "admin"
+                && details["changed"]["after"]["role"] == "user")
+    );
+    assert!(audits.iter().any(
+        |(_, action, object, details, _)| action == "auth.user_update"
+            && object == "reader"
+            && details["changed"]["password_changed"] == true
+    ));
+    assert!(
+        audits
+            .iter()
+            .any(|(actor, _, object, details, _)| actor == "legacy-fixture"
+                && object == "users"
+                && details["outcome"] == "denied"
+                && details["error_code"] == "FORBIDDEN")
+    );
+    assert!(
+        audits
+            .iter()
+            .any(|(actor, _, object, details, _)| actor == "owner"
+                && object == "users"
+                && details["outcome"] == "rejected"
+                && details["error_code"] == "LAST_ADMIN_REQUIRED")
+    );
+    let logged = format!("{audits:?}");
+    for secret in [
+        "reader-fixture-password",
+        "temporary-admin-password",
+        "$2b$",
+        owner.as_str(),
+    ] {
+        assert!(!logged.contains(secret));
+    }
+    sqlx::raw_sql(
+        "CREATE FUNCTION fixture_reject_account_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+           IF NEW.action='auth.user_create' AND NEW.details->>'outcome'='succeeded' THEN
+             RAISE EXCEPTION 'fixture audit storage failure';
+           END IF;
+           RETURN NEW;
+         END $$;
+         CREATE TRIGGER fixture_reject_account_audit BEFORE INSERT ON audit_events
+         FOR EACH ROW EXECUTE FUNCTION fixture_reject_account_audit();",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (status, _) = request(
+        &router,
+        "POST",
+        "/auth/users",
+        Some(active_token),
+        Some(json!({"username":"rejected-account","password":"synthetic-audit-failure-password"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    let created: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM users WHERE username='rejected-account')")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(!created);
+    let failure: Value = sqlx::query_scalar(
+        "SELECT details FROM audit_events WHERE action='auth.user_create' ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(failure["outcome"], "failed");
+    assert_eq!(failure["error_code"], "STORAGE_UNAVAILABLE");
     // DB failure must fail closed even with a valid signed token.
     pool.close().await;
     assert_eq!(

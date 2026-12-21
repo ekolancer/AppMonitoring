@@ -587,15 +587,50 @@ async fn patch(
     headers: HeaderMap,
     Json(patch): Json<Patch>,
 ) -> Result<Json<Value>, ApiError> {
-    principal.require_admin()?;
-    let expected = revision(&headers)?.ok_or_else(ApiError::validation)?;
-    mutate(&state, &principal, expected, patch).await
+    let policy_requested = patch.settings.contains_key("network_policy");
+    let result = async {
+        principal.require_admin()?;
+        let expected = revision(&headers)?.ok_or_else(ApiError::validation)?;
+        mutate(&state, &principal, expected, patch).await
+    }
+    .await;
+    if policy_requested {
+        audit::failure(
+            &state.pool,
+            &principal.username,
+            "config.network_policy",
+            "network_policy",
+            &result,
+        )
+        .await;
+    }
+    result
 }
 async fn legacy(
     State(state): State<AppState>,
     principal: Principal,
     headers: HeaderMap,
     Json(input): Json<Legacy>,
+) -> Result<Json<Value>, ApiError> {
+    let policy_requested = input.config.contains_key("network_policy");
+    let result = legacy_attempt(&state, &principal, headers, input).await;
+    if policy_requested {
+        audit::failure(
+            &state.pool,
+            &principal.username,
+            "config.network_policy",
+            "network_policy",
+            &result,
+        )
+        .await;
+    }
+    result
+}
+async fn legacy_attempt(
+    state: &AppState,
+    principal: &Principal,
+    headers: HeaderMap,
+    input: Legacy,
 ) -> Result<Json<Value>, ApiError> {
     principal.require_admin()?;
     let expected = match revision(&headers)? {
@@ -631,7 +666,7 @@ async fn legacy(
             .settings
             .insert("scheduler_interval".into(), json!(seconds));
     }
-    mutate(&state, &principal, expected, patch).await
+    mutate(state, principal, expected, patch).await
 }
 pub fn validate_secret(text: &str) -> bool {
     !text.trim().is_empty()
@@ -658,6 +693,28 @@ async fn mutate(
     state.monitoring.request_schedule_reconciliation();
     Ok(response)
 }
+/// Capture rule counts without recording hosts, suffixes, CIDRs, ports, or payload text.
+pub(crate) fn network_policy_change(before: &Value, after: &Value) -> Value {
+    fn counts(before: &Value, after: &Value) -> Value {
+        let before: &[Value] = before.as_array().map(Vec::as_slice).unwrap_or_default();
+        let after: &[Value] = after.as_array().map(Vec::as_slice).unwrap_or_default();
+        let mut remaining = before.iter().collect::<Vec<_>>();
+        let mut added = 0;
+        for rule in after {
+            if let Some(index) = remaining.iter().position(|prior| *prior == rule) {
+                remaining.swap_remove(index);
+            } else {
+                added += 1;
+            }
+        }
+        json!({"before":before.len(),"after":after.len(),"added":added,"removed":remaining.len()})
+    }
+    json!({
+        "private_target_allowlist":counts(&before["private_target_allowlist"],&after["private_target_allowlist"]),
+        "domain_suffix_allowlist":counts(&before["domain_suffix_allowlist"],&after["domain_suffix_allowlist"]),
+    })
+}
+
 async fn persist(
     pool: &PgPool,
     configuration: &ConfigurationService,
@@ -674,6 +731,7 @@ async fn persist(
             "Configuration revision changed",
         ));
     }
+    let policy_requested = patch.settings.contains_key("network_policy");
     let policy_before = snapshot.settings["network_policy"].clone();
     let interval_before = snapshot.settings["scheduler_interval"].clone();
     for (key, value) in patch.settings {
@@ -764,8 +822,17 @@ async fn persist(
         (true, false) => "config.policy",
         _ => "config.interval",
     };
+    let affected_domains = affected.len();
     for domain in affected {
         crate::domains::lifecycle(&mut tx, &domain, &principal.username, action).await?;
+    }
+    if policy_requested {
+        audit::record(
+            &mut tx, &principal.username, "config.network_policy", "network_policy",
+            &json!({"outcome":if policy_changed {"succeeded"} else {"unchanged"},
+                "previous_revision":snapshot.revision,"revision":next,"affected_domains":if policy_changed {affected_domains} else {0},
+                "changed":network_policy_change(&policy_before,&snapshot.settings["network_policy"])}),
+        ).await?;
     }
     audit::record(&mut tx,&principal.username,"config.update","config",&json!({"previous_revision":snapshot.revision,"revision":next,"secret_names":changed_secrets})).await?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
@@ -775,6 +842,24 @@ async fn persist(
 }
 /// Offline dev updater uses the same revision, validation, lifecycle and audit transaction as PATCH.
 pub async fn dev_network_policy(
+    pool: &PgPool,
+    configuration: &ConfigurationService,
+    args: &[String],
+) -> Result<Value, ApiError> {
+    let result = dev_network_policy_attempt(pool, configuration, args).await;
+    if args != ["snapshot"] {
+        audit::failure(
+            pool,
+            "dev-updater",
+            "config.network_policy",
+            "network_policy",
+            &result,
+        )
+        .await;
+    }
+    result
+}
+async fn dev_network_policy_attempt(
     pool: &PgPool,
     configuration: &ConfigurationService,
     args: &[String],

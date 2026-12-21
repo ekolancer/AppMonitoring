@@ -156,6 +156,23 @@ async fn upload(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let result = upload_attempt(&state, &principal, headers, body).await;
+    audit::failure(
+        &state.pool,
+        &principal.username,
+        "backup.netwatch.upload",
+        "netwatch-restore",
+        &result,
+    )
+    .await;
+    result
+}
+async fn upload_attempt(
+    state: &AppState,
+    principal: &Principal,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
     principal.require_admin()?;
     check_enabled()?;
     if headers
@@ -189,6 +206,10 @@ async fn upload(
             "Pilih backup NetWatch format .dump yang valid, maksimal 50 MiB.",
         ));
     }
+    let source_database: String = sqlx::query_scalar("SELECT current_database()")
+        .fetch_one(&state.pool)
+        .await
+        .map_err(ApiError::storage_from)?;
     let root = roots()?;
     let pending = root.join("pending.json");
     let id = Uuid::new_v4();
@@ -223,6 +244,10 @@ async fn upload(
             .and_then(|_| file.sync_all())
             .map_err(|_| failure("RESTORE_WRITE_FAILED"))?;
         let value = json!({"job_id":id,"phase":"queued","filename":filename,"size_bytes":body.len(),"sha256":format!("{:x}",Sha256::digest(&body)),"created_at":chrono::Utc::now(),"owner_id":principal.user_id});
+        write_json(
+            &dir.join("upload-audit.json"),
+            &json!({"actor":principal.username,"database":source_database}),
+        )?;
         write_json(&dir.join("status.json"), &value)?;
         Ok::<_, ApiError>(value)
     })();
@@ -245,7 +270,7 @@ async fn upload(
             &principal.username,
             "backup.netwatch.upload",
             &id.to_string(),
-            &json!({"sha256":value["sha256"]}),
+            &json!({"outcome":"accepted","changed":{"phase":"queued","sha256":value["sha256"],"size_bytes":body.len()}}),
         )
         .await?;
         tx.commit()
@@ -259,6 +284,8 @@ async fn upload(
         let _ = fs::remove_dir_all(&dir);
         return Err(error);
     }
+    let pool = state.pool.clone();
+    let actor = principal.username.clone();
     tokio::spawn(async move {
         let result = tokio::time::timeout(
             Duration::from_secs(3600),
@@ -274,7 +301,8 @@ async fn upload(
             .status(),
         )
         .await;
-        if !matches!(result,Ok(Ok(status)) if status.success()) {
+        let worker_failed = !matches!(result,Ok(Ok(status)) if status.success());
+        if worker_failed {
             if let Ok(mut status) = read_json(&dir.join("status.json"))
                 && status["phase"] != "failed"
             {
@@ -282,6 +310,21 @@ async fn upload(
                 status["error_code"] = json!("RESTORE_WORKER_FAILED");
                 let _ = write_json(&dir.join("status.json"), &status);
             }
+        }
+        if let Ok(status) = read_json(&dir.join("status.json")) {
+            let error_code = if worker_failed {
+                Some("RESTORE_WORKER_FAILED")
+            } else {
+                None
+            };
+            if crate::netwatch_restore_worker::audit_stage(&pool, id, &actor, &status, error_code)
+                .await
+                .is_err()
+            {
+                tracing::warn!(event = "audit_persistence_failed", %id, audit_action = "backup.netwatch.stage");
+            }
+        }
+        if worker_failed {
             // Release admission only after the exited worker's owned resources are cleaned.
             if crate::netwatch_restore_worker::recover().await.is_err() {
                 tracing::warn!(
@@ -324,13 +367,30 @@ async fn activate(
     ApiPath(id): ApiPath<Uuid>,
     Json(input): Json<Value>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let result = activate_attempt(&state, &principal, id, input).await;
+    audit::failure(
+        &state.pool,
+        &principal.username,
+        "backup.netwatch.activate",
+        &id.to_string(),
+        &result,
+    )
+    .await;
+    result
+}
+async fn activate_attempt(
+    state: &AppState,
+    principal: &Principal,
+    id: Uuid,
+    input: Value,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
     principal.require_admin()?;
     check_enabled()?;
     if input["confirmed"] != true {
         return Err(ApiError::validation());
     }
     let mut eligibility = state.pool.begin().await.map_err(ApiError::storage_from)?;
-    crate::auth::require_recent_auth(&mut eligibility, &principal).await?;
+    crate::auth::require_recent_auth(&mut eligibility, principal).await?;
     eligibility
         .rollback()
         .await
@@ -379,11 +439,26 @@ async fn activate(
         .begin()
         .await
         .map_err(|_| failure("RESTORE_TARGET_UNAVAILABLE"))?;
+    let policy_before: Option<String> =
+        sqlx::query_scalar("SELECT value FROM app_config WHERE key='network_policy'")
+            .fetch_optional(&mut *policy_tx)
+            .await
+            .map_err(ApiError::storage_from)?;
+    let policy_before: Value = policy_before
+        .as_deref()
+        .map(serde_json::from_str)
+        .transpose()
+        .map_err(|_| failure("RESTORE_TARGET_CHANGED"))?
+        .unwrap_or_default();
     sqlx::query("INSERT INTO app_config(key,value) VALUES('network_policy',$1) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(policy.to_string()).execute(&mut *policy_tx).await.map_err(|_|failure("RESTORE_TARGET_UNAVAILABLE"))?;
     sqlx::query("UPDATE config_state SET revision=revision+1")
         .execute(&mut *policy_tx)
         .await
         .map_err(|_| failure("RESTORE_TARGET_UNAVAILABLE"))?;
+    if policy_before != policy {
+        audit::record(&mut policy_tx, &principal.username, "config.network_policy", "network_policy",
+            &json!({"outcome":"succeeded","restore_id":id,"changed":crate::configuration::network_policy_change(&policy_before,&policy)})).await?;
+    }
     policy_tx
         .commit()
         .await
@@ -398,18 +473,22 @@ async fn activate(
         .begin()
         .await
         .map_err(|_| failure("RESTORE_AUDIT_FAILED"))?;
-    crate::auth::require_recent_auth(&mut tx, &principal).await?;
+    crate::auth::require_recent_auth(&mut tx, principal).await?;
     audit::record(
         &mut tx,
         &principal.username,
         "backup.netwatch.activate",
         &id.to_string(),
-        &json!({"target":expected,"previous":previous}),
+        &json!({"outcome":"prepared","changed":{"target":expected,"previous":previous}}),
     )
     .await?;
     tx.commit()
         .await
         .map_err(|_| failure("RESTORE_AUDIT_FAILED"))?;
+    write_json(
+        &dir.join("activation-audit.json"),
+        &json!({"actor":principal.username,"database":expected}),
+    )?;
     job["phase"] = json!("activating");
     write_json(&dir.join("status.json"), &job)?;
     // Publishing this pointer is the commit point. No fallible status write follows it.
@@ -421,9 +500,10 @@ async fn activate(
         let _ = write_json(&dir.join("status.json"), &job);
         return Err(error);
     }
+    let cancel = state.cancel.clone();
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_millis(500)).await;
-        state.cancel.cancel();
+        cancel.cancel();
     });
     Ok((
         StatusCode::ACCEPTED,
@@ -434,6 +514,22 @@ async fn discard(
     State(state): State<AppState>,
     principal: Principal,
     ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<Value>, ApiError> {
+    let result = discard_attempt(&state, &principal, id).await;
+    audit::failure(
+        &state.pool,
+        &principal.username,
+        "backup.netwatch.discard",
+        &id.to_string(),
+        &result,
+    )
+    .await;
+    result
+}
+async fn discard_attempt(
+    state: &AppState,
+    principal: &Principal,
+    id: Uuid,
 ) -> Result<Json<Value>, ApiError> {
     principal.require_admin()?;
     check_enabled()?;
@@ -463,6 +559,14 @@ async fn discard(
             "Database ini sudah digunakan.",
         ));
     }
+    audit::standalone(
+        &state.pool,
+        &principal.username,
+        "backup.netwatch.discard",
+        &id.to_string(),
+        &json!({"outcome":"started","changed":{"target":expected}}),
+    )
+    .await?;
     // Only our generated staging name is interpolated; no request-supplied SQL identifier.
     let mut connection = state
         .pool
@@ -476,6 +580,15 @@ async fn discard(
     job["phase"] = json!("cancelled");
     write_json(&dir.join("status.json"), &job)?;
     fs::remove_file(root.join("pending.json")).map_err(|_| failure("RESTORE_CLEANUP_FAILED"))?;
+    drop(connection);
+    audit::best_effort(
+        &state.pool,
+        &principal.username,
+        "backup.netwatch.discard",
+        &id.to_string(),
+        &json!({"outcome":"succeeded","changed":{"removed_database":expected,"phase":"cancelled"}}),
+    )
+    .await;
     Ok(Json(job))
 }
 pub fn router() -> Router<AppState> {

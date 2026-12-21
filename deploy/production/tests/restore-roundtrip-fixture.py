@@ -15,6 +15,7 @@ REPO = Path(__file__).resolve().parents[3]
 BACKEND_IMAGE = os.environ.get("APPMON_RESTORE_FIXTURE_IMAGE", "appmon-repo-backend:local")
 DB_IMAGE = "appmon-repo-db:local"
 PROBE_IMAGE = "appmon-repo-frontend:local"
+REQUIRE_AUDIT = os.environ.get("APPMON_RESTORE_FIXTURE_REQUIRE_AUDIT") == "1"
 NATIVE = "native.fixture.test"
 LEGACY = "legacy.fixture.test"
 
@@ -134,6 +135,10 @@ fi
     def sql(self, sql, database="phase3_be20_original"):
         return docker("exec", "-i", self.database, "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
                       "-U", "fixture", "-d", database, data=sql.encode()).stdout.decode().strip()
+
+    def audits(self, database="phase3_be20_original"):
+        return json.loads(self.sql(
+            "SELECT COALESCE(json_agg(to_jsonb(a) ORDER BY id),'[]') FROM audit_events a", database))
 
     def cli(self, *args, database="phase3_be20_original"):
         return docker("run", "--pull", "never", "--rm", *self.command_args(database),
@@ -299,6 +304,24 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
 
     native_report = json.loads(f.cli("backup-restore", backup["file"], native, "--trusted-archive").splitlines()[-1])
     assert native_report["table_counts_and_checksums_match"] and native_report["sequences_verified"]
+    if REQUIRE_AUDIT:
+        failed_target = "appmon_restore_be20_missing_archive"
+        failed = docker("run", "--pull", "never", "--rm", *f.command_args(original),
+                        "-e", "APPMON_MAINTENANCE=1", BACKEND_IMAGE, "backup-restore",
+                        "synthetic-sensitive-filename.dump", failed_target, "--trusted-archive", check=False)
+        assert failed.returncode != 0
+        for target, outcomes in [(native, ["started", "succeeded"]),
+                                 (interrupted_native, ["started"]),
+                                 (failed_target, ["started", "failed"])]:
+            events = [e for e in f.audits() if e["action"] == "backup.restore" and e["object_id"] == target]
+            assert [e["details"]["outcome"] for e in events] == outcomes
+            assert all(e["actor"] == "maintenance-cli" and e["created_at"] for e in events)
+            assert len({e["details"]["attempt_id"] for e in events}) == 1
+        verified = next(e for e in f.audits(native) if e["action"] == "backup.restore_verified")
+        assert verified["details"]["outcome"] == "succeeded"
+        assert verified["details"]["attempt_id"] == native_report["attempt_id"]
+        assert verified["object_id"] == native and verified["details"]["changed"]["outbox_held"]
+
     if native_report.get("admin_mfa_reenrollment_required"):
         assert f.sql("SELECT count(*) FROM admin_mfa", native) == "0"
         assert f.sql("SELECT count(*) FROM admin_mfa_recovery_codes", native) == "0"
@@ -336,6 +359,29 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
     assert not (abandoned_files.parent / "pending.json").exists()
     assert not f.pointer().exists() and f.original_history() == origin
 
+    if REQUIRE_AUDIT:
+        events = [e for e in f.audits() if e["object_id"] == abandoned]
+        stage = next(e for e in events if e["action"] == "backup.netwatch.stage")
+        assert stage["details"]["outcome"] == "failed" and stage["details"]["error_code"] == "RESTORE_INTERRUPTED"
+        assert stage["actor"] == "fixture-native" and stage["created_at"]
+        f.api("/backup/netwatch", f.login(), b"synthetic-sensitive-upload-body", {
+            "X-Backup-Filename": "synthetic-sensitive-filename.dump",
+            "X-Backup-Trusted": "true",
+        }, expected=400)
+        broken = str(uuid.UUID(f.upload(f.login(), b"PGDMPsynthetic-sensitive-upload-body")))
+        pending_path = f.root / "netwatch-restore" / "pending.json"
+        until(lambda: not pending_path.exists(), "invalid archive worker exits and releases its reservation")
+        broken_stage = next(e for e in f.audits() if e["object_id"] == broken and e["action"] == "backup.netwatch.stage")
+        assert broken_stage["details"]["outcome"] == "failed"
+        assert broken_stage["details"]["error_code"] == "RESTORE_WORKER_FAILED"
+        discarded = str(uuid.UUID(f.upload(f.login(), legacy_dump)))
+        until(lambda: f.api(f"/backup/netwatch/{discarded}", f.login())["phase"] == "ready",
+              "second staging ready for discard", timeout=50)
+        removed = f.api(f"/backup/netwatch/{discarded}/discard", f.login(), {})
+        assert removed["phase"] == "cancelled"
+        discard = [e for e in f.audits() if e["object_id"] == discarded and e["action"] == "backup.netwatch.discard"]
+        assert [e["details"]["outcome"] for e in discard] == ["started", "succeeded"]
+        assert discard[-1]["actor"] == "fixture-native" and discard[-1]["details"]["changed"]["phase"] == "cancelled"
     token = f.login()
     job = str(uuid.UUID(f.upload(token, legacy_dump)))
 
@@ -366,6 +412,23 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
     chosen = json.loads(f.pointer().read_text())
     assert chosen["database"] == target and chosen["previous_database"] == original
     f.start_backend(restore_id=job)
+    if REQUIRE_AUDIT:
+        origin_events = [e for e in f.audits() if e["object_id"] == job]
+        for action, outcomes in [("upload", ["accepted"]), ("stage", ["succeeded"]),
+                                 ("activate", ["rejected", "denied", "prepared"])]:
+            entries = [e for e in origin_events if e["action"] == "backup.netwatch." + action]
+            assert [e["details"]["outcome"] for e in entries] == outcomes
+            assert all(e["actor"] == "fixture-native" and e["created_at"] for e in entries)
+        completed = [e for e in f.audits(target) if e["action"] == "backup.netwatch.complete" and e["object_id"] == job]
+        assert len(completed) == 1 and completed[0]["actor"] == "fixture-native"
+        assert completed[0]["details"]["changed"]["active_database"] == target
+        network = next(e for e in f.audits(target) if e["action"] == "config.network_policy" and e["details"].get("restore_id") == job)
+        assert network["details"]["changed"]["private_target_allowlist"]["added"] == 2
+        logged = json.dumps(f.audits() + f.audits(native) + f.audits(target))
+        for secret in (f.login_password, token, "synthetic-sensitive-upload-body",
+                       "synthetic-sensitive-filename.dump", "netwatch-backup-20250102-120000.dump",
+                       "172.16.0.0/12", "$2b$"):
+            assert secret not in logged
     f.api("/auth/me", token, expected=401)
     assert f.sql("SELECT username||':'||role||':'||is_active FROM users ORDER BY username", target).splitlines() == [
         "fixture-disabled:user:false",
@@ -391,6 +454,16 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
     assert f.sql("SELECT max(id) FROM check_history", target) not in {"101", "102"}
     f.stop_backend()
 
+    if REQUIRE_AUDIT:
+        # Simulate a retry after audit committed but before the pending receipt was removed.
+        pending_path = f.root / "netwatch-restore" / "pending.json"
+        pending_path.write_text(json.dumps({"job_id": job}))
+        f.start_backend(restore_id=job)
+        f.stop_backend()
+        assert not pending_path.exists()
+        assert sum(e["action"] == "backup.netwatch.complete" and e["object_id"] == job for e in f.audits(target)) == 1
+        assert sum(e["action"] == "backup.netwatch.stage" and e["object_id"] == job for e in f.audits()) == 1
+
     # The prior selection had no pointer. Quiesce before restoring that selection.
     f.pointer().rename(f.root / "fixture-activation-receipt.json")
     f.start_backend()
@@ -402,7 +475,7 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
     print(json.dumps({"native_baseline": baseline, "native_new_observation": 1, "native_interrupted": True,
                       "netwatch_imported": 2, "netwatch_compressed": 1, "netwatch_new_observation": 1,
                       "netwatch_interrupted_cleaned": True, "activation_verified": True,
-                      "rollback_verified": True}))
+                      "rollback_verified": True, "audit_verified": REQUIRE_AUDIT}))
 
 
 if __name__ == "__main__":

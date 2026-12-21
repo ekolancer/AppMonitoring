@@ -173,6 +173,23 @@ pub async fn provision(
     username: &str,
     reset: bool,
 ) -> Result<Value, ApiError> {
+    let result = provision_attempt(pool, config, username, reset).await;
+    crate::audit::failure(
+        pool,
+        "maintenance-cli",
+        "auth.mfa.provision",
+        "users",
+        &result,
+    )
+    .await;
+    result
+}
+async fn provision_attempt(
+    pool: &PgPool,
+    config: &ConfigurationService,
+    username: &str,
+    reset: bool,
+) -> Result<Value, ApiError> {
     let mut tx = pool.begin().await.map_err(ApiError::storage_from)?;
     let id: Uuid = sqlx::query_scalar(
         "SELECT user_id FROM users WHERE username=$1 AND role='admin' AND is_active FOR UPDATE",
@@ -220,7 +237,7 @@ pub async fn provision(
         "maintenance-cli",
         "auth.mfa.provision",
         username,
-        &json!({"reset":reset}),
+        &json!({"outcome":"succeeded","user_id":id,"changed":{"reset":reset,"sessions_revoked":true}}),
     )
     .await?;
     tx.commit().await.map_err(ApiError::storage_from)?;

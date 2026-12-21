@@ -616,8 +616,108 @@ async fn bnpb_offline_update_is_audited_idempotent_and_reversible() {
     .await
     .unwrap();
     assert_eq!(audits, 2);
+    let policies: Vec<(String, String, Value, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+        "SELECT actor,object_id,details,created_at FROM audit_events WHERE action='config.network_policy' ORDER BY id",
+    ).fetch_all(&pool).await.unwrap();
+    assert!(
+        policies
+            .iter()
+            .any(|(actor, object, detail, at)| actor == "dev-updater"
+                && object == "network_policy"
+                && *at <= chrono::Utc::now()
+                && detail["outcome"] == "succeeded"
+                && detail["changed"]["domain_suffix_allowlist"]["added"] == 1
+                && detail["affected_domains"].as_i64().unwrap_or_default() > 0)
+    );
+    assert!(
+        policies
+            .iter()
+            .any(|(actor, _, detail, _)| actor == "dev-updater"
+                && detail["changed"]["domain_suffix_allowlist"]["removed"] == 1)
+    );
+    assert!(
+        policies
+            .iter()
+            .any(|(actor, _, detail, _)| actor == "reader" && detail["outcome"] == "denied")
+    );
+    assert!(
+        policies
+            .iter()
+            .any(|(actor, _, detail, _)| actor == "dev-updater"
+                && detail["outcome"] == "rejected"
+                && detail["error_code"] == "CONFIG_REVISION_CONFLICT")
+    );
+    let logged = format!("{policies:?}");
+    for secret in [
+        "preserved-fixture-token",
+        "app.bnpb.go.id",
+        "bnpb.go.id",
+        "10.0.0.0/8",
+    ] {
+        assert!(!logged.contains(secret));
+    }
     let lifecycle: i64 = sqlx::query_scalar("SELECT count(*) FROM monitor_lifecycle_events WHERE actor='dev-updater' AND action='config.policy'").fetch_one(&pool).await.unwrap();
     assert_eq!(lifecycle, 2);
+    sqlx::raw_sql(
+        "CREATE FUNCTION fixture_reject_policy_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+           IF NEW.action='config.network_policy' AND NEW.details->>'outcome'='succeeded' THEN
+             RAISE EXCEPTION 'fixture audit storage failure';
+           END IF;
+           RETURN NEW;
+         END $$;
+         CREATE TRIGGER fixture_reject_policy_audit BEFORE INSERT ON audit_events
+         FOR EACH ROW EXECUTE FUNCTION fixture_reject_policy_audit();",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let change = json!({"config":{"network_policy":{"private_target_allowlist":[]}}});
+    let revision = restored["revision"].as_i64().unwrap();
+    assert_eq!(
+        request(
+            &router,
+            "PUT",
+            "/config",
+            Some(&token),
+            Some(change.clone()),
+            Some(revision)
+        )
+        .await
+        .0,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    let snapshot = state.configuration.snapshot().await;
+    assert_eq!(snapshot.revision, revision);
+    assert_eq!(snapshot.settings["network_policy"], legacy);
+    let database_revision: i64 = sqlx::query_scalar("SELECT revision FROM config_state")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(database_revision, revision);
+    let failure: Value = sqlx::query_scalar("SELECT details FROM audit_events WHERE actor='owner' AND action='config.network_policy' ORDER BY id DESC LIMIT 1")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(failure["outcome"], "failed");
+    assert_eq!(failure["error_code"], "STORAGE_UNAVAILABLE");
+    sqlx::raw_sql("DROP TRIGGER fixture_reject_policy_audit ON audit_events; DROP FUNCTION fixture_reject_policy_audit()")
+        .execute(&pool).await.unwrap();
+    assert_eq!(
+        request(
+            &router,
+            "PUT",
+            "/config",
+            Some(&token),
+            Some(change),
+            Some(revision)
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let success: Value = sqlx::query_scalar("SELECT details FROM audit_events WHERE actor='owner' AND action='config.network_policy' ORDER BY id DESC LIMIT 1")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(success["outcome"], "succeeded");
+    assert_eq!(success["changed"]["private_target_allowlist"]["removed"], 1);
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)

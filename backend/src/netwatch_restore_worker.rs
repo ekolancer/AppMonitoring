@@ -462,6 +462,47 @@ pub async fn restore(id: Uuid) -> Result<()> {
     admin.close().await;
     outcome
 }
+pub(crate) async fn audit_stage(
+    source: &PgPool,
+    id: Uuid,
+    actor: &str,
+    status: &Value,
+    failure: Option<&'static str>,
+) -> Result<()> {
+    let (_, target) = names(id);
+    let verified = status["result"]["history_content_verified"] == true;
+    let details = if let Some(code) = failure {
+        json!({"outcome":"failed","error_code":code,"changed":{"target":target}})
+    } else if verified {
+        json!({"outcome":"succeeded","changed":{"target":target,"history_rows":status["result"]["history_rows"].as_i64(),"verified":true}})
+    } else {
+        return Ok(());
+    };
+    crate::audit::restore_milestone(source, actor, "backup.netwatch.stage", id, &details)
+        .await
+        .map_err(|_| "RESTORE_AUDIT_FAILED")
+}
+
+async fn audit_recovery_stage(dir: &Path, id: Uuid, state: &Value, failure: Option<&'static str>) {
+    let Ok(receipt) = read(&dir.join("upload-audit.json")) else {
+        return;
+    };
+    let (Some(actor), Some(database)) = (receipt["actor"].as_str(), receipt["database"].as_str())
+    else {
+        return;
+    };
+    let result = async {
+        let source = pool(database).await?;
+        audit_stage(&source, id, actor, state, failure).await
+    };
+    if !matches!(
+        tokio::time::timeout(Duration::from_secs(2), result).await,
+        Ok(Ok(()))
+    ) {
+        tracing::warn!(event = "audit_persistence_failed", %id, audit_action = "backup.netwatch.stage");
+    }
+}
+
 pub async fn recover() -> Result<()> {
     let pending = root()?.join("netwatch-restore/pending.json");
     if !pending.exists() {
@@ -487,16 +528,30 @@ pub async fn recover() -> Result<()> {
     let active = root()?.join("ui-active-database.json");
     let switched = active.exists() && read(&active)?["database"] == target;
     if !switched && state["phase"] == "ready" {
+        audit_recovery_stage(&dir, id, &state, None).await;
         return Ok(());
     }
     let admin = pool("postgres").await?;
     if switched {
-        state["phase"] = json!("completed")
+        let receipt = read(&dir.join("activation-audit.json")).unwrap_or_default();
+        let actor = receipt["actor"].as_str().unwrap_or("restore-worker");
+        let destination = pool(&target).await?;
+        crate::audit::restore_milestone(&destination, actor, "backup.netwatch.complete", id,
+            &json!({"outcome":"succeeded","changed":{"active_database":target,"phase":"completed"}}))
+            .await.map_err(|_| "RESTORE_AUDIT_FAILED")?;
+        audit_recovery_stage(&dir, id, &state, None).await;
+        state["phase"] = json!("completed");
     } else {
+        let code = if state["phase"] == "failed" && state["error_code"] != "RESTORE_INTERRUPTED" {
+            "RESTORE_WORKER_FAILED"
+        } else {
+            "RESTORE_INTERRUPTED"
+        };
         if state["phase"] != "failed" {
             state["phase"] = json!("failed");
             state["error_code"] = json!("RESTORE_INTERRUPTED");
         }
+        audit_recovery_stage(&dir, id, &state, Some(code)).await;
         drop_owned(&admin, &target).await?;
     }
     write(&path, &state)?;

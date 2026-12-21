@@ -85,6 +85,28 @@ Nilai role di API dan database tetap `admin` dan `user`. Operator sudah mencakup
 
 Impor NetWatch mempertahankan role dan status aktif dari akun yang dikenali. Pemetaan eksplisit hanya boleh mempertahankan atau mengurangi hak. Role sumber yang tidak dikenali, termasuk nilai mentah `operator` dan `viewer`, diimpor sebagai `user` nonaktif. Pemetaan yang meminta promosi ke `admin` dari role lain atau akses aktif dari role tak dikenal ditolak dengan `ROLE_MAPPING_PRIVILEGE_EXPANSION`. Administrator yang diimpor tetap mengikuti pendaftaran MFA sebelum login.
 
+## Audit tindakan administratif
+
+Audit disimpan dalam tabel `audit_events`. Setiap catatan memiliki aktor, waktu database, aksi, objek, dan detail hasil. Kolom `details` mencatat perubahan dalam bentuk metadata yang dipilih. Alur ini memakai prinsip seleksi data audit OWASP. [Panduan logging OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
+
+- Pengelolaan akun mencatat role, status aktif, revisi, dan indikator perubahan kata sandi. Penolakan sebelum perubahan memakai objek koleksi `users` agar input target yang belum divalidasi tidak disalin ke audit.
+- Perubahan network policy mencatat peralihan revisi, jumlah domain terdampak, serta jumlah aturan sebelum, sesudah, ditambah, dan dihapus. Identitas host, suffix, CIDR, dan nilai kredensial tidak disimpan di catatan perubahan.
+- Restore native memakai `attempt_id` untuk menghubungkan percobaan pada database sumber dengan verifikasi pada salinan. Jika proses dihentikan paksa, percobaan yang hanya memiliki hasil `started` menunjukkan operasi belum mencatat hasil akhir.
+- Restore NetWatch memakai ID pekerjaan yang sama untuk unggahan, staging, pembatalan, dan persiapan aktivasi di database asal. Hasil `backup.netwatch.complete` tercatat di database yang dipilih pada startup setelah cutover. Aktor maintenance CLI dicatat sebagai identitas layanan `maintenance-cli`.
+
+Perubahan akun dan kebijakan yang diminta lewat API dibatalkan jika catatan keberhasilan gagal ditulis. Untuk penolakan dan tahap restore yang sudah terlanjur selesai, kegagalan menyimpan audit dilaporkan ke log backend dengan metadata yang sudah diseleksi. Log audit menyimpan status tindakan, bukan isi request atau arsip. Pengambilan audit dapat memakai query berikut pada database terkait.
+
+```sql
+SELECT created_at, actor, action, object_id, details
+FROM audit_events
+WHERE action LIKE 'auth.user_%'
+   OR action IN ('auth.bootstrap', 'auth.mfa.provision', 'auth.revoke_all_sessions', 'config.network_policy')
+   OR action LIKE 'backup.restore%'
+   OR action LIKE 'backup.netwatch.%'
+ORDER BY id DESC
+LIMIT 100;
+```
+
 ## Update
 
 Cadangkan terlebih dahulu, gunakan source yang sudah ditinjau dan diuji, lalu jalankan dari direktori/project yang sama:

@@ -1193,19 +1193,22 @@ async fn verify_serial_safety(pool: &PgPool) -> Result<(), ApiError> {
     }
     Ok(())
 }
+fn valid_restore_target(new_db: &str) -> bool {
+    new_db.starts_with("appmon_restore_")
+        && new_db.len() <= 63
+        && new_db
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
 async fn restore_new(
     pool: &PgPool,
     dir: &Path,
     manifest: &Manifest,
     new_db: &str,
+    attempt_id: Uuid,
 ) -> Result<Value, ApiError> {
-    if std::env::var("APPMON_MAINTENANCE").as_deref() != Ok("1")
-        || !new_db.starts_with("appmon_restore_")
-        || new_db.len() > 63
-        || !new_db
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-    {
+    if std::env::var("APPMON_MAINTENANCE").as_deref() != Ok("1") || !valid_restore_target(new_db) {
         return Err(ApiError::validation());
     }
     let configured =
@@ -1271,9 +1274,9 @@ async fn restore_new(
  sqlx::query("UPDATE users SET auth_revision=auth_revision+1").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
  sqlx::query("UPDATE alert_outbox SET import_hold=true WHERE status='pending'").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
  sqlx::query("UPDATE jobs SET status='cancelled',error_code='RESTORE_RECONCILIATION_REQUIRED',finished_at=clock_timestamp(),lease_owner=NULL,lease_until=NULL WHERE status IN ('pending','running')").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
- audit::record(&mut reconcile,"maintenance-cli","backup.restore_verified",new_db,&json!({"filename":manifest.filename,"sha256":manifest.sha256,"schema_version":schema,"outbox_held":true,"pending_jobs_cancelled":true,"admin_mfa_reenrollment_required":true})).await?;
+ audit::record(&mut reconcile,"maintenance-cli","backup.restore_verified",new_db,&json!({"outcome":"succeeded","attempt_id":attempt_id,"sha256":manifest.sha256,"schema_version":schema,"changed":{"outbox_held":true,"pending_jobs_cancelled":true,"admin_mfa_reenrollment_required":true}})).await?;
  reconcile.commit().await.map_err(|_|ApiError::storage())?;
- Ok(json!({"restored_database":new_db,"verified_tables":actual.len(),"table_counts_and_checksums_match":true,"sequences_verified":true,"schema_version":schema,"pending_outbox_held":true,"pending_jobs_cancelled":true,"active_database_untouched":true,"restore_audited":true,"admin_mfa_reenrollment_required":true}))
+ Ok(json!({"restored_database":new_db,"verified_tables":actual.len(),"table_counts_and_checksums_match":true,"sequences_verified":true,"schema_version":schema,"pending_outbox_held":true,"pending_jobs_cancelled":true,"active_database_untouched":true,"restore_audited":true,"attempt_id":attempt_id,"admin_mfa_reenrollment_required":true}))
  }.await;
     target.close().await;
     // Failed destinations remain separate for investigation; never promoted or reused.
@@ -1330,12 +1333,37 @@ pub async fn cli(args: &[String]) -> Result<bool, &'static str> {
         Some("backup-restore") if args.len() == 4 && args[3] == "--trusted-archive" => {
             let settings = crate::config::Settings::load()?;
             let pool = crate::database::pool(&settings);
-            let manifest = read_manifest(&dir, &args[1]).map_err(|e| e.code)?;
-            let result = restore_new(&pool, &dir, &manifest, &args[2])
-                .await
-                .map_err(|e| e.code)?;
-            println!("{result}");
+            let attempt_id = Uuid::new_v4();
+            let target = if valid_restore_target(&args[2]) {
+                &args[2]
+            } else {
+                "restore-destination"
+            };
+            audit::standalone(
+                &pool,
+                "maintenance-cli",
+                "backup.restore",
+                target,
+                &json!({"outcome":"started","attempt_id":attempt_id}),
+            )
+            .await
+            .map_err(|error| error.code)?;
+            let result = async {
+                let manifest = read_manifest(&dir, &args[1])?;
+                restore_new(&pool, &dir, &manifest, &args[2], attempt_id).await
+            }
+            .await;
+            let details = match &result {
+                Ok(report) => json!({"outcome":"succeeded","attempt_id":attempt_id,
+                    "changed":{"restored_database":report["restored_database"],"activated":false,
+                        "verified_tables":report["verified_tables"]}}),
+                Err(error) => {
+                    json!({"outcome":"failed","attempt_id":attempt_id,"error_code":error.code})
+                }
+            };
+            audit::best_effort(&pool, "maintenance-cli", "backup.restore", target, &details).await;
             pool.close().await;
+            println!("{}", result.map_err(|error| error.code)?);
         }
         _ => {
             return Err(

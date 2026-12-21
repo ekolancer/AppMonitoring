@@ -125,6 +125,17 @@ Matriks API memeriksa bahwa kedua role lama dapat membaca monitoring dan insiden
 
 Ulangi drill restore native dan NetWatch dengan backend SEC-04. Arsip sintetis berisi Administrator, Operator, akun nonaktif, dan akun dengan role tak dikenal. Setelah aktivasi, Operator dapat membaca histori dan ditolak di endpoint administratif. Akun nonaktif atau tak dikenal gagal login. Di browser, bandingkan bilah atas, navigasi, pencarian perintah, manajemen domain, dan kontrol pemindaian keamanan antara kedua role.
 
+### Audit administratif SEC-05
+
+Jalankan suite `auth_phase3` dan `config_domains` pada database TimescaleDB disposable. Uji memeriksa aktor, objek, timestamp, perubahan dan hasil. Trigger fixture menolak penulisan catatan sukses untuk memastikan perubahan akun dan network policy ikut di-rollback. Uji juga memeriksa penolakan tanpa nilai kata sandi, hash, token, nama host, atau CIDR pada audit yang baru.
+
+```sh
+cargo test --locked -p app-mon-backend --test auth_phase3 --test config_domains -- --ignored --test-threads=1
+APPMON_RESTORE_FIXTURE_REQUIRE_AUDIT=1 python3 -B deploy/production/tests/restore-roundtrip-fixture.py
+```
+
+Gunakan image backend SEC-05 untuk drill. Runner memeriksa percobaan native yang terinterupsi, arsip yang tidak tersedia, hasil restore native yang terverifikasi, serta NetWatch yang terinterupsi, dibatalkan atau diaktifkan. Pemeriksaan mencocokkan ID operasi dan memindai seluruh baris audit fixture untuk nilai sintetis seperti password, token sesi, nama file unggahan, isi request, dan CIDR.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

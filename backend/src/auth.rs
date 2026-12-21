@@ -829,21 +829,36 @@ async fn revoke_all_sessions(
     State(state): State<AppState>,
     principal: Principal,
 ) -> Result<StatusCode, ApiError> {
+    let result = revoke_all_attempt(&state, &principal).await;
+    crate::audit::failure(
+        &state.pool,
+        &principal.username,
+        "auth.revoke_all_sessions",
+        &principal.username,
+        &result,
+    )
+    .await;
+    result
+}
+async fn revoke_all_attempt(
+    state: &AppState,
+    principal: &Principal,
+) -> Result<StatusCode, ApiError> {
     let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
-    require_recent_auth(&mut tx, &principal).await?;
+    require_recent_auth(&mut tx, principal).await?;
     sqlx::query("UPDATE users SET auth_revision=auth_revision+1 WHERE user_id=$1")
         .bind(principal.user_id)
         .execute(&mut *tx)
         .await
         .map_err(ApiError::storage_from)?;
-    sqlx::query("UPDATE auth_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now()")
-        .bind(principal.user_id).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+    let revoked = sqlx::query("UPDATE auth_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now()")
+        .bind(principal.user_id).execute(&mut *tx).await.map_err(ApiError::storage_from)?.rows_affected();
     crate::audit::record(
         &mut tx,
         &principal.username,
         "auth.revoke_all_sessions",
         &principal.username,
-        &json!({}),
+        &json!({"outcome":"succeeded","user_id":principal.user_id,"changed":{"sessions_revoked":revoked}}),
     )
     .await?;
     tx.commit().await.map_err(ApiError::storage_from)?;
@@ -879,6 +894,23 @@ async fn create_user(
     principal: Principal,
     Json(input): Json<UserCreate>,
 ) -> Result<Json<UserPublic>, ApiError> {
+    let result = create_user_attempt(&state, &principal, input).await;
+    crate::audit::failure(
+        &state.pool,
+        &principal.username,
+        "auth.user_create",
+        "users",
+        &result,
+    )
+    .await;
+    result
+}
+
+async fn create_user_attempt(
+    state: &AppState,
+    principal: &Principal,
+    input: UserCreate,
+) -> Result<Json<UserPublic>, ApiError> {
     principal.require_admin()?;
     if !valid_username(&input.username) || !valid_role(&input.role) {
         return Err(ApiError::validation());
@@ -886,7 +918,7 @@ async fn create_user(
     let hash = state.auth.hash_password(input.password).await?;
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     lock_users(&mut tx).await?;
-    require_recent_auth(&mut tx, &principal).await?;
+    require_recent_auth(&mut tx, principal).await?;
     let row=sqlx::query_as::<_,UserRow>("INSERT INTO users(username,password_hash,role,is_active,created_at,auth_revision) VALUES($1,$2,$3,true,now(),1) ON CONFLICT DO NOTHING RETURNING username,user_id,password_hash,role,is_active,created_at,auth_revision")
         .bind(&input.username).bind(hash).bind(&input.role).fetch_optional(&mut *tx).await.map_err(|_| ApiError::storage())?.ok_or_else(|| ApiError::conflict("USERNAME_EXISTS","Username already exists"))?;
     crate::audit::record(
@@ -894,7 +926,7 @@ async fn create_user(
         &principal.username,
         "auth.user_create",
         &input.username,
-        &json!({"role":input.role}),
+        &json!({"outcome":"succeeded","user_id":row.user_id,"changed":{"created":true,"role":row.role,"is_active":row.is_active}}),
     )
     .await?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
@@ -906,6 +938,24 @@ async fn update_user(
     Path(username): Path<String>,
     Json(input): Json<UserUpdate>,
 ) -> Result<Json<UserPublic>, ApiError> {
+    let result = update_user_attempt(&state, &principal, username, input).await;
+    crate::audit::failure(
+        &state.pool,
+        &principal.username,
+        "auth.user_update",
+        "users",
+        &result,
+    )
+    .await;
+    result
+}
+
+async fn update_user_attempt(
+    state: &AppState,
+    principal: &Principal,
+    username: String,
+    input: UserUpdate,
+) -> Result<Json<UserPublic>, ApiError> {
     principal.require_admin()?;
     if input.role.as_ref().is_some_and(|r| !valid_role(r)) {
         return Err(ApiError::validation());
@@ -916,7 +966,7 @@ async fn update_user(
     };
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     lock_users(&mut tx).await?;
-    require_recent_auth(&mut tx, &principal).await?;
+    require_recent_auth(&mut tx, principal).await?;
     let old=sqlx::query_as::<_,UserRow>("SELECT username,user_id,password_hash,role,is_active,created_at,auth_revision FROM users WHERE username=$1 FOR UPDATE")
         .bind(&username).fetch_optional(&mut *tx).await.map_err(|_| ApiError::storage())?.ok_or_else(ApiError::not_found)?;
     let role = input.role.unwrap_or_else(|| old.role.clone());
@@ -924,7 +974,8 @@ async fn update_user(
     if old.role == "admin" && old.is_active && (role != "admin" || !active) {
         protect_last_admin(&mut tx).await?;
     }
-    let changed = hash.is_some() || old.role != role || old.is_active != active;
+    let password_changed = hash.is_some();
+    let changed = password_changed || old.role != role || old.is_active != active;
     let row=sqlx::query_as::<_,UserRow>("UPDATE users SET password_hash=COALESCE($1,password_hash),role=$2,is_active=$3,auth_revision=auth_revision+$4 WHERE username=$5 RETURNING username,user_id,password_hash,role,is_active,created_at,auth_revision")
         .bind(hash).bind(&role).bind(active).bind(i64::from(changed)).bind(&username).fetch_one(&mut *tx).await.map_err(|_| ApiError::storage())?;
     crate::audit::record(
@@ -932,7 +983,10 @@ async fn update_user(
         &principal.username,
         "auth.user_update",
         &username,
-        &json!({"role":role,"is_active":active,"revision":row.auth_revision}),
+        &json!({"outcome":if changed {"succeeded"} else {"unchanged"},"user_id":row.user_id,
+            "changed":{"before":{"role":old.role,"is_active":old.is_active,"revision":old.auth_revision},
+            "after":{"role":role,"is_active":active,"revision":row.auth_revision},
+            "password_changed":password_changed}}),
     )
     .await?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
@@ -943,10 +997,27 @@ async fn delete_user(
     principal: Principal,
     Path(username): Path<String>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    let result = delete_user_attempt(&state, &principal, username).await;
+    crate::audit::failure(
+        &state.pool,
+        &principal.username,
+        "auth.user_delete",
+        "users",
+        &result,
+    )
+    .await;
+    result
+}
+
+async fn delete_user_attempt(
+    state: &AppState,
+    principal: &Principal,
+    username: String,
+) -> Result<Json<serde_json::Value>, ApiError> {
     principal.require_admin()?;
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     lock_users(&mut tx).await?;
-    require_recent_auth(&mut tx, &principal).await?;
+    require_recent_auth(&mut tx, principal).await?;
     let old=sqlx::query_as::<_,UserRow>("SELECT username,user_id,password_hash,role,is_active,created_at,auth_revision FROM users WHERE username=$1 FOR UPDATE")
         .bind(&username).fetch_optional(&mut *tx).await.map_err(|_| ApiError::storage())?.ok_or_else(ApiError::not_found)?;
     if old.role == "admin" && old.is_active {
@@ -962,7 +1033,7 @@ async fn delete_user(
         &principal.username,
         "auth.user_delete",
         &username,
-        &json!({}),
+        &json!({"outcome":"succeeded","user_id":old.user_id,"changed":{"deleted":true,"role":old.role,"is_active":old.is_active}}),
     )
     .await?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
@@ -996,6 +1067,16 @@ pub async fn bootstrap(
     username: &str,
     password: String,
 ) -> Result<(), ApiError> {
+    let result = bootstrap_attempt(pool, auth, username, password).await;
+    crate::audit::failure(pool, "bootstrap", "auth.bootstrap", "users", &result).await;
+    result
+}
+async fn bootstrap_attempt(
+    pool: &PgPool,
+    auth: &AuthService,
+    username: &str,
+    password: String,
+) -> Result<(), ApiError> {
     if !valid_username(username) {
         return Err(ApiError::validation());
     }
@@ -1021,7 +1102,14 @@ pub async fn bootstrap(
             "Username already exists",
         ));
     }
-    crate::audit::record(&mut tx, "bootstrap", "auth.bootstrap", username, &json!({})).await?;
+    crate::audit::record(
+        &mut tx,
+        "bootstrap",
+        "auth.bootstrap",
+        username,
+        &json!({"outcome":"succeeded","changed":{"created":true,"role":"admin","is_active":true}}),
+    )
+    .await?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(())
 }
