@@ -26,7 +26,8 @@ fn file(path: &Path, text: &str) -> Result<()> {
         .map_err(|_| "CONFIG_WRITE_FAILED")?;
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))
         .map_err(|_| "CONFIG_WRITE_FAILED")?;
-    owner(path)
+    owner(path)?;
+    f.sync_all().map_err(|_| "CONFIG_WRITE_FAILED")
 }
 fn owner(path: &Path) -> Result<()> {
     let p = std::ffi::CString::new(path.as_os_str().as_encoded_bytes())
@@ -43,6 +44,9 @@ fn load(path: &Path) -> Result<BTreeMap<String, String>> {
         return Err("CONFIG_FILE_INVALID");
     }
     let text = fs::read_to_string(path).map_err(|_| "CONFIG_READ_FAILED")?;
+    parse_runtime(&text)
+}
+fn parse_runtime(text: &str) -> Result<BTreeMap<String, String>> {
     let mut values = BTreeMap::new();
     for line in text.lines() {
         if line.is_empty() || line.starts_with('#') {
@@ -62,6 +66,109 @@ fn load(path: &Path) -> Result<BTreeMap<String, String>> {
     crate::config::Settings::parse(|key| values.get(key).cloned())?;
     Ok(values)
 }
+fn private_runtime(path: &Path) -> Result<BTreeMap<String, String>> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let input = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .map_err(|_| "CONFIG_READ_FAILED")?;
+    let metadata = input.metadata().map_err(|_| "CONFIG_READ_FAILED")?;
+    if !metadata.is_file() || metadata.permissions().mode() & 0o077 != 0 || metadata.len() > 65536 {
+        return Err("PRIVATE_RUNTIME_FILE_REQUIRED");
+    }
+    let mut text = String::new();
+    input
+        .take(65537)
+        .read_to_string(&mut text)
+        .map_err(|_| "CONFIG_READ_FAILED")?;
+    if text.len() > 65536 {
+        return Err("CONFIG_FILE_INVALID");
+    }
+    parse_runtime(&text)
+}
+fn runtime_text(values: &BTreeMap<impl std::fmt::Display, String>) -> String {
+    values
+        .iter()
+        .map(|(key, value)| format!("{key}={value}\n"))
+        .collect()
+}
+fn publish_runtime_config(path: &Path) -> Result<()> {
+    let candidate = private_runtime(path)?;
+    let dir = config_root().join("credentials");
+    let live = dir.join("runtime.env");
+    let current = load(&live)?;
+    // This command replaces runtime keys. The PostgreSQL password and database target have independent lifecycles.
+    if current.get("DATABASE_URL") != candidate.get("DATABASE_URL") {
+        return Err("RUNTIME_DATABASE_URL_CHANGED");
+    }
+    let temporary = dir.join(format!(".runtime-{}", uuid::Uuid::new_v4()));
+    let result = (|| {
+        file(&temporary, &runtime_text(&candidate))?;
+        fs::rename(&temporary, &live).map_err(|_| "CONFIG_PUBLISH_FAILED")?;
+        File::open(&dir)
+            .and_then(|dir| dir.sync_all())
+            .map_err(|_| "CONFIG_WRITE_FAILED")
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result?;
+    println!("Runtime configuration published");
+    Ok(())
+}
+
+/// Operate on the database in the supplied file, even when a UI restore pointer exists.
+pub async fn config_key(args: &[String]) -> Result<()> {
+    if std::env::var("APPMON_MAINTENANCE").as_deref() != Ok("1") {
+        return Err("CONFIG_KEY_REQUIRES_MAINTENANCE");
+    }
+    let (current_path, next_path) = match args {
+        [action, current] if action == "verify" => (current, None),
+        [action, current, next] if action == "rotate" => (current, Some(next)),
+        _ => {
+            return Err(
+                "usage: config-key verify <runtime.env> | config-key rotate <current.env> <next.env>",
+            );
+        }
+    };
+    let current = private_runtime(Path::new(current_path))?;
+    let settings = crate::config::Settings::parse(|key| current.get(key).cloned())?;
+    let security = crate::config::SecuritySettings::parse(|key| current.get(key).cloned())?;
+    let old_id = security.master_key_id.clone();
+    let service = crate::configuration::ConfigurationService::new(
+        security.master_key,
+        security.master_key_id,
+    )?;
+    let next = next_path
+        .map(|path| {
+            let next = private_runtime(Path::new(path))?;
+            if current.get("DATABASE_URL") != next.get("DATABASE_URL") {
+                return Err("RUNTIME_DATABASE_URL_CHANGED");
+            }
+            let next_security =
+                crate::config::SecuritySettings::parse(|key| next.get(key).cloned())?;
+            if next_security.master_key_id == old_id
+                || next_security.master_key == security.master_key
+            {
+                return Err("CONFIG_ROTATION_REQUIRES_NEW_KEY_AND_ID");
+            }
+            crate::configuration::ConfigurationService::new(
+                next_security.master_key,
+                next_security.master_key_id,
+            )
+        })
+        .transpose()?;
+    let pool = crate::database::pool(&settings);
+    let result = match next {
+        Some(next) => service.rotate_key(&pool, &next).await,
+        None => service.verify_key(&pool).await,
+    };
+    pool.close().await;
+    println!("{}", result.map_err(|error| error.code)?);
+    Ok(())
+}
+
 fn key() -> String {
     let mut b = [0; 32];
     rand::rngs::OsRng.fill_bytes(&mut b);
@@ -112,13 +219,7 @@ fn init() -> Result<()> {
             ("METRICS_BIND_ADDR", "0.0.0.0:9000".into()),
             ("APPMON_UI_RESTORE_ENABLED", "true".into()),
         ]);
-        file(
-            &stage.join("runtime.env"),
-            &values
-                .iter()
-                .map(|(k, v)| format!("{k}={v}\n"))
-                .collect::<String>(),
-        )?;
+        file(&stage.join("runtime.env"), &runtime_text(&values))?;
         file(&stage.join("db-password"), &password)?;
         file(
             &stage.join("initial-admin-password"),
@@ -196,6 +297,15 @@ pub fn early(args: &[String]) -> Option<Result<()>> {
                 .ok_or("IMPORT_CONFIG_PATH_REQUIRED")
                 .and_then(|p| import_config(Path::new(p))),
         ),
+        Some("publish-runtime-config") => Some((|| {
+            if std::env::var("APPMON_MAINTENANCE").as_deref() != Ok("1") {
+                return Err("CONFIG_KEY_REQUIRES_MAINTENANCE");
+            }
+            if args.len() != 2 {
+                return Err("usage: publish-runtime-config <runtime.env>");
+            }
+            publish_runtime_config(Path::new(&args[1]))
+        })()),
         Some("initial-admin-password") => Some((|| {
             let p = config_root().join("credentials/initial-admin-password");
             let s = fs::read_to_string(p).map_err(|_| "INITIAL_PASSWORD_UNAVAILABLE")?;

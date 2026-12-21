@@ -6,3 +6,14 @@ build
 .env.*
 *.log
 coverage
+
+# Deployment credentials are supplied at runtime.
+**/private
+**/runtime.env
+**/db-password
+**/initial-admin-password
+**/api-key
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx

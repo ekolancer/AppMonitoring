@@ -57,6 +57,9 @@ fn main() -> ExitCode {
 }
 async fn run() -> Result<(), &'static str> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|s| s == "config-key") {
+        return app_mon_backend::production::config_key(&args[1..]).await;
+    }
     if args.first().is_some_and(|s| s == "setup-production") {
         return app_mon_backend::production::setup().await;
     }
@@ -287,7 +290,7 @@ async fn run() -> Result<(), &'static str> {
     }
     if !args.is_empty() {
         return Err(
-            "usage: app-mon-backend [migrate|bootstrap-admin|import-legacy|export-legacy|storage-policy|backup-create|backup-verify|backup-restore]",
+            "usage: app-mon-backend [migrate|bootstrap-admin|import-legacy|export-legacy|storage-policy|backup-create|backup-verify|backup-restore|config-key]",
         );
     }
     app_mon_backend::netwatch_restore::recover().await?;

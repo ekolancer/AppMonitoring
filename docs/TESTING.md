@@ -136,6 +136,16 @@ APPMON_RESTORE_FIXTURE_REQUIRE_AUDIT=1 python3 -B deploy/production/tests/restor
 
 Gunakan image backend SEC-05 untuk drill. Runner memeriksa percobaan native yang terinterupsi, arsip yang tidak tersedia, hasil restore native yang terverifikasi, serta NetWatch yang terinterupsi, dibatalkan atau diaktifkan. Pemeriksaan mencocokkan ID operasi dan memindai seluruh baris audit fixture untuk nilai sintetis seperti password, token sesi, nama file unggahan, isi request, dan CIDR.
 
+### Rotasi secret dan backup lama SEC-06
+
+Gunakan image backend SEC-06 dan image fixture PostgreSQL serta frontend yang dipakai drill BE-20. Runner membuat jaringan internal Docker, database disposable, volume konfigurasi, dan file privat sementara. Jalankan:
+
+```sh
+APPMON_RESTORE_FIXTURE_IMAGE=appmon-sec06:local python3 -B deploy/production/tests/secret-rotation-fixture.py
+```
+
+Runner memeriksa penolakan file kandidat yang terbuka, rollback saat envelope MFA gagal, retry rotasi, tanda tangan JWT dalam masa transisi dan setelah pencabutan, login MFA yang tetap berfungsi, serta pemulihan arsip sebelum rotasi dengan kunci asal. Pemulihan diverifikasi melalui histori dan status secret pada database salinan. Runner memeriksa keluaran perintah dan log terhadap nilai sintetis.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

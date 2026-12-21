@@ -163,14 +163,14 @@ fi
         docker("stop", "-t", "15", self.server)
         docker("rm", self.server)
 
-    def request(self, path, token=None, payload=None, headers=None, port=8000):
+    def request(self, path, token=None, payload=None, headers=None, port=8000, method=None):
         request_headers = dict(headers or {})
         if token:
             request_headers["Authorization"] = f"Bearer {token}"
         if payload is not None and not isinstance(payload, bytes):
             payload = json.dumps(payload).encode()
             request_headers["Content-Type"] = "application/json"
-        method = "GET" if payload is None else "POST"
+        method = method or ("GET" if payload is None else "POST")
         payload = payload or b""
         request_headers |= {"Host": "localhost", "Connection": "close", "Content-Length": str(len(payload))}
         lines = [f"{method} {path} HTTP/1.1", *(f"{name}: {value}" for name, value in request_headers.items())]

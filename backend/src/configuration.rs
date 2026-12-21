@@ -134,6 +134,112 @@ impl ConfigurationService {
             .map_err(|_| ApiError::storage())?;
         String::from_utf8(plaintext).map_err(|_| ApiError::storage())
     }
+    pub(crate) async fn verify_key(&self, pool: &PgPool) -> Result<Value, ApiError> {
+        let mut tx = pool.begin().await.map_err(ApiError::storage_from)?;
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            .execute(&mut *tx)
+            .await
+            .map_err(ApiError::storage_from)?;
+        let (settings, factors) = encrypted_values(&mut tx).await?;
+        for (key, envelope) in &settings {
+            self.open(key, envelope).map_err(|_| key_mismatch())?;
+        }
+        for (id, envelope) in &factors {
+            self.open_mfa_seed(*id, envelope)
+                .map_err(|_| key_mismatch())?;
+        }
+        let database: String = sqlx::query_scalar("SELECT current_database()")
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(ApiError::storage_from)?;
+        tx.commit().await.map_err(ApiError::storage_from)?;
+        Ok(
+            json!({"verified":true,"database":database,"key_id":self.key_id,"settings":settings.len(),"mfa_factors":factors.len()}),
+        )
+    }
+
+    pub(crate) async fn rotate_key(&self, pool: &PgPool, next: &Self) -> Result<Value, ApiError> {
+        let mut tx = pool.begin().await.map_err(ApiError::storage_from)?;
+        sqlx::query("SELECT revision FROM config_state WHERE singleton FOR UPDATE")
+            .execute(&mut *tx)
+            .await
+            .map_err(ApiError::storage_from)?;
+        sqlx::query("LOCK TABLE app_config IN SHARE ROW EXCLUSIVE MODE")
+            .execute(&mut *tx)
+            .await
+            .map_err(ApiError::storage_from)?;
+        let has_mfa: bool = sqlx::query_scalar("SELECT to_regclass('admin_mfa') IS NOT NULL")
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(ApiError::storage_from)?;
+        if has_mfa {
+            sqlx::query("LOCK TABLE admin_mfa IN SHARE ROW EXCLUSIVE MODE")
+                .execute(&mut *tx)
+                .await
+                .map_err(ApiError::storage_from)?;
+        }
+        let (settings, factors) = encrypted_values(&mut tx).await?;
+        let mut settings_rotated = 0;
+        let mut mfa_rotated = 0;
+        for (key, envelope) in &settings {
+            if let Some(replacement) = self.reseal_for(next, key, envelope)? {
+                sqlx::query("UPDATE app_config SET value=$1 WHERE key=$2")
+                    .bind(replacement)
+                    .bind(key)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(ApiError::storage_from)?;
+                settings_rotated += 1;
+            }
+        }
+        for (id, envelope) in &factors {
+            if let Some(replacement) =
+                self.reseal_for(next, &format!("admin-mfa:{id}"), envelope)?
+            {
+                sqlx::query("UPDATE admin_mfa SET seed_envelope=$1 WHERE user_id=$2")
+                    .bind(replacement)
+                    .bind(id)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(ApiError::storage_from)?;
+                mfa_rotated += 1;
+            }
+        }
+        let changed = settings_rotated > 0 || mfa_rotated > 0;
+        if changed {
+            sqlx::query("UPDATE config_state SET revision=revision+1 WHERE singleton")
+                .execute(&mut *tx)
+                .await
+                .map_err(ApiError::storage_from)?;
+            audit::record(&mut tx, "maintenance-cli", "config.key.rotate", "config-master-key",
+                &json!({"outcome":"succeeded","changed":{"previous_key_id":self.key_id,"key_id":next.key_id,
+                    "settings_rotated":settings_rotated,"mfa_factors_rotated":mfa_rotated}})).await?;
+        }
+        let database: String = sqlx::query_scalar("SELECT current_database()")
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(ApiError::storage_from)?;
+        tx.commit().await.map_err(ApiError::storage_from)?;
+        Ok(
+            json!({"database":database,"key_id":next.key_id,"changed":changed,
+            "settings_rotated":settings_rotated,"mfa_factors_rotated":mfa_rotated}),
+        )
+    }
+
+    fn reseal_for(
+        &self,
+        next: &Self,
+        label: &str,
+        envelope: &str,
+    ) -> Result<Option<String>, ApiError> {
+        // A retry after the database transaction commits verifies, then keeps, a replacement envelope.
+        if next.open(label, envelope).is_ok() {
+            return Ok(None);
+        }
+        let plaintext = self.open(label, envelope).map_err(|_| key_mismatch())?;
+        next.seal(label, &plaintext).map(Some)
+    }
+
     pub async fn snapshot(&self) -> RuntimeSnapshot {
         self.current.read().await.clone()
     }
@@ -207,6 +313,42 @@ impl ConfigurationService {
         })
     }
 }
+type EncryptedSettings = Vec<(String, String)>;
+type EncryptedMfaFactors = Vec<(uuid::Uuid, String)>;
+
+async fn encrypted_values(
+    conn: &mut PgConnection,
+) -> Result<(EncryptedSettings, EncryptedMfaFactors), ApiError> {
+    let settings =
+        sqlx::query_as("SELECT key,value FROM app_config WHERE key=ANY($1) ORDER BY key")
+            .bind(SECRET_KEYS)
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(ApiError::storage_from)?;
+    // Trusted native backups from before MFA have no admin_mfa table until migrations run.
+    let has_mfa: bool = sqlx::query_scalar("SELECT to_regclass('admin_mfa') IS NOT NULL")
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(ApiError::storage_from)?;
+    let factors = if has_mfa {
+        sqlx::query_as("SELECT user_id,seed_envelope FROM admin_mfa ORDER BY user_id")
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(ApiError::storage_from)?
+    } else {
+        Vec::new()
+    };
+    Ok((settings, factors))
+}
+
+fn key_mismatch() -> ApiError {
+    ApiError::new(
+        axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+        "CONFIG_KEY_MISMATCH",
+        "Configuration key cannot open stored secret envelopes",
+    )
+}
+
 pub fn default_settings() -> Map<String, Value> {
     serde_json::from_str(include_str!("configuration-defaults.json"))
         .expect("checked-in config defaults")

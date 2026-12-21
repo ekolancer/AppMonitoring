@@ -100,7 +100,7 @@ Perubahan akun dan kebijakan yang diminta lewat API dibatalkan jika catatan kebe
 SELECT created_at, actor, action, object_id, details
 FROM audit_events
 WHERE action LIKE 'auth.user_%'
-   OR action IN ('auth.bootstrap', 'auth.mfa.provision', 'auth.revoke_all_sessions', 'config.network_policy')
+   OR action IN ('auth.bootstrap', 'auth.mfa.provision', 'auth.revoke_all_sessions', 'config.network_policy', 'config.key.rotate')
    OR action LIKE 'backup.restore%'
    OR action LIKE 'backup.netwatch.%'
 ORDER BY id DESC
@@ -121,6 +121,8 @@ Build memasukkan perubahan source ke image baru. Volume database, backups dan co
 
 ## Backup
 
+Lihat [inventaris secret, rotasi dan pemulihan kunci arsip](SECRET-OPERATIONS.md).
+
 Volume database, backups dan configuration merupakan satu kesatuan pemulihan. Ekspor credential secara privat sebelum maintenance:
 
 ```sh
@@ -129,7 +131,7 @@ chmod 700 private
 docker compose cp config-init:/run/appmon/credentials private/
 ```
 
-Jangan menambahkan folder private ke Git. Simpan bersama backup database dengan akses terbatas. CLI Rust membuat backup native dengan writer dihentikan:
+Jangan menambahkan folder private ke Git. Simpan salinan kredensial di penyimpanan privat terpisah dari arsip database. Pasangkan ID kunci dengan checkpoint backup dalam inventaris pemulihan. CLI Rust membuat backup native dengan writer dihentikan:
 
 ```sh
 docker compose stop frontend backend

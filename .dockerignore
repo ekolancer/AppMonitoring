@@ -19,3 +19,9 @@ deploy/production/private
 **/*.sql.gz
 **/*.pem
 **/*.key
+**/runtime.env
+**/db-password
+**/initial-admin-password
+**/api-key
+**/*.p12
+**/*.pfx
