@@ -76,6 +76,24 @@ Administrator dapat mengisi `private_target_allowlist` pada konfigurasi global. 
 - Setiap hop redirect monitoring menjalani pemeriksaan sendiri. Opsi fallback HTTP pada domain asal berlaku untuk host itu. Jika opsi tersebut aktif, redirect lintas host ke HTTP juga memerlukan entri HTTP eksplisit pada tujuan. Tujuan yang tercakup izin suffix dapat menerima downgrade sesuai aturan suffix. Seluruh tujuan tetap harus lolos aturan alamat. Diagnostik keamanan yang hanya membaca header atau konten tetap berhenti pada respons redirect.
 - Loopback, link-local, multicast, alamat metadata tertentu, dan prefiks transisi IPv6 yang diblokir tetap ditolak. Probe sertifikat dengan trust yang gagal hanya membaca metadata TLS pada alamat yang sudah divalidasi. [Registri IPv6 IANA](https://www.iana.org/assignments/iana-ipv6-special-registry/) · [Panduan OWASP tentang permintaan keluar](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
 
+## Rate limit operasi
+
+Login dan autentikasi ulang berbagi batas backend sebanyak lima kegagalan atau permintaan yang masih diproses per akun dalam 60 detik. Backend yang diakses langsung membatasi satu alamat koneksi ke 10 percobaan per 60 detik. Pada Compose, Nginx membatasi alamat koneksi klien ke 10 permintaan per menit dengan burst awal 10. Backend Compose memakai batas agregat 120 per menit untuk koneksi dari proxy dan tetap menjalankan batas per akun. Nginx memakai alamat koneksi yang diterimanya sehingga header alamat yang dikirim klien tidak mengubah kuota. [Dokumentasi rate limit Nginx](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html)
+
+| Operasi | Unit per akun per 60 detik | Unit per proses per 60 detik | Permintaan serentak per proses |
+| --- | --- | --- | --- |
+| Pemeriksaan manual dan trigger | 100 | 300 | 4 |
+| Pengajuan diagnostik keamanan | 4 | 12 | 3 |
+| Laporan PDF dan WebShield | 8 | 24 | 3 |
+| Pembuatan backup manual, unggahan arsip, aktivasi dan pembatalan restore NetWatch | 8 | 16 | 2 |
+| Refresh agregasi manual | 3 | 6 | 1 |
+| Uji notifikasi dan pengiriman digest manual | 6 | 20 | 3 |
+| Publikasi aturan WebShield | 6 | 16 | 2 |
+
+Pemeriksaan manual memakai satu unit per domain dengan biaya minimum lima unit per permintaan. Pengulangan pemeriksaan manual atau diagnostik dengan idempotency key dan payload yang sama mengambil status job yang sudah ada. Operasi lainnya memakai satu unit per permintaan. Bukaan jendela dan penghitung disimpan per proses. Batas antrean, worker, dan batas diagnostik global yang sudah ada tetap berlaku.
+
+Kode HTTP `429` menyertakan `Retry-After`. Polling job, status dan hasil monitoring, SSE, readiness, serta scheduler reguler berjalan di luar kuota pengajuan manual. Refresh agregasi manual mempunyai batas serentak sendiri, terpisah dari pembacaan analitik.
+
 ## MFA administrator
 
 Setiap administrator wajib memakai MFA. Siapkan pendaftaran untuk setiap akun admin dari terminal privat pada host deployment. Pakai project dan file Compose yang sama dengan instalasi.

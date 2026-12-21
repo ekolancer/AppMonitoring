@@ -11,6 +11,8 @@ pub struct ApiError {
     pub status: StatusCode,
     pub code: &'static str,
     pub detail: &'static str,
+    #[serde(skip)]
+    pub(crate) retry_after: Option<u64>,
 }
 impl ApiError {
     pub fn storage_from(error: sqlx::Error) -> Self {
@@ -43,7 +45,13 @@ impl ApiError {
             status,
             code,
             detail,
+            retry_after: None,
         }
+    }
+    pub(crate) fn limited(code: &'static str, detail: &'static str, seconds: u64) -> Self {
+        let mut error = Self::new(StatusCode::TOO_MANY_REQUESTS, code, detail);
+        error.retry_after = Some(seconds);
+        error
     }
     pub fn storage() -> Self {
         Self::new(
@@ -79,6 +87,12 @@ impl ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let mut response = (self.status, Json(self.clone())).into_response();
+        if let Some(seconds) = self.retry_after {
+            response.headers_mut().insert(
+                axum::http::header::RETRY_AFTER,
+                axum::http::HeaderValue::from(seconds),
+            );
+        }
         response.extensions_mut().insert(self);
         response
     }

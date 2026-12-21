@@ -46,6 +46,7 @@ pub struct AuthService {
 struct LoginLimiter {
     ips: HashMap<IpAddr, IpBucket>,
     users: HashMap<String, UserBucket>,
+    peer_budget: Option<u16>,
 }
 struct IpBucket {
     start: Instant,
@@ -71,7 +72,7 @@ impl LoginLimiter {
             start: now,
             count: 0,
         });
-        if ip.count >= 10 {
+        if ip.count >= self.peer_budget.unwrap_or(10) {
             return false;
         }
         ip.count += 1;
@@ -147,6 +148,16 @@ impl AuthService {
             hash_workers: Arc::new(Semaphore::new(2)),
             limiter: Mutex::new(LoginLimiter::default()),
         })
+    }
+    pub fn with_login_peer_budget(mut self, budget: u16) -> Result<Self, &'static str> {
+        if !(10..=120).contains(&budget) {
+            return Err("APPMON_LOGIN_PEER_BUDGET must be between 10 and 120");
+        }
+        self.limiter
+            .get_mut()
+            .expect("new limiter has no callers")
+            .peer_budget = Some(budget);
+        Ok(self)
     }
     /// Issue a session after all required factors have been verified by the caller.
     pub fn issue_token(
@@ -523,7 +534,7 @@ fn admit_attempt(
     ip: Option<axum::Extension<ConnectInfo<SocketAddr>>>,
 ) -> Result<LoginAttempt, ApiError> {
     let ip = ip
-        .map(|v| v.0.0.ip())
+        .map(|v| crate::network::normalize_ip(v.0.0.ip()))
         .unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST));
     {
         let mut limiter = auth.limiter.lock().map_err(|_| hash_busy())?;

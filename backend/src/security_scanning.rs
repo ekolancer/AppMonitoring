@@ -102,6 +102,23 @@ async fn legacy(
         Json(admit(&s, &p, vec![domain], &h, None).await?),
     ))
 }
+async fn diagnostic_replay<'e>(
+    conn: impl sqlx::PgExecutor<'e>,
+    owner: Uuid,
+    key: &str,
+    hash: &str,
+) -> Result<Option<Uuid>, ApiError> {
+    let row: Option<(Uuid, String)> = sqlx::query_as(
+        "SELECT job_id,payload_hash FROM jobs WHERE owner_id=$1 AND job_type='security' AND idempotency_key=$2",
+    ).bind(owner).bind(key).fetch_optional(conn).await.map_err(ApiError::storage_from)?;
+    match row {
+        Some((_, previous)) if previous != hash => Err(ApiError::conflict(
+            "IDEMPOTENCY_CONFLICT",
+            "Key already used for a different payload",
+        )),
+        _ => Ok(row.map(|(id, _)| id)),
+    }
+}
 async fn admit(
     s: &AppState,
     p: &Principal,
@@ -111,7 +128,6 @@ async fn admit(
 ) -> Result<Value, ApiError> {
     p.require_admin()?;
     let domains = normalize(domains)?;
-    crate::storage_capacity::admit_workspace()?;
     let key = h
         .get("idempotency-key")
         .and_then(|v| v.to_str().ok())
@@ -127,12 +143,22 @@ async fn admit(
                 .unwrap()
         )
     );
+    let admission = s
+        .operations
+        .reserve(crate::rate_limit::Operation::Diagnostic)?;
+    if let Some(id) = diagnostic_replay(&s.pool, p.user_id, &key, &hash).await? {
+        return Ok(accepted(id));
+    }
+    admission.charge(p.user_id, 1)?;
+    crate::storage_capacity::admit_workspace()?;
     let mut tx = s.pool.begin().await.map_err(|_| ApiError::storage())?;
     sqlx::query("SELECT pg_advisory_xact_lock(1396916558)")
         .execute(&mut *tx)
         .await
         .map_err(|_| ApiError::storage())?;
-    if let Some(r)=sqlx::query("SELECT job_id,payload_hash FROM jobs WHERE owner_id=$1 AND job_type='security' AND idempotency_key=$2").bind(p.user_id).bind(&key).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?{if r.get::<String,_>("payload_hash")!=hash{return Err(ApiError::conflict("IDEMPOTENCY_CONFLICT","Key already used for a different payload"))}return Ok(accepted(r.get("job_id")))}
+    if let Some(id) = diagnostic_replay(&mut *tx, p.user_id, &key, &hash).await? {
+        return Ok(accepted(id));
+    }
     let count:i64=sqlx::query_scalar("SELECT count(*) FROM jobs WHERE job_type='security' AND submitted_at>clock_timestamp()-interval '1 minute'").fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
     let queued: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM jobs WHERE job_type='security' AND status IN ('pending','running')",

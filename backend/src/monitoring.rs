@@ -396,6 +396,48 @@ pub(crate) async fn advance_schedule(
     sqlx::query("UPDATE monitor_schedules s SET last_completed_job_id=j.job_id,coalesced_slots_count=s.coalesced_slots_count+GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (clock_timestamp()-j.scheduled_for))/s.interval_seconds)::bigint),next_due_at=s.anchor_at+(FLOOR(EXTRACT(EPOCH FROM (clock_timestamp()-s.anchor_at))/s.interval_seconds)::bigint+1)*make_interval(secs=>s.interval_seconds),updated_at=clock_timestamp() FROM jobs j WHERE j.job_id=$1 AND j.source_kind='scheduled' AND s.domain_id=j.domain_id AND s.generation=j.generation AND s.schedule_revision=j.schedule_revision").bind(job_id).execute(&mut **tx).await.map_err(|_|ApiError::storage())?;
     Ok(())
 }
+async fn existing_submission<'e>(
+    conn: impl sqlx::PgExecutor<'e>,
+    owner: Uuid,
+    key: &str,
+) -> Result<Option<(Uuid, String, Option<Uuid>)>, ApiError> {
+    sqlx::query_as(
+        "SELECT job_id,payload_hash,submission_request_id FROM jobs
+         WHERE owner_id=$1 AND job_type='monitoring' AND idempotency_key=$2",
+    )
+    .bind(owner)
+    .bind(key)
+    .fetch_optional(conn)
+    .await
+    .map_err(ApiError::storage_from)
+}
+
+async fn replay_submission(
+    state: &AppState,
+    principal: &Principal,
+    previous: (Uuid, String, Option<Uuid>),
+    hash: &str,
+    request_id: &str,
+) -> Result<Value, ApiError> {
+    let (id, previous_hash, original) = previous;
+    if previous_hash != hash {
+        return Err(ApiError::conflict(
+            "JOB_PAYLOAD_CONFLICT",
+            "Idempotency key has a different payload",
+        ));
+    }
+    let view = job_view(&state.pool, id, principal, request_id).await?;
+    FlowEvent::Replayed.record();
+    tracing::info!(event = "monitoring_job_replayed", request_id, job_id = %id,
+        original_request_id = original.as_ref().map(tracing::field::display), "monitoring job replayed");
+    Ok(accepted(
+        id,
+        view["status"].as_str().unwrap_or("pending"),
+        view["submitted_at"].clone(),
+        request_id,
+    ))
+}
+
 async fn submit(
     state: &AppState,
     principal: &Principal,
@@ -406,6 +448,13 @@ async fn submit(
     principal.require_admin()?;
     let input = normalize(input)?;
     let hash = payload_hash(&input);
+    let admission = state
+        .operations
+        .reserve(crate::rate_limit::Operation::ManualMonitoring)?;
+    if let Some(previous) = existing_submission(&state.pool, principal.user_id, &key).await? {
+        return replay_submission(state, principal, previous, &hash, request_id).await;
+    }
+    admission.charge(principal.user_id, input.domains.len().max(5) as u32)?;
     let snapshot = state.configuration.snapshot().await;
     let policy = snapshot
         .settings
@@ -483,35 +532,9 @@ async fn submit(
             identities.push((host.clone(), id, 1));
         }
     }
-    if let Some(row) = sqlx::query(
-        "SELECT job_id,payload_hash,submission_request_id FROM jobs
-         WHERE owner_id=$1 AND job_type='monitoring' AND idempotency_key=$2",
-    )
-    .bind(principal.user_id)
-    .bind(&key)
-    .fetch_optional(&mut *tx)
-    .await
-    .map_err(|_| ApiError::storage())?
-    {
-        if row.get::<String, _>("payload_hash") != hash {
-            return Err(ApiError::conflict(
-                "JOB_PAYLOAD_CONFLICT",
-                "Idempotency key has a different payload",
-            ));
-        }
-        let id = row.get::<Uuid, _>("job_id");
-        let original = row.get::<Option<Uuid>, _>("submission_request_id");
-        tx.commit().await.map_err(|_| ApiError::storage())?;
-        let view = job_view(&state.pool, id, principal, request_id).await?;
-        FlowEvent::Replayed.record();
-        tracing::info!(event = "monitoring_job_replayed", request_id, job_id = %id,
-            original_request_id = original.as_ref().map(tracing::field::display), "monitoring job replayed");
-        return Ok(accepted(
-            id,
-            view["status"].as_str().unwrap_or("pending"),
-            view["submitted_at"].clone(),
-            request_id,
-        ));
+    if let Some(previous) = existing_submission(&mut *tx, principal.user_id, &key).await? {
+        tx.rollback().await.map_err(ApiError::storage_from)?;
+        return replay_submission(state, principal, previous, &hash, request_id).await;
     }
     let rows = input.domains.len() as i64 + i64::from(input.domains.len() > 1);
     check_queue_capacity(&mut tx, rows, true, true).await?;

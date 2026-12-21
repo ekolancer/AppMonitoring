@@ -32,6 +32,7 @@ pub mod webshield;
 
 mod canonical;
 mod metadata_cache;
+mod rate_limit;
 
 mod observation_metrics;
 #[cfg(test)]

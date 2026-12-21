@@ -155,6 +155,16 @@ APPMON_RESTORE_FIXTURE_IMAGE=appmon-sec07:local APPMON_RESTORE_FIXTURE_REQUIRE_N
 
 Tes Rust memakai resolver sintetis dan listener lokal untuk memeriksa seluruh jawaban DNS, izin host yang lebih spesifik daripada suffix, redirect yang mengubah host atau port, endpoint HTTPS tambahan, serta probe diagnostik yang hanya membaca sertifikat. Tes memeriksa bahwa tujuan yang ditolak tidak mencapai tahap dial. Drill Docker memakai DNS jaringan internal untuk memverifikasi penolakan tanpa izin, CIDR yang tidak cocok walau ada izin suffix, dan port tambahan yang tidak diizinkan. Setelah aturan yang tepat dipasang, observasi monitoring baru harus tersimpan.
 
+### Rate limit SEC-08
+
+Bangun image backend dan frontend dari source SEC-08. Untuk drill, pakai image Docker TimescaleDB dan klien Python sintetis seperti drill HTTPS.
+
+```sh
+APPMON_RESTORE_FIXTURE_IMAGE=appmon-sec08:local APPMON_RATE_FRONTEND_IMAGE=appmon-sec08-frontend:local python3 -B deploy/production/tests/rate-limit-fixture.py
+```
+
+Runner menghabiskan kuota pemeriksaan manual, menguji replay idempotent, lalu mengamati satu hasil scheduler baru dan membaca status job serta dashboard. Pengujian juga menghabiskan kuota diagnostik dengan domain yang tidak terdaftar, menguji pembatas laporan dan unggahan, serta memverifikasi respons 429 dengan `Retry-After`. Dua klien di jaringan internal Docker memeriksa isolasi batas login di Nginx dan polling setelah penolakan. Tes Rust memeriksa jendela, kuota berbobot, batas agregat, serta bahwa penolakan `OPERATION_BUSY` terjadi sebelum kuota dikurangi.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

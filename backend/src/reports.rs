@@ -293,10 +293,9 @@ fn state(value: Option<bool>) -> String {
 }
 async fn monitoring(
     State(app): State<AppState>,
-    _principal: Principal,
+    principal: Principal,
     Query(filter): Query<Filter>,
 ) -> Result<Response, ApiError> {
-    let _permit = QUERY.clone().try_acquire_owned().map_err(|_| busy())?;
     if filter.year.is_some() || filter.month.is_some() || filter.include.is_some() {
         return Err(ApiError::validation());
     }
@@ -305,6 +304,10 @@ async fn monitoring(
         return Err(ApiError::validation());
     }
     let domain = domain(&filter)?;
+    let _rate = app
+        .operations
+        .admit(crate::rate_limit::Operation::Report, principal.user_id, 1)?;
+    let _permit = QUERY.clone().try_acquire_owned().map_err(|_| busy())?;
     let rows=sqlx::query("SELECT domain,checked_at,http_online,http_status_code,http_latency_ms,ssl_valid,ssl_days_remaining FROM check_history WHERE ($1::text IS NULL OR domain=$1) ORDER BY checked_at DESC,id DESC LIMIT $2").bind(&domain).bind(limit as i64+1).fetch_all(&app.pool).await.map_err(|_|ApiError::storage())?;
     let more = rows.len() > limit;
     let rows = rows
@@ -355,7 +358,10 @@ async fn monitoring(
     )
     .await
 }
-async fn ssl(State(app): State<AppState>, _principal: Principal) -> Result<Response, ApiError> {
+async fn ssl(State(app): State<AppState>, principal: Principal) -> Result<Response, ApiError> {
+    let _rate = app
+        .operations
+        .admit(crate::rate_limit::Operation::Report, principal.user_id, 1)?;
     let _permit = QUERY.clone().try_acquire_owned().map_err(|_| busy())?;
     let rows=sqlx::query("SELECT d.domain,r.checked_at,r.result_json FROM monitored_domains d JOIN monitor_latest_results r USING(domain_id) WHERE d.managed AND d.retired_at IS NULL AND r.generation=d.generation AND ((r.result_json#>>'{ssl,valid}')::boolean=false OR (r.result_json#>>'{ssl,days_remaining}')::integer<=30) ORDER BY d.domain LIMIT 1001").fetch_all(&app.pool).await.map_err(|_|ApiError::storage())?;
     if rows.len() > MAX_ROWS {
@@ -406,10 +412,9 @@ async fn ssl(State(app): State<AppState>, _principal: Principal) -> Result<Respo
 }
 async fn sla(
     State(app): State<AppState>,
-    _principal: Principal,
+    principal: Principal,
     Query(filter): Query<Filter>,
 ) -> Result<Response, ApiError> {
-    let _permit = QUERY.clone().try_acquire_owned().map_err(|_| busy())?;
     if filter.limit.is_some() {
         return Err(ApiError::validation());
     }
@@ -420,6 +425,10 @@ async fn sla(
     let domain = domain(&filter)?;
     let now = Utc::now();
     let (start, end) = crate::analytics::month_period(filter.year, filter.month, now)?;
+    let _rate = app
+        .operations
+        .admit(crate::rate_limit::Operation::Report, principal.user_id, 1)?;
+    let _permit = QUERY.clone().try_acquire_owned().map_err(|_| busy())?;
     let rows = tokio::time::timeout(std::time::Duration::from_secs(30), async {
         let mut tx = app.pool.begin().await.map_err(|_| ApiError::storage())?;
         sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")

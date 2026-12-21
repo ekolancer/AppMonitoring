@@ -1,7 +1,6 @@
 use crate::{app::AppState, audit, auth::Principal, error::ApiError};
 use axum::{
     Json, Router,
-    body::Bytes,
     extract::{DefaultBodyLimit, Path as ApiPath, State},
     http::{HeaderMap, StatusCode},
     routing::{get, post},
@@ -154,9 +153,9 @@ async fn upload(
     State(state): State<AppState>,
     principal: Principal,
     headers: HeaderMap,
-    body: Bytes,
+    request: axum::extract::Request,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let result = upload_attempt(&state, &principal, headers, body).await;
+    let result = upload_attempt(&state, &principal, headers, request).await;
     audit::failure(
         &state.pool,
         &principal.username,
@@ -171,7 +170,7 @@ async fn upload_attempt(
     state: &AppState,
     principal: &Principal,
     headers: HeaderMap,
-    body: Bytes,
+    request: axum::extract::Request,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     principal.require_admin()?;
     check_enabled()?;
@@ -195,6 +194,11 @@ async fn upload_attempt(
     .decode_utf8()
     .map_err(|_| ApiError::validation())?
     .into_owned();
+    let _rate =
+        state
+            .operations
+            .admit(crate::rate_limit::Operation::Archive, principal.user_id, 1)?;
+    let body = crate::rate_limit::archive_body(request).await?;
     if !safe_filename(&filename)
         || body.len() < 5
         || body.len() > MAX_UPLOAD
@@ -389,6 +393,10 @@ async fn activate_attempt(
     if input["confirmed"] != true {
         return Err(ApiError::validation());
     }
+    let _rate =
+        state
+            .operations
+            .admit(crate::rate_limit::Operation::Archive, principal.user_id, 1)?;
     let mut eligibility = state.pool.begin().await.map_err(ApiError::storage_from)?;
     crate::auth::require_recent_auth(&mut eligibility, principal).await?;
     eligibility
@@ -533,6 +541,10 @@ async fn discard_attempt(
 ) -> Result<Json<Value>, ApiError> {
     principal.require_admin()?;
     check_enabled()?;
+    let _rate =
+        state
+            .operations
+            .admit(crate::rate_limit::Operation::Archive, principal.user_id, 1)?;
     let root = roots()?;
     let dir = root.join(id.to_string());
     let mut job = read_json(&dir.join("status.json"))?;

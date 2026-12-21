@@ -315,8 +315,10 @@ pub fn early(args: &[String]) -> Option<Result<()>> {
         Some("configured") => Some((|| {
             use std::os::unix::process::CommandExt;
             let mut values = load(&config_root().join("credentials/runtime.env"))?;
-            if let Ok(value) = std::env::var("APPMON_UI_RESTORE_ENABLED") {
-                values.insert("APPMON_UI_RESTORE_ENABLED".into(), value);
+            for name in ["APPMON_UI_RESTORE_ENABLED", "APPMON_LOGIN_PEER_BUDGET"] {
+                if let Ok(value) = std::env::var(name) {
+                    values.insert(name.into(), value);
+                }
             }
             let error = std::process::Command::new(
                 std::env::current_exe().map_err(|_| "EXECUTABLE_UNAVAILABLE")?,

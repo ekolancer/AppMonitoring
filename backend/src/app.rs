@@ -32,6 +32,7 @@ pub struct AppState {
     pub backup_worker_running: Arc<AtomicBool>,
     pub started: Instant,
     pub active_restore_id: Option<String>,
+    pub(crate) operations: Arc<crate::rate_limit::OperationLimits>,
     pub(crate) instance_epoch: Uuid,
     pub(crate) storage_forecast: Arc<std::sync::RwLock<Option<crate::storage_forecast::Forecast>>>,
     pub(crate) result_events: Arc<crate::history::ResultEvents>,
@@ -54,6 +55,7 @@ impl AppState {
             backup_worker_running: Arc::default(),
             started: Instant::now(),
             active_restore_id: crate::netwatch_restore::active_restore_id(),
+            operations: Arc::default(),
             instance_epoch: Uuid::new_v4(),
             storage_forecast: Arc::default(),
             result_events: Arc::new(crate::history::ResultEvents::new()),
@@ -166,7 +168,9 @@ async fn boundary(State(state): State<AppState>, mut request: Request, next: Nex
                     .insert(axum::http::HeaderName::from_static(name), value.clone());
             }
         }
-        if status == StatusCode::TOO_MANY_REQUESTS {
+        if status == StatusCode::TOO_MANY_REQUESTS
+            && !response.headers().contains_key("retry-after")
+        {
             response
                 .headers_mut()
                 .insert("retry-after", HeaderValue::from_static("60"));

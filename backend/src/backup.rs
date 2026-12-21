@@ -583,6 +583,10 @@ async fn submit(
     {
         return Err(ApiError::validation());
     }
+    let _rate =
+        state
+            .operations
+            .admit(crate::rate_limit::Operation::Archive, principal.user_id, 1)?;
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     sqlx::query("SELECT revision FROM config_state WHERE singleton FOR UPDATE")
         .execute(&mut *tx)
@@ -740,12 +744,17 @@ struct Upload {
 async fn upload(
     State(state): State<AppState>,
     principal: Principal,
-    body: Bytes,
+    request: axum::extract::Request,
 ) -> Result<Json<Value>, ApiError> {
     principal.require_admin()?;
     if !enabled() {
         return Err(fail("BACKUPS_DISABLED"));
     }
+    let _rate =
+        state
+            .operations
+            .admit(crate::rate_limit::Operation::Archive, principal.user_id, 1)?;
+    let body = crate::rate_limit::archive_body(request).await?;
     let input: Upload = serde_json::from_slice(&body).map_err(|_| ApiError::validation())?;
     if input.manifest.size_bytes > MAX_UPLOAD
         || input.content_base64.len() > MAX_UPLOAD as usize * 4 / 3 + 4

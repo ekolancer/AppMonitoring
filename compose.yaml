@@ -89,7 +89,8 @@
         }
       },
       "environment": {
-        "APPMON_UI_RESTORE_ENABLED": "${APPMON_UI_RESTORE_ENABLED:-true}"
+        "APPMON_UI_RESTORE_ENABLED": "${APPMON_UI_RESTORE_ENABLED:-true}",
+        "APPMON_LOGIN_PEER_BUDGET": "120"
       },
       "command": [
         "configured"

@@ -677,6 +677,9 @@ async fn change_rule(
     r: Option<Rule>,
 ) -> Result<Json<Value>, ApiError> {
     u.require_admin()?;
+    let _rate = s
+        .operations
+        .admit(crate::rate_limit::Operation::RuleCompile, u.user_id, 1)?;
     let mut t = s.pool.begin().await.map_err(|_| ApiError::storage())?;
     sqlx::query("SELECT pg_advisory_xact_lock(8200011)")
         .execute(&mut *t)
@@ -807,9 +810,12 @@ async fn sync(
 }
 async fn report(
     State(s): State<AppState>,
-    _: Principal,
+    principal: Principal,
     Query(mut f): Query<Filter>,
 ) -> Result<Response, ApiError> {
+    let _rate = s
+        .operations
+        .admit(crate::rate_limit::Operation::Report, principal.user_id, 1)?;
     f.limit = Some(f.limit.unwrap_or(100));
     let data = result_rows(&s, &f, None).await?;
     let rows = data

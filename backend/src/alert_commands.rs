@@ -60,6 +60,11 @@ async fn submit(
     principal.require_admin()?;
     empty_options(body)?;
     let key = key(&headers)?;
+    let _rate = state.operations.admit(
+        crate::rate_limit::Operation::AlertDispatch,
+        principal.user_id,
+        1,
+    )?;
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     sqlx::query("SELECT revision FROM config_state WHERE singleton FOR UPDATE")
         .execute(&mut *tx)

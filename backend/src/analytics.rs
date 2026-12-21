@@ -796,6 +796,9 @@ async fn refresh(
     {
         return Err(ApiError::validation());
     }
+    let _rate = s
+        .operations
+        .admit(crate::rate_limit::Operation::AnalyticsRefresh, p.user_id, 1)?;
     for view in ["check_history_hourly", "check_history_daily"] {
         let span = if view.ends_with("daily") { 86400 } else { 3600 };
         let a = Utc
@@ -835,6 +838,12 @@ async fn analytics_limit(
             "Analytics concurrency limit reached",
         )
     })?;
+    analytics_deadline(request, next).await
+}
+async fn analytics_deadline(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Result<axum::response::Response, ApiError> {
     tokio::time::timeout(std::time::Duration::from_secs(30), next.run(request))
         .await
         .map_err(|_| {
@@ -853,8 +862,11 @@ pub fn router() -> Router<AppState> {
         .route("/timeseries/{domain}/latency", get(latency))
         .route("/timeseries/{domain}/uptime", get(uptime))
         .route("/timeseries/{domain}/aggregated", get(aggregated))
-        .route("/timeseries/refresh", post(refresh))
         .route_layer(axum::middleware::from_fn(analytics_limit))
+        .route(
+            "/timeseries/refresh",
+            post(refresh).layer(axum::middleware::from_fn(analytics_deadline)),
+        )
 }
 
 /// Operator-only storage policy change. Retention requires a separately confirmed preservation decision.

@@ -488,7 +488,11 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
         assert sum(e["action"] == "backup.netwatch.stage" and e["object_id"] == job for e in f.audits()) == 1
 
     # The prior selection had no pointer. Quiesce before restoring that selection.
-    f.pointer().rename(f.root / "fixture-activation-receipt.json")
+    docker("run", "--pull", "never", "--platform", "linux/amd64", "--rm", "--network", "none",
+           "--user", "0:0", "--mount", f"type=bind,src={f.root},dst=/archive",
+           "--entrypoint", "/bin/sh", BACKEND_IMAGE, "-c",
+           "mv /archive/ui-active-database.json /archive/fixture-activation-receipt.json"
+           " && test ! -e /archive/ui-active-database.json")
     f.start_backend()
     f.api("/auth/me", legacy_token, expected=401)
     assert f.history(f.login(), NATIVE)["total"] == baseline

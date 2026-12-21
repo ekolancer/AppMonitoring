@@ -243,7 +243,11 @@ async fn run() -> Result<(), &'static str> {
         return Ok(());
     }
     let security = SecuritySettings::load()?;
-    let auth = Arc::new(AuthService::new(security.auth)?);
+    let peer_budget = std::env::var("APPMON_LOGIN_PEER_BUDGET").map_or(Ok(10), |raw| {
+        raw.parse()
+            .map_err(|_| "APPMON_LOGIN_PEER_BUDGET is invalid")
+    })?;
+    let auth = Arc::new(AuthService::new(security.auth)?.with_login_peer_budget(peer_budget)?);
     let configuration = Arc::new(ConfigurationService::new(
         security.master_key,
         security.master_key_id,
