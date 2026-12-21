@@ -48,6 +48,34 @@ Nginx menerima TLS 1.2 dan 1.3 di port HTTPS. Akses GET dan HEAD ke port HTTP di
 
 Verifikasi dari perangkat yang sudah mempercayai CA internal. Buka URL HTTPS, login, periksa API, unggah fixture restore yang sah, dan konfirmasi update realtime muncul. Jika perlu mengembalikan layanan ke mode HTTP internal, jalankan `docker compose -f compose.yaml up -d --no-deps --force-recreate --wait frontend` pada project yang sama. Sesudah rotasi file sertifikat, restart frontend dengan kedua file Compose dan verifikasi chain baru dari klien.
 
+## Network policy untuk target monitoring
+
+Administrator dapat mengisi `private_target_allowlist` pada konfigurasi global. Setiap izin mengikat host kanonis ke CIDR, skema, dan port tertentu. Port tambahan untuk pemeriksaan sertifikat atau diagnostik memakai tuple izin masing-masing. Contoh berikut mengizinkan HTTP dan HTTPS untuk satu target internal. Aktifkan fallback HTTP pada domain terkait bila diperlukan.
+
+```json
+{
+  "private_target_allowlist": [
+    {
+      "host": "app.internal.example",
+      "cidrs": ["10.20.4.8/32"],
+      "ports": [443, 8443],
+      "schemes": ["https"]
+    },
+    {
+      "host": "app.internal.example",
+      "cidrs": ["10.20.4.8/32"],
+      "ports": [80],
+      "schemes": ["http"]
+    }
+  ]
+}
+```
+
+- Jika host punya entri spesifik, semua jawaban DNS harus cocok dengan salah satu entri host itu. Entri domain suffix digunakan untuk host tanpa entri spesifik. Host publik tanpa entri memakai port HTTP dan HTTPS standar.
+- Nama DNS bertitik di-resolve sebagai nama absolut. Nama satu label tetap mendukung DNS layanan lokal dan tunduk pada pemeriksaan alamat. Satu jawaban yang ditolak menghentikan koneksi untuk tujuan itu. Socket menggunakan alamat yang telah lolos validasi dan tidak me-resolve nama kembali.
+- Setiap hop redirect monitoring menjalani pemeriksaan sendiri. Opsi fallback HTTP pada domain asal berlaku untuk host itu. Jika opsi tersebut aktif, redirect lintas host ke HTTP juga memerlukan entri HTTP eksplisit pada tujuan. Tujuan yang tercakup izin suffix dapat menerima downgrade sesuai aturan suffix. Seluruh tujuan tetap harus lolos aturan alamat. Diagnostik keamanan yang hanya membaca header atau konten tetap berhenti pada respons redirect.
+- Loopback, link-local, multicast, alamat metadata tertentu, dan prefiks transisi IPv6 yang diblokir tetap ditolak. Probe sertifikat dengan trust yang gagal hanya membaca metadata TLS pada alamat yang sudah divalidasi. [Registri IPv6 IANA](https://www.iana.org/assignments/iana-ipv6-special-registry/) · [Panduan OWASP tentang permintaan keluar](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
+
 ## MFA administrator
 
 Setiap administrator wajib memakai MFA. Siapkan pendaftaran untuk setiap akun admin dari terminal privat pada host deployment. Pakai project dan file Compose yang sama dengan instalasi.

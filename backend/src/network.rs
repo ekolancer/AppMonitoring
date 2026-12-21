@@ -118,12 +118,7 @@ impl NetworkChecker {
             } else {
                 None
             };
-            let authority = if host.contains(':') {
-                format!("[{host}]")
-            } else {
-                host.to_owned()
-            };
-            let url = Url::parse(&format!("https://{authority}/")).map_err(|_| "INVALID_TARGET")?;
+            let url = endpoint_url(host, "https", 443)?;
             let mut fetched = self.fetch(url, policy, &mut result).await;
             if let Err(code) = fetched
                 && (policy["allow_http_fallback"].as_bool() == Some(true)
@@ -136,14 +131,12 @@ impl NetworkChecker {
                 ]
                 .contains(&code)
             {
-                let fallback =
-                    Url::parse(&format!("http://{authority}/")).map_err(|_| "INVALID_TARGET")?;
+                let fallback = endpoint_url(host, "http", 80)?;
                 result["http"]["note"] = json!("Administrator-authorized HTTP fallback");
                 fetched = self.fetch(fallback, policy, &mut result).await;
             }
             if tls_port != 443 && !matches!(fetched, Err("TARGET_NOT_ALLOWED" | "INVALID_TARGET")) {
-                let url = Url::parse(&format!("https://{authority}:{tls_port}/"))
-                    .map_err(|_| "INVALID_TARGET")?;
+                let url = endpoint_url(host, "https", tls_port)?;
                 match self.probe_tls(&url, policy).await {
                     Ok(metadata) => result["ssl"] = metadata,
                     Err(code) => {
@@ -195,18 +188,11 @@ impl NetworkChecker {
         policy: &Value,
         tls_port: u16,
     ) -> Result<(), &'static str> {
-        let host = crate::domains::canonicalize(host).map_err(|_| "INVALID_TARGET")?;
-        let authority = if host.contains(':') {
-            format!("[{host}]")
-        } else {
-            host
-        };
-        let url = Url::parse(&format!("https://{authority}/")).map_err(|_| "INVALID_TARGET")?;
-        self.plan(&url, policy).await?;
+        self.plan(&endpoint_url(host, "https", 443)?, policy)
+            .await?;
         if tls_port != 443 {
-            let url = Url::parse(&format!("https://{authority}:{tls_port}/"))
-                .map_err(|_| "INVALID_TARGET")?;
-            self.plan(&url, policy).await?;
+            self.plan(&endpoint_url(host, "https", tls_port)?, policy)
+                .await?;
         }
         Ok(())
     }
@@ -349,13 +335,7 @@ impl NetworkChecker {
         port: u16,
         policy: &Value,
     ) -> Result<bool, &'static str> {
-        let authority = if host.contains(':') {
-            format!("[{host}]")
-        } else {
-            host.to_owned()
-        };
-        let url =
-            Url::parse(&format!("https://{authority}:{port}/")).map_err(|_| "INVALID_TARGET")?;
+        let url = endpoint_url(host, "https", port)?;
         let work = async {
             let _low = self.low.acquire().await.map_err(|_| "CANCELLED")?;
             let plan = self.plan(&url, policy).await?;
@@ -371,14 +351,9 @@ impl NetworkChecker {
             .map_err(|_| "DEADLINE_EXCEEDED")?
     }
     pub(crate) async fn security_tls(&self, host: &str, policy: &Value) -> Value {
-        let authority = if host.contains(':') {
-            format!("[{host}]")
-        } else {
-            host.to_owned()
-        };
-        let url = Url::parse(&format!("https://{authority}/")).expect("canonical host");
         let work = async {
             let _low = self.low.acquire().await.map_err(|_| "CANCELLED")?;
+            let url = endpoint_url(host, "https", 443)?;
             self.probe_tls(&url, policy).await
         };
         match tokio::time::timeout(Duration::from_secs(10), work).await {
@@ -395,9 +370,7 @@ impl NetworkChecker {
     async fn plan(&self, url: &Url, policy: &Value) -> Result<ConnectionPlan, &'static str> {
         #[cfg(test)]
         if let Some((answers, _)) = &self.fixture {
-            validate_url(url)?;
-            let host = url.host_str().ok_or("INVALID_TARGET")?.to_owned();
-            let port = url.port_or_known_default().ok_or("INVALID_TARGET")?;
+            let (host, port) = target_identity(url)?;
             let lookup = self.fixture_lookups.fetch_add(1, Ordering::SeqCst);
             let answers = if self.fixture_rebind && lookup > 0 {
                 vec!["127.0.0.1".parse().unwrap()]
@@ -405,11 +378,7 @@ impl NetworkChecker {
                 answers.clone()
             };
             let actual = host.parse::<IpAddr>().map(|ip| vec![ip]).unwrap_or(answers);
-            let approved = validate_addresses(&host, port, url.scheme(), &actual, policy)?;
-            return Ok(ConnectionPlan {
-                host,
-                address: SocketAddr::new(approved[0], port),
-            });
+            return authorize_plan(host, port, url.scheme(), &actual, policy);
         }
         resolve(url, policy).await
     }
@@ -510,6 +479,7 @@ impl NetworkChecker {
         result: &mut Value,
     ) -> Result<(), &'static str> {
         let started = Instant::now();
+        let (origin_host, _) = target_identity(&url)?;
         let mut visited = BTreeSet::new();
         let mut chain = Vec::new();
         for hop in 0..=3 {
@@ -590,11 +560,10 @@ impl NetworkChecker {
                     return Err("INVALID_REDIRECT");
                 }
                 let next = url.join(destination).map_err(|_| "INVALID_REDIRECT")?;
-                validate_url(&next)?;
+                let (next_host, next_port) = target_identity(&next)?;
                 if url.scheme() == "https"
                     && next.scheme() == "http"
-                    && policy["allow_http_fallback"].as_bool() != Some(true)
-                    && !domain_suffix_allowed(next.host_str().unwrap_or_default(), policy)
+                    && !http_downgrade_allowed(&origin_host, &next_host, next_port, policy)
                 {
                     return Err("HTTPS_DOWNGRADE_DENIED");
                 }
@@ -868,10 +837,17 @@ fn permanent(ip: IpAddr) -> bool {
                 || v == std::net::Ipv4Addr::new(168, 63, 129, 16)
         }
         IpAddr::V6(v) => {
+            let segments = v.segments();
             v.is_unspecified()
                 || v.is_loopback()
                 || v.is_multicast()
-                || (v.segments()[0] & 0xffc0) == 0xfe80
+                || (segments[0] & 0xffc0) == 0xfe80
+                // Transition prefixes can route IPv4 even though the socket is IPv6.
+                || segments[..6] == [0; 6]
+                || segments[..6] == [0x64, 0xff9b, 0, 0, 0, 0]
+                || segments[..3] == [0x64, 0xff9b, 1]
+                || segments[0] == 0x2002
+                || segments[..2] == [0x2001, 0]
                 || v == "fd00:ec2::254"
                     .parse::<std::net::Ipv6Addr>()
                     .expect("metadata address")
@@ -961,6 +937,32 @@ fn domain_suffix_allowed(host: &str, policy: &Value) -> bool {
         })
 }
 
+fn entry_matches_endpoint(entry: &Value, host: &str, port: u16, scheme: &str) -> bool {
+    entry["host"].as_str() == Some(host)
+        && entry["ports"].as_array().is_some_and(|ports| {
+            ports
+                .iter()
+                .any(|value| value.as_u64() == Some(u64::from(port)))
+        })
+        && entry["schemes"]
+            .as_array()
+            .is_some_and(|schemes| schemes.iter().any(|value| value.as_str() == Some(scheme)))
+}
+
+fn http_downgrade_allowed(origin_host: &str, next_host: &str, port: u16, policy: &Value) -> bool {
+    let explicit_destination =
+        policy["private_target_allowlist"]
+            .as_array()
+            .is_some_and(|entries| {
+                entries
+                    .iter()
+                    .any(|entry| entry_matches_endpoint(entry, next_host, port, "http"))
+            });
+    (policy["allow_http_fallback"].as_bool() == Some(true)
+        && (origin_host == next_host || explicit_destination))
+        || domain_suffix_allowed(next_host, policy)
+}
+
 pub fn validate_addresses(
     host: &str,
     port: u16,
@@ -971,13 +973,15 @@ pub fn validate_addresses(
     if answers.is_empty() || answers.len() > 64 {
         return Err("DNS_FAILED");
     }
-    let suffix_allowed = domain_suffix_allowed(host, policy)
-        && ((scheme == "https" && port == 443) || (scheme == "http" && port == 80));
-    let entries = policy
-        .get("private_target_allowlist")
-        .and_then(Value::as_array);
-    let host_bound =
-        entries.is_some_and(|entries| entries.iter().any(|e| e["host"].as_str() == Some(host)));
+    let host = crate::domains::canonicalize(host).map_err(|_| "INVALID_TARGET")?;
+    let entries = policy["private_target_allowlist"].as_array();
+    let host_bound = entries.is_some_and(|entries| {
+        entries
+            .iter()
+            .any(|entry| entry["host"].as_str() == Some(host.as_str()))
+    });
+    let standard_port = matches!((scheme, port), ("https", 443) | ("http", 80));
+    let suffix_allowed = !host_bound && standard_port && domain_suffix_allowed(&host, policy);
     let mut normalized = BTreeSet::new();
     for raw in answers {
         let ip = normalize_ip(*raw);
@@ -986,13 +990,7 @@ pub fn validate_addresses(
         }
         let allowed = entries.is_some_and(|entries| {
             entries.iter().any(|entry| {
-                entry["host"].as_str() == Some(host)
-                    && entry["ports"]
-                        .as_array()
-                        .is_some_and(|v| v.iter().any(|p| p.as_u64() == Some(u64::from(port))))
-                    && entry["schemes"]
-                        .as_array()
-                        .is_some_and(|v| v.iter().any(|s| s.as_str() == Some(scheme)))
+                entry_matches_endpoint(entry, &host, port, scheme)
                     && entry["cidrs"].as_array().is_some_and(|cidrs| {
                         cidrs.iter().any(|v| {
                             v.as_str()
@@ -1008,41 +1006,73 @@ pub fn validate_addresses(
                     IpAddr::V4(ip) => ip.is_private(),
                     IpAddr::V6(ip) => (ip.segments()[0] & 0xfe00) == 0xfc00,
                 });
-        if !allowed
-            && !suffix_address_allowed
-            && (host_bound
-                || !(global(ip)
-                    && ((scheme == "https" && port == 443) || (scheme == "http" && port == 80))))
-        {
+        if !allowed && !suffix_address_allowed && (host_bound || !(global(ip) && standard_port)) {
             return Err("TARGET_NOT_ALLOWED");
         }
         normalized.insert(ip);
     }
     Ok(normalized.into_iter().collect())
 }
-fn validate_url(url: &Url) -> Result<(), &'static str> {
+fn endpoint_url(host: &str, scheme: &str, port: u16) -> Result<Url, &'static str> {
+    let host = crate::domains::canonicalize(host).map_err(|_| "INVALID_TARGET")?;
+    let authority = if host.contains(':') {
+        format!("[{host}]")
+    } else {
+        host
+    };
+    Url::parse(&format!("{scheme}://{authority}:{port}/")).map_err(|_| "INVALID_TARGET")
+}
+
+fn target_identity(url: &Url) -> Result<(String, u16), &'static str> {
     if !["http", "https"].contains(&url.scheme())
         || !url.username().is_empty()
         || url.password().is_some()
         || url.fragment().is_some()
         || url.as_str().len() > 2048
-        || url.host_str().is_none()
     {
         return Err("INVALID_TARGET");
     }
-    crate::domains::canonicalize(url.host_str().unwrap().trim_matches(['[', ']']))
-        .map_err(|_| "INVALID_TARGET")?;
-    Ok(())
+    let raw = url.host_str().ok_or("INVALID_TARGET")?;
+    let host =
+        crate::domains::canonicalize(raw.trim_matches(['[', ']'])).map_err(|_| "INVALID_TARGET")?;
+    let port = url
+        .port_or_known_default()
+        .filter(|port| *port != 0)
+        .ok_or("INVALID_TARGET")?;
+    Ok((host, port))
 }
+
+fn authorize_plan(
+    host: String,
+    port: u16,
+    scheme: &str,
+    answers: &[IpAddr],
+    policy: &Value,
+) -> Result<ConnectionPlan, &'static str> {
+    let approved = validate_addresses(&host, port, scheme, answers, policy)?;
+    Ok(ConnectionPlan {
+        host,
+        address: SocketAddr::new(approved[0], port),
+    })
+}
+
+fn dns_query_name(host: &str) -> std::borrow::Cow<'_, str> {
+    if host.contains('.') {
+        // FQDN policy matches must not be resolved under a different search suffix.
+        format!("{host}.").into()
+    } else {
+        // Keep local single-label service discovery. Its answers face the same address policy.
+        host.into()
+    }
+}
+
 async fn resolve(url: &Url, policy: &Value) -> Result<ConnectionPlan, &'static str> {
-    validate_url(url)?;
-    let host = crate::domains::canonicalize(url.host_str().unwrap().trim_matches(['[', ']']))
-        .map_err(|_| "INVALID_TARGET")?;
-    let port = url.port_or_known_default().ok_or("INVALID_TARGET")?;
+    let (host, port) = target_identity(url)?;
     let answers = if let Ok(ip) = host.parse() {
         vec![ip]
     } else {
-        tokio::time::timeout(STEP, tokio::net::lookup_host((host.as_str(), port)))
+        let query = dns_query_name(&host);
+        tokio::time::timeout(STEP, tokio::net::lookup_host((query.as_ref(), port)))
             .await
             .map_err(|_| "DNS_TIMEOUT")?
             .map_err(|_| "DNS_FAILED")?
@@ -1050,11 +1080,7 @@ async fn resolve(url: &Url, policy: &Value) -> Result<ConnectionPlan, &'static s
             .map(|a| a.ip())
             .collect()
     };
-    let answers = validate_addresses(&host, port, url.scheme(), &answers, policy)?;
-    Ok(ConnectionPlan {
-        host,
-        address: SocketAddr::new(answers[0], port),
-    })
+    authorize_plan(host, port, url.scheme(), &answers, policy)
 }
 fn sanitize(url: &Url) -> String {
     let mut v = url.clone();
@@ -1225,18 +1251,9 @@ fn certificate(connection: &rustls::ClientConnection, settings: &Value) -> Value
 
 /// Validate admission using the same DNS/address policy as every subsequent dial.
 pub async fn admit(host: &str, policy: &Value, tls_port: u16) -> Result<(), &'static str> {
-    let host = crate::domains::canonicalize(host).map_err(|_| "INVALID_TARGET")?;
-    let authority = if host.contains(':') {
-        format!("[{host}]")
-    } else {
-        host
-    };
-    let url = Url::parse(&format!("https://{authority}/")).map_err(|_| "INVALID_TARGET")?;
-    resolve(&url, policy).await?;
+    resolve(&endpoint_url(host, "https", 443)?, policy).await?;
     if tls_port != 443 {
-        let url = Url::parse(&format!("https://{authority}:{tls_port}/"))
-            .map_err(|_| "INVALID_TARGET")?;
-        resolve(&url, policy).await?;
+        resolve(&endpoint_url(host, "https", tls_port)?, policy).await?;
     }
     Ok(())
 }
@@ -1726,6 +1743,240 @@ mod tests {
         assert_eq!(checker.active_probes(), 0);
         task.abort();
     }
+    #[test]
+    fn exact_private_rules_take_precedence_and_dns_queries_are_qualified() {
+        let mut policy = bnpb_policy();
+        policy["private_target_allowlist"] = json!([{
+            "host":"app.bnpb.go.id","ports":[443],"schemes":["https"],"cidrs":["10.20.0.0/16"]
+        }]);
+        let permitted = "10.20.0.7".parse().unwrap();
+        for (host, port, scheme, address, allowed) in [
+            ("APP.BNPB.GO.ID.", 443, "https", "::ffff:10.20.0.7", true),
+            ("app.bnpb.go.id", 443, "https", "10.21.0.7", false),
+            ("app.bnpb.go.id", 443, "https", "8.8.8.8", false),
+            ("app.bnpb.go.id", 80, "http", "10.20.0.7", false),
+            ("app.bnpb.go.id", 8443, "https", "10.20.0.7", false),
+            ("other.bnpb.go.id", 443, "https", "10.21.0.7", true),
+            ("fixture.example", 443, "https", "10.20.0.7", false),
+        ] {
+            assert_eq!(
+                validate_addresses(host, port, scheme, &[address.parse().unwrap()], &policy)
+                    .is_ok(),
+                allowed
+            );
+        }
+        assert_eq!(
+            validate_addresses(
+                "app.bnpb.go.id",
+                443,
+                "https",
+                &[permitted, "10.21.0.7".parse().unwrap()],
+                &policy
+            ),
+            Err("TARGET_NOT_ALLOWED")
+        );
+        let wide = json!({"private_target_allowlist":[{"host":"fixture.example","ports":[443],
+            "schemes":["https"],"cidrs":["::/0","0.0.0.0/0"]}]});
+        for address in [
+            "64:ff9b::c000:201",
+            "64:ff9b:1::1",
+            "2002:c000:201::1",
+            "2001::1",
+            "::192.0.2.1",
+            "::ffff:127.0.0.1",
+            "169.254.169.254",
+        ] {
+            assert_eq!(
+                validate_addresses(
+                    "fixture.example",
+                    443,
+                    "https",
+                    &[address.parse().unwrap()],
+                    &wide
+                ),
+                Err("TARGET_NOT_ALLOWED")
+            );
+        }
+        assert_eq!(dns_query_name("app.bnpb.go.id"), "app.bnpb.go.id.");
+        assert_eq!(dns_query_name("fixture"), "fixture");
+    }
+
+    #[tokio::test]
+    async fn private_policy_is_consistent_for_alternate_endpoints_and_diagnostics() {
+        let (mut checker, requests, task) = fixture(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec(),
+            true,
+            false,
+        )
+        .await;
+        checker.fixture.as_mut().unwrap().0 = vec!["10.20.0.7".parse().unwrap()];
+        let host = "fixture.example";
+        let endpoint = Url::parse("https://fixture.example:8443/health").unwrap();
+        let mut policy = json!({"private_target_allowlist":[{"host":host,"ports":[443],
+            "schemes":["https"],"cidrs":["10.20.0.0/16"]}]});
+
+        assert!(checker.admit(host, &policy, 443).await.is_ok());
+        assert_eq!(
+            checker.admit(host, &policy, 8443).await,
+            Err("TARGET_NOT_ALLOWED")
+        );
+        let result = checker
+            .check(
+                host,
+                &policy,
+                Duration::from_secs(4),
+                8443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["http"]["status_code"], 200);
+        assert_eq!(result["evidence"]["ssl_error_code"], "TARGET_NOT_ALLOWED");
+        assert_eq!(requests.load(Ordering::SeqCst), 1);
+
+        checker.fixture_connect_failures.store(1, Ordering::SeqCst);
+        assert_eq!(
+            checker
+                .security_fetch(endpoint.clone(), &policy)
+                .await
+                .unwrap_err(),
+            "TARGET_NOT_ALLOWED"
+        );
+        assert_eq!(
+            checker
+                .security_content(endpoint.clone(), &policy)
+                .await
+                .unwrap_err(),
+            "TARGET_NOT_ALLOWED"
+        );
+        assert_eq!(
+            checker.security_port(host, 8443, &policy).await,
+            Err("TARGET_NOT_ALLOWED")
+        );
+        assert_eq!(
+            checker.security_tls(host, &json!({})).await["error"],
+            "TARGET_NOT_ALLOWED"
+        );
+        assert_eq!(
+            checker.fixture_connect_failures.swap(0, Ordering::SeqCst),
+            1,
+            "denials performed no dial"
+        );
+
+        policy["private_target_allowlist"][0]["ports"] = json!([443, 8443]);
+        assert!(checker.admit(host, &policy, 8443).await.is_ok());
+        assert_eq!(
+            checker.security_content(endpoint, &policy).await.unwrap()["body"],
+            "ok"
+        );
+        assert_eq!(checker.security_port(host, 8443, &policy).await, Ok(true));
+        assert_eq!(checker.security_tls(host, &policy).await["verified"], true);
+        task.abort();
+    }
+
+    #[test]
+    fn cross_host_http_fallback_needs_destination_permission() {
+        let mut policy = json!({"allow_http_fallback":true,"private_target_allowlist":[{
+            "host":"other.fixture.example","ports":[80],"schemes":["http"],"cidrs":["10.20.0.0/16"]
+        }]});
+        assert!(http_downgrade_allowed(
+            "fixture.example",
+            "fixture.example",
+            80,
+            &policy
+        ));
+        assert!(http_downgrade_allowed(
+            "fixture.example",
+            "other.fixture.example",
+            80,
+            &policy
+        ));
+        assert!(!http_downgrade_allowed(
+            "fixture.example",
+            "other.fixture.example",
+            8080,
+            &policy
+        ));
+        assert!(!http_downgrade_allowed(
+            "fixture.example",
+            "third.fixture.example",
+            80,
+            &policy
+        ));
+        policy["allow_http_fallback"] = json!(false);
+        assert!(!http_downgrade_allowed(
+            "fixture.example",
+            "other.fixture.example",
+            80,
+            &policy
+        ));
+    }
+
+    #[tokio::test]
+    async fn private_redirects_require_their_own_authority_and_port() {
+        for (destination, error, lookups) in [
+            (
+                "https://fixture.example:8443/health",
+                "TARGET_NOT_ALLOWED",
+                2,
+            ),
+            (
+                "https://sibling.fixture.example/health",
+                "TARGET_NOT_ALLOWED",
+                2,
+            ),
+            (
+                "http://sibling.fixture.example/health",
+                "HTTPS_DOWNGRADE_DENIED",
+                1,
+            ),
+        ] {
+            let (mut checker, requests, task) = fixture(
+                format!(
+                    "HTTP/1.1 302 Found\r\nLocation: {destination}\r\nContent-Length: 0\r\n\r\n"
+                )
+                .into_bytes(),
+                true,
+                false,
+            )
+            .await;
+            checker.fixture.as_mut().unwrap().0 = vec!["10.20.0.7".parse().unwrap()];
+            let policy = json!({"allow_http_fallback":true,"private_target_allowlist":[{
+                "host":"fixture.example","ports":[443],"schemes":["https"],"cidrs":["10.20.0.0/16"]
+            }]});
+            let result = checker
+                .check(
+                    "fixture.example",
+                    &policy,
+                    Duration::from_secs(3),
+                    443,
+                    CancellationToken::new(),
+                )
+                .await;
+            assert_eq!(result["evidence"]["error_code"], error);
+            assert_eq!(result["http"]["online"], false);
+            assert_eq!(checker.fixture_lookups.load(Ordering::SeqCst), lookups);
+            assert_eq!(requests.load(Ordering::SeqCst), 1);
+            task.abort();
+        }
+    }
+
+    #[tokio::test]
+    async fn private_tls_diagnostic_reuses_the_approved_address_without_http() {
+        let (mut checker, requests, task) = fixture(Vec::new(), false, false).await;
+        checker.fixture.as_mut().unwrap().0 = vec!["10.20.0.7".parse().unwrap()];
+        checker.fixture_rebind = true;
+        let policy = json!({"private_target_allowlist":[{
+            "host":"fixture.example","ports":[443],"schemes":["https"],"cidrs":["10.20.0.0/16"]
+        }]});
+        let result = checker.security_tls("fixture.example", &policy).await;
+        assert_eq!(result["error"], "TLS_VERIFICATION_FAILED");
+        assert_eq!(result["verified"], false);
+        assert!(result["subject"].as_str().is_some());
+        assert_eq!(checker.fixture_lookups.load(Ordering::SeqCst), 1);
+        assert_eq!(requests.load(Ordering::SeqCst), 0);
+        task.abort();
+    }
+
     #[tokio::test]
     async fn tls_invalid_is_diagnostic_without_unverified_http() {
         let (checker, requests, task) = fixture(

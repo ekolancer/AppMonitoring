@@ -16,6 +16,7 @@ BACKEND_IMAGE = os.environ.get("APPMON_RESTORE_FIXTURE_IMAGE", "appmon-repo-back
 DB_IMAGE = "appmon-repo-db:local"
 PROBE_IMAGE = "appmon-repo-frontend:local"
 REQUIRE_AUDIT = os.environ.get("APPMON_RESTORE_FIXTURE_REQUIRE_AUDIT") == "1"
+REQUIRE_NETWORK_POLICY = os.environ.get("APPMON_RESTORE_FIXTURE_REQUIRE_NETWORK_POLICY") == "1"
 NATIVE = "native.fixture.test"
 LEGACY = "legacy.fixture.test"
 
@@ -283,6 +284,28 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
 """)
     f.start_backend()
     token = f.login()
+    if REQUIRE_NETWORK_POLICY:
+        def set_policy(value):
+            revision = f.api("/config", token)["revision"]
+            status, _, raw = f.request("/config", token, {"settings": {"network_policy": value}},
+                                       {"If-Match": f'"{revision}"'}, method="PATCH")
+            assert status == 200, (status, json.loads(raw).get("code"))
+
+        def denied(**options):
+            rejected = f.api("/jobs/monitoring", token,
+                             {"domains": [NATIVE], "override_pause": True, **options},
+                             {"Idempotency-Key": uuid.uuid4().hex}, expected=403)
+            assert rejected["code"] == "TARGET_NOT_ALLOWED"
+
+        set_policy({"private_target_allowlist": []})
+        denied()
+        set_policy(policy | {"private_target_allowlist": [
+            {"host": NATIVE, "cidrs": ["192.0.2.0/24"], "ports": [443], "schemes": ["https"]},
+        ]})
+        denied()
+        set_policy(policy)
+        denied(tls_port=8443)
+        assert f.sql("SELECT count(*) FROM jobs WHERE job_type='monitoring'") == "0"
     f.observe(token, NATIVE, original)
     f.stop_backend()
     f.sql("""INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,status,timeout_seconds,tls_port)
@@ -475,7 +498,8 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
     print(json.dumps({"native_baseline": baseline, "native_new_observation": 1, "native_interrupted": True,
                       "netwatch_imported": 2, "netwatch_compressed": 1, "netwatch_new_observation": 1,
                       "netwatch_interrupted_cleaned": True, "activation_verified": True,
-                      "rollback_verified": True, "audit_verified": REQUIRE_AUDIT}))
+                      "rollback_verified": True, "audit_verified": REQUIRE_AUDIT,
+                      "network_policy_verified": REQUIRE_NETWORK_POLICY}))
 
 
 if __name__ == "__main__":

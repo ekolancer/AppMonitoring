@@ -146,6 +146,15 @@ APPMON_RESTORE_FIXTURE_IMAGE=appmon-sec06:local python3 -B deploy/production/tes
 
 Runner memeriksa penolakan file kandidat yang terbuka, rollback saat envelope MFA gagal, retry rotasi, tanda tangan JWT dalam masa transisi dan setelah pencabutan, login MFA yang tetap berfungsi, serta pemulihan arsip sebelum rotasi dengan kunci asal. Pemulihan diverifikasi melalui histori dan status secret pada database salinan. Runner memeriksa keluaran perintah dan log terhadap nilai sintetis.
 
+### Network policy SEC-07
+
+```sh
+cargo test --locked -p app-mon-backend --lib network::tests
+APPMON_RESTORE_FIXTURE_IMAGE=appmon-sec07:local APPMON_RESTORE_FIXTURE_REQUIRE_NETWORK_POLICY=1 python3 -B deploy/production/tests/restore-roundtrip-fixture.py
+```
+
+Tes Rust memakai resolver sintetis dan listener lokal untuk memeriksa seluruh jawaban DNS, izin host yang lebih spesifik daripada suffix, redirect yang mengubah host atau port, endpoint HTTPS tambahan, serta probe diagnostik yang hanya membaca sertifikat. Tes memeriksa bahwa tujuan yang ditolak tidak mencapai tahap dial. Drill Docker memakai DNS jaringan internal untuk memverifikasi penolakan tanpa izin, CIDR yang tidak cocok walau ada izin suffix, dan port tambahan yang tidak diizinkan. Setelah aturan yang tepat dipasang, observasi monitoring baru harus tersimpan.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.
