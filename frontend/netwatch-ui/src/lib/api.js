@@ -186,6 +186,12 @@ export const api = {
   }),
   me: (options) => apiRequest("/auth/me", options),
   listUsers: (options) => apiRequest("/auth/users", options),
+  getSessions: (options = {}) => apiRequest("/auth/sessions", options),
+  reauthenticate: (password, mfaCode, options = {}) => apiRequest("/auth/reauthenticate", {
+    ...options, method: "POST", body: { password, ...(mfaCode ? { mfa_code: mfaCode } : {}) },
+  }),
+  revokeAllSessions: (options = {}) => apiRequest("/auth/sessions/revoke-all", { ...options, method: "POST" }),
+  logout: (options = {}) => apiRequest("/auth/logout", { ...options, method: "POST" }),
   createUser: (body, options = {}) => apiRequest("/auth/users", { ...options, method: "POST", body }),
   updateUser: (name, body, options = {}) => apiRequest(`/auth/users/${enc(name)}`, { ...options, method: "PUT", body }),
   deleteUser: (name, options = {}) => apiRequest(`/auth/users/${enc(name)}`, { ...options, method: "DELETE" }),

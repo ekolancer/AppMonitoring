@@ -85,6 +85,7 @@ async fn configure_concurrency(state: &AppState, limit: i64) -> Principal {
         username: "baseline".into(),
         role: "admin".into(),
         auth_revision,
+        session_id: None,
     }
 }
 

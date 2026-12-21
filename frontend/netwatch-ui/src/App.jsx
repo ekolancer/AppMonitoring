@@ -17,6 +17,7 @@ import { HelpPage } from "./pages/HelpPage";
 import { Sidebar } from "./components/shell/Sidebar";
 import { Topbar } from "./components/shell/Topbar";
 import { ConfigModal } from "./components/modals/ConfigModal";
+import { SessionsDialog } from "./components/modals/SessionsDialog";
 import { UserManageModal } from "./components/modals/UserManageModal";
 import { api } from "./lib/api";
 import { mergeMonitoringResults } from "./lib/monitoring-results.js";
@@ -32,7 +33,7 @@ function readJobs(username) {
 }
 
 function AppInner() {
-  const { auth, logout, authNotice } = useAuth();
+  const { auth, signOut, authNotice } = useAuth();
   const { isAdmin } = useRole();
   const [page, setPage] = useState("dashboard");
   const [analyticsDomain, setAnalyticsDomain] = useState(null);
@@ -41,6 +42,7 @@ function AppInner() {
   const [mobileNav, setMobileNav] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
   const [showUsers, setShowUsers] = useState(false);
+  const [showSessions, setShowSessions] = useState(false);
   const [snapshot, setSnapshot] = useState(null);
   const [systemHealth, setSystemHealth] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -299,7 +301,7 @@ function AppInner() {
     <aside className="hidden lg:flex w-[var(--nw-shell-sidebar-width)] shrink-0 flex-col nw-sidebar">{navigation}</aside>
     <Dialog.Root open={mobileNav} onOpenChange={setMobileNav}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 lg:hidden" /><Dialog.Content className="fixed left-0 top-0 bottom-0 w-[min(280px,90vw)] z-50 nw-sidebar flex flex-col lg:hidden"><Dialog.Title className="sr-only">{text("Navigation", "Navigasi")}</Dialog.Title><Dialog.Description className="sr-only">{text("Choose a monitoring page", "Pilih halaman monitoring")}</Dialog.Description><Dialog.Close className="absolute right-2 top-2 shell-control shell-drawer-close" aria-label={text("Close navigation", "Tutup navigasi")}>×</Dialog.Close>{navigation}</Dialog.Content></Dialog.Portal></Dialog.Root>
     <div className="flex flex-col min-w-0 flex-1">
-      <Topbar onOpenAdd={() => { setPage("domain-management"); setMobileNav(false); setAddRequest(value => value + 1); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onLogout={logout} />
+      <Topbar onOpenAdd={() => { setPage("domain-management"); setMobileNav(false); setAddRequest(value => value + 1); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onOpenSessions={() => setShowSessions(true)} onLogout={signOut} />
       {authNotice && <p role="status" className="p-3 text-sm border-b border-nw-border">{authNotice}</p>}
       {loadError && <div role="alert" className="p-3 border-b border-nw-danger/30 bg-nw-danger/10 text-sm flex flex-wrap gap-3 items-center"><span>Pembaruan dashboard gagal. {loadError} {snapshot && "Menampilkan data terakhir yang berhasil dimuat."}</span><button className="underline" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div>}
       {actionError && <div role="alert" className="p-3 text-sm bg-nw-danger/10 border-b border-nw-danger/30 flex gap-3"><span>{actionError}</span><button className="ml-auto" onClick={() => setActionError("")} aria-label={text("Dismiss error", "Tutup pesan error")}>×</button></div>}
@@ -320,6 +322,7 @@ function AppInner() {
       </main>
     </div>
     {showConfig && isAdmin && snapshot && <ConfigModal onClose={() => setShowConfig(false)} config={snapshot.config} schedStatus={snapshot.status} onSave={saveConfig} intervalOptions={snapshot.intervals?.options || []} />}
+    {showSessions && <SessionsDialog onClose={() => setShowSessions(false)} />}
     {showUsers && isAdmin && <UserManageModal onClose={() => setShowUsers(false)} />}
   </div>;
 }

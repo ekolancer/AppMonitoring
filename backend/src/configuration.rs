@@ -828,6 +828,7 @@ pub async fn dev_network_policy(
         username: "dev-updater".into(),
         role: "admin".into(),
         auth_revision: 0,
+        session_id: None,
     };
     let result = persist(
         pool,

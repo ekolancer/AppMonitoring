@@ -2482,6 +2482,7 @@ mod pipeline {
             username: "owner".into(),
             role: "admin".into(),
             auth_revision,
+            session_id: None,
         };
         let manual = Submit {
             domains: vec!["manual-batch.example".into()],

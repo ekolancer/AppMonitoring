@@ -6,7 +6,7 @@ use argon2::{
 use axum::{
     Json, Router,
     extract::{ConnectInfo, FromRequestParts, Path, State},
-    http::{StatusCode, request::Parts},
+    http::{HeaderMap, StatusCode, request::Parts},
     routing::{get, post},
 };
 use chrono::{DateTime, Utc};
@@ -119,6 +119,8 @@ struct Claims {
     auth_revision: i64,
     #[serde(default)]
     mfa_verified: bool,
+    #[serde(default)]
+    sid: Option<uuid::Uuid>,
     exp: u64,
     iat: u64,
     iss: String,
@@ -154,19 +156,29 @@ impl AuthService {
         role: &str,
         revision: i64,
     ) -> Result<String, ApiError> {
+        self.sign(&self.session_claims(username, user_id, role, revision, None))
+    }
+    fn session_claims(
+        &self,
+        username: &str,
+        user_id: uuid::Uuid,
+        role: &str,
+        revision: i64,
+        sid: Option<uuid::Uuid>,
+    ) -> Claims {
         let now = Utc::now().timestamp().max(0) as u64;
-        let claims = Claims {
+        Claims {
             sub: username.to_owned(),
             user_id,
             role: role.to_owned(),
             auth_revision: revision,
             mfa_verified: role == "admin",
+            sid,
             exp: now + self.options.ttl_seconds,
             iat: now,
             iss: self.options.issuer.clone(),
             aud: self.options.audience.clone(),
-        };
-        self.sign(&claims)
+        }
     }
     fn sign(&self, claims: &Claims) -> Result<String, ApiError> {
         let mut header = Header::new(Algorithm::HS256);
@@ -205,7 +217,8 @@ impl AuthService {
             .map_err(|_| ApiError::unauthorized())?
             .claims;
         let now = Utc::now().timestamp().max(0) as u64;
-        if claims.iat > now + 30
+        if claims.exp <= now
+            || claims.iat > now + 30
             || claims.exp <= claims.iat
             || claims.exp - claims.iat > 3600
             || claims.auth_revision < 1
@@ -324,6 +337,7 @@ pub struct Principal {
     pub username: String,
     pub role: String,
     pub auth_revision: i64,
+    pub session_id: Option<uuid::Uuid>,
 }
 impl Principal {
     pub fn require_admin(&self) -> Result<(), ApiError> {
@@ -349,21 +363,24 @@ impl Principal {
         if claims.role == "admin" && !claims.mfa_verified {
             return Err(ApiError::unauthorized());
         }
-        let user = sqlx::query_as::<_, UserRow>("SELECT username,user_id,password_hash,role,is_active,created_at,auth_revision FROM users WHERE username=$1")
-            .bind(&claims.sub).fetch_optional(&state.pool).await.map_err(|_| ApiError::storage())?.ok_or_else(ApiError::unauthorized)?;
-        if !user.is_active
-            || user.user_id != claims.user_id
-            || user.auth_revision != claims.auth_revision
-            || user.role != claims.role
-            || !valid_role(&user.role)
-        {
+        let valid: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM users u WHERE u.username=$1 AND u.user_id=$2
+             AND u.auth_revision=$3 AND u.role=$4 AND u.is_active AND ($5::uuid IS NULL OR EXISTS(
+                 SELECT 1 FROM auth_sessions s WHERE s.id=$5 AND s.user_id=u.user_id
+                 AND s.auth_revision=u.auth_revision AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()
+             )))",
+        )
+        .bind(&claims.sub).bind(claims.user_id).bind(claims.auth_revision).bind(&claims.role).bind(claims.sid)
+        .fetch_one(&state.pool).await.map_err(ApiError::storage_from)?;
+        if !valid {
             return Err(ApiError::unauthorized());
         }
         Ok(Self {
-            user_id: user.user_id,
-            username: user.username,
-            role: user.role,
-            auth_revision: user.auth_revision,
+            user_id: claims.user_id,
+            username: claims.sub,
+            role: claims.role,
+            auth_revision: claims.auth_revision,
+            session_id: claims.sid,
         })
     }
 }
@@ -454,31 +471,23 @@ where
 async fn login(
     State(state): State<AppState>,
     ip: Option<axum::Extension<ConnectInfo<SocketAddr>>>,
+    headers: HeaderMap,
     Json(input): Json<LoginRequest>,
 ) -> Result<Json<LoginResponse>, ApiError> {
     if !valid_username(&input.username) || input.password.is_empty() || input.password.len() > 1024
     {
         return Err(ApiError::unauthorized());
     }
-    let ip = ip
-        .map(|v| v.0.0.ip())
-        .unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST));
-    {
-        let mut limiter = state.auth.limiter.lock().map_err(|_| hash_busy())?;
-        if !limiter.admit(ip, &input.username, Instant::now()) {
-            return Err(ApiError::new(
-                StatusCode::TOO_MANY_REQUESTS,
-                "RATE_LIMITED",
-                "Too many login attempts",
-            ));
-        }
-    }
-    let mut attempt = LoginAttempt {
-        auth: state.auth.clone(),
-        username: input.username.clone(),
-        failure: false,
-    };
-    let outcome = login_accepted(&state, &input).await;
+    let mut attempt = admit_attempt(&state.auth, &input.username, ip)?;
+    let user_agent = headers
+        .get("user-agent")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(256)
+        .collect::<String>();
+    let outcome = login_accepted(&state, &input, &user_agent).await;
     attempt.failure = matches!(&outcome, Ok(None))
         || matches!(&outcome, Err(error) if error.code == "MFA_CODE_INVALID");
     drop(attempt);
@@ -487,9 +496,35 @@ async fn login(
         None => Err(ApiError::unauthorized()),
     }
 }
+fn admit_attempt(
+    auth: &Arc<AuthService>,
+    username: &str,
+    ip: Option<axum::Extension<ConnectInfo<SocketAddr>>>,
+) -> Result<LoginAttempt, ApiError> {
+    let ip = ip
+        .map(|v| v.0.0.ip())
+        .unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST));
+    {
+        let mut limiter = auth.limiter.lock().map_err(|_| hash_busy())?;
+        if !limiter.admit(ip, username, Instant::now()) {
+            return Err(ApiError::new(
+                StatusCode::TOO_MANY_REQUESTS,
+                "RATE_LIMITED",
+                "Too many login attempts",
+            ));
+        }
+    }
+    Ok(LoginAttempt {
+        auth: auth.clone(),
+        username: username.to_owned(),
+        failure: false,
+    })
+}
+
 async fn login_accepted(
     state: &AppState,
     input: &LoginRequest,
+    user_agent: &str,
 ) -> Result<Option<LoginResponse>, ApiError> {
     let user = sqlx::query_as::<_, UserRow>("SELECT username,user_id,password_hash,role,is_active,created_at,auth_revision FROM users WHERE username=$1")
         .bind(&input.username).fetch_optional(&state.pool).await.map_err(|_| ApiError::storage())?;
@@ -540,14 +575,30 @@ async fn login_accepted(
         &json!({"factor":factor.as_ref().map(|factor| factor.method).unwrap_or("password")}),
     )
     .await?;
-    tx.commit().await.map_err(|_| ApiError::storage())?;
+    let sid = uuid::Uuid::new_v4();
+    let claims = state.auth.session_claims(
+        &user.username,
+        user.user_id,
+        &user.role,
+        user.auth_revision,
+        Some(sid),
+    );
+    let access_token = state.auth.sign(&claims)?;
+    sqlx::query("INSERT INTO auth_sessions(id,user_id,auth_revision,signed_in_at,expires_at,user_agent,factor)
+                 VALUES($1,$2,$3,to_timestamp($4),to_timestamp($5),$6,$7)")
+        .bind(sid).bind(user.user_id).bind(user.auth_revision).bind(claims.iat as f64).bind(claims.exp as f64)
+        .bind(user_agent).bind(factor.as_ref().map(|value| value.method).unwrap_or("password"))
+        .execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+    sqlx::query(
+        "DELETE FROM auth_sessions WHERE user_id=$1 AND signed_in_at < now() - interval '30 days'",
+    )
+    .bind(user.user_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
     Ok(Some(LoginResponse {
-        access_token: state.auth.issue_token(
-            &user.username,
-            user.user_id,
-            &user.role,
-            user.auth_revision,
-        )?,
+        access_token,
         token_type: "bearer",
         username: user.username,
         role: user.role,
@@ -557,6 +608,227 @@ async fn login_accepted(
             .unwrap_or_default(),
     }))
 }
+#[derive(FromRow, Serialize)]
+struct SessionView {
+    id: uuid::Uuid,
+    signed_in_at: DateTime<Utc>,
+    expires_at: DateTime<Utc>,
+    user_agent: String,
+    factor: String,
+    #[serde(rename = "current")]
+    is_current: bool,
+    active: bool,
+}
+
+async fn sessions(
+    State(state): State<AppState>,
+    principal: Principal,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    let rows = sqlx::query_as::<_, SessionView>(
+        "SELECT id,signed_in_at,expires_at,user_agent,factor,
+                COALESCE(id=$3,false) AS is_current,
+                auth_revision=$2 AND revoked_at IS NULL AND expires_at>now() AS active
+           FROM auth_sessions WHERE user_id=$1 AND signed_in_at >= now() - interval '30 days'
+           ORDER BY signed_in_at DESC, id LIMIT 50",
+    )
+    .bind(principal.user_id)
+    .bind(principal.auth_revision)
+    .bind(principal.session_id)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?;
+    let active = sqlx::query_as::<_, SessionView>(
+        "SELECT id,signed_in_at,expires_at,user_agent,factor,
+                COALESCE(id=$3,false) AS is_current, true AS active
+           FROM auth_sessions WHERE user_id=$1 AND auth_revision=$2
+           AND revoked_at IS NULL AND expires_at>now()
+           ORDER BY is_current DESC, signed_in_at DESC, id",
+    )
+    .bind(principal.user_id)
+    .bind(principal.auth_revision)
+    .bind(principal.session_id)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok(Json(
+        json!({"active":active,"history":rows,"current_tracked":principal.session_id.is_some()}),
+    ))
+}
+
+fn reauthentication_required() -> ApiError {
+    ApiError::new(
+        StatusCode::FORBIDDEN,
+        "REAUTH_REQUIRED",
+        "Authenticate again to continue",
+    )
+}
+
+fn tracked_session(principal: &Principal) -> Result<uuid::Uuid, ApiError> {
+    principal.session_id.ok_or_else(|| {
+        ApiError::new(
+            StatusCode::FORBIDDEN,
+            "SESSION_UPGRADE_REQUIRED",
+            "Sign in again to register this session",
+        )
+    })
+}
+
+async fn lock_session_user(
+    conn: &mut sqlx::PgConnection,
+    principal: &Principal,
+) -> Result<String, ApiError> {
+    sqlx::query_scalar(
+        "SELECT password_hash FROM users WHERE user_id=$1 AND auth_revision=$2
+         AND role=$3 AND is_active FOR UPDATE",
+    )
+    .bind(principal.user_id)
+    .bind(principal.auth_revision)
+    .bind(&principal.role)
+    .fetch_optional(conn)
+    .await
+    .map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::unauthorized)
+}
+
+pub(crate) async fn require_recent_auth(
+    conn: &mut sqlx::PgConnection,
+    principal: &Principal,
+) -> Result<(), ApiError> {
+    let sid = tracked_session(principal)?;
+    lock_session_user(conn, principal).await?;
+    let recent: Option<bool> = sqlx::query_scalar(
+        "SELECT COALESCE(reauthenticated_at > clock_timestamp() - interval '5 minutes', false)
+         FROM auth_sessions WHERE id=$1 AND user_id=$2 AND auth_revision=$3
+         AND expires_at>clock_timestamp() AND revoked_at IS NULL FOR UPDATE",
+    )
+    .bind(sid)
+    .bind(principal.user_id)
+    .bind(principal.auth_revision)
+    .fetch_optional(conn)
+    .await
+    .map_err(ApiError::storage_from)?;
+    match recent {
+        Some(true) => Ok(()),
+        Some(false) => Err(reauthentication_required()),
+        None => Err(ApiError::unauthorized()),
+    }
+}
+
+#[derive(Deserialize)]
+struct Reauthentication {
+    password: String,
+    mfa_code: Option<String>,
+}
+
+async fn reauthenticate(
+    State(state): State<AppState>,
+    principal: Principal,
+    ip: Option<axum::Extension<ConnectInfo<SocketAddr>>>,
+    Json(input): Json<Reauthentication>,
+) -> Result<StatusCode, ApiError> {
+    let sid = tracked_session(&principal)?;
+    if input.password.is_empty() || input.password.len() > 1024 {
+        return Err(ApiError::validation());
+    }
+    let mut attempt = admit_attempt(&state.auth, &principal.username, ip)?;
+    let hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE user_id=$1")
+        .bind(principal.user_id)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(ApiError::storage_from)?
+        .ok_or_else(ApiError::unauthorized)?;
+    if !state
+        .auth
+        .verify_password(input.password, hash.clone())
+        .await?
+    {
+        attempt.failure = true;
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "REAUTH_INVALID",
+            "Incorrect credentials",
+        ));
+    }
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    if lock_session_user(&mut tx, &principal).await? != hash {
+        return Err(ApiError::unauthorized());
+    }
+    if principal.role == "admin" {
+        if let Err(error) = crate::admin_mfa::verify(
+            &mut tx,
+            &state.configuration,
+            principal.user_id,
+            input.mfa_code.as_deref(),
+        )
+        .await
+        {
+            attempt.failure = error.code == "MFA_CODE_INVALID";
+            return Err(error);
+        }
+    }
+    let updated = sqlx::query(
+        "UPDATE auth_sessions SET reauthenticated_at=clock_timestamp()
+         WHERE id=$1 AND user_id=$2 AND auth_revision=$3 AND expires_at>clock_timestamp() AND revoked_at IS NULL",
+    )
+    .bind(sid).bind(principal.user_id).bind(principal.auth_revision)
+    .execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+    if updated.rows_affected() != 1 {
+        return Err(ApiError::unauthorized());
+    }
+    crate::audit::record(
+        &mut tx,
+        &principal.username,
+        "auth.reauthenticate",
+        &principal.username,
+        &json!({}),
+    )
+    .await?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn logout(
+    State(state): State<AppState>,
+    principal: Principal,
+) -> Result<StatusCode, ApiError> {
+    if let Some(sid) = principal.session_id {
+        sqlx::query("UPDATE auth_sessions SET revoked_at=now() WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL")
+            .bind(sid).bind(principal.user_id).execute(&state.pool).await.map_err(ApiError::storage_from)?;
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn revoke_all_sessions(
+    State(state): State<AppState>,
+    principal: Principal,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    require_recent_auth(&mut tx, &principal).await?;
+    sqlx::query("UPDATE users SET auth_revision=auth_revision+1 WHERE user_id=$1")
+        .bind(principal.user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    sqlx::query("UPDATE auth_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now()")
+        .bind(principal.user_id).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+    crate::audit::record(
+        &mut tx,
+        &principal.username,
+        "auth.revoke_all_sessions",
+        &principal.username,
+        &json!({}),
+    )
+    .await?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn me(
     State(state): State<AppState>,
     principal: Principal,
@@ -593,7 +865,7 @@ async fn create_user(
     let hash = state.auth.hash_password(input.password).await?;
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     lock_users(&mut tx).await?;
-    revalidate_actor(&mut tx, &principal).await?;
+    require_recent_auth(&mut tx, &principal).await?;
     let row=sqlx::query_as::<_,UserRow>("INSERT INTO users(username,password_hash,role,is_active,created_at,auth_revision) VALUES($1,$2,$3,true,now(),1) ON CONFLICT DO NOTHING RETURNING username,user_id,password_hash,role,is_active,created_at,auth_revision")
         .bind(&input.username).bind(hash).bind(&input.role).fetch_optional(&mut *tx).await.map_err(|_| ApiError::storage())?.ok_or_else(|| ApiError::conflict("USERNAME_EXISTS","Username already exists"))?;
     crate::audit::record(
@@ -623,7 +895,7 @@ async fn update_user(
     };
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     lock_users(&mut tx).await?;
-    revalidate_actor(&mut tx, &principal).await?;
+    require_recent_auth(&mut tx, &principal).await?;
     let old=sqlx::query_as::<_,UserRow>("SELECT username,user_id,password_hash,role,is_active,created_at,auth_revision FROM users WHERE username=$1 FOR UPDATE")
         .bind(&username).fetch_optional(&mut *tx).await.map_err(|_| ApiError::storage())?.ok_or_else(ApiError::not_found)?;
     let role = input.role.unwrap_or_else(|| old.role.clone());
@@ -653,7 +925,7 @@ async fn delete_user(
     principal.require_admin()?;
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
     lock_users(&mut tx).await?;
-    revalidate_actor(&mut tx, &principal).await?;
+    require_recent_auth(&mut tx, &principal).await?;
     let old=sqlx::query_as::<_,UserRow>("SELECT username,user_id,password_hash,role,is_active,created_at,auth_revision FROM users WHERE username=$1 FOR UPDATE")
         .bind(&username).fetch_optional(&mut *tx).await.map_err(|_| ApiError::storage())?.ok_or_else(ApiError::not_found)?;
     if old.role == "admin" && old.is_active {
@@ -674,18 +946,6 @@ async fn delete_user(
     .await?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(Json(json!({"deleted":username})))
-}
-async fn revalidate_actor(
-    connection: &mut sqlx::PgConnection,
-    principal: &Principal,
-) -> Result<(), ApiError> {
-    let valid: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM users WHERE username=$1 AND user_id=$2 AND auth_revision=$3 AND role='admin' AND is_active=true)")
-        .bind(&principal.username).bind(principal.user_id).bind(principal.auth_revision)
-        .fetch_one(connection).await.map_err(|_| ApiError::storage())?;
-    if !valid {
-        return Err(ApiError::unauthorized());
-    }
-    Ok(())
 }
 async fn lock_users(connection: &mut sqlx::PgConnection) -> Result<(), ApiError> {
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
@@ -748,6 +1008,10 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/auth/login", post(login))
         .route("/auth/me", get(me))
+        .route("/auth/sessions", get(sessions))
+        .route("/auth/reauthenticate", post(reauthenticate))
+        .route("/auth/sessions/revoke-all", post(revoke_all_sessions))
+        .route("/auth/logout", post(logout))
         .route("/auth/users", get(list_users).post(create_user))
         .route(
             "/auth/users/{username}",
@@ -779,6 +1043,7 @@ mod tests {
             role: "admin".into(),
             auth_revision: 1,
             mfa_verified: true,
+            sid: None,
             exp: now + 3600,
             iat: now,
             iss: "app-mon-tests".into(),

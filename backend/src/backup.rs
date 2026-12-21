@@ -1265,7 +1265,10 @@ async fn restore_new(
  if schema >= 16 {
      sqlx::query("DELETE FROM admin_mfa").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
  }
- sqlx::query("UPDATE users SET auth_revision=auth_revision+1 WHERE role='admin'").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
+ if schema >= 17 {
+     sqlx::query("UPDATE auth_sessions SET revoked_at=now() WHERE revoked_at IS NULL AND expires_at>now()").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
+ }
+ sqlx::query("UPDATE users SET auth_revision=auth_revision+1").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
  sqlx::query("UPDATE alert_outbox SET import_hold=true WHERE status='pending'").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
  sqlx::query("UPDATE jobs SET status='cancelled',error_code='RESTORE_RECONCILIATION_REQUIRED',finished_at=clock_timestamp(),lease_owner=NULL,lease_until=NULL WHERE status IN ('pending','running')").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
  audit::record(&mut reconcile,"maintenance-cli","backup.restore_verified",new_db,&json!({"filename":manifest.filename,"sha256":manifest.sha256,"schema_version":schema,"outbox_held":true,"pending_jobs_cancelled":true,"admin_mfa_reenrollment_required":true})).await?;
@@ -1796,6 +1799,7 @@ mod operational_backup_tests {
             username: "fixture".into(),
             role: "admin".into(),
             auth_revision: 1,
+            session_id: None,
         };
         let initial = status(State(state.clone()), principal.clone())
             .await

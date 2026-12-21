@@ -62,6 +62,14 @@ Jika autentikator tidak tersedia, masukkan salah satu kode pemulihan pada kolom 
 
 Setelah update, sesi admin dari versi sebelumnya perlu login ulang dengan MFA. Setelah pemulihan native atau impor NetWatch, jalankan pendaftaran untuk setiap administrator pada database yang dipulihkan. Backup lama dapat memuat kode yang telah digunakan sehingga restore native menghapus faktor dari salinan yang dipulihkan. Alur login pengguna biasa tetap memakai kata sandi.
 
+## Sesi dan riwayat login
+
+Buka **Sesi dan riwayat login** dari bilah atas. Panel menampilkan sesi aktif akun dan hingga 50 login berhasil dalam 30 hari terakhir, mulai dari login setelah update. Klien dengan token sebelum update dapat masuk kembali untuk memperoleh sesi yang tercatat.
+
+**Keluar** mencabut sesi yang dipakai di perangkat tersebut. **Keluar dari semua perangkat** mencabut semua sesi akun, termasuk sesi yang meminta pencabutan. Server meminta autentikasi ulang untuk pencabutan semua sesi, pembuatan, perubahan dan penghapusan akun, serta aktivasi hasil restore NetWatch. Masukkan kata sandi akun. Administrator juga memasukkan kode autentikator yang baru atau kode pemulihan yang belum dipakai. Tunggu kode berikutnya jika kode autentikator baru saja dipakai untuk login.
+
+Autentikasi ulang berlaku selama lima menit pada sesi yang memintanya. Masa berlaku token dihitung sejak login. Restore native mencabut sesi pada salinan database sebelum aktivasi.
+
 ## Update
 
 Cadangkan terlebih dahulu, gunakan source yang sudah ditinjau dan diuji, lalu jalankan dari direktori/project yang sama:

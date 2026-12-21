@@ -71,6 +71,7 @@ class Fixture:
         self.login_password = secrets.token_hex(10)
         self.environment = root / "fixture.env"
         self.admin_sessions = {}
+        self.recovery_codes = {}
         self.login_scope = ("phase3_be20_original", None)
         self.env = {
             "JWT_SIGNING_KEYS_JSON": json.dumps({"fixture": base64.b64encode(secrets.token_bytes(32)).decode()}),
@@ -180,10 +181,10 @@ fi
 
     def api(self, path, token=None, payload=None, headers=None, expected=200):
         code, _, raw = self.request(path, token, payload, headers)
-        body = json.loads(raw)
+        body = json.loads(raw) if raw else None
         if expected is None:
             return code, body
-        assert code == expected, (path, code, body.get("code"))
+        assert code == expected, (path, code, (body or {}).get("code"))
         return body
 
     def login(self, username="fixture-native"):
@@ -200,6 +201,7 @@ fi
         else:
             assert status == 200, (status, auth.get("code"))
         self.admin_sessions[scope] = auth["access_token"]
+        self.recovery_codes[auth["access_token"]] = auth.get("recovery_codes", [])
         return self.admin_sessions[scope]
 
     def observe(self, token, domain, database):
@@ -297,6 +299,9 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
         assert f.sql("SELECT count(*) FROM admin_mfa", native) == "0"
         assert f.sql("SELECT count(*) FROM admin_mfa_recovery_codes", native) == "0"
         assert int(f.sql("SELECT count(*) FROM admin_mfa")) > 0
+    if native_report["schema_version"] >= 17:
+        assert f.sql("SELECT count(*) FROM auth_sessions WHERE revoked_at IS NULL AND expires_at > now()", native) == "0"
+        assert int(f.sql("SELECT count(*) FROM auth_sessions WHERE revoked_at IS NULL AND expires_at > now()")) > 0
     assert f.sql("SELECT count(*) FROM alert_outbox WHERE import_hold", native) == "1"
     assert f.sql("SELECT error_code FROM jobs WHERE job_type='backup'", native) == "RESTORE_RECONCILIATION_REQUIRED"
     assert f.sql("SELECT status FROM jobs WHERE job_type='backup'") == "pending"
@@ -345,6 +350,12 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
     assert f.sql("SELECT count(*) FROM alert_outbox WHERE import_hold", target) == "1"
     f.api(f"/backup/netwatch/{job}/activate", token, {"confirmed": False}, expected=422)
     assert not f.pointer().exists()
+    sessions_status, _ = f.api("/auth/sessions", token, expected=None)
+    if sessions_status == 200:
+        activation = f.api(f"/backup/netwatch/{job}/activate", token, {"confirmed": True}, expected=403)
+        assert activation["code"] == "REAUTH_REQUIRED" and not f.pointer().exists()
+        f.api("/auth/reauthenticate", token,
+              {"password": f.login_password, "mfa_code": f.recovery_codes[token].pop()}, expected=204)
     f.api(f"/backup/netwatch/{job}/activate", token, {"confirmed": True}, expected=202)
     assert docker("wait", f.server).stdout.strip() == b"0"
     docker("rm", f.server)

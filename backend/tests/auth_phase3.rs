@@ -62,8 +62,12 @@ async fn request(
         ))));
     let response = router.clone().oneshot(request).await.unwrap();
     let status = response.status();
-    let data =
-        serde_json::from_slice(&to_bytes(response.into_body(), 1048576).await.unwrap()).unwrap();
+    let bytes = to_bytes(response.into_body(), 1048576).await.unwrap();
+    let data = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap()
+    };
     (status, data)
 }
 async fn login(router: &axum::Router, username: &str, password: &str) -> String {
@@ -109,7 +113,21 @@ async fn login_admin(
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{response}");
-    response["access_token"].as_str().unwrap().into()
+    let token = response["access_token"].as_str().unwrap();
+    let code = response["recovery_codes"][0].as_str().unwrap();
+    assert_eq!(
+        request(
+            router,
+            "POST",
+            "/auth/reauthenticate",
+            Some(token),
+            Some(json!({"password":password,"mfa_code":code}))
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    token.into()
 }
 
 async fn isolated_pool() -> (PgPool, PgPool, String) {
@@ -629,6 +647,226 @@ async fn admin_mfa_enrollment_recovery_replay_and_reset() {
     ] {
         assert!(!audit.contains(secret));
     }
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL TEST_DATABASE_URL phase3_ database"]
+async fn session_history_expiry_revocation_and_sensitive_step_up() {
+    let (pool, admin, schema) = isolated_pool().await;
+    let auth = Arc::new(auth_service());
+    let password = "fixture-sec03-password";
+    auth::bootstrap(&pool, &auth, "owner", password.into())
+        .await
+        .unwrap();
+    let state = AppState::new(
+        pool.clone(),
+        auth.clone(),
+        Arc::new(ConfigurationService::new([2; 32], "test".into()).unwrap()),
+    );
+    let router = app::router(state.clone());
+    let setup = admin_mfa::provision(&pool, &state.configuration, "owner", false)
+        .await
+        .unwrap();
+    let login_owner = |code: String| {
+        request(
+            &router,
+            "POST",
+            "/auth/login",
+            None,
+            Some(json!({"username":"owner","password":password,"mfa_code":code})),
+        )
+    };
+    let login1 = login_owner(fixture_totp(setup["setup_key"].as_str().unwrap())).await;
+    assert_eq!(login1.0, StatusCode::OK, "admin enrollment failed");
+    let codes = login1.1["recovery_codes"].as_array().unwrap();
+    let code = |index: usize| codes[index].as_str().unwrap().to_owned();
+    let first = login1.1["access_token"].as_str().unwrap();
+    let login2 = login_owner(code(0)).await;
+    assert_eq!(login2.0, StatusCode::OK, "second login failed");
+    let second = login2.1["access_token"].as_str().unwrap();
+    assert_ne!(first, second);
+    let router_ref = &router;
+    let perform =
+        |token: String| async move {
+            request(
+        router_ref, "POST", "/auth/users", Some(&token),
+        Some(json!({"username":"observer","password":"observer-fixture-password","role":"user"})),
+    ).await
+        };
+    let reauth = |token: String, pwd: String, mfa: Option<String>| async move {
+        request(
+            router_ref,
+            "POST",
+            "/auth/reauthenticate",
+            Some(&token),
+            Some(json!({"password":pwd,"mfa_code":mfa})),
+        )
+        .await
+    };
+    let (status, listed) = request(&router, "GET", "/auth/sessions", Some(first), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(listed["active"].as_array().unwrap().len(), 2);
+    assert_eq!(listed["history"].as_array().unwrap().len(), 2);
+    assert_eq!(listed["active"][0]["current"], true);
+    assert_eq!(listed["active"][1]["current"], false);
+    let first_id = listed["active"][0]["id"]
+        .as_str()
+        .unwrap()
+        .parse::<uuid::Uuid>()
+        .unwrap();
+    let second_id = listed["active"][1]["id"]
+        .as_str()
+        .unwrap()
+        .parse::<uuid::Uuid>()
+        .unwrap();
+
+    assert_eq!(perform(first.to_owned()).await.1["code"], "REAUTH_REQUIRED");
+    assert_eq!(
+        reauth(
+            first.to_owned(),
+            "incorrect-fixture-password".to_owned(),
+            Some(code(1))
+        )
+        .await
+        .1["code"],
+        "REAUTH_INVALID"
+    );
+    assert_eq!(
+        reauth(first.to_owned(), password.to_owned(), None).await.1["code"],
+        "MFA_CODE_REQUIRED"
+    );
+    assert_eq!(
+        reauth(first.to_owned(), password.to_owned(), Some(code(1)))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        perform(second.to_owned()).await.1["code"],
+        "REAUTH_REQUIRED"
+    );
+    assert_eq!(
+        reauth(second.to_owned(), password.to_owned(), Some(code(1)))
+            .await
+            .1["code"],
+        "MFA_CODE_INVALID"
+    );
+    sqlx::query(
+        "UPDATE auth_sessions SET reauthenticated_at=now()-interval '5 minutes' WHERE id=$1",
+    )
+    .bind(first_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(perform(first.to_owned()).await.1["code"], "REAUTH_REQUIRED");
+    assert_eq!(
+        reauth(first.to_owned(), password.to_owned(), Some(code(2)))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(perform(first.to_owned()).await.0, StatusCode::OK);
+
+    let reader = login(&router, "observer", "observer-fixture-password").await;
+    let list = request(&router, "GET", "/auth/sessions", Some(&reader), None).await;
+    assert_eq!(list.1["history"].as_array().unwrap().len(), 1);
+    assert_eq!(list.1["active"][0]["factor"], "password");
+
+    // The DB can expire a session even while its signed token is within its original lifetime.
+    sqlx::query("UPDATE auth_sessions SET signed_in_at=now()-interval '2 minutes',expires_at=now()-interval '1 minute' WHERE id=$1")
+        .bind(second_id).execute(&pool).await.unwrap();
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(second), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let listed = request(&router, "GET", "/auth/sessions", Some(first), None)
+        .await
+        .1;
+    assert_eq!(listed["active"].as_array().unwrap().len(), 1);
+    assert_eq!(listed["history"].as_array().unwrap().len(), 2);
+
+    let third = login_owner(code(3)).await.1["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let fourth = login_owner(code(4)).await.1["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(
+        request(&router, "POST", "/auth/logout", Some(&third), None)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(&third), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(&fourth), None)
+            .await
+            .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/auth/sessions/revoke-all",
+            Some(&fourth),
+            None
+        )
+        .await
+        .1["code"],
+        "REAUTH_REQUIRED"
+    );
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/auth/sessions/revoke-all",
+            Some(first),
+            None
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    for token in [first, second, &third, &fourth] {
+        assert_eq!(
+            request(&router, "GET", "/auth/me", Some(token), None)
+                .await
+                .0,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(&reader), None)
+            .await
+            .0,
+        StatusCode::OK
+    );
+
+    let after = login_owner(code(5)).await;
+    assert_eq!(after.0, StatusCode::OK);
+    let new_token = after.1["access_token"].as_str().unwrap();
+    let history = request(&router, "GET", "/auth/sessions", Some(new_token), None)
+        .await
+        .1;
+    assert_eq!(history["active"].as_array().unwrap().len(), 1);
+    assert_eq!(history["history"].as_array().unwrap().len(), 5);
 
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))

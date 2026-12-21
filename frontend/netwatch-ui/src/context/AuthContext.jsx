@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api, setApiToken } from "../lib/api";
 
+import { ReauthenticationDialog } from "../components/modals/ReauthenticationDialog";
+
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -10,15 +12,69 @@ export function AuthProvider({ children }) {
   const current = useRef(null);
   const sessionId = useRef(0);
   const restoring = useRef(false);
+  const challenge = useRef(null);
+  const [showReauthentication, setShowReauthentication] = useState(false);
+
+  const finishChallenge = useCallback((error) => {
+    const pending = challenge.current;
+    if (!pending) return;
+    challenge.current = null;
+    setShowReauthentication(false);
+    if (error) pending.reject(error);
+    else pending.resolve();
+  }, []);
 
   const logout = useCallback((reason = "") => {
+    finishChallenge(new Error("Sesi sudah berakhir."));
     current.current = null;
     setApiToken(null);
     setAuth(null);
     setAuthNotice("");
     setSessionMessage(restoring.current ? "Data hasil restore sedang diaktifkan. Setelah aplikasi siap, masuk menggunakan akun dari backup NetWatch." : typeof reason === "string" ? reason : "");
     restoring.current = false;
-  }, []);
+  }, [finishChallenge]);
+
+  const signOut = useCallback(async () => {
+    const token = current.current?.token;
+    if (!token) return;
+    try {
+      await api.logout({ token });
+      if (current.current?.token === token) logout();
+    } catch (error) {
+      if (current.current?.token === token) setAuthNotice(error.message);
+    }
+  }, [logout]);
+
+  const withRecentAuth = useCallback(async (action) => {
+    const token = current.current?.token;
+    if (!token) throw new Error("Sesi sudah berakhir.");
+    try {
+      return await action({ token });
+    } catch (error) {
+      if (error.code === "SESSION_UPGRADE_REQUIRED") {
+        if (current.current?.token === token) logout("Masuk kembali untuk mengaktifkan pengelolaan sesi.");
+        throw error;
+      }
+      if (error.code !== "REAUTH_REQUIRED" || current.current?.token !== token) throw error;
+    }
+    await new Promise((resolve, reject) => {
+      if (challenge.current) {
+        reject(new Error("Selesaikan konfirmasi yang sedang terbuka."));
+        return;
+      }
+      challenge.current = { token, resolve, reject };
+      setShowReauthentication(true);
+    });
+    if (current.current?.token !== token) throw new Error("Sesi sudah berakhir.");
+    return action({ token });
+  }, [logout]);
+
+  const confirmReauthentication = async (password, mfaCode, signal) => {
+    const pending = challenge.current;
+    if (!pending) return;
+    await api.reauthenticate(password, mfaCode, { token: pending.token, signal });
+    if (challenge.current === pending) finishChallenge();
+  };
 
   const login = useCallback((payload) => {
     if (!payload.access_token || !Number.isFinite(payload.expires_in) || payload.expires_in <= 0) {
@@ -100,8 +156,13 @@ export function AuthProvider({ children }) {
   }, [auth?.token, auth?.expiresAt, logout]);
 
   return (
-    <AuthContext.Provider value={{ auth, isAuth: !!auth, login, logout, sessionMessage, authNotice }}>
+    <AuthContext.Provider value={{ auth, isAuth: !!auth, login, logout, signOut, withRecentAuth, sessionMessage, authNotice }}>
       {children}
+      {showReauthentication && <ReauthenticationDialog
+        admin={auth?.role === "admin"}
+        onConfirm={confirmReauthentication}
+        onCancel={() => finishChallenge(new Error("Tindakan dibatalkan."))}
+      />}
     </AuthContext.Provider>
   );
 }

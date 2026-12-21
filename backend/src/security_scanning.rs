@@ -609,6 +609,7 @@ mod tests {
             username: "scanner-owner".into(),
             role: "admin".into(),
             auth_revision: 1,
+            session_id: None,
         };
         let config = Arc::new(ConfigurationService::new([22; 32], "test".into()).unwrap());
         config.initialize(&pool).await.unwrap();

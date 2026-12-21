@@ -329,6 +329,12 @@ async fn activate(
     if input["confirmed"] != true {
         return Err(ApiError::validation());
     }
+    let mut eligibility = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    crate::auth::require_recent_auth(&mut eligibility, &principal).await?;
+    eligibility
+        .rollback()
+        .await
+        .map_err(ApiError::storage_from)?;
     let root = roots()?;
     let dir = root.join(id.to_string());
     let mut job = read_json(&dir.join("status.json"))?;
@@ -392,6 +398,7 @@ async fn activate(
         .begin()
         .await
         .map_err(|_| failure("RESTORE_AUDIT_FAILED"))?;
+    crate::auth::require_recent_auth(&mut tx, &principal).await?;
     audit::record(
         &mut tx,
         &principal.username,

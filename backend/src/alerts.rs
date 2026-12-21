@@ -417,6 +417,7 @@ mod compatibility_read_tests {
             username: "reader".into(),
             role: "user".into(),
             auth_revision: 1,
+            session_id: None,
         };
         sqlx::query("INSERT INTO alert_state(domain,last_status,alerted_offline,offline_since,last_escalation_at,last_escalation_step,last_days_remain,last_ssl_grade,ssl_warn_last_date,ssl_crit_last_date,ssl_exp_last_date) VALUES('legacy.example','offline',true,'2026-11-28T00:00:00Z','2026-11-29T00:00:00Z',2,5,'F','2026-11-27','2026-11-28','2026-11-29')").execute(&pool).await.unwrap();
         let Json(v) = states(

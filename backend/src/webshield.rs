@@ -1118,6 +1118,7 @@ mod database_tests {
             username: "fixture-admin".into(),
             role: "admin".into(),
             auth_revision: 1,
+            session_id: None,
         };
         let key = secret();
         let aid: Uuid = sqlx::query_scalar(

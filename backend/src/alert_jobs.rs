@@ -364,6 +364,7 @@ mod tests {
             username: "owner".into(),
             role: "user".into(),
             auth_revision: 1,
+            session_id: None,
         };
         let test = insert(&pool, owner, "test", json!({})).await;
         assert!(!process_one(&pool).await.unwrap());
@@ -393,6 +394,7 @@ mod tests {
             username: "other".into(),
             role: "user".into(),
             auth_revision: 1,
+            session_id: None,
         };
         assert!(
             job_view(&pool, test, &stranger, "x")

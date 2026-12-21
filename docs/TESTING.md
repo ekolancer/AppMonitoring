@@ -105,6 +105,12 @@ cargo test --locked -p app-mon-backend --test auth_phase3 -- --ignored --test-th
 
 Tes mencakup login admin sebelum pendaftaran, konfirmasi TOTP, penolakan token admin lama dan replay TOTP, dua login paralel dengan kode pemulihan yang sama, serta reset yang mencabut sesi dan kode lama. Jalankan juga drill HTTPS dan restore dengan image backend yang memuat migrasi MFA. Drill restore memeriksa faktor dan kode yang terhapus dari salinan native serta login admin setelah pendaftaran ulang.
 
+### Sesi dan autentikasi ulang SEC-03
+
+Jalankan matriks autentikasi `auth_phase3` dengan database `phase3_` disposable seperti pada bagian SEC-02. Tes sesi membuat beberapa login, memeriksa pemisahan riwayat antar akun, dan memajukan waktu kedaluwarsa sesi serta verifikasi ulang dengan timestamp fixture. Tes juga memeriksa bahwa persetujuan satu sesi tidak berlaku pada sesi lain, keluar biasa hanya mencabut satu sesi, dan pencabutan seluruh sesi tetap mengizinkan login baru.
+
+Ulangi drill restore dengan backend SEC-03. Periksa aktivasi NetWatch ditolak sebelum autentikasi ulang, lalu berhasil sesudahnya. Drill juga memeriksa sesi pada salinan native sudah dicabut. Di browser, buka **Sesi dan riwayat login**, jalankan **Keluar dari semua perangkat**, uji kredensial salah, lalu verifikasi kredensial benar mengembalikan pengguna ke halaman login.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.

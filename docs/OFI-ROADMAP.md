@@ -156,7 +156,7 @@ Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/sr
 
 - [x] **SEC-01** Siapkan HTTPS untuk deployment internal, sertifikat tepercaya dan transisi dari HTTP. Verifikasi login, API, unggahan restore dan pembaruan realtime.
 - [x] **SEC-02** Wajibkan MFA administrator setelah pendaftaran dan pemulihan akun teruji. Sediakan kode pemulihan sekali pakai.
-- [ ] **SEC-03** Tampilkan sesi aktif dan riwayat login. Uji kedaluwarsa, pencabutan seluruh sesi dan autentikasi ulang sebelum tindakan sensitif.
+- [x] **SEC-03** Tampilkan sesi aktif dan riwayat login. Uji kedaluwarsa, pencabutan seluruh sesi dan autentikasi ulang sebelum tindakan sensitif.
 - [ ] **SEC-04** Petakan hak admin dan operator ke role lama. Tambahkan viewer bila diperlukan. Uji izin di API dan UI tanpa memperluas hak akun impor.
 - [ ] **SEC-05** Catat aktor, waktu, objek, perubahan dan hasil operasi administratif, termasuk restore, pengelolaan akun dan network policy.
 - [ ] **SEC-06** Inventarisasi secret, pisahkan dari source dan dokumentasikan rotasi beserta pemulihan akses ke backup lama.
@@ -177,6 +177,8 @@ Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/sr
 - **SEC-01** Override Compose HTTPS memakai sertifikat internal, mengarahkan GET/HEAD HTTP ke origin HTTPS tetap, dan menolak POST melalui HTTP. Drill Nginx terisolasi memverifikasi sertifikat CA fixture dan nama DNS, login dan autentikasi API, unggahan NetWatch sampai dua baris histori staging terverifikasi, serta pengiriman SSE revision dan delta hasil. Mode HTTP dasar, konfigurasi Compose, 40 tes frontend, lint, dan build juga lulus. Lihat [panduan HTTPS internal](DEPLOYMENT.md#https-internal) dan [drill verifikasi](TESTING.md#drill-https-internal-sec-01).
 
 - **SEC-02** Tes integrasi TimescaleDB memverifikasi pendaftaran wajib, penolakan token admin lama dan replay TOTP, konsumsi atomik kode pemulihan oleh satu dari dua login paralel, serta pencabutan sesi dan kode saat reset. Matriks izin lama, tiga tes pipeline monitoring, drill HTTPS, dan alur Chrome lulus. Drill native dan NetWatch memverifikasi histori, observasi baru dan rollback. Restore native menghapus faktor dan kode pada salinan, dan admin mendaftar ulang sebelum login. Lihat [panduan MFA](DEPLOYMENT.md#mfa-administrator) dan [drill verifikasi](TESTING.md#mfa-administrator-sec-02).
+
+- **SEC-03** Tes integrasi TimescaleDB memverifikasi isolasi riwayat per akun, kedaluwarsa sesi, keluar satu sesi, pencabutan semua sesi, serta autentikasi ulang dengan MFA yang terikat pada sesi dan berlaku lima menit. Chrome memverifikasi panel sesi, penolakan kredensial salah, dan kembali ke login sesudah pencabutan. Drill native dan NetWatch memverifikasi pencabutan sesi pada salinan, penolakan aktivasi tanpa autentikasi ulang, aktivasi setelah verifikasi, histori, dan rollback. Drill HTTPS/SSE, 75 tes backend, 3 tes autentikasi, 3 tes pipeline monitoring, 40 tes frontend, lint pilot, dan build lulus. Lihat [operasi sesi](DEPLOYMENT.md#sesi-dan-riwayat-login) dan [drill verifikasi](TESTING.md#sesi-dan-autentikasi-ulang-sec-03).
 
 - [ ] Uji admin dan pengguna biasa lewat UI serta API. Cakup sesi dicabut, pemulihan MFA, akses ditolak, akun impor dan restore backup lama.
 - [ ] Hak lama tidak meluas, jalur pemulihan admin teruji dan tindakan sensitif tercatat tanpa nilai rahasia. Periksa juga artefak log dan ekspor.

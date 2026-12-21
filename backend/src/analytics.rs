@@ -1244,6 +1244,7 @@ mod tests {
             username: "owner".into(),
             role: "admin".into(),
             auth_revision: 1,
+            session_id: None,
         }
     }
     #[tokio::test]
