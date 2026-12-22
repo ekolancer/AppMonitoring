@@ -445,23 +445,65 @@ async fn submit(
     key: String,
     request_id: &str,
 ) -> Result<Value, ApiError> {
+    submit_with_mode(state, principal, input, key, request_id, false).await
+}
+
+async fn submit_with_mode(
+    state: &AppState,
+    principal: &Principal,
+    input: Submit,
+    key: String,
+    request_id: &str,
+    diagnostic_only: bool,
+) -> Result<Value, ApiError> {
     principal.require_admin()?;
     let input = normalize(input)?;
-    let hash = payload_hash(&input);
-    let admission = state
-        .operations
-        .reserve(crate::rate_limit::Operation::ManualMonitoring)?;
+    if diagnostic_only && input.domains.len() != 1 {
+        return Err(ApiError::validation());
+    }
+    let hash = if diagnostic_only {
+        format!("diagnostic:{}", payload_hash(&input))
+    } else {
+        payload_hash(&input)
+    };
+    let admission = state.operations.reserve(if diagnostic_only {
+        crate::rate_limit::Operation::Diagnostic
+    } else {
+        crate::rate_limit::Operation::ManualMonitoring
+    })?;
     if let Some(previous) = existing_submission(&state.pool, principal.user_id, &key).await? {
         return replay_submission(state, principal, previous, &hash, request_id).await;
     }
-    admission.charge(principal.user_id, input.domains.len().max(5) as u32)?;
+    admission.charge(
+        principal.user_id,
+        if diagnostic_only {
+            1
+        } else {
+            input.domains.len().max(5) as u32
+        },
+    )?;
+    let admission_timeout = if diagnostic_only {
+        let seconds: i32 = sqlx::query_scalar(
+            "SELECT COALESCE(p.check_timeout_override,20)
+             FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id)
+             WHERE d.domain=$1 AND d.managed AND d.is_active AND d.in_use AND d.retired_at IS NULL",
+        )
+        .bind(&input.domains[0])
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(ApiError::storage_from)?
+        .ok_or_else(ApiError::not_found)?;
+        Duration::from_secs(seconds as u64)
+    } else {
+        Duration::from_secs(20)
+    };
     let snapshot = state.configuration.snapshot().await;
     let policy = snapshot
         .settings
         .get("network_policy")
         .cloned()
         .unwrap_or_else(|| json!({"private_target_allowlist":[]}));
-    tokio::time::timeout(Duration::from_secs(20), async {
+    tokio::time::timeout(admission_timeout, async {
         for host in &input.domains {
             admission_result(
                 state
@@ -498,7 +540,14 @@ async fn submit(
     }
     let mut identities = Vec::new();
     for host in &input.domains {
-        let found=sqlx::query("SELECT domain_id,generation,is_active,in_use,retired_at IS NOT NULL AS retired FROM monitored_domains WHERE domain=$1 FOR UPDATE").bind(host).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        let found=sqlx::query("SELECT domain_id,generation,managed,is_active,in_use,retired_at IS NOT NULL AS retired FROM monitored_domains WHERE domain=$1 FOR UPDATE").bind(host).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        if diagnostic_only
+            && !found
+                .as_ref()
+                .is_some_and(|row| row.get::<bool, _>("managed"))
+        {
+            return Err(ApiError::not_found());
+        }
         if let Some(row) = found {
             if !row.get::<bool, _>("is_active")
                 || row.get::<bool, _>("retired")
@@ -549,12 +598,16 @@ async fn submit(
         } else {
             child_id(id, &host)
         };
-        sqlx::query("INSERT INTO jobs(job_id,parent_job_id,job_role,job_type,source_kind,owner_id,owner_name,idempotency_key,payload_hash,domain,domain_id,generation,config_revision,timeout_seconds,tls_port,override_pause,status,submission_request_id) VALUES($1,$2,$3,'monitoring','manual',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'pending',$15)").bind(child).bind((input.domains.len()>1).then_some(id)).bind(if input.domains.len()>1{"child"}else{"standalone"}).bind(principal.user_id).bind(&principal.username).bind((input.domains.len()==1).then_some(key.clone())).bind(&hash).bind(host).bind(domain_id).bind(generation).bind(revision).bind(input.timeout_seconds as i32).bind(input.tls_port as i32).bind(input.override_pause).bind(submission_request_id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+        sqlx::query("INSERT INTO jobs(job_id,parent_job_id,job_role,job_type,source_kind,owner_id,owner_name,idempotency_key,payload_hash,domain,domain_id,generation,config_revision,timeout_seconds,tls_port,override_pause,status,submission_request_id,diagnostic_only) VALUES($1,$2,$3,'monitoring','manual',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'pending',$15,$16)").bind(child).bind((input.domains.len()>1).then_some(id)).bind(if input.domains.len()>1{"child"}else{"standalone"}).bind(principal.user_id).bind(&principal.username).bind((input.domains.len()==1).then_some(key.clone())).bind(&hash).bind(host).bind(domain_id).bind(generation).bind(revision).bind(input.timeout_seconds as i32).bind(input.tls_port as i32).bind(input.override_pause).bind(submission_request_id).bind(diagnostic_only).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     }
     crate::audit::record(
         &mut tx,
         &principal.username,
-        "monitoring.submit",
+        if diagnostic_only {
+            "monitoring.diagnostic"
+        } else {
+            "monitoring.submit"
+        },
         &id.to_string(),
         &json!({"domains":input.domains.len()}),
     )
@@ -625,7 +678,7 @@ async fn job_view(
         .iter()
         .filter(|s| matches!(**s, "failed" | "cancelled"))
         .count();
-    let mut result = json!({"job_id":id,"kind":"monitoring","status":status,"submitted_at":top["submitted_at"],"finished_at":if matches!(status,"pending"|"running"){Value::Null}else{children.iter().filter_map(|r|r["finished_at"].as_str()).max().map_or(Value::Null,|s|json!(s))},"progress":{"total":children.len(),"completed":completed,"failed":failed},"request_id":request_id,"results":children.iter().map(|r|json!({"domain":r["domain"],"status":r["status"],"error_code":r["error_code"],"result_url":if r["status"]=="completed"{json!(format!("/api/history?job_id={}",r["job_id"].as_str().unwrap_or_default()))}else{Value::Null},"result":r["result"]})).collect::<Vec<_>>()});
+    let mut result = json!({"job_id":id,"kind":if top["diagnostic_only"]==true {"diagnostics"} else {"monitoring"},"status":status,"submitted_at":top["submitted_at"],"finished_at":if matches!(status,"pending"|"running"){Value::Null}else{children.iter().filter_map(|r|r["finished_at"].as_str()).max().map_or(Value::Null,|s|json!(s))},"progress":{"total":children.len(),"completed":completed,"failed":failed},"request_id":request_id,"results":children.iter().map(|r|json!({"domain":r["domain"],"status":r["status"],"error_code":r["error_code"],"result_url":if r["status"]=="completed" && r["diagnostic_only"]!=true{json!(format!("/api/history?job_id={}",r["job_id"].as_str().unwrap_or_default()))}else{Value::Null},"result":r["result"]})).collect::<Vec<_>>()});
     if top["job_role"] != "parent" {
         result["result"] = top["result"].clone();
         result["error_code"] = top["error_code"].clone();
@@ -644,6 +697,32 @@ async fn canonical(
     let result = submit(&state, &principal, input, key(&headers, true)?, &request_id).await?;
     Ok(job_response(result, false))
 }
+async fn quick_diagnostics(
+    State(state): State<AppState>,
+    principal: Principal,
+    Path(domain): Path<String>,
+    headers: HeaderMap,
+    axum::Extension(request_id): axum::Extension<String>,
+) -> Result<Response, ApiError> {
+    let input = Submit {
+        domains: vec![domain],
+        timeout_seconds: default_timeout(),
+        tls_port: default_port(),
+        override_pause: false,
+    };
+    let mut result = submit_with_mode(
+        &state,
+        &principal,
+        input,
+        key(&headers, true)?,
+        &request_id,
+        true,
+    )
+    .await?;
+    result["kind"] = json!("diagnostics");
+    Ok(job_response(result, false))
+}
+
 fn job_response(result: Value, deprecated: bool) -> Response {
     let location = result["status_url"]
         .as_str()
@@ -817,6 +896,7 @@ async fn trigger(
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/jobs/monitoring", post(canonical))
+        .route("/monitor/diagnostics/{domain}", post(quick_diagnostics))
         .route("/jobs/{job_id}", get(get_job))
         .route("/check/bulk", post(bulk))
         .route("/check/{domain}", get(single))
@@ -1312,11 +1392,16 @@ async fn execute(state: &AppState, job: Value) {
     };
     let started = std::time::Instant::now();
     match execute_inner(state, &job, id).await {
-        Ok(observation) => state.monitoring.record_observation(&observation),
+        Ok(observation) if job["diagnostic_only"] != true => {
+            state.monitoring.record_observation(&observation)
+        }
+        Ok(_) => {}
         Err(error) if !state.cancel.is_cancelled() => {
-            state
-                .monitoring
-                .record_observation_failure("execute", error.code);
+            if job["diagnostic_only"] != true {
+                state
+                    .monitoring
+                    .record_observation_failure("execute", error.code);
+            }
             tracing::warn!(event = "monitoring_execution_error", job_id = %id,
                 request_id = job["submission_request_id"].as_str(), code = error.code, "Monitoring check failed");
             finish(&state.pool, &job, id, error.code).await;
@@ -1633,6 +1718,9 @@ mod pipeline {
         if let Some(token) = token {
             builder = builder.header("authorization", format!("Bearer {token}"));
         }
+        if path.starts_with("/monitor/diagnostics/") {
+            builder = builder.header("Idempotency-Key", Uuid::new_v4().to_string());
+        }
         let mut request = builder
             .header("content-type", "application/json")
             .body(if !body.is_null() {
@@ -1784,7 +1872,7 @@ mod pipeline {
                 "PUT",
                 "/monitor/domains/fixture.example",
                 Some(token),
-                json!({"monitoring_profile":"api","scan_interval_override":120,"check_timeout_override":7,
+                json!({"monitoring_profile":"api","scan_interval_override":120,"check_timeout_override":7,"accepted_http_status_codes":[200],
                        "ssl_warn_days_override":45,"ssl_critical_days_override":10}),
             )
             .await;
@@ -1986,6 +2074,70 @@ mod pipeline {
             engine["observations"]["last_online_observation_at"].is_null(),
             dns_failed
         );
+        if with_overrides {
+            let (status, _) = call(
+                &router,
+                "POST",
+                "/monitor/diagnostics/unregistered.example",
+                Some(token),
+                Value::Null,
+            )
+            .await;
+            assert_eq!(status, StatusCode::NOT_FOUND);
+            let read_routine_state = || {
+                sqlx::query_scalar::<_, Value>(
+                    "SELECT jsonb_build_array(
+                    (SELECT count(*) FROM check_history),
+                    (SELECT to_jsonb(l) FROM monitor_latest_results l),
+                    (SELECT to_jsonb(s) FROM monitor_schedules s),
+                    (SELECT to_jsonb(a) FROM alert_state a),
+                    (SELECT count(*) FROM alert_outbox),
+                    (SELECT count(*) FROM monitor_incidents),
+                    (SELECT count(*) FROM check_commit_ledger)
+                )",
+                )
+                .fetch_one(&pool)
+            };
+            let before = read_routine_state().await.unwrap();
+            let (status, accepted) = call(
+                &router,
+                "POST",
+                "/monitor/diagnostics/fixture.example",
+                Some(token),
+                Value::Null,
+            )
+            .await;
+            assert_eq!(status, StatusCode::ACCEPTED, "{accepted}");
+            assert_eq!(accepted["kind"], "diagnostics");
+            let path = format!("/jobs/{}", accepted["job_id"].as_str().unwrap());
+            let view = tokio::time::timeout(Duration::from_secs(5), async {
+                loop {
+                    let (status, job) = call(&router, "GET", &path, Some(token), Value::Null).await;
+                    assert_eq!(status, StatusCode::OK, "{job}");
+                    if job["status"] == "completed" {
+                        break job;
+                    }
+                    assert!(
+                        matches!(job["status"].as_str(), Some("pending" | "running")),
+                        "{job}"
+                    );
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            })
+            .await
+            .unwrap();
+            assert_eq!(view["kind"], "diagnostics");
+            assert_eq!(
+                view["result"]["http"]["accepted_status_codes"],
+                json!([200])
+            );
+            assert_eq!(view["result"]["http"]["latency_threshold_ms"], 800);
+            assert_eq!(view["result"]["evidence"]["timeout_seconds"], 7);
+            assert!(view["result"]["evidence"]["timings_ms"]["total_ms"].is_number());
+            assert!(view["results"][0]["result_url"].is_null());
+            assert_eq!(read_routine_state().await.unwrap(), before);
+            assert_eq!(state.monitoring.observation_health()["committed_total"], 2);
+        }
         state.cancel.cancel();
         worker.await.unwrap();
         worker_pool.close().await;

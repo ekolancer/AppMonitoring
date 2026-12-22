@@ -220,6 +220,7 @@ export const api = {
   addDomains: (domains, options = {}) => apiRequest("/monitor/domains", { ...options, method: "POST", body: { domains } }),
   removeDomain: (domain, purgeData = false, options = {}) => apiRequest(`/monitor/domains/${enc(domain)}${query({ purge_data: purgeData })}`, { ...options, method: "DELETE" }),
   submitMonitoring: (domains, options = {}) => submit("/jobs/monitoring", { domains, ...(options.timeout_seconds !== undefined ? { timeout_seconds: options.timeout_seconds } : {}), ...(options.tls_port !== undefined ? { tls_port: options.tls_port } : {}), ...(options.override_pause !== undefined ? { override_pause: options.override_pause } : {}) }, options),
+  quickDiagnostics: (domain, options) => submit(`/monitor/diagnostics/${enc(domain)}`, {}, options),
   checkOne: (domain, options) => api.submitMonitoring([domain], options),
   triggerNow: (options) => submit("/monitor/trigger", {}, options),
   getStatus: (options) => apiRequest("/monitor/status", options),

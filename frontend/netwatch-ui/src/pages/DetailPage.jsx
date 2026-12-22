@@ -188,7 +188,7 @@ function useObservationPage(domain, checkedAt, offset, pageSize) {
     : null;
 }
 
-export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove, config }) {
+export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagnose, onRemove, config }) {
   const t = T.ID;
   const [statsSnapshot, setStatsSnapshot] = useState(null);
   const [pagination, setPagination] = useState({ domain: null, offset: 0 });
@@ -201,6 +201,34 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
   const [pdfState, setPdfState] = useState({ pending: false, error: "" });
 
   const { domain, ssl, checked_at } = entry;
+  const [diagnostic, setDiagnostic] = useState({ busy: false });
+  const diagnosticRequest = useRef(null);
+  useEffect(() => () => diagnosticRequest.current?.abort(), [domain]);
+
+  async function runDiagnostics() {
+    const controller = new AbortController();
+    diagnosticRequest.current?.abort();
+    diagnosticRequest.current = controller;
+    let jobId = diagnostic.resumeId;
+    setDiagnostic({ busy: true });
+    try {
+      if (!jobId) {
+        const job = await api.quickDiagnostics(domain, { signal: controller.signal });
+        jobId = job.job_id;
+      }
+      const finished = await api.waitForJob(jobId, { signal: controller.signal });
+      if (!controller.signal.aborted)
+        setDiagnostic({ busy: false, result: finished.result });
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setDiagnostic({
+          busy: false,
+          error: error.job?.error_code || error.message,
+          resumeId: jobId && !["JOB_FAILED", "JOB_CANCELLED"].includes(error.code) ? jobId : undefined,
+        });
+    }
+  }
+
   const [securitySnapshot, setSecuritySnapshot] = useState(null);
   const security = securitySnapshot?.domain === domain ? securitySnapshot : null;
   useEffect(() => {
@@ -471,6 +499,16 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                   {status === "checking" ? t.checking : "Periksa ulang"}
                 </button>
               )}
+              {canDiagnose && (
+                <button
+                  className="monitoring-button"
+                  disabled={diagnostic.busy || paused}
+                  onClick={runDiagnostics}
+                >
+                  {diagnostic.busy ? "Menjalankan diagnostik…"
+                    : diagnostic.resumeId ? "Muat status diagnostik" : "Quick Diagnostics"}
+                </button>
+              )}
               {onRemove && (
                 <button
                   className="monitoring-button monitoring-button-danger"
@@ -486,6 +524,37 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
             </div>
           </div>
 
+          {(diagnostic.busy || diagnostic.error || diagnostic.result) && (
+            <section className="monitoring-panel" aria-label="Hasil Quick Diagnostics" aria-live="polite">
+              <h2>Quick Diagnostics</h2>
+              <p className="monitoring-section-description">Hasil manual di luar SLA rutin</p>
+              {diagnostic.busy && <p>Menunggu hasil pemeriksaan…</p>}
+              {diagnostic.error && <p className="monitoring-notice tone-red">{diagnostic.error}</p>}
+              {diagnostic.result && (
+                <MonitoringFields rows={[
+                  { label: "Waktu pemeriksaan", value: `${fmtDt(diagnostic.result.checked_at)} WIB` },
+                  { label: "Status HTTP", value: diagnostic.result.http?.status_code },
+                  { label: "Hasil aplikasi", value: domainHealthLabels[domainHealth(diagnostic.result)] },
+                  { label: "Origin respons terakhir", value: diagnostic.result.http?.final_url },
+                  { label: "Rantai redirect", value: diagnostic.result.http?.redirect_chain?.join(" → ") },
+                  { label: "SSL", value: diagnostic.result.ssl?.verified === true ? "Terverifikasi" : "Belum terverifikasi" },
+                  { label: "Kesalahan pemeriksaan", value: diagnostic.result.http?.error },
+                  ...[
+                    ["Status HTTP yang diharapkan", diagnostic.result.http?.status_mismatch === true ? "Tidak sesuai" : null],
+                    ["Tujuan akhir", diagnostic.result.http?.final_url_validation],
+                    ["Keyword wajib", diagnostic.result.http?.keyword_validation],
+                    ["Keyword terlarang", diagnostic.result.http?.forbidden_keyword_validation],
+                    ["Judul HTML", diagnostic.result.http?.title_validation],
+                  ].map(([label, value]) => ({ label, value })),
+                  ...NETWORK_STAGES.map(([key, label]) => {
+                    const value = diagnostic.result.evidence?.timings_ms?.[key];
+                    return { label, value: Number.isFinite(value)
+                      ? `${displayNumber(Number(value.toFixed(2)))} ms` : "Tidak diukur" };
+                  }),
+                ]} />
+              )}
+            </section>
+          )}
           <div className="monitoring-notices" aria-live="polite">
             {entry.observationState === "stale" && !paused && (
               <p className="monitoring-notice tone-amber">

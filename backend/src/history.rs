@@ -82,6 +82,24 @@ pub async fn commit_job(
     ))
     .await
 }
+async fn complete_claim(
+    conn: &mut sqlx::PgConnection,
+    job_id: Uuid,
+    lease_owner: Uuid,
+    lease_token: i64,
+    result: &Value,
+) -> Result<(), ApiError> {
+    let completed = sqlx::query("UPDATE jobs SET status='completed',result=$2,finished_at=clock_timestamp(),error_code=NULL WHERE job_id=$1 AND status='running' AND lease_owner=$3 AND lease_token=$4 AND lease_until>clock_timestamp() AND network_not_after+interval '5 seconds'>=clock_timestamp()")
+        .bind(job_id).bind(result).bind(lease_owner).bind(lease_token)
+        .execute(conn).await.map_err(ApiError::storage_from)?;
+    if completed.rows_affected() != 1 {
+        return Err(ApiError::conflict(
+            "STALE_JOB",
+            "Job lease expired before result commit",
+        ));
+    }
+    Ok(())
+}
 async fn commit_inner(
     pool: &PgPool,
     domain: &str,
@@ -154,7 +172,7 @@ async fn commit_inner(
     }) = job_claim
     {
         let state=sqlx::query("SELECT active_job_id,active_lease_owner,active_lease_token,last_applied_seq FROM monitor_domain_state WHERE domain_id=$1 FOR UPDATE").bind(domain_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::storage)?;
-        let job=sqlx::query("SELECT status,result,domain_id,generation,config_revision,observation_seq,observed_at,lease_owner,lease_token,submission_request_id,parent_job_id,lease_until>=clock_timestamp() AS lease_valid,network_not_after+interval '5 seconds'>=clock_timestamp() AS within_deadline FROM jobs WHERE job_id=$1 FOR UPDATE").bind(job_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::not_found)?;
+        let job=sqlx::query("SELECT status,result,diagnostic_only,domain_id,generation,config_revision,observation_seq,observed_at,lease_owner,lease_token,submission_request_id,parent_job_id,lease_until>=clock_timestamp() AS lease_valid,network_not_after+interval '5 seconds'>=clock_timestamp() AS within_deadline FROM jobs WHERE job_id=$1 FOR UPDATE").bind(job_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::not_found)?;
         if job.get::<String, _>("status") == "completed" {
             return job
                 .get::<Option<Value>, _>("result")
@@ -183,6 +201,17 @@ async fn commit_inner(
         result["observation_seq"] = json!(job.get::<i64, _>("observation_seq"));
         result["checked_at"] =
             json!(checked_at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true));
+
+        if job.get::<bool, _>("diagnostic_only") {
+            result["diagnostic_only"] = json!(true);
+            complete_claim(&mut tx, job_id, lease_owner, lease_token, &result).await?;
+            sqlx::query("UPDATE monitor_domain_state SET active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,updated_at=clock_timestamp() WHERE domain_id=$1")
+                .bind(domain_id).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+            sqlx::query("UPDATE monitor_job_attempts SET ended_at=clock_timestamp(),outcome='diagnostic' WHERE job_id=$1 AND lease_token=$2")
+                .bind(job_id).bind(lease_token).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+            tx.commit().await.map_err(ApiError::storage_from)?;
+            return Ok(result);
+        }
     }
     let fenced = std::time::Instant::now();
     let h = &result["http"];
@@ -219,13 +248,7 @@ async fn commit_inner(
             .as_i64()
             .ok_or_else(ApiError::storage)?;
         sqlx::query("INSERT INTO check_commit_ledger(job_id,history_id,checked_at,domain_id,generation,lease_token,observation_seq) VALUES($1,$2,$3,$4,$5,$6,$7)").bind(job_id).bind(id).bind(checked_at).bind(domain_id).bind(generation).bind(lease_token).bind(seq).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
-        let completed=sqlx::query("UPDATE jobs SET status='completed',result=$2,finished_at=clock_timestamp(),error_code=NULL WHERE job_id=$1 AND status='running' AND lease_owner=$3 AND lease_token=$4 AND lease_until>clock_timestamp() AND network_not_after+interval '5 seconds'>=clock_timestamp()").bind(job_id).bind(&result).bind(lease_owner).bind(lease_token).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
-        if completed.rows_affected() != 1 {
-            return Err(ApiError::conflict(
-                "STALE_JOB",
-                "Job lease expired before result commit",
-            ));
-        }
+        complete_claim(&mut tx, job_id, lease_owner, lease_token, &result).await?;
         incident_transitions = apply_incident_transition(
             &mut tx,
             domain,

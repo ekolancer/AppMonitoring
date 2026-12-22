@@ -52,6 +52,21 @@ test('only current authenticated token 401 emits unauthorized; bad login and sta
   assert.equal(unauthorized, 1);
 });
 
+test('quick diagnostics submit a dedicated job for a single registered domain', async () => {
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return json({ job_id: 'diagnostic-1', kind: 'diagnostics', status: 'pending' }, 202);
+  };
+  const job = await api.quickDiagnostics('example.com', { idempotencyKey: 'diag-fixture' });
+  assert.equal(job.kind, 'diagnostics');
+  assert.equal(calls[0].url, '/api/monitor/diagnostics/example.com');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[0].options.headers['Idempotency-Key'], 'diag-fixture');
+  assert.deepEqual(JSON.parse(calls[0].options.body), {});
+  assert.equal(job.result, undefined);
+});
+
 test('manual checks submit canonical durable jobs and never pretend 202 is a result', async () => {
   let captured;
   globalThis.fetch = async (url, options) => { captured = { url, options }; return json({ job_id: 'job-1', status: 'pending', status_url: '/api/jobs/job-1' }, 202); };
