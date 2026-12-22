@@ -626,6 +626,15 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                       }[dHttp.keyword_validation]}
                     </p>
                   )}
+                  {dHttp.forbidden_keyword_validation && (
+                    <p className="monitoring-section-description">
+                      {{
+                        detected: "Keyword terlarang terdeteksi.",
+                        clear: "Keyword terlarang tidak ditemukan.",
+                        incomplete: "Keyword terlarang belum dapat diperiksa sepenuhnya karena respons tidak lengkap.",
+                      }[dHttp.forbidden_keyword_validation]}
+                    </p>
+                  )}
                   {dHttp.latency_ms != null && (
                     <div className="monitoring-measure">
                       <div>

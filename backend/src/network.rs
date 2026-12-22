@@ -583,13 +583,24 @@ impl NetworkChecker {
                 result["http"]["status_mismatch"] = json!(!accepted);
                 result["http"]["accepted_status_codes"] = json!(codes);
             }
-            let keyword = policy["required_http_keyword"].as_str();
+            let required = policy["required_http_keyword"].as_str();
+            let forbidden = policy["forbidden_http_keyword"].as_str();
+            let overlap_bytes = required
+                .map_or(0, str::len)
+                .max(forbidden.map_or(0, str::len))
+                .saturating_sub(1);
             let mut keyword_overlap = Vec::new();
-            let mut keyword_matched = false;
+            let mut required_found = false;
+            let mut forbidden_found = false;
             let status_online = result["http"]["online"].as_bool() == Some(true);
-            if keyword.is_some() {
-                // Keep the result inconclusive if the body stops before EOF.
+            // Absence can only be confirmed once the body has been read in full.
+            if required.is_some() {
                 result["http"]["keyword_validation"] = json!("incomplete");
+            }
+            if forbidden.is_some() {
+                result["http"]["forbidden_keyword_validation"] = json!("incomplete");
+            }
+            if required.is_some() || forbidden.is_some() {
                 result["http"]["online"] = json!(false);
             }
             let encoding = response
@@ -658,35 +669,44 @@ impl NetworkChecker {
                 if length == 0 {
                     break;
                 }
+                let searchable = length.min(BODY_CAP - size);
                 size += length;
                 result["http"]["response_size_bytes"] = json!(size.min(BODY_CAP));
                 result["evidence"]["encoded_bytes"] =
                     json!(count.load(Ordering::Relaxed).min(BODY_CAP));
+                let required_pending = required.filter(|_| !required_found);
+                let forbidden_pending = forbidden.filter(|_| !forbidden_found);
+                if required_pending.is_some() || forbidden_pending.is_some() {
+                    keyword_overlap.extend_from_slice(&buffer[..searchable]);
+                    for chunk in keyword_overlap.utf8_chunks() {
+                        let text = chunk.valid();
+                        required_found |=
+                            required_pending.is_some_and(|keyword| text.contains(keyword));
+                        forbidden_found |=
+                            forbidden_pending.is_some_and(|keyword| text.contains(keyword));
+                    }
+                    if forbidden_pending.is_some() && forbidden_found {
+                        result["http"]["forbidden_keyword_validation"] = json!("detected");
+                    }
+                    // Retain only bytes that could start a match in the next read.
+                    let start = keyword_overlap.len().saturating_sub(overlap_bytes);
+                    keyword_overlap.copy_within(start.., 0);
+                    keyword_overlap.truncate(keyword_overlap.len() - start);
+                }
                 if size > BODY_CAP {
                     result["evidence"]["body_truncated"] = json!(true);
                     return Err("BODY_TOO_LARGE");
                 }
-                if let Some(keyword) = keyword.filter(|_| !keyword_matched) {
-                    keyword_overlap.extend_from_slice(&buffer[..length]);
-                    keyword_matched = keyword_overlap
-                        .utf8_chunks()
-                        .any(|chunk| chunk.valid().contains(keyword));
-                    // Retain only bytes that could start a match in the next read.
-                    let start = keyword_overlap
-                        .len()
-                        .saturating_sub(keyword.len().saturating_sub(1));
-                    keyword_overlap.copy_within(start.., 0);
-                    keyword_overlap.truncate(keyword_overlap.len() - start);
-                }
             }
-            if keyword.is_some() {
-                result["http"]["keyword_validation"] = json!(if keyword_matched {
-                    "matched"
-                } else {
-                    "missing"
-                });
-                result["http"]["online"] = json!(status_online && keyword_matched);
+            if required.is_some() {
+                result["http"]["keyword_validation"] =
+                    json!(if required_found { "matched" } else { "missing" });
             }
+            if forbidden.is_some() && !forbidden_found {
+                result["http"]["forbidden_keyword_validation"] = json!("clear");
+            }
+            result["http"]["online"] =
+                json!(status_online && (required.is_none() || required_found) && !forbidden_found);
             drop(guard);
             return Ok(());
         }
@@ -2178,6 +2198,58 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn forbidden_keyword_reports_presence_without_copying_body_to_observation() {
+        let keyword = "Halaman terlarang ✓";
+        let marker = "fixture-page-private-section";
+        let mut crossing = vec![b'x'; 8191];
+        crossing.extend_from_slice(format!("{keyword} {marker}").as_bytes());
+        let detected_body = format!("{keyword} {marker}").into_bytes();
+        let clear_body = format!("halaman terlarang ✓ {marker}").into_bytes();
+        let cases = [
+            (crossing, false, Some(marker), "detected", false),
+            (detected_body, true, None, "detected", false),
+            (clear_body.clone(), false, Some(marker), "clear", true),
+            (
+                clear_body.clone(),
+                false,
+                Some("required-but-absent"),
+                "clear",
+                false,
+            ),
+            (clear_body, true, None, "incomplete", false),
+        ];
+        for (body, truncated, required, validation, online) in cases {
+            let declared = body.len() + usize::from(truncated) * 10;
+            let mut response =
+                format!("HTTP/1.1 200 OK\r\nContent-Length: {declared}\r\n\r\n").into_bytes();
+            response.extend_from_slice(&body);
+            let (checker, _, task) = fixture(response, true, false).await;
+            let mut policy = policy();
+            policy["required_http_keyword"] = json!(required);
+            policy["forbidden_http_keyword"] = json!(keyword);
+            let result = checker
+                .check(
+                    "fixture.example",
+                    &policy,
+                    Duration::from_secs(2),
+                    443,
+                    CancellationToken::new(),
+                )
+                .await;
+            assert_eq!(result["http"]["status_code"], 200);
+            assert_eq!(result["http"]["online"], online);
+            assert_eq!(result["http"]["forbidden_keyword_validation"], validation);
+            if truncated {
+                assert_eq!(result["evidence"]["body_truncated"], true);
+            }
+            let serialized = result.to_string();
+            assert!(!serialized.contains(keyword));
+            assert!(!serialized.contains(marker));
+            task.abort();
+        }
+    }
+
+    #[tokio::test]
     async fn compressed_bomb_rebinding_and_permit_cancellation_are_bounded() {
         let mut compressed = decode(
             "H4sIAAAAAAACE+3BAQ0AAADCoNqPbw8HFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8GOwNKZCBOEAA=",
@@ -2194,6 +2266,7 @@ mod tests {
         let (checker, _, task) = fixture(response, true, false).await;
         let mut keyword_policy = policy();
         keyword_policy["required_http_keyword"] = json!("ok");
+        keyword_policy["forbidden_http_keyword"] = json!("ok");
         let result = checker
             .check(
                 "fixture.example",
@@ -2207,6 +2280,7 @@ mod tests {
         assert_eq!(result["evidence"]["body_truncated"], true);
         assert_eq!(result["http"]["response_size_bytes"], BODY_CAP);
         assert_eq!(result["http"]["keyword_validation"], "incomplete");
+        assert_eq!(result["http"]["forbidden_keyword_validation"], "detected");
         assert_eq!(result["http"]["online"], false);
         assert_eq!(checker.active_probes(), 0);
         task.abort();

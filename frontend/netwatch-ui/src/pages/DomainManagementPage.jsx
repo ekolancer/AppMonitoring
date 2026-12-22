@@ -382,6 +382,7 @@ function DomainDetailPanel({
   const [httpCodes, setHttpCodes] = useState(savedHttpCodes);
   const [form, setForm] = useState({
     required_http_keyword: domain.required_http_keyword ?? "",
+    forbidden_http_keyword: domain.forbidden_http_keyword ?? "",
     unit_owner: domain.unit_owner || "",
     pic_name: domain.pic_name || "",
     pic_contact: domain.pic_contact || "",
@@ -410,6 +411,9 @@ function DomainDetailPanel({
           ...form,
           environment: form.environment || null,
           required_http_keyword: form.required_http_keyword.trim() ? form.required_http_keyword : null,
+          forbidden_http_keyword: form.forbidden_http_keyword.trim()
+            ? form.forbidden_http_keyword
+            : null,
         }).filter(
           ([key, value]) =>
             !(value === domain[key] || (value === "" && domain[key] == null)),
@@ -423,6 +427,7 @@ function DomainDetailPanel({
       }
       const maximum = {
         required_http_keyword: 256,
+        forbidden_http_keyword: 256,
         tags: 500,
         unit_owner: 255,
         pic_name: 255,
@@ -477,6 +482,7 @@ function DomainDetailPanel({
     setEditing(false);
     setForm({
       required_http_keyword: domain.required_http_keyword ?? "",
+      forbidden_http_keyword: domain.forbidden_http_keyword ?? "",
       unit_owner: domain.unit_owner || "",
       pic_name: domain.pic_name || "",
       pic_contact: domain.pic_contact || "",
@@ -706,6 +712,19 @@ function DomainDetailPanel({
               />
             ) : (
               <span>{domain.required_http_keyword || <Muted>—</Muted>}</span>
+            )}
+          </FieldRow>
+          <FieldRow icon={Globe} label="Keyword terlarang HTTP">
+            {editing ? (
+              <input
+                className="dm-input"
+                aria-label="Keyword terlarang HTTP"
+                value={form.forbidden_http_keyword}
+                onChange={(event) => set("forbidden_http_keyword", event.target.value)}
+                placeholder="Peka huruf besar dan kecil"
+              />
+            ) : (
+              <span>{domain.forbidden_http_keyword || <Muted>—</Muted>}</span>
             )}
           </FieldRow>
           <FieldRow icon={Server} label="Alamat IP">
