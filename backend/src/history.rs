@@ -1029,7 +1029,8 @@ fn summarize_result(r: Value) -> Value {
         "monitoring_paused":r["monitoring_paused"], "stale":r["stale"], "error":r["error"],
         "http":if r["http"].is_null() { Value::Null } else {
             json!({"online":r["http"]["online"], "status_code":r["http"]["status_code"],
-                   "latency_ms":r["http"]["latency_ms"], "resolved_ip":r["http"]["resolved_ip"]})
+                   "latency_ms":r["http"]["latency_ms"], "resolved_ip":r["http"]["resolved_ip"],
+                   "status_mismatch":r["http"]["status_mismatch"]})
         },
         "ssl":if r["ssl"].is_null() { Value::Null } else {
             json!({"valid":r["ssl"]["valid"], "grade":r["ssl"]["grade"],

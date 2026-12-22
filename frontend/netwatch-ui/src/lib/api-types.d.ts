@@ -12,12 +12,13 @@ export interface IntervalOptions { options: {label:string; seconds:number; activ
 export interface RequestOptions { signal?: AbortSignal; timeoutMs?: number }
 export interface Domain {
   domain:string; in_use:boolean; is_active:boolean; added_at:string;
+  accepted_http_status_codes:number[]|null;
   scan_interval_override:number|null; allow_http_fallback:boolean; health_policy:'legacy_lt500'|'healthy_2xx3xx';
   [key:string]:unknown;
 }
 export interface MonitoringResult {
   domain:string; checked_at:string|null; monitoring_paused:boolean; stale:boolean;
-  http:null|{online:boolean; status_code:number|null; latency_ms:number|null; [key:string]:unknown};
+  http:null|{online:boolean; status_code:number|null; status_mismatch?:boolean|null; accepted_status_codes?:number[]; latency_ms:number|null; [key:string]:unknown};
   ssl:null|{valid:boolean; days_remaining:number|null; grade:string|null; [key:string]:unknown};
   error:string|null;
 }

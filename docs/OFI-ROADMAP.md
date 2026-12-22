@@ -217,7 +217,7 @@ Mulai dari [Domain](../backend/src/domains.rs), [pemeriksaan jaringan](../backen
 
 ### Fase 3 · P1
 
-- [ ] **APP-01** Tentukan daftar status HTTP yang diterima per domain atau endpoint dan tampilkan nilai aktual saat tidak cocok.
+- [x] **APP-01** Tentukan daftar status HTTP yang diterima per domain atau endpoint dan tampilkan nilai aktual saat tidak cocok.
 - [ ] **APP-02** Validasi keyword wajib pada respons dengan batas ukuran dan penanganan konten terpotong.
 - [ ] **APP-03** Deteksi keyword terlarang tanpa menyimpan isi halaman dalam log.
 - [ ] **APP-04** Cocokkan judul halaman HTML setelah normalisasi spasi dan encoding.
@@ -254,6 +254,8 @@ Mulai dari [Domain](../backend/src/domains.rs), [pemeriksaan jaringan](../backen
 - [ ] **APP-57** Catat perubahan header HTTP dari daftar aman, termasuk indikator keamanan yang relevan.
 
 ### Verifikasi fase 3
+
+- **APP-01** Administrator dapat mengatur kode HTTP melalui Metadata Domain atau `PUT /monitor/domains/{domain}` dengan `accepted_http_status_codes`. Daftar memakai kode 100–599, diurutkan dan dideduplikasi. Nilai `null` atau kolom UI kosong memakai kebijakan domain semula. Pemeriksaan menilai kode respons akhir setelah redirect yang diizinkan dan mempertahankan kode aktual. Kartu menandai ketidakcocokan dan detail menampilkan daftar yang diterapkan pada observasi tersebut. Fixture TLS memverifikasi HTTP 404 dengan kebijakan bawaan, daftar yang menerima 404, dan daftar yang menolaknya. Empat tes integrasi TimescaleDB lulus, termasuk penerapan migrasi, validasi input, perubahan generasi, dan reset konfigurasi. Sebanyak 86 tes backend dan 40 tes frontend lulus. Build frontend juga lulus.
 
 - [ ] Gunakan fixture untuk HTTP 200 dengan konten salah, redirect, TLS gagal, timeout, JSON rusak, rotasi DNS dan endpoint tambahan yang gagal saat halaman utama sehat.
 - [ ] Domain lama tetap berjalan dengan konfigurasi bawaan. Status, alasan dan durasi dapat ditelusuri. Ulangi uji kapasitas dengan beberapa endpoint per domain sebelum menaikkan batas.

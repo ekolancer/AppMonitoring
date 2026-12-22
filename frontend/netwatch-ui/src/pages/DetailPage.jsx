@@ -602,7 +602,9 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                   >
                     {dHttp.status_code ??
                       (dHttp.online === false ? "OFFLINE" : "Unknown")}
-                    {dHttp.status_code === 200 ? " OK" : ""}
+                    {dHttp.status_mismatch === true
+                      ? ` · di luar daftar (${dHttp.accepted_status_codes?.join(", ")})`
+                      : dHttp.status_code === 200 ? " OK" : ""}
                   </MonitoringBadge>
                 )}
               </div>

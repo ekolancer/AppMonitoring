@@ -51,6 +51,7 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
                 : "text-nw-text-secondary"
           )}>
             {entry.http.status_code || "—"}
+            {entry.http.status_mismatch === true && " · tidak sesuai"}
           </span>
         );
 
@@ -218,6 +219,7 @@ export const MonitorRow = memo(MonitorRowBase, (prev, next) => {
     a.monitoring_paused === b.monitoring_paused &&
     a.http?.online === b.http?.online &&
     a.http?.status_code === b.http?.status_code &&
+    a.http?.status_mismatch === b.http?.status_mismatch &&
     a.http?.latency_ms === b.http?.latency_ms &&
     a.ssl?.valid === b.ssl?.valid &&
     a.ssl?.grade === b.ssl?.grade &&

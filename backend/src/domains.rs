@@ -243,6 +243,19 @@ fn validate_metadata(input: &Map<String, Value>) -> Result<(), ApiError> {
                 }
                 continue;
             }
+            "accepted_http_status_codes" => {
+                if !value.is_null()
+                    && !value.as_array().is_some_and(|codes| {
+                        (1..=500).contains(&codes.len())
+                            && codes
+                                .iter()
+                                .all(|code| code.as_u64().is_some_and(|n| (100..=599).contains(&n)))
+                    })
+                {
+                    return Err(ApiError::validation());
+                }
+                continue;
+            }
             "health_policy" => {
                 if !matches!(value.as_str(), Some("legacy_lt500" | "healthy_2xx3xx")) {
                     return Err(ApiError::validation());
@@ -290,13 +303,24 @@ async fn update(
     for (key, value) in input {
         after[key] = value;
     }
+    let accepted_codes = after["accepted_http_status_codes"].as_array().map(|codes| {
+        let mut codes: Vec<i16> = codes
+            .iter()
+            .map(|code| code.as_i64().unwrap() as i16)
+            .collect();
+        codes.sort_unstable();
+        codes.dedup();
+        codes
+    });
+    after["accepted_http_status_codes"] = json!(accepted_codes);
     let changed_generation = before["is_active"] != after["is_active"]
         || before["in_use"] != after["in_use"]
         || before["allow_http_fallback"] != after["allow_http_fallback"]
-        || before["health_policy"] != after["health_policy"];
+        || before["health_policy"] != after["health_policy"]
+        || before["accepted_http_status_codes"] != after["accepted_http_status_codes"];
     let changed_schedule = before["scan_interval_override"] != after["scan_interval_override"];
-    sqlx::query("UPDATE monitored_domains SET tags=$2,unit_owner=$3,pic_name=$4,pic_contact=$5,description=$6,environment=$7,is_public=$8,is_active=$9,in_use=$10,service_type=$11,scan_interval_override=$12,public_label=$13,generation=generation+$14,schedule_revision=schedule_revision+$15,allow_http_fallback=$16,health_policy=$17 WHERE domain=$1")
-        .bind(&domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+    sqlx::query("UPDATE monitored_domains SET tags=$2,unit_owner=$3,pic_name=$4,pic_contact=$5,description=$6,environment=$7,is_public=$8,is_active=$9,in_use=$10,service_type=$11,scan_interval_override=$12,public_label=$13,generation=generation+$14,schedule_revision=schedule_revision+$15,allow_http_fallback=$16,health_policy=$17,accepted_http_status_codes=$18 WHERE domain=$1")
+        .bind(&domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).bind(accepted_codes).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
     if changed_generation || changed_schedule {
         lifecycle(&mut tx, &domain, &principal.username, "domain.update").await?;
     }

@@ -1339,7 +1339,7 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<Value,
     let lease_token = job["_lease_token"].as_i64().ok_or_else(ApiError::storage)?;
     let snapshot = state.configuration.snapshot().await;
     let revision = snapshot.revision;
-    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,retired_at IS NOT NULL AS retired FROM monitored_domains WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,accepted_http_status_codes,retired_at IS NOT NULL AS retired FROM monitored_domains WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
     if current.get::<i64, _>("generation") != generation
         || !current.get::<bool, _>("is_active")
         || current.get::<bool, _>("retired")
@@ -1365,6 +1365,8 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<Value,
         .unwrap_or_else(|| json!({"private_target_allowlist":[]}));
     policy["allow_http_fallback"] = json!(current.get::<bool, _>("allow_http_fallback"));
     policy["health_policy"] = json!(current.get::<String, _>("health_policy"));
+    policy["accepted_http_status_codes"] =
+        json!(current.get::<Option<Vec<i16>>, _>("accepted_http_status_codes"));
     policy["settings"] = json!(snapshot.settings);
     let remaining:f64=sqlx::query_scalar("SELECT GREATEST(0,EXTRACT(EPOCH FROM network_not_after-clock_timestamp()))::float8 FROM jobs WHERE job_id=$1 AND status='running'").bind(id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
     if remaining <= 0.0 {

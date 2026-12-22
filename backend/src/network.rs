@@ -520,9 +520,9 @@ impl NetworkChecker {
             result["http"]["reachable"] = json!(true);
             result["http"]["status_code"] = json!(status.as_u16());
             result["http"]["status_text"] = json!(status.canonical_reason().unwrap_or("Unknown"));
-            result["http"]["online"] = json!(if policy["health_policy"].as_str()
-                == Some("healthy_2xx3xx")
-            {
+            result["http"]["online"] = json!(if policy["accepted_http_status_codes"].is_array() {
+                false
+            } else if policy["health_policy"].as_str() == Some("healthy_2xx3xx") {
                 status.is_success() || status.is_redirection()
             } else {
                 status.as_u16() < 500
@@ -576,6 +576,12 @@ impl NetworkChecker {
                 drop(_permit);
                 url = next;
                 continue;
+            }
+            if let Some(codes) = policy["accepted_http_status_codes"].as_array() {
+                let accepted = codes.contains(&json!(status.as_u16()));
+                result["http"]["online"] = json!(accepted);
+                result["http"]["status_mismatch"] = json!(!accepted);
+                result["http"]["accepted_status_codes"] = json!(codes);
             }
             let encoding = response
                 .headers()
@@ -2156,6 +2162,37 @@ mod tests {
         assert_eq!(checker.low.available_permits(), 4);
         task.abort();
     }
+    #[tokio::test]
+    async fn accepted_http_codes_override_legacy_policy_and_preserve_actual_status() {
+        for (accepted_codes, online, mismatch) in [
+            (json!(null), true, Value::Null),
+            (json!([200, 404]), true, json!(false)),
+            (json!([200, 204]), false, json!(true)),
+        ] {
+            let (checker, _, task) = fixture(
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".to_vec(),
+                true,
+                false,
+            )
+            .await;
+            let mut policy = policy();
+            policy["accepted_http_status_codes"] = accepted_codes;
+            let result = checker
+                .check(
+                    "fixture.example",
+                    &policy,
+                    Duration::from_secs(2),
+                    443,
+                    CancellationToken::new(),
+                )
+                .await;
+            assert_eq!(result["http"]["status_code"], 404);
+            assert_eq!(result["http"]["online"], online);
+            assert_eq!(result["http"]["status_mismatch"], mismatch);
+            task.abort();
+        }
+    }
+
     #[tokio::test]
     async fn http_fallback_is_explicit_and_tls_port_observation_independent() {
         let (mut checker, requests, tls_task) =

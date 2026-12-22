@@ -378,6 +378,8 @@ function DomainDetailPanel({
 }) {
   const t = T.ID;
   const [editing, setEditing] = useState(false);
+  const savedHttpCodes = domain.accepted_http_status_codes?.join(", ") ?? "";
+  const [httpCodes, setHttpCodes] = useState(savedHttpCodes);
   const [form, setForm] = useState({
     unit_owner: domain.unit_owner || "",
     pic_name: domain.pic_name || "",
@@ -411,6 +413,12 @@ function DomainDetailPanel({
             !(value === domain[key] || (value === "" && domain[key] == null)),
         ),
       );
+      if (httpCodes !== savedHttpCodes) {
+        const codes = httpCodes.trim() ? httpCodes.split(",").map((code) => code.trim()) : [];
+        if (codes.length > 500 || codes.some((code) => !/^[1-5][0-9]{2}$/.test(code)))
+          throw new Error("Masukkan kode HTTP 100–599 yang dipisahkan koma.");
+        body.accepted_http_status_codes = codes.length ? codes.map(Number) : null;
+      }
       const maximum = {
         tags: 500,
         unit_owner: 255,
@@ -450,6 +458,7 @@ function DomainDetailPanel({
         throw new Error("Interval harus bilangan bulat 60–86400 detik.");
       const updated = await api.updateDomainMeta(domain.domain, body);
       onSaved(updated);
+      setHttpCodes(updated.accepted_http_status_codes?.join(", ") ?? "");
       setEditing(false);
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
@@ -461,6 +470,7 @@ function DomainDetailPanel({
   };
 
   const cancelEdit = () => {
+    setHttpCodes(savedHttpCodes);
     setEditing(false);
     setForm({
       unit_owner: domain.unit_owner || "",
@@ -668,6 +678,19 @@ function DomainDetailPanel({
               )}
             </FieldRow>
           ))}
+          <FieldRow icon={Globe} label="Status HTTP yang diterima">
+            {editing ? (
+              <input
+                className="dm-input"
+                aria-label="Status HTTP yang diterima"
+                value={httpCodes}
+                onChange={(event) => setHttpCodes(event.target.value)}
+                placeholder="200, 204 (kosong untuk kebijakan bawaan)"
+              />
+            ) : (
+              <span>{savedHttpCodes || "Kebijakan bawaan"}</span>
+            )}
+          </FieldRow>
           <FieldRow icon={Server} label="Alamat IP">
             <span className="dm-mono">{resolvedIP || <Muted>—</Muted>}</span>
           </FieldRow>

@@ -469,17 +469,22 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
         None,
     )
     .await;
+    assert!(before_network_options["accepted_http_status_codes"].is_null());
     let (status, network_options) = request(
         &router,
         "PUT",
         "/monitor/domains/example.com",
         Some(&admin_token),
-        Some(json!({"allow_http_fallback":true,"health_policy":"healthy_2xx3xx"})),
+        Some(json!({"allow_http_fallback":true,"health_policy":"healthy_2xx3xx","accepted_http_status_codes":[404,200,404]})),
         None,
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{network_options}");
     assert_eq!(network_options["allow_http_fallback"], true);
+    assert_eq!(
+        network_options["accepted_http_status_codes"],
+        json!([200, 404])
+    );
     assert_eq!(
         network_options["generation"].as_i64(),
         before_network_options["generation"].as_i64().map(|v| v + 1)
@@ -504,6 +509,40 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
+
+    for invalid in [
+        json!([]),
+        json!([99]),
+        json!([600]),
+        json!(["200"]),
+        json!([200.5]),
+    ] {
+        let (status, _) = request(
+            &router,
+            "PUT",
+            "/monitor/domains/example.com",
+            Some(&admin_token),
+            Some(json!({"accepted_http_status_codes":invalid})),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let (status, cleared) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"accepted_http_status_codes":null})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{cleared}");
+    assert!(cleared["accepted_http_status_codes"].is_null());
+    assert_eq!(
+        cleared["generation"].as_i64(),
+        network_options["generation"].as_i64().map(|v| v + 1)
+    );
 
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
