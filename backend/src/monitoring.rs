@@ -1873,7 +1873,7 @@ mod pipeline {
                 Some(token),
                 json!({"monitoring_profile":"api","scan_interval_override":120,"check_timeout_override":7,"accepted_http_status_codes":[200],
                        "ssl_warn_days_override":45,"ssl_critical_days_override":10,
-                       "monitoring_endpoints":[{"path":"/api/health","required":true},{"path":"/login","required":false}]}),
+                       "monitoring_endpoints":[{"path":"/api/health","required":true},{"path":"/login","required":false,"json_validation":{"pointer":"/status","expected":"ok"}}]}),
             )
             .await;
             assert_eq!(status, StatusCode::OK, "{updated}");
@@ -1998,6 +1998,7 @@ mod pipeline {
             assert_eq!(result["endpoints"][0]["path"], "/api/health");
             assert_eq!(result["endpoints"][0]["status"], "passed");
             assert_eq!(result["endpoints"][1]["path"], "/login");
+            assert_eq!(result["endpoints"][1]["error"], "JSON_CONTENT_TYPE");
             assert_eq!(result["http"]["required_endpoint_failed"], false);
             assert_eq!(result["evidence"]["timeout_seconds"], 2);
             assert_eq!(result["http"]["latency_threshold_ms"], 800);
@@ -2165,6 +2166,7 @@ mod pipeline {
             assert!(view["result"].get("_redirect_destination").is_none());
             assert!(view["result"].get("redirect_change").is_none());
             assert_eq!(view["result"]["endpoints"][0]["status"], "passed");
+            assert_eq!(view["result"]["endpoints"][1]["error"], "JSON_CONTENT_TYPE");
             assert_eq!(read_routine_state().await.unwrap(), before);
             assert_eq!(state.monitoring.observation_health()["committed_total"], 2);
         }

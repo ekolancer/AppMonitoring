@@ -651,6 +651,9 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
         json!([{"path":"/a/../b"}]),
         json!([{"path":"/%2fredirect"}]),
         json!([{"path":"/login","required":"yes"}]),
+        json!([{"path":"/api","json_validation":{"pointer":"status","expected":"ok"}}]),
+        json!([{"path":"/api","json_validation":{"pointer":"/bad~2","expected":"ok"}}]),
+        json!([{"path":"/api","json_validation":{"pointer":"/status","expected":{"state":"ok"}}}]),
         json!([{"path":"/login"},{"path":"/login"}]),
         json!([{"path":"/a"},{"path":"/b"},{"path":"/c"},{"path":"/d"}]),
     ] {
@@ -665,8 +668,7 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
         .await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     }
-    let endpoints =
-        json!([{"path":"/login","required":false},{"path":"/api/health","required":true}]);
+    let endpoints = json!([{"path":"/login","required":false},{"path":"/api/health","required":true,"json_validation":{"pointer":"/status","expected":"ok"}}]);
     let (status, configured) = request(
         &router,
         "PUT",

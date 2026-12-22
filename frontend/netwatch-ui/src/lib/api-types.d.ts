@@ -17,7 +17,7 @@ export interface Domain {
   forbidden_http_keyword:string|null;
   expected_http_title:string|null;
   expected_http_final_url:string|null;
-  monitoring_endpoints?:{path:string; required:boolean}[];
+  monitoring_endpoints?:{path:string; required:boolean; json_validation?:{pointer:string; expected:string|number|boolean|null}|null}[];
   criticality?:"critical"|"high"|"normal"|"low"|null;
   priority_boost_seconds?:number; default_incident_severity?:string;
   monitoring_profile:"standard"|"critical"|"api"|"slow_response"|"low_priority"|"custom";
@@ -42,7 +42,7 @@ export interface DnsRecordComparison {
 export interface MonitoringResult {
   domain:string; checked_at:string|null; monitoring_paused:boolean; stale:boolean;
   flapping?:boolean; latency_anomaly?:boolean;
-  endpoints?:{path:string; required:boolean; status:"passed"|"failed"|"skipped"; status_code:number|null; error:string|null; duration_ms:number|null}[];
+  endpoints?:{path:string; required:boolean; status:"passed"|"failed"|"skipped"; json_checked?:boolean; status_code:number|null; error:string|null; duration_ms:number|null}[];
   redirect_change?:{kind:"added"|"removed"|"destination_changed"; observed_at:string; previous_origin:string; current_origin:string; path_changed:boolean};
   ssl_certificate_change?:{observed_at:string; identity:boolean; issuer:boolean; validity:boolean}|null;
   dns_comparison?:{a:DnsRecordComparison; aaaa:DnsRecordComparison};

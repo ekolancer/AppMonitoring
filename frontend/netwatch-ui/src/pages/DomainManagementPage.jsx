@@ -411,6 +411,20 @@ function DomainDetailPanel({
   const savedEndpoints = (domain.monitoring_endpoints ?? [])
     .map(({ path, required }) => required ? `!${path}` : path).join("\n");
   const [endpointPaths, setEndpointPaths] = useState(savedEndpoints);
+  const savedEndpointRules = Object.fromEntries(
+    (domain.monitoring_endpoints ?? []).filter(endpoint => endpoint.json_validation)
+      .map(({ path, json_validation }) => [path, {
+        pointer: json_validation.pointer,
+        expected: JSON.stringify(json_validation.expected),
+      }]),
+  );
+  const [endpointRules, setEndpointRules] = useState(savedEndpointRules);
+  const endpointList = endpointPaths.split("\n").map(line => line.trim()).filter(Boolean)
+    .map(line => ({ path: line.replace(/^!/, ""), required: line.startsWith("!") }));
+  const editEndpointRule = (path, key, value) =>
+    setEndpointRules(rules => ({
+      ...rules, [path]: { ...rules[path], [key]: value },
+    }));
   const configuredOverrides = Object.fromEntries(
     MONITORING_OVERRIDES.map(({ key }) => [key, domain[key] ?? null]),
   );
@@ -461,9 +475,8 @@ function DomainDetailPanel({
             !(value === domain[key] || (value === "" && domain[key] == null)),
         ),
       );
-      if (endpointPaths !== savedEndpoints) {
-        const endpoints = endpointPaths.split("\n").map(line => line.trim()).filter(Boolean)
-          .map(line => ({ path: line.replace(/^!/, ""), required: line.startsWith("!") }));
+      if (endpointPaths !== savedEndpoints || JSON.stringify(endpointRules) !== JSON.stringify(savedEndpointRules)) {
+        const endpoints = endpointList;
         const valid = endpoints.length <= 3
           && new Set(endpoints.map(endpoint => endpoint.path)).size === endpoints.length
           && endpoints.every(({ path }) =>
@@ -472,7 +485,25 @@ function DomainDetailPanel({
         if (!valid) {
           throw new Error("Masukkan maksimal tiga path unik, seperti /login atau /api/health, tanpa URL lengkap atau query.");
         }
-        body.monitoring_endpoints = endpoints;
+        body.monitoring_endpoints = endpoints.map(endpoint => {
+          const rule = endpointRules[endpoint.path];
+          const pointer = rule?.pointer?.trim() ?? "";
+          const raw = rule?.expected?.trim() ?? "";
+          if (!pointer && !raw) return endpoint;
+          if (!pointer.startsWith("/") || /~(?![01])/u.test(pointer) || pointer.length > 128) {
+            throw new Error(`${endpoint.path} memerlukan penunjuk field JSON yang valid, seperti /status.`);
+          }
+          let expected;
+          try {
+            expected = JSON.parse(raw);
+          } catch {
+            throw new Error(`Nilai yang diharapkan untuk ${endpoint.path} harus berupa JSON, misalnya "ok" atau true.`);
+          }
+          if ((expected !== null && typeof expected === "object") || JSON.stringify(expected).length > 256) {
+            throw new Error(`Gunakan nilai JSON sederhana untuk ${endpoint.path}, seperti teks, angka, true, false, atau null.`);
+          }
+          return { ...endpoint, json_validation: { pointer, expected } };
+        });
       }
       if (httpCodes !== savedHttpCodes) {
         const codes = httpCodes.trim() ? httpCodes.split(",").map((code) => code.trim()) : [];
@@ -548,6 +579,7 @@ function DomainDetailPanel({
   const cancelEdit = () => {
     setHttpCodes(savedHttpCodes);
     setEndpointPaths(savedEndpoints);
+    setEndpointRules(savedEndpointRules);
     setEditing(false);
     setForm({
       ...configuredOverrides,
@@ -845,11 +877,28 @@ function DomainDetailPanel({
                 <span id="dm-endpoint-note">
                   Maksimal tiga path, satu per baris. Awali dengan ! jika kegagalan endpoint memengaruhi status domain.
                 </span>
+                {[...new Set(endpointList.map(endpoint => endpoint.path).filter(Boolean))].slice(0, 3).map(path => (
+                  <fieldset key={path}>
+                    <legend>Validasi JSON {path}</legend>
+                    <label>
+                      Penunjuk field
+                      <input className="dm-input" value={endpointRules[path]?.pointer ?? ""}
+                        onChange={event => editEndpointRule(path, "pointer", event.target.value)}
+                        placeholder="/status" maxLength={128} />
+                    </label>
+                    <label>
+                      Nilai yang diharapkan
+                      <input className="dm-input" value={endpointRules[path]?.expected ?? ""}
+                        onChange={event => editEndpointRule(path, "expected", event.target.value)}
+                        placeholder={'"ok"'} maxLength={256} />
+                    </label>
+                  </fieldset>
+                ))}
               </div>
             ) : (
               (domain.monitoring_endpoints ?? []).length > 0
-                ? <ul>{domain.monitoring_endpoints.map(({ path, required }) => (
-                  <li key={path}>{path} · {required ? "Wajib" : "Opsional"}</li>
+                ? <ul>{domain.monitoring_endpoints.map(({ path, required, json_validation }) => (
+                  <li key={path}>{path} · {required ? "Wajib" : "Opsional"}{json_validation && " · Validasi JSON"}</li>
                 ))}</ul>
                 : <Muted>—</Muted>
             )}

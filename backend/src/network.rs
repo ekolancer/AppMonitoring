@@ -29,6 +29,14 @@ use url::Url;
 const MAX_REDIRECTS: usize = 3;
 const BODY_CAP: usize = 1024 * 1024;
 const STEP: Duration = Duration::from_secs(5);
+const COMPRESSED_ENCODINGS: &str = "gzip, deflate, br, zstd";
+const JSON_ENDPOINT_CAP: u64 = 64 * 1024;
+
+enum ResponseProbe<'a> {
+    Headers,
+    SecurityContent,
+    Json(&'a crate::monitoring_endpoints::JsonRule),
+}
 
 #[derive(Default, serde::Serialize)]
 struct HttpTimings {
@@ -266,12 +274,17 @@ impl NetworkChecker {
                     url.set_path(&endpoint.path);
                     tokio::select! {
                         _ = cancel.cancelled() => ("skipped", None, Some("CANCELLED")),
-                        observed = tokio::time::timeout(budget, self.security_fetch(url, policy)) => {
+                        observed = tokio::time::timeout(budget, self.security_fetch_inner(
+                            url, policy, endpoint.json_validation.as_ref().map_or(ResponseProbe::Headers, ResponseProbe::Json)
+                        )) => {
                             match observed {
-                                Ok(Ok(response)) => {
+                                Ok(Ok((response, validation_error))) => {
                                     let code = response["status_code"].as_u64();
-                                    let ok = code.is_some_and(|code| (200..300).contains(&code));
-                                    (if ok { "passed" } else { "failed" }, code, None)
+                                    let error = validation_error.or_else(|| {
+                                        (!code.is_some_and(|code| (200..300).contains(&code)))
+                                            .then_some("HTTP_STATUS_UNEXPECTED")
+                                    });
+                                    (if error.is_none() { "passed" } else { "failed" }, code, error)
                                 }
                                 Ok(Err(error)) => ("failed", None, Some(error)),
                                 Err(_) if budget < Duration::from_secs(1) => ("skipped", None, Some("ENDPOINT_BUDGET_EXHAUSTED")),
@@ -285,6 +298,8 @@ impl NetworkChecker {
                 required_failed |= endpoint.required && status == "failed";
                 endpoint_results.push(json!({
                     "path": endpoint.path,"required": endpoint.required,"status": status,
+                    "json_checked": endpoint.json_validation.is_some() && status != "skipped"
+                        && code.is_some_and(|code| (200..300).contains(&code)),
                     "status_code": code,"error": error,
                     "duration_ms": (status != "skipped").then(|| started_endpoint.elapsed().as_secs_f64() * 1000.0),
                 }));
@@ -354,22 +369,31 @@ impl NetworkChecker {
         url: Url,
         policy: &Value,
     ) -> Result<Value, &'static str> {
-        self.security_fetch_inner(url, policy, false).await
+        self.security_fetch_inner(url, policy, ResponseProbe::Headers)
+            .await
+            .map(|(result, _)| result)
     }
     pub(crate) async fn security_content(
         &self,
         url: Url,
         policy: &Value,
     ) -> Result<Value, &'static str> {
-        self.security_fetch_inner(url, policy, true).await
+        self.security_fetch_inner(url, policy, ResponseProbe::SecurityContent)
+            .await
+            .map(|(result, _)| result)
     }
     async fn security_fetch_inner(
         &self,
         url: Url,
         policy: &Value,
-        content: bool,
-    ) -> Result<Value, &'static str> {
+        mode: ResponseProbe<'_>,
+    ) -> Result<(Value, Option<&'static str>), &'static str> {
         let work = async {
+            let accept_encoding = if matches!(mode, ResponseProbe::Json(_)) {
+                "identity"
+            } else {
+                COMPRESSED_ENCODINGS
+            };
             let _low = self.low.acquire().await.map_err(|_| "CANCELLED")?;
             let plan = self.plan(&url, policy).await?;
             let _permit = self.permits.acquire().await.map_err(|_| "CANCELLED")?;
@@ -383,11 +407,20 @@ impl NetworkChecker {
                 .await
                 .map_err(|_| "TLS_TIMEOUT")?
                 .map_err(|_| "TLS_VERIFICATION_FAILED")?;
-                request(tls, &url, None).await?
+                request(tls, &url, None, accept_encoding).await?
             } else {
-                request(tcp, &url, None).await?
+                request(tcp, &url, None, accept_encoding).await?
             };
             let status = response.status().as_u16();
+            if let ResponseProbe::Json(rule) = mode {
+                let error = if response.status().is_success() {
+                    validate_endpoint_json(response, rule).await.err()
+                } else {
+                    None
+                };
+                return Ok((json!({"status_code":status}), error));
+            }
+            let content = matches!(mode, ResponseProbe::SecurityContent);
             let mut headers = serde_json::Map::new();
             for name in [
                 "strict-transport-security",
@@ -440,9 +473,10 @@ impl NetworkChecker {
                     truncated = true;
                 }
             }
-            Ok(
+            Ok((
                 json!({"url":sanitize(&url),"status_code":status,"headers":headers,"approved_ip":plan.address.ip().to_string(),"redirect_followed":false,"body_bytes_read":body.len(),"body_encoding":encoded,"body_truncated":truncated,"body":if content{Some(String::from_utf8_lossy(&body).into_owned())}else{None}}),
-            )
+                None,
+            ))
         };
         tokio::time::timeout(Duration::from_secs(10), work)
             .await
@@ -659,9 +693,9 @@ impl NetworkChecker {
                 if hop == 0 {
                     result["ssl"] = certificate(tls.get_ref().1, &policy["settings"]);
                 }
-                request(tls, &url, Some(&mut timings.ttfb_ms)).await?
+                request(tls, &url, Some(&mut timings.ttfb_ms), COMPRESSED_ENCODINGS).await?
             } else {
-                request(tcp, &url, Some(&mut timings.ttfb_ms)).await?
+                request(tcp, &url, Some(&mut timings.ttfb_ms), COMPRESSED_ENCODINGS).await?
             };
             let status = response.status();
             result["http"]["reachable"] = json!(true);
@@ -1019,10 +1053,57 @@ impl Drop for ConnectionGuard {
         self.0.abort();
     }
 }
+async fn validate_endpoint_json(
+    response: hyper::Response<hyper::body::Incoming>,
+    rule: &crate::monitoring_endpoints::JsonRule,
+) -> Result<(), &'static str> {
+    let is_json = response
+        .headers()
+        .get("content-type")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .map(|value| value.trim().to_ascii_lowercase())
+        .and_then(|value| {
+            value.strip_prefix("application/").map(|subtype| {
+                subtype == "json"
+                    || subtype
+                        .strip_suffix("+json")
+                        .is_some_and(|prefix| !prefix.is_empty())
+            })
+        })
+        .unwrap_or(false);
+    if !is_json {
+        return Err("JSON_CONTENT_TYPE");
+    }
+    if response
+        .headers()
+        .get_all("content-encoding")
+        .iter()
+        .any(|value| !value.as_bytes().eq_ignore_ascii_case(b"identity"))
+    {
+        return Err("JSON_UNSUPPORTED_ENCODING");
+    }
+    let stream = response
+        .into_body()
+        .into_data_stream()
+        .map_err(io::Error::other);
+    let mut reader = StreamReader::new(Box::pin(stream)).take(JSON_ENDPOINT_CAP + 1);
+    let mut bytes = Vec::new();
+    reader
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(|_| "JSON_BODY_INCOMPLETE")?;
+    if bytes.len() as u64 > JSON_ENDPOINT_CAP {
+        return Err("JSON_BODY_LIMIT");
+    }
+    rule.check(&bytes)
+}
+
 async fn request<T>(
     io: T,
     url: &Url,
     ttfb_ms: Option<&mut Option<f64>>,
+    accept_encoding: &str,
 ) -> Result<(hyper::Response<hyper::body::Incoming>, ConnectionGuard), &'static str>
 where
     T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
@@ -1046,7 +1127,7 @@ where
         .uri(target)
         .header("host", host)
         .header("connection", "close")
-        .header("accept-encoding", "gzip, deflate, br, zstd")
+        .header("accept-encoding", accept_encoding)
         .header("user-agent", "App-Mon-Rust/0.1")
         .body(Empty::<Bytes>::new())
         .map_err(|_| "INVALID_TARGET")?;
@@ -2848,6 +2929,110 @@ mod tests {
             assert_eq!(result["http"]["status_mismatch"], mismatch);
             task.abort();
         }
+    }
+
+    #[tokio::test]
+    async fn json_endpoint_checks_mime_syntax_field_value_and_body_limit() {
+        let policy_config = |required| {
+            let mut policy = policy();
+            policy["monitoring_endpoints"] = json!([{
+                "path":"/api/health", "required":required,
+                "json_validation":{"pointer":"/data/status","expected":"ok"}
+            }]);
+            policy
+        };
+        for (content_type, extra_headers, body, expected_error) in [
+            (
+                "Application/Problem+Json; charset=utf-8",
+                "",
+                r#"{"data":{"status":"ok","private":"fixture-private-value"}}"#.to_owned(),
+                None,
+            ),
+            (
+                "text/plain",
+                "",
+                r#"{"data":{"status":"ok"}}"#.to_owned(),
+                Some("JSON_CONTENT_TYPE"),
+            ),
+            (
+                "application/json",
+                "Content-Encoding: gzip\r\n",
+                "".to_owned(),
+                Some("JSON_UNSUPPORTED_ENCODING"),
+            ),
+            (
+                "application/json",
+                "",
+                r#"{"data":"#.to_owned(),
+                Some("JSON_INVALID"),
+            ),
+            (
+                "application/json",
+                "",
+                r#"{"data":{}}"#.to_owned(),
+                Some("JSON_FIELD_MISSING"),
+            ),
+            (
+                "application/json",
+                "",
+                r#"{"data":{"status":true}}"#.to_owned(),
+                Some("JSON_VALUE_MISMATCH"),
+            ),
+            (
+                "application/json",
+                "",
+                " ".repeat(JSON_ENDPOINT_CAP as usize + 1),
+                Some("JSON_BODY_LIMIT"),
+            ),
+        ] {
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: {content_type}\r\n{extra_headers}Content-Length: {}\r\n\r\n{body}",
+                body.len()
+            );
+            let (checker, requests, task) = fixture(response.into_bytes(), true, false).await;
+            let policy = policy_config(true);
+            let endpoints =
+                crate::monitoring_endpoints::parse(&policy["monitoring_endpoints"]).unwrap();
+            // Inspect the endpoint response separately so an invalid encoding cannot fail the primary request first.
+            let (response, error) = checker
+                .security_fetch_inner(
+                    Url::parse("https://fixture.example/api/health").unwrap(),
+                    &policy,
+                    ResponseProbe::Json(endpoints[0].json_validation.as_ref().unwrap()),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response, json!({"status_code":200}));
+            assert_eq!(error, expected_error);
+            assert_eq!(requests.load(Ordering::SeqCst), 1);
+            task.abort();
+        }
+
+        let body = r#"{"data":{"status":"fixture-private-value"}}"#;
+        let raw = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        let (checker, requests, task) = fixture(raw.into_bytes(), true, false).await;
+        for required in [false, true] {
+            let result = checker
+                .check(
+                    "fixture.example",
+                    &policy_config(required),
+                    Duration::from_secs(3),
+                    443,
+                    CancellationToken::new(),
+                )
+                .await;
+            assert_eq!(result["http"]["status_code"], 200);
+            assert_eq!(result["http"]["online"], !required);
+            assert_eq!(result["endpoints"][0]["error"], "JSON_VALUE_MISMATCH");
+            assert_eq!(result["endpoints"][0]["status_code"], 200);
+            assert_eq!(result["endpoints"][0]["json_checked"], true);
+            assert!(!result.to_string().contains("fixture-private-value"));
+        }
+        assert_eq!(requests.load(Ordering::SeqCst), 4);
+        task.abort();
     }
 
     #[tokio::test]
