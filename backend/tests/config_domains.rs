@@ -1462,3 +1462,135 @@ async fn bulk_metadata_preview_validates_and_fences_each_domain() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn bulk_profiles_keep_or_reset_overrides_and_preview_effective_impact() {
+    let (admin, pool, schema, state, admin_token, _) = isolated().await;
+    let router = app::router(state);
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at,tags,criticality,scan_interval_override,ssl_warn_days_override)
+         VALUES('profile-a.example',now(),'keep','high',180,5),('profile-b.example',now(),'other',NULL,NULL,NULL)",
+    ).execute(&pool).await.unwrap();
+    let preview_path = "/monitor/domains/bulk/preview";
+    let apply_path = "/monitor/domains/bulk/apply";
+    let names = ["profile-a.example", "profile-b.example"];
+    let keep = json!({"monitoring_profile":"critical"});
+    let (status, preview) = request(
+        &router,
+        "POST",
+        preview_path,
+        Some(&admin_token),
+        Some(json!({"domains":names,"changes":keep})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(
+        preview["summary"],
+        json!({"ready":2,"unchanged":0,"failed":0,
+        "effective_changed":2,"overrides_kept":2,"overrides_cleared":0})
+    );
+    assert!(
+        preview["results"][0]["effective_changes"]
+            .get("interval_seconds")
+            .is_none()
+    );
+    assert_eq!(
+        preview["results"][0]["effective_changes"]["timeout_seconds"],
+        json!({"before":20,"after":5})
+    );
+    assert_eq!(
+        preview["results"][1]["effective_changes"]["ssl_critical_days"],
+        json!({"before":7,"after":14})
+    );
+    let targets = |response: &Value| {
+        response["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| json!({"domain":row["domain"],"version":row["version"]}))
+            .collect::<Vec<_>>()
+    };
+    let (_, applied) = request(
+        &router,
+        "POST",
+        apply_path,
+        Some(&admin_token),
+        Some(json!({"targets":targets(&preview),"changes":keep})),
+        None,
+    )
+    .await;
+    assert_eq!(applied["results"][0]["status"], "applied");
+    assert_eq!(
+        applied["results"][0]["metadata"]["effective_monitoring"],
+        json!({
+        "interval_seconds":180,"timeout_seconds":5,"latency_threshold_ms":500,
+        "ssl_warn_days":5,"ssl_critical_days":5,"failure_confirmations":1})
+    );
+    let reset = json!({"monitoring_profile":"api","scan_interval_override":null,
+        "check_timeout_override":null,"latency_threshold_ms":null,
+        "ssl_warn_days_override":null,"ssl_critical_days_override":null,
+        "failure_confirmations_override":null});
+    let (_, preview) = request(
+        &router,
+        "POST",
+        preview_path,
+        Some(&admin_token),
+        Some(json!({"domains":[names[0]],"changes":reset})),
+        None,
+    )
+    .await;
+    assert_eq!(preview["summary"]["overrides_cleared"], 2);
+    assert_eq!(
+        preview["results"][0]["effective_changes"]["interval_seconds"],
+        json!({"before":180,"after":60})
+    );
+    sqlx::query("UPDATE config_state SET revision=revision+1")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, stale) = request(
+        &router,
+        "POST",
+        apply_path,
+        Some(&admin_token),
+        Some(json!({"targets":targets(&preview),"changes":reset})),
+        None,
+    )
+    .await;
+    assert_eq!(stale["results"][0]["code"], "STALE_DOMAIN_PREVIEW");
+    let (_, preview) = request(
+        &router,
+        "POST",
+        preview_path,
+        Some(&admin_token),
+        Some(json!({"domains":[names[0]],"changes":reset})),
+        None,
+    )
+    .await;
+    let (_, applied) = request(
+        &router,
+        "POST",
+        apply_path,
+        Some(&admin_token),
+        Some(json!({"targets":targets(&preview),"changes":reset})),
+        None,
+    )
+    .await;
+    let metadata = &applied["results"][0]["metadata"];
+    assert_eq!(applied["results"][0]["status"], "applied");
+    assert_eq!(metadata["monitoring_profile"], "api");
+    assert!(metadata["scan_interval_override"].is_null());
+    assert!(metadata["ssl_warn_days_override"].is_null());
+    assert_eq!(metadata["effective_monitoring"]["interval_seconds"], 60);
+    assert_eq!(metadata["effective_monitoring"]["ssl_warn_days"], 30);
+    assert_eq!(metadata["tags"], "keep");
+    assert_eq!(metadata["criticality"], "high");
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

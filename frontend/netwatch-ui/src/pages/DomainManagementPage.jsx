@@ -987,7 +987,19 @@ const BULK_FIELDS = [
   ...MONITORING_OVERRIDES,
 ];
 
-function BulkDomainDialog({ domains, onClose, onSaved }) {
+const EFFECTIVE_PROFILE_LABELS = {
+  interval_seconds: "Interval (detik)",
+  timeout_seconds: "Timeout (detik)",
+  latency_threshold_ms: "Ambang latency (ms)",
+  ssl_warn_days: "Peringatan SSL (hari)",
+  ssl_critical_days: "Kritis SSL (hari)",
+  failure_confirmations: "Konfirmasi kegagalan",
+};
+
+function BulkDomainDialog({ domains, mode, onClose, onSaved }) {
+  const profileMode = mode === "profile";
+  const [profile, setProfile] = useState("");
+  const [keepOverrides, setKeepOverrides] = useState(true);
   const [draft, setDraft] = useState({});
   const [preview, setPreview] = useState(null);
   const [applied, setApplied] = useState(null);
@@ -999,6 +1011,13 @@ function BulkDomainDialog({ domains, onClose, onSaved }) {
     setError(null);
     try {
       const changes = {};
+      if (profileMode) {
+        changes.monitoring_profile = profile;
+        if (!keepOverrides) {
+          for (const { key } of MONITORING_OVERRIDES) changes[key] = null;
+          changes.scan_interval_override = null;
+        }
+      }
       for (const { key, min, max, label } of BULK_FIELDS) {
         if (!(key in draft)) continue;
         const raw = draft[key].trim();
@@ -1014,7 +1033,7 @@ function BulkDomainDialog({ domains, onClose, onSaved }) {
         }
       }
       const response = await api.previewDomainBulk(domains, changes);
-      setPreview({ changes, results: response.results });
+      setPreview({ changes, results: response.results, summary: response.summary });
     } catch (e) {
       setError(e.message);
     } finally {
@@ -1044,11 +1063,45 @@ function BulkDomainDialog({ domains, onClose, onSaved }) {
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
       <DialogContent className="dm-dialog dm-bulk-dialog" onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}>
         <DialogHeader>
-          <DialogTitle>Edit massal domain</DialogTitle>
+          <DialogTitle>{profileMode ? "Terapkan profil massal" : "Edit massal domain"}</DialogTitle>
           <DialogDescription>{domains.length} domain dipilih.</DialogDescription>
         </DialogHeader>
         {error && <p role="alert" className="dm-feedback dm-feedback-error">{error}</p>}
-        {!preview ? (
+        {preview?.summary && !applied && (
+          <p role="status">
+            {preview.summary.ready} siap · {preview.summary.effective_changed} domain berganti nilai efektif ·{" "}
+            {preview.summary.unchanged} tanpa perubahan · {preview.summary.failed} gagal.
+            {" "}Override dipertahankan: {preview.summary.overrides_kept}, dikosongkan: {preview.summary.overrides_cleared}.
+          </p>
+        )}
+        {profileMode && applied && (
+          <p role="status">
+            {[...applied.values()].filter(({ status }) => status === "applied").length} tersimpan ·{" "}
+            {[...applied.values()].filter(({ status }) => status === "failed").length} gagal saat penerapan
+          </p>
+        )}
+        {!preview && profileMode ? (
+          <fieldset disabled={busy} className="dm-bulk-body">
+            <legend className="sr-only">Profil dan override</legend>
+            <label className="dm-bulk-field">
+              Profil monitoring
+              <select className="dm-input" value={profile} onChange={(event) => setProfile(event.target.value)}>
+                <option value="">Pilih profil</option>
+                {Object.entries(MONITORING_PROFILES).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="dm-bulk-field">
+              <span>
+                <input type="checkbox" checked={keepOverrides}
+                  onChange={(event) => setKeepOverrides(event.target.checked)} />{" "}
+                Pertahankan override monitoring
+              </span>
+            </label>
+            {!keepOverrides && <p>Override interval, timeout, latency, SSL, dan konfirmasi kegagalan akan dikosongkan.</p>}
+          </fieldset>
+        ) : !preview ? (
           <>
             <p>Centang kolom yang ingin diubah. Nilai kosong menghapus pengaturan kolom tersebut.</p>
             <fieldset disabled={busy} className="dm-bulk-body">
@@ -1096,8 +1149,13 @@ function BulkDomainDialog({ domains, onClose, onSaved }) {
                   {outcome.detail && <p>{outcome.detail}</p>}
                   {row.changes && Object.entries(row.changes).map(([key, { before, after }]) => (
                     <div key={key}>
-                      {BULK_FIELDS.find((field) => field.key === key)?.label ?? key}
+                      {key === "monitoring_profile" ? "Profil monitoring" : BULK_FIELDS.find((field) => field.key === key)?.label ?? key}
                       {" "}{before == null || before === "" ? "Kosong" : String(before)} → {after == null || after === "" ? "Kosong" : String(after)}
+                    </div>
+                  ))}
+                  {row.effective_changes && Object.entries(row.effective_changes).map(([key, { before, after }]) => (
+                    <div key={key}>
+                      {EFFECTIVE_PROFILE_LABELS[key]} efektif: {before ?? "Adaptif"} → {after ?? "Adaptif"}
                     </div>
                   ))}
                 </li>
@@ -1109,7 +1167,7 @@ function BulkDomainDialog({ domains, onClose, onSaved }) {
           {!applied && preview && <button className="dm-button" disabled={busy} onClick={() => setPreview(null)}>Ubah pilihan</button>}
           <button className="dm-button" disabled={busy} onClick={onClose}>{applied ? "Tutup" : "Batal"}</button>
           {!preview && <button className="dm-button dm-button-primary"
-            disabled={busy || Object.keys(draft).length === 0} onClick={review}>Pratinjau</button>}
+            disabled={busy || (profileMode ? !profile : Object.keys(draft).length === 0)} onClick={review}>Pratinjau</button>}
           {preview && !applied && <button className="dm-button dm-button-primary"
             disabled={busy || !preview.results.some(({ status }) => status === "ready")}
             onClick={apply}>Terapkan perubahan</button>}
@@ -2047,9 +2105,17 @@ export function DomainManagementPage({
                       {isAdmin && (
                         <button
                           disabled={selectedDomains.size > BULK_DOMAIN_LIMIT}
-                          onClick={() => setBulkTargets([...selectedDomains])}
+                          onClick={() => setBulkTargets({ domains: [...selectedDomains], mode: "edit" })}
                         >
                           Edit massal
+                        </button>
+                      )}
+                      {isAdmin && (
+                        <button
+                          disabled={selectedDomains.size > BULK_DOMAIN_LIMIT}
+                          onClick={() => setBulkTargets({ domains: [...selectedDomains], mode: "profile" })}
+                        >
+                          Terapkan profil
                         </button>
                       )}
                       {isAdmin && selectedDomains.size > BULK_DOMAIN_LIMIT && <span>Maksimal 50 domain per edit</span>}
@@ -2148,7 +2214,7 @@ export function DomainManagementPage({
         />
       )}
       {bulkTargets && (
-        <BulkDomainDialog domains={bulkTargets} onClose={() => setBulkTargets(null)} onSaved={handleSaved} />
+        <BulkDomainDialog domains={bulkTargets.domains} mode={bulkTargets.mode} onClose={() => setBulkTargets(null)} onSaved={handleSaved} />
       )}
       {showAdd && (
         <AddModal

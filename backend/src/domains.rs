@@ -388,8 +388,12 @@ fn metadata_version(
     before: &Value,
     xmin: &str,
     changes: &Map<String, Value>,
+    config_revision: i64,
 ) -> String {
-    let review = json!([epoch, before["domain_id"], xmin, changes]);
+    let profile_revision = changes
+        .contains_key("monitoring_profile")
+        .then_some(config_revision);
+    let review = json!([epoch, before["domain_id"], xmin, changes, profile_revision]);
     format!(
         "{:x}",
         Sha256::digest(crate::canonical::bytes(&review).expect("serializable domain preview"))
@@ -418,7 +422,7 @@ async fn write_metadata(
     expected_version: Option<&str>,
 ) -> Result<Value, ApiError> {
     let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
-    sqlx::query_scalar::<_, i64>(
+    let config_revision = sqlx::query_scalar::<_, i64>(
         "SELECT revision FROM config_state WHERE singleton=true FOR UPDATE",
     )
     .fetch_one(&mut *tx)
@@ -428,7 +432,14 @@ async fn write_metadata(
         .bind(domain).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::not_found)?;
     let before: Value = row.get("metadata");
     if expected_version.is_some_and(|expected| {
-        expected != metadata_version(state.instance_epoch, &before, row.get("version"), input)
+        expected
+            != metadata_version(
+                state.instance_epoch,
+                &before,
+                row.get("version"),
+                input,
+                config_revision,
+            )
     }) {
         return Err(ApiError::conflict(
             "STALE_DOMAIN_PREVIEW",
@@ -553,8 +564,28 @@ async fn bulk_preview(
 ) -> Result<Json<Value>, ApiError> {
     principal.require_admin()?;
     let domains = validate_bulk(&input.domains, &input.changes)?;
-    let rows = sqlx::query("SELECT domain,to_jsonb(d) AS metadata,xmin::text AS version FROM monitored_domains d WHERE domain=ANY($1) AND retired_at IS NULL AND managed=true")
-        .bind(&domains).fetch_all(&state.pool).await.map_err(ApiError::storage_from)?;
+    let rows = sqlx::query(
+        "SELECT d.domain,to_jsonb(d) AS metadata,d.xmin::text AS version,c.revision,
+                m.effective_monitoring,to_jsonb(projected) AS projected,g.settings
+         FROM monitored_domains d
+         CROSS JOIN config_state c
+         LEFT JOIN monitor_domain_metadata m ON m.domain_id=d.domain_id AND $2::jsonb ? 'monitoring_profile'
+         CROSS JOIN LATERAL jsonb_to_record(to_jsonb(d) || $2::jsonb) AS input(
+             monitoring_profile TEXT,scan_interval_override INTEGER,check_timeout_override INTEGER,
+             latency_threshold_ms INTEGER,ssl_warn_days_override INTEGER,ssl_critical_days_override INTEGER,
+             failure_confirmations_override INTEGER)
+         LEFT JOIN LATERAL monitor_profile_overrides(
+             input.monitoring_profile,input.scan_interval_override,input.check_timeout_override,
+             input.latency_threshold_ms,input.ssl_warn_days_override,input.ssl_critical_days_override,
+             input.failure_confirmations_override
+         ) projected ON $2::jsonb ? 'monitoring_profile'
+         CROSS JOIN (
+             SELECT COALESCE(jsonb_object_agg(key,value::jsonb),'{}'::jsonb) AS settings FROM app_config
+             WHERE key IN ('scheduler_interval','ssl_warn_days','ssl_critical_days','alert_failure_threshold')
+         ) g
+         WHERE d.domain=ANY($1) AND d.retired_at IS NULL AND d.managed AND c.singleton",
+    ).bind(&domains).bind(json!(input.changes)).fetch_all(&state.pool).await.map_err(ApiError::storage_from)?;
+    let profile_change = input.changes.contains_key("monitoring_profile");
     let results = domains.iter().map(|domain| {
         let Some(row) = rows.iter().find(|row| row.get::<&str, _>("domain") == domain) else {
             return bulk_failure(domain, ApiError::not_found());
@@ -563,13 +594,66 @@ async fn bulk_preview(
         match merge_metadata(&before, &input.changes) {
             Ok(after) => {
                 let changes = metadata_changes(&before, &after, &input.changes);
-                json!({"domain":domain,"status":if changes.is_empty() {"unchanged"} else {"ready"},
-                    "version":metadata_version(state.instance_epoch, &before, row.get("version"), &input.changes),"changes":changes})
+                let mut result = json!({"domain":domain,"status":if changes.is_empty() {"unchanged"} else {"ready"},
+                    "version":metadata_version(state.instance_epoch, &before, row.get("version"), &input.changes, row.get("revision")),"changes":changes});
+                if profile_change {
+                    let previous: Value = row.get("effective_monitoring");
+                    let projected: Value = row.get("projected");
+                    let settings: Value = row.get("settings");
+                    let effective = effective_profile_preview(&projected, &settings);
+                    let diff = metadata_changes(&previous, &effective, effective.as_object().unwrap());
+                    result["effective_changes"] = json!(diff);
+                    result["overrides_kept"] = json!(PROFILE_OVERRIDE_KEYS.iter()
+                        .filter(|key| !before[**key].is_null() && before[**key] == after[**key]).count());
+                    result["overrides_cleared"] = json!(PROFILE_OVERRIDE_KEYS.iter()
+                        .filter(|key| !before[**key].is_null() && after[**key].is_null()).count());
+                }
+                result
             }
             Err(error) => bulk_failure(domain, error),
         }
     }).collect::<Vec<_>>();
-    Ok(Json(json!({"results":results})))
+    let mut response = json!({"results":results});
+    if profile_change {
+        response["summary"] = json!({
+            "ready": results.iter().filter(|row| row["status"]=="ready").count(),
+            "unchanged": results.iter().filter(|row| row["status"]=="unchanged").count(),
+            "failed": results.iter().filter(|row| row["status"]=="failed").count(),
+            "effective_changed": results.iter().filter(|row| row["effective_changes"].as_object().is_some_and(|changes| !changes.is_empty())).count(),
+            "overrides_kept": results.iter().filter_map(|row| row["overrides_kept"].as_u64()).sum::<u64>(),
+            "overrides_cleared": results.iter().filter_map(|row| row["overrides_cleared"].as_u64()).sum::<u64>(),
+        });
+    }
+    Ok(Json(response))
+}
+
+const PROFILE_OVERRIDE_KEYS: [&str; 6] = [
+    "scan_interval_override",
+    "check_timeout_override",
+    "latency_threshold_ms",
+    "ssl_warn_days_override",
+    "ssl_critical_days_override",
+    "failure_confirmations_override",
+];
+
+fn effective_profile_preview(projected: &Value, settings: &Value) -> Value {
+    let (warn, critical) = crate::alerts::ssl_expiry_thresholds(
+        settings,
+        projected["ssl_warn_days_override"]
+            .as_i64()
+            .map(|value| value as i32),
+        projected["ssl_critical_days_override"]
+            .as_i64()
+            .map(|value| value as i32),
+    );
+    json!({
+        "interval_seconds":projected["scan_interval_override"].as_i64().or_else(|| settings["scheduler_interval"].as_i64()).unwrap_or(60),
+        "timeout_seconds":projected["check_timeout_override"].as_i64().unwrap_or(20),
+        "latency_threshold_ms":projected["latency_threshold_ms"],
+        "ssl_warn_days":warn,
+        "ssl_critical_days":critical,
+        "failure_confirmations":projected["failure_confirmations_override"].as_i64().or_else(|| settings["alert_failure_threshold"].as_i64()).unwrap_or(1),
+    })
 }
 
 async fn bulk_apply(
