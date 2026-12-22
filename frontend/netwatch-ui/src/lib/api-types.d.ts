@@ -17,6 +17,9 @@ export interface Domain {
   forbidden_http_keyword:string|null;
   expected_http_title:string|null;
   expected_http_final_url:string|null;
+  check_timeout_override:number|null; latency_threshold_ms:number|null;
+  ssl_warn_days_override:number|null; ssl_critical_days_override:number|null;
+  failure_confirmations_override:number|null;
   scan_interval_override:number|null; allow_http_fallback:boolean; health_policy:'legacy_lt500'|'healthy_2xx3xx';
   [key:string]:unknown;
 }

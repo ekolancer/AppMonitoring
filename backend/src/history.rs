@@ -120,13 +120,29 @@ async fn commit_inner(
             .fetch_one(&mut *tx)
             .await
             .map_err(ApiError::storage_from)?;
-    let valid: bool = sqlx::query_scalar("SELECT domain_id=$2 AND generation=$3 AND is_active AND retired_at IS NULL FROM monitored_domains WHERE domain=$1 FOR UPDATE").bind(domain).bind(domain_id).bind(generation).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.unwrap_or(false);
+    let domain_settings = sqlx::query("SELECT domain_id=$2 AND generation=$3 AND is_active AND retired_at IS NULL AS eligible, latency_threshold_ms, failure_confirmations_override FROM monitored_domains WHERE domain=$1 FOR UPDATE").bind(domain).bind(domain_id).bind(generation).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
     let locked = std::time::Instant::now();
-    if !valid || revision != config_revision {
+    let Some(domain_settings) =
+        domain_settings.filter(|row| row.get::<bool, _>("eligible") && revision == config_revision)
+    else {
         return Err(ApiError::conflict(
             "STALE_OBSERVATION",
             "Domain or configuration changed during the check",
         ));
+    };
+    if let Some(http) = result["http"].as_object_mut() {
+        http.remove("latency_threshold_ms");
+        http.remove("latency_threshold_exceeded");
+        if let Some((threshold, latency)) = domain_settings
+            .get::<Option<i32>, _>("latency_threshold_ms")
+            .zip(http.get("latency_ms").and_then(Value::as_f64))
+        {
+            http.insert("latency_threshold_ms".into(), json!(threshold));
+            http.insert(
+                "latency_threshold_exceeded".into(),
+                json!(latency >= f64::from(threshold)),
+            );
+        }
     }
     let mut request_id: Option<Uuid> = None;
     let mut parent_job_id: Option<Uuid> = None;
@@ -210,9 +226,17 @@ async fn commit_inner(
                 "Job lease expired before result commit",
             ));
         }
-        incident_transitions =
-            apply_incident_transition(&mut tx, domain, domain_id, generation, seq, job_id, &result)
-                .await?;
+        incident_transitions = apply_incident_transition(
+            &mut tx,
+            domain,
+            domain_id,
+            generation,
+            seq,
+            job_id,
+            &result,
+            domain_settings.get("failure_confirmations_override"),
+        )
+        .await?;
         let released=sqlx::query("UPDATE monitor_domain_state SET last_applied_seq=$2,latest_result=$3,active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,updated_at=clock_timestamp() WHERE domain_id=$1 AND active_job_id=$4 AND active_lease_owner=$5 AND active_lease_token=$6 AND active_lease_until>clock_timestamp() AND last_applied_seq<$2").bind(domain_id).bind(seq).bind(&result).bind(job_id).bind(lease_owner).bind(lease_token).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
         if released.rows_affected() != 1 {
             return Err(ApiError::conflict(
@@ -266,6 +290,7 @@ async fn commit_inner(
     Ok(result)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn apply_incident_transition(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     domain: &str,
@@ -274,6 +299,7 @@ async fn apply_incident_transition(
     seq: i64,
     job_id: Uuid,
     result: &Value,
+    failure_confirmations: Option<i32>,
 ) -> Result<Vec<(Uuid, bool)>, ApiError> {
     let checked_at = result["checked_at"]
         .as_str()
@@ -317,14 +343,18 @@ async fn apply_incident_transition(
     } else {
         failures.saturating_add(1)
     };
-    let threshold: Option<i32> = sqlx::query_scalar(
-        "SELECT (value::jsonb)::integer FROM app_config WHERE key='alert_failure_threshold'",
-    )
-    .fetch_optional(&mut **tx)
-    .await
-    .map_err(ApiError::storage_from)?;
+    let threshold = match failure_confirmations {
+        Some(value) => value,
+        None => sqlx::query_scalar(
+            "SELECT (value::jsonb)::integer FROM app_config WHERE key='alert_failure_threshold'",
+        )
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(ApiError::storage_from)?
+        .unwrap_or(1),
+    }
+    .max(1);
     let config=sqlx::query_scalar::<_,Value>("SELECT COALESCE(jsonb_object_agg(key,value::jsonb),'{}'::jsonb) FROM app_config WHERE key=ANY(ARRAY['flap_threshold','flap_window_mins','flap_cooldown_mins','flap_alert_enabled','alerts_maintenance_until']::text[])").fetch_one(&mut **tx).await.map_err(ApiError::storage_from)?;
-    let threshold = threshold.unwrap_or(1).max(1);
     let flap_need = config["flap_threshold"].as_i64().unwrap_or(4).max(2) as i32;
     let flap_window = config["flap_window_mins"].as_i64().unwrap_or(15).max(1);
     let flap_cooldown = config["flap_cooldown_mins"].as_i64().unwrap_or(30).max(1);
@@ -478,16 +508,24 @@ async fn apply_latency(
     let in_grace = row
         .get::<Option<DateTime<Utc>>, _>("recovered_at")
         .is_some_and(|r| at.signed_duration_since(r).num_seconds() < grace * 60);
-    let window = cfg["latency_baseline_window"]
-        .as_i64()
-        .unwrap_or(10)
-        .clamp(3, 1000);
-    let baseline:Vec<f64>=sqlx::query_scalar("SELECT http_latency_ms FROM check_history WHERE domain_id=$1 AND generation=$2 AND observation_seq<$3 AND http_online=true AND http_latency_ms IS NOT NULL ORDER BY observation_seq DESC LIMIT $4").bind(domain_id).bind(generation).bind(seq).bind(window).fetch_all(&mut **tx).await.map_err(ApiError::storage_from)?;
-    let anomaly = result["http"]["online"] == true
+    let mut anomaly = false;
+    if result["http"]["online"] == true
         && !in_grace
-        && result["http"]["latency_ms"]
-            .as_f64()
-            .is_some_and(|value| latency_anomaly(value, &baseline, window as usize, &cfg));
+        && let Some(value) = result["http"]["latency_ms"].as_f64()
+    {
+        anomaly = if let Some(exceeded) = result["http"]["latency_threshold_exceeded"].as_bool() {
+            exceeded
+        } else {
+            let window = cfg["latency_baseline_window"]
+                .as_i64()
+                .unwrap_or(10)
+                .clamp(3, 1000);
+            let baseline:Vec<f64>=sqlx::query_scalar("SELECT http_latency_ms FROM check_history WHERE domain_id=$1 AND generation=$2 AND observation_seq<$3 AND http_online=true AND http_latency_ms IS NOT NULL ORDER BY observation_seq DESC LIMIT $4")
+                .bind(domain_id).bind(generation).bind(seq).bind(window)
+                .fetch_all(&mut **tx).await.map_err(ApiError::storage_from)?;
+            latency_anomaly(value, &baseline, window as usize, &cfg)
+        };
+    }
     let consecutive = if anomaly {
         row.get::<Option<i32>, _>("consecutive_anomalies")
             .unwrap_or(0)
@@ -1030,11 +1068,13 @@ fn summarize_result(r: Value) -> Value {
         "http":if r["http"].is_null() { Value::Null } else {
             json!({"online":r["http"]["online"], "status_code":r["http"]["status_code"],
                    "latency_ms":r["http"]["latency_ms"], "resolved_ip":r["http"]["resolved_ip"],
-                   "status_mismatch":r["http"]["status_mismatch"]})
+                   "status_mismatch":r["http"]["status_mismatch"],
+                   "latency_threshold_exceeded":r["http"]["latency_threshold_exceeded"]})
         },
         "ssl":if r["ssl"].is_null() { Value::Null } else {
             json!({"valid":r["ssl"]["valid"], "grade":r["ssl"]["grade"],
-                   "days_remaining":r["ssl"]["days_remaining"], "issuer":r["ssl"]["issuer"]})
+                   "days_remaining":r["ssl"]["days_remaining"], "issuer":r["ssl"]["issuer"],
+                   "warn_days":r["ssl"]["warn_days"], "critical_days":r["ssl"]["critical_days"]})
         }
     })
 }

@@ -231,6 +231,20 @@ async fn add(
 }
 fn validate_metadata(input: &Map<String, Value>) -> Result<(), ApiError> {
     for (key, value) in input {
+        let range = match key.as_str() {
+            "scan_interval_override" => Some(60..=86400),
+            "check_timeout_override" => Some(1..=20),
+            "latency_threshold_ms" => Some(1..=20000),
+            "ssl_warn_days_override" | "ssl_critical_days_override" => Some(0..=36500),
+            "failure_confirmations_override" => Some(1..=10000),
+            _ => None,
+        };
+        if let Some(range) = range {
+            if !value.is_null() && !value.as_i64().is_some_and(|n| range.contains(&n)) {
+                return Err(ApiError::validation());
+            }
+            continue;
+        }
         let maximum = match key.as_str() {
             "tags" => 500,
             "unit_owner" | "pic_name" | "pic_contact" => 255,
@@ -270,12 +284,6 @@ fn validate_metadata(input: &Map<String, Value>) -> Result<(), ApiError> {
                         crate::network::parse_expected_http_final_url(url).is_ok()
                     })
                 {
-                    return Err(ApiError::validation());
-                }
-                continue;
-            }
-            "scan_interval_override" => {
-                if !value.is_null() && !value.as_i64().is_some_and(|n| (60..=86400).contains(&n)) {
                     return Err(ApiError::validation());
                 }
                 continue;
@@ -332,6 +340,16 @@ async fn update(
         codes
     });
     after["accepted_http_status_codes"] = json!(accepted_codes);
+    let integer = |key: &str| after[key].as_i64().map(|value| value as i32);
+    if integer("ssl_critical_days_override")
+        .zip(integer("ssl_warn_days_override"))
+        .is_some_and(|(critical, warn)| critical > warn)
+    {
+        return Err(ApiError::validation());
+    }
+    let latency_changed = before["latency_threshold_ms"] != after["latency_threshold_ms"];
+    let confirmations_changed =
+        before["failure_confirmations_override"] != after["failure_confirmations_override"];
     let changed_generation = before["is_active"] != after["is_active"]
         || before["in_use"] != after["in_use"]
         || before["allow_http_fallback"] != after["allow_http_fallback"]
@@ -340,10 +358,26 @@ async fn update(
         || before["required_http_keyword"] != after["required_http_keyword"]
         || before["forbidden_http_keyword"] != after["forbidden_http_keyword"]
         || before["expected_http_title"] != after["expected_http_title"]
-        || before["expected_http_final_url"] != after["expected_http_final_url"];
+        || before["expected_http_final_url"] != after["expected_http_final_url"]
+        || before["check_timeout_override"] != after["check_timeout_override"]
+        || before["ssl_warn_days_override"] != after["ssl_warn_days_override"]
+        || before["ssl_critical_days_override"] != after["ssl_critical_days_override"]
+        || latency_changed
+        || confirmations_changed;
     let changed_schedule = before["scan_interval_override"] != after["scan_interval_override"];
-    sqlx::query("UPDATE monitored_domains SET tags=$2,unit_owner=$3,pic_name=$4,pic_contact=$5,description=$6,environment=$7,is_public=$8,is_active=$9,in_use=$10,service_type=$11,scan_interval_override=$12,public_label=$13,generation=generation+$14,schedule_revision=schedule_revision+$15,allow_http_fallback=$16,health_policy=$17,accepted_http_status_codes=$18,required_http_keyword=$19,forbidden_http_keyword=$20,expected_http_title=$21,expected_http_final_url=$22 WHERE domain=$1")
-        .bind(&domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).bind(accepted_codes).bind(after["required_http_keyword"].as_str()).bind(after["forbidden_http_keyword"].as_str()).bind(after["expected_http_title"].as_str()).bind(after["expected_http_final_url"].as_str()).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+    sqlx::query("UPDATE monitored_domains SET tags=$2,unit_owner=$3,pic_name=$4,pic_contact=$5,description=$6,environment=$7,is_public=$8,is_active=$9,in_use=$10,service_type=$11,scan_interval_override=$12,public_label=$13,generation=generation+$14,schedule_revision=schedule_revision+$15,allow_http_fallback=$16,health_policy=$17,accepted_http_status_codes=$18,required_http_keyword=$19,forbidden_http_keyword=$20,expected_http_title=$21,expected_http_final_url=$22,check_timeout_override=$23,latency_threshold_ms=$24,ssl_warn_days_override=$25,ssl_critical_days_override=$26,failure_confirmations_override=$27 WHERE domain=$1")
+        .bind(&domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).bind(accepted_codes).bind(after["required_http_keyword"].as_str()).bind(after["forbidden_http_keyword"].as_str()).bind(after["expected_http_title"].as_str()).bind(after["expected_http_final_url"].as_str())
+        .bind(integer("check_timeout_override"))
+        .bind(integer("latency_threshold_ms"))
+        .bind(integer("ssl_warn_days_override"))
+        .bind(integer("ssl_critical_days_override"))
+        .bind(integer("failure_confirmations_override"))
+        .execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+    if latency_changed || confirmations_changed {
+        sqlx::query("UPDATE alert_state SET consecutive_anomalies=CASE WHEN $2 THEN 0 ELSE consecutive_anomalies END, consecutive_failures=CASE WHEN $3 THEN 0 ELSE consecutive_failures END, offline_since=CASE WHEN $3 AND NOT COALESCE(alerted_offline,false) THEN NULL ELSE offline_since END WHERE domain=$1")
+            .bind(&domain).bind(latency_changed).bind(confirmations_changed)
+            .execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+    }
     if changed_generation || changed_schedule {
         lifecycle(&mut tx, &domain, &principal.username, "domain.update").await?;
     }

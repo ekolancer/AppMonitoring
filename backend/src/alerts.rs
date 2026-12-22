@@ -175,6 +175,24 @@ pub fn router() -> Router<AppState> {
         .route("/alerts/outbox/{id}/retry", post(retry))
 }
 
+pub(crate) fn ssl_expiry_thresholds(
+    settings: &Value,
+    warn_override: Option<i32>,
+    critical_override: Option<i32>,
+) -> (i64, i64) {
+    let warn = warn_override.map(i64::from).unwrap_or_else(|| {
+        settings["ssl_warn_days"]
+            .as_i64()
+            .unwrap_or(30)
+            .max(i64::from(critical_override.unwrap_or(0)))
+    });
+    let critical = critical_override
+        .map(i64::from)
+        .unwrap_or_else(|| settings["ssl_critical_days"].as_i64().unwrap_or(7))
+        .min(warn);
+    (warn, critical)
+}
+
 /// Enqueue today's digest after 07:00 WIB, including restart catch-up, without outbound I/O.
 pub async fn enqueue_ssl_digest(pool: &sqlx::PgPool) -> Result<(), ApiError> {
     enqueue_ssl_digest_at(pool, None).await
@@ -207,9 +225,7 @@ async fn enqueue_ssl_digest_at(
     {
         return Ok(());
     }
-    let warn = cfg["ssl_warn_days"].as_i64().unwrap_or(30);
-    let critical = cfg["ssl_critical_days"].as_i64().unwrap_or(7);
-    let rows=sqlx::query("SELECT d.domain,d.domain_id,d.generation,l.result_json FROM monitored_domains d JOIN monitor_latest_results l USING(domain_id) JOIN alert_state a ON a.domain=d.domain WHERE d.is_active AND d.in_use AND d.retired_at IS NULL AND l.generation=d.generation AND (a.muted_until IS NULL OR a.muted_until<=$1) AND NOT COALESCE(a.muted_until_resolved,false) AND a.ssl_digest_last_date IS DISTINCT FROM $2 ORDER BY d.domain LIMIT 1000 FOR UPDATE OF a").bind(now).bind(day).fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT d.domain,d.domain_id,d.generation,d.ssl_warn_days_override,d.ssl_critical_days_override,l.result_json FROM monitored_domains d JOIN monitor_latest_results l USING(domain_id) JOIN alert_state a ON a.domain=d.domain WHERE d.is_active AND d.in_use AND d.retired_at IS NULL AND l.generation=d.generation AND (a.muted_until IS NULL OR a.muted_until<=$1) AND NOT COALESCE(a.muted_until_resolved,false) AND a.ssl_digest_last_date IS DISTINCT FROM $2 ORDER BY d.domain LIMIT 1000 FOR UPDATE OF a").bind(now).bind(day).fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
     for row in rows {
         let result: Value = row.get("result_json");
         let Some(expiry) = result["ssl"]["expiry_date"].as_str().and_then(|raw| {
@@ -218,6 +234,11 @@ async fn enqueue_ssl_digest_at(
             continue;
         };
         let days = expiry.signed_duration_since(day).num_days();
+        let (warn, critical) = ssl_expiry_thresholds(
+            &cfg,
+            row.get("ssl_warn_days_override"),
+            row.get("ssl_critical_days_override"),
+        );
         if days > warn {
             continue;
         }
@@ -301,6 +322,20 @@ mod digest_tests {
         let count =
             || sqlx::query_scalar::<_, i64>("SELECT count(*) FROM alert_outbox").fetch_one(&pool);
         assert_eq!(count().await.unwrap(), 0);
+        sqlx::query(
+            "UPDATE monitored_domains SET ssl_warn_days_override=2, ssl_critical_days_override=0",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        enqueue_ssl_digest_at(&pool, Some(at("2026-11-27T00:00:00Z")))
+            .await
+            .unwrap();
+        assert_eq!(count().await.unwrap(), 0);
+        sqlx::query("UPDATE monitored_domains SET ssl_warn_days_override=4")
+            .execute(&pool)
+            .await
+            .unwrap();
         enqueue_ssl_digest_at(&pool, Some(at("2026-11-27T00:00:00Z")))
             .await
             .unwrap();
@@ -310,6 +345,11 @@ mod digest_tests {
             .await
             .unwrap();
         assert!(payload.contains("3 hari"));
+        let severity: String = sqlx::query_scalar("SELECT severity FROM alert_outbox")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(severity, "high");
         let (a, b) = tokio::join!(
             enqueue_ssl_digest_at(&pool, Some(at("2026-11-27T08:00:00Z"))),
             enqueue_ssl_digest_at(&pool, Some(at("2026-11-27T08:00:00Z")))

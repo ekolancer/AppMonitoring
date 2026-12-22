@@ -368,6 +368,14 @@ function ServiceTypeCombobox({ value, onChange, options }) {
 
 // ── DomainDetailPanel ─────────────────────────────────────────────────────────
 
+const MONITORING_OVERRIDES = [
+  { key: "check_timeout_override", label: "Timeout (detik)", min: 1, max: 20 },
+  { key: "latency_threshold_ms", label: "Ambang latency (ms)", min: 1, max: 20000 },
+  { key: "ssl_warn_days_override", label: "Peringatan kedaluwarsa SSL (hari)", min: 0, max: 36500 },
+  { key: "ssl_critical_days_override", label: "Kritis kedaluwarsa SSL (hari)", min: 0, max: 36500 },
+  { key: "failure_confirmations_override", label: "Konfirmasi kegagalan berturut-turut", min: 1, max: 10000 },
+];
+
 function DomainDetailPanel({
   domain,
   entry,
@@ -380,7 +388,11 @@ function DomainDetailPanel({
   const [editing, setEditing] = useState(false);
   const savedHttpCodes = domain.accepted_http_status_codes?.join(", ") ?? "";
   const [httpCodes, setHttpCodes] = useState(savedHttpCodes);
+  const configuredOverrides = Object.fromEntries(
+    MONITORING_OVERRIDES.map(({ key }) => [key, domain[key] ?? null]),
+  );
   const [form, setForm] = useState({
+    ...configuredOverrides,
     required_http_keyword: domain.required_http_keyword ?? "",
     forbidden_http_keyword: domain.forbidden_http_keyword ?? "",
     expected_http_title: domain.expected_http_title ?? "",
@@ -429,6 +441,14 @@ function DomainDetailPanel({
           throw new Error("Masukkan kode HTTP 100–599 yang dipisahkan koma.");
         body.accepted_http_status_codes = codes.length ? codes.map(Number) : null;
       }
+      for (const { key, label, min, max } of MONITORING_OVERRIDES) {
+        const value = form[key];
+        if (value != null && (!Number.isInteger(value) || value < min || value > max))
+          throw new Error(`${label} harus bilangan bulat antara ${min} dan ${max}.`);
+      }
+      if (form.ssl_critical_days_override != null && form.ssl_warn_days_override != null &&
+          form.ssl_critical_days_override > form.ssl_warn_days_override)
+        throw new Error("Ambang kritis SSL harus sama dengan atau lebih kecil dari ambang peringatan.");
       const maximum = {
         required_http_keyword: 256,
         forbidden_http_keyword: 256,
@@ -487,6 +507,7 @@ function DomainDetailPanel({
     setHttpCodes(savedHttpCodes);
     setEditing(false);
     setForm({
+      ...configuredOverrides,
       required_http_keyword: domain.required_http_keyword ?? "",
       forbidden_http_keyword: domain.forbidden_http_keyword ?? "",
       expected_http_title: domain.expected_http_title ?? "",
@@ -761,6 +782,25 @@ function DomainDetailPanel({
               <span>{domain.expected_http_final_url || <Muted>—</Muted>}</span>
             )}
           </FieldRow>
+          {MONITORING_OVERRIDES.map(({ key, label, min, max }) => (
+            <FieldRow key={key} icon={Clock} label={label}>
+              {editing ? (
+                <input
+                  className="dm-input"
+                  aria-label={label}
+                  type="number"
+                  min={min}
+                  max={max}
+                  step={1}
+                  placeholder="Bawaan"
+                  value={form[key] ?? ""}
+                  onChange={(event) => set(key, event.target.value === "" ? null : Number(event.target.value))}
+                />
+              ) : (
+                <span>{domain[key] ?? "Bawaan"}</span>
+              )}
+            </FieldRow>
+          ))}
           <FieldRow icon={Server} label="Alamat IP">
             <span className="dm-mono">{resolvedIP || <Muted>—</Muted>}</span>
           </FieldRow>

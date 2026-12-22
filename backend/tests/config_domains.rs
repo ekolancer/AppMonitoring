@@ -645,6 +645,75 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
     assert_eq!(status, StatusCode::OK, "{reset}");
     assert!(reset["expected_http_final_url"].is_null());
 
+    for invalid in [
+        json!({"check_timeout_override":21}),
+        json!({"latency_threshold_ms":0}),
+        json!({"ssl_warn_days_override":3,"ssl_critical_days_override":4}),
+        json!({"ssl_critical_days_override":-1}),
+        json!({"failure_confirmations_override":1.5}),
+    ] {
+        let (status, _) = request(
+            &router,
+            "PUT",
+            "/monitor/domains/example.com",
+            Some(&admin_token),
+            Some(invalid),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let overrides = json!({
+        "scan_interval_override": 180,
+        "check_timeout_override": 7,
+        "latency_threshold_ms": 250,
+        "ssl_warn_days_override": 4,
+        "ssl_critical_days_override": 0,
+        "failure_confirmations_override": 3
+    });
+    let (status, saved) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(overrides.clone()),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    for (field, value) in overrides.as_object().unwrap() {
+        assert_eq!(&saved[field], value);
+    }
+    assert_eq!(
+        saved["generation"].as_i64(),
+        reset["generation"].as_i64().map(|n| n + 1)
+    );
+    assert_eq!(
+        saved["schedule_revision"].as_i64(),
+        reset["schedule_revision"].as_i64().map(|n| n + 1)
+    );
+    let clear = Value::Object(
+        overrides
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(|key| (key.clone(), Value::Null))
+            .collect(),
+    );
+    let (status, inherited) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(clear),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{inherited}");
+    for field in overrides.as_object().unwrap().keys() {
+        assert_eq!(inherited[field], Value::Null);
+    }
+
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)

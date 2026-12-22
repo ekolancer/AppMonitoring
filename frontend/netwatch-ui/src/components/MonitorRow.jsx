@@ -31,9 +31,12 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
     unknown: "bg-transparent",
   }[st] || "bg-transparent";
 
+  const sslTone = sslDaysV(entry.ssl?.days_remaining, entry.ssl?.warn_days, entry.ssl?.critical_days);
+  const latencyThreshold = entry.http?.latency_threshold_exceeded;
   const latencyColor =
     latency == null ? "text-nw-text-secondary"
-      : latency < 200 ? "text-nw-success-ink"
+      : latencyThreshold === true ? "text-nw-warning"
+      : latencyThreshold === false || latency < 200 ? "text-nw-success-ink"
         : latency < 600 ? "text-nw-warning"
           : "text-nw-danger-ink";
 
@@ -156,8 +159,8 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
               {entry.ssl.days_remaining != null && (
                 <span className={cn(
                   "h-6 px-1.5 flex items-center justify-center rounded-sm font-bold text-[9px] tabular-nums uppercase tracking-wider",
-                  sslDaysV(entry.ssl.days_remaining) === "green" ? "bg-nw-success/20 text-nw-success-ink"
-                    : sslDaysV(entry.ssl.days_remaining) === "amber" ? "bg-nw-warning/20 text-nw-warning"
+                  sslTone === "green" ? "bg-nw-success/20 text-nw-success-ink"
+                    : sslTone === "amber" ? "bg-nw-warning/20 text-nw-warning"
                       : "bg-nw-danger/20 text-nw-danger-ink"
                 )}>
                   {entry.ssl.days_remaining} Hari
@@ -221,8 +224,11 @@ export const MonitorRow = memo(MonitorRowBase, (prev, next) => {
     a.http?.status_code === b.http?.status_code &&
     a.http?.status_mismatch === b.http?.status_mismatch &&
     a.http?.latency_ms === b.http?.latency_ms &&
+    a.http?.latency_threshold_exceeded === b.http?.latency_threshold_exceeded &&
     a.ssl?.valid === b.ssl?.valid &&
     a.ssl?.grade === b.ssl?.grade &&
+    a.ssl?.warn_days === b.ssl?.warn_days &&
+    a.ssl?.critical_days === b.ssl?.critical_days &&
     a.ssl?.days_remaining === b.ssl?.days_remaining
   );
 });

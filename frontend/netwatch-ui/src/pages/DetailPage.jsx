@@ -218,7 +218,7 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
   const histStats = currentStats?.data;
   const status = statusOf(entry);
   const paused = entry.monitoring_paused === true;
-  const sslV = sslDaysV(ssl?.days_remaining);
+  const sslV = sslDaysV(ssl?.days_remaining, ssl?.warn_days, ssl?.critical_days);
   const statusLabel = monitoringStatusLabels[status];
   const statusPill = { online: "green", offline: "red", checking: "blue" }[status] || "neutral";
 
@@ -647,6 +647,12 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                       }[dHttp.title_validation]}
                     </p>
                   )}
+                  {dHttp.latency_threshold_ms != null && (
+                    <p className="monitoring-section-description">
+                      Ambang latency {dHttp.latency_threshold_ms} ms
+                      {dHttp.latency_threshold_exceeded === true && " (tercapai)"}
+                    </p>
+                  )}
                   {dHttp.latency_ms != null && (
                     <div className="monitoring-measure">
                       <div>
@@ -676,6 +682,12 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                   <MonitoringFields
                     rows={[
                       { label: "Versi HTTP", value: dHttp.http_version },
+                      {
+                        label: "Timeout pemeriksaan",
+                        value: detail.evidence?.timeout_seconds != null
+                          ? `${detail.evidence.timeout_seconds} detik`
+                          : null,
+                      },
                       { label: "Server web", value: dHttp.server },
                       {
                         label: "Tipe MIME",
@@ -757,6 +769,11 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                 </p>
               ) : (
                 <>
+                  {dSsl.warn_days != null && (
+                    <p className="monitoring-section-description">
+                      Peringatan SSL ≤ {dSsl.warn_days} hari · Kritis ≤ {dSsl.critical_days} hari
+                    </p>
+                  )}
                   {dSsl.days_remaining != null && (
                     <div className="monitoring-measure">
                       <div>

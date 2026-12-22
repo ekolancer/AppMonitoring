@@ -37,8 +37,8 @@ export const monitoringStatusLabels = {
   unknown: "Belum diketahui",
 };
 
-export const sslDaysV = (d) =>
-  d == null ? "neutral" : d > 60 ? "green" : d > 14 ? "amber" : "red";
+export const sslDaysV = (d, warn, critical) =>
+  d == null ? "neutral" : d > (warn ?? 60) ? "green" : d > (critical ?? 14) ? "amber" : "red";
 
 export const gradeV = (g) =>
   !g

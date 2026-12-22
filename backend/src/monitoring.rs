@@ -1149,7 +1149,7 @@ async fn claim(state: &AppState) -> Result<Option<Value>, ApiError> {
     }
     let allow_manual = active.get::<i64, _>("manual") < limits.manual;
 
-    let row=sqlx::query("SELECT j.job_id,j.domain,j.domain_id,j.generation,j.schedule_revision,j.timeout_seconds,j.tls_port,j.override_pause,j.source_kind,d.generation AS current_generation,d.is_active,d.in_use,d.retired_at IS NOT NULL AS retired,st.lease_fence_counter,st.last_allocated_seq,st.last_allocated_observed_at FROM jobs j JOIN monitored_domains d ON d.domain_id=j.domain_id JOIN monitor_domain_state st ON st.domain_id=d.domain_id WHERE j.job_type='monitoring' AND j.status='pending' AND j.not_before<=clock_timestamp() AND ($1 OR j.source_kind<>'manual') AND st.active_job_id IS NULL AND j.generation=d.generation AND d.is_active AND d.retired_at IS NULL AND ((j.source_kind='scheduled' AND d.in_use AND j.schedule_revision=d.schedule_revision) OR (j.source_kind='manual' AND (d.in_use OR j.override_pause))) ORDER BY ($2 AND j.source_kind='manual') DESC,j.submitted_at,j.job_id FOR UPDATE OF d,st,j SKIP LOCKED LIMIT 1").bind(allow_manual).bind(limits.total > 1).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let row=sqlx::query("SELECT j.job_id,j.domain,j.domain_id,j.generation,j.schedule_revision,LEAST(j.timeout_seconds,d.check_timeout_override) AS timeout_seconds,j.tls_port,j.override_pause,j.source_kind,d.generation AS current_generation,d.is_active,d.in_use,d.retired_at IS NOT NULL AS retired,st.lease_fence_counter,st.last_allocated_seq,st.last_allocated_observed_at FROM jobs j JOIN monitored_domains d ON d.domain_id=j.domain_id JOIN monitor_domain_state st ON st.domain_id=d.domain_id WHERE j.job_type='monitoring' AND j.status='pending' AND j.not_before<=clock_timestamp() AND ($1 OR j.source_kind<>'manual') AND st.active_job_id IS NULL AND j.generation=d.generation AND d.is_active AND d.retired_at IS NULL AND ((j.source_kind='scheduled' AND d.in_use AND j.schedule_revision=d.schedule_revision) OR (j.source_kind='manual' AND (d.in_use OR j.override_pause))) ORDER BY ($2 AND j.source_kind='manual') DESC,j.submitted_at,j.job_id FOR UPDATE OF d,st,j SKIP LOCKED LIMIT 1").bind(allow_manual).bind(limits.total > 1).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
     let Some(row) = row else {
         tx.commit().await.map_err(|_| ApiError::storage())?;
         return Ok(None);
@@ -1159,7 +1159,7 @@ async fn claim(state: &AppState) -> Result<Option<Value>, ApiError> {
     let token: i64 = row.get::<i64, _>("lease_fence_counter") + 1;
     let seq: i64 = row.get::<i64, _>("last_allocated_seq") + 1;
     let observed:chrono::DateTime<chrono::Utc>=sqlx::query_scalar("SELECT GREATEST(clock_timestamp(),COALESCE($1::timestamptz+interval '1 microsecond','-infinity'::timestamptz))").bind(row.get::<Option<chrono::DateTime<chrono::Utc>>,_>("last_allocated_observed_at")).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    let job=sqlx::query_scalar::<_,Value>("UPDATE jobs SET status='running',started_at=clock_timestamp(),network_not_after=clock_timestamp()+make_interval(secs=>timeout_seconds),lease_owner=$2,lease_token=$3,lease_until=clock_timestamp()+interval '45 seconds',claim_count=claim_count+1,observation_seq=$4,observed_at=$5,schedule_revision=COALESCE(schedule_revision,(SELECT schedule_revision FROM monitored_domains WHERE domain_id=jobs.domain_id)) WHERE job_id=$1 RETURNING to_jsonb(jobs)").bind(id).bind(owner).bind(token).bind(seq).bind(observed).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let job=sqlx::query_scalar::<_,Value>("UPDATE jobs SET status='running',started_at=clock_timestamp(),timeout_seconds=$6,network_not_after=clock_timestamp()+make_interval(secs=>$6),lease_owner=$2,lease_token=$3,lease_until=clock_timestamp()+interval '45 seconds',claim_count=claim_count+1,observation_seq=$4,observed_at=$5,schedule_revision=COALESCE(schedule_revision,(SELECT schedule_revision FROM monitored_domains WHERE domain_id=jobs.domain_id)) WHERE job_id=$1 RETURNING to_jsonb(jobs)").bind(id).bind(owner).bind(token).bind(seq).bind(observed).bind(row.get::<i32, _>("timeout_seconds")).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
     sqlx::query("UPDATE monitor_domain_state SET active_job_id=$2,active_lease_owner=$3,active_lease_token=$4,active_lease_until=clock_timestamp()+interval '45 seconds',lease_fence_counter=$4,last_allocated_seq=$5,last_allocated_observed_at=$6,updated_at=clock_timestamp() WHERE domain_id=$1").bind(did).bind(id).bind(owner).bind(token).bind(seq).bind(observed).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     sqlx::query("INSERT INTO monitor_job_attempts(job_id,lease_token,observation_seq,network_not_after) SELECT job_id,lease_token,observation_seq,network_not_after FROM jobs WHERE job_id=$1").bind(id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
@@ -1339,7 +1339,7 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<Value,
     let lease_token = job["_lease_token"].as_i64().ok_or_else(ApiError::storage)?;
     let snapshot = state.configuration.snapshot().await;
     let revision = snapshot.revision;
-    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,accepted_http_status_codes,required_http_keyword,forbidden_http_keyword,expected_http_title,expected_http_final_url,retired_at IS NOT NULL AS retired FROM monitored_domains WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,accepted_http_status_codes,required_http_keyword,forbidden_http_keyword,expected_http_title,expected_http_final_url,ssl_warn_days_override,ssl_critical_days_override,retired_at IS NOT NULL AS retired FROM monitored_domains WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
     if current.get::<i64, _>("generation") != generation
         || !current.get::<bool, _>("is_active")
         || current.get::<bool, _>("retired")
@@ -1432,6 +1432,17 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<Value,
             "Target policy rejected the accepted check",
         ));
     }
+    let ssl_warn: Option<i32> = current.get("ssl_warn_days_override");
+    let ssl_critical: Option<i32> = current.get("ssl_critical_days_override");
+    if (ssl_warn.is_some() || ssl_critical.is_some())
+        && network["ssl"]["days_remaining"].is_number()
+    {
+        let (warn, critical) =
+            crate::alerts::ssl_expiry_thresholds(&policy["settings"], ssl_warn, ssl_critical);
+        network["ssl"]["warn_days"] = json!(warn);
+        network["ssl"]["critical_days"] = json!(critical);
+    }
+    network["evidence"]["timeout_seconds"] = job["timeout_seconds"].clone();
     network["evidence"]["policy_revision"] = json!(revision);
     let commit_started = std::time::Instant::now();
     let committed = crate::history::commit_job(
@@ -1766,6 +1777,19 @@ mod pipeline {
         )
         .await;
         assert_eq!(status, StatusCode::OK, "{added}");
+        let with_overrides = !dns_failed && !digest_failed;
+        if with_overrides {
+            let (status, updated) = call(
+                &router,
+                "PUT",
+                "/monitor/domains/fixture.example",
+                Some(token),
+                json!({"scan_interval_override":120,"check_timeout_override":7,
+                       "ssl_warn_days_override":45,"ssl_critical_days_override":10}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{updated}");
+        }
         if digest_failed {
             sqlx::raw_sql(
                 "CREATE SEQUENCE fixture_digest_attempts;
@@ -1788,6 +1812,14 @@ mod pipeline {
             .execute(&pool)
             .await
             .unwrap();
+        if with_overrides {
+            let interval: i32 =
+                sqlx::query_scalar("SELECT interval_seconds FROM monitor_schedules")
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(interval, 120);
+        }
         // This fixture checks scheduled and manual results in that order.
         enqueue_due(&state).await.unwrap();
         let held = worker_pool.acquire().await.unwrap();
@@ -1844,7 +1876,11 @@ mod pipeline {
         let (status, result) = call(
             &router,
             "GET",
-            "/check/fixture.example",
+            if with_overrides {
+                "/check/fixture.example?timeout=2"
+            } else {
+                "/check/fixture.example"
+            },
             Some(token),
             Value::Null,
         )
@@ -1852,6 +1888,20 @@ mod pipeline {
         assert_eq!(status, StatusCode::OK, "{result}");
         assert_eq!(result["http"]["online"], !dns_failed);
         assert_eq!(result["ssl"]["verified"], !dns_failed);
+        if with_overrides {
+            assert_eq!(result["evidence"]["timeout_seconds"], 2);
+            assert_eq!(result["ssl"]["warn_days"], 45);
+            assert_eq!(result["ssl"]["critical_days"], 10);
+            let (budget, deadline): (i32, f64) = sqlx::query_as(
+                "SELECT timeout_seconds, EXTRACT(EPOCH FROM (network_not_after-started_at))::float8
+                 FROM jobs WHERE source_kind='scheduled' AND status='completed'",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert_eq!(budget, 7);
+            assert!((deadline - 7.0).abs() < 0.1, "{deadline}");
+        }
         let (alert_status, alert_states) = call(
             &router,
             "GET",
@@ -1942,6 +1992,19 @@ mod pipeline {
         assert_eq!(status, StatusCode::OK, "{latest}");
         assert_eq!(latest["checked_at"], result["checked_at"]);
         assert_eq!(latest["ssl"]["verified"], !dns_failed);
+        if with_overrides {
+            // The remaining scheduler regression cases use the default one-minute cadence.
+            let (status, reset) = call(
+                &reloaded,
+                "PUT",
+                "/monitor/domains/fixture.example",
+                Some(token),
+                json!({"scan_interval_override":null}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{reset}");
+            reconcile_schedules(&state).await.unwrap();
+        }
         let applied:i64=sqlx::query_scalar("SELECT last_applied_seq FROM monitor_domain_state s JOIN monitored_domains d USING(domain_id) WHERE d.domain='fixture.example'").fetch_one(&pool).await.unwrap();
         assert_eq!(applied, 2);
         let ledger:i64=sqlx::query_scalar("SELECT count(*) FROM check_commit_ledger l JOIN check_history h ON h.id=l.history_id AND h.checked_at=l.checked_at WHERE h.domain='fixture.example'").fetch_one(&pool).await.unwrap();
@@ -1992,6 +2055,9 @@ mod pipeline {
         let stale_job = Uuid::new_v4();
         sqlx::query("INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,domain,domain_id,generation,timeout_seconds,tls_port,status) VALUES($1,'standalone','monitoring','manual',$2,'owner','fence-fixture','fixture.example',$3,$4,20,443,'pending')").bind(stale_job).bind(owner_id).bind(domain_id).bind(generation).execute(&pool).await.unwrap();
         let first = claim(&state).await.unwrap().unwrap();
+        if with_overrides {
+            assert_eq!(first["timeout_seconds"], 7);
+        }
         let old_owner = Uuid::parse_str(first["_lease_owner"].as_str().unwrap()).unwrap();
         let old_token = first["_lease_token"].as_i64().unwrap();
         sqlx::query("UPDATE jobs SET lease_until=clock_timestamp()-interval '1 second',network_not_after=clock_timestamp()-interval '6 seconds' WHERE job_id=$1").bind(stale_job).execute(&pool).await.unwrap();

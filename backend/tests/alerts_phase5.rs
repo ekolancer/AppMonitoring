@@ -901,3 +901,61 @@ async fn durable_alert_commands_webhook_auth_roles_replay_and_atomic_admission()
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn domain_thresholds_drive_latency_and_failure_confirmation() {
+    let (admin, pool, schema, _, _, _) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,latency_threshold_ms,failure_confirmations_override)
+         VALUES('timeline.example',clock_timestamp(),250,3) RETURNING domain_id",
+    ).fetch_one(&pool).await.unwrap();
+    let below = observed(&pool, did, 1, 1, true, 249.0).await;
+    assert_eq!(below["http"]["latency_threshold_exceeded"], false);
+    let threshold = observed(&pool, did, 2, 2, true, 250.0).await;
+    assert_eq!(threshold["http"]["latency_threshold_ms"], 250);
+    assert_eq!(threshold["http"]["latency_threshold_exceeded"], true);
+    assert_eq!(threshold["http"]["online"], true);
+    observed(&pool, did, 3, 3, true, 250.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM alert_outbox WHERE event_type='latency'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        1
+    );
+    for seq in 4..=5 {
+        observed(&pool, did, seq, seq, false, 0.0).await;
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents")
+                .fetch_one(&pool)
+                .await
+                .unwrap(),
+            0
+        );
+    }
+    observed(&pool, did, 6, 6, false, 0.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents WHERE NOT resolved")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        1
+    );
+    observed(&pool, did, 7, 7, true, 50.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents WHERE NOT resolved")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        0
+    );
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

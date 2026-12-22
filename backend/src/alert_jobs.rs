@@ -122,7 +122,7 @@ async fn digest(tx: &mut Transaction<'_, Postgres>, id: Uuid) -> Result<usize, A
         return Ok(0);
     }
     let day = (now + chrono::Duration::hours(7)).date_naive();
-    let rows=sqlx::query("SELECT d.domain,d.domain_id,d.generation,l.result_json FROM monitored_domains d JOIN monitor_latest_results l USING(domain_id) LEFT JOIN alert_state a ON a.domain=d.domain WHERE d.is_active AND d.in_use AND d.retired_at IS NULL AND l.generation=d.generation AND (a.muted_until IS NULL OR a.muted_until<=clock_timestamp()) AND NOT COALESCE(a.muted_until_resolved,false) ORDER BY d.domain LIMIT 1000").fetch_all(&mut **tx).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT d.domain,d.domain_id,d.generation,d.ssl_warn_days_override,d.ssl_critical_days_override,l.result_json FROM monitored_domains d JOIN monitor_latest_results l USING(domain_id) LEFT JOIN alert_state a ON a.domain=d.domain WHERE d.is_active AND d.in_use AND d.retired_at IS NULL AND l.generation=d.generation AND (a.muted_until IS NULL OR a.muted_until<=clock_timestamp()) AND NOT COALESCE(a.muted_until_resolved,false) ORDER BY d.domain LIMIT 1000").fetch_all(&mut **tx).await.map_err(|_|ApiError::storage())?;
     let mut count = 0;
     for row in rows {
         let result: Value = row.get("result_json");
@@ -132,7 +132,12 @@ async fn digest(tx: &mut Transaction<'_, Postgres>, id: Uuid) -> Result<usize, A
             continue;
         };
         let days = expiry.signed_duration_since(day).num_days();
-        if days > cfg["ssl_warn_days"].as_i64().unwrap_or(30) {
+        let (warn, critical) = crate::alerts::ssl_expiry_thresholds(
+            &cfg,
+            row.get("ssl_warn_days_override"),
+            row.get("ssl_critical_days_override"),
+        );
+        if days > warn {
             continue;
         }
         let domain: String = row.get("domain");
@@ -149,7 +154,7 @@ async fn digest(tx: &mut Transaction<'_, Postgres>, id: Uuid) -> Result<usize, A
             None,
         )
         .await?;
-        sqlx::query("UPDATE alert_outbox SET severity=$2,event_type='ssl_digest' WHERE alert_job_id=$1 AND event_key=$3").bind(id).bind(if days<=cfg["ssl_critical_days"].as_i64().unwrap_or(7){"critical"}else{"high"}).bind(format!("alert-job:{id}:{did}")).execute(&mut **tx).await.map_err(|_|ApiError::storage())?;
+        sqlx::query("UPDATE alert_outbox SET severity=$2,event_type='ssl_digest' WHERE alert_job_id=$1 AND event_key=$3").bind(id).bind(if days<=critical{"critical"}else{"high"}).bind(format!("alert-job:{id}:{did}")).execute(&mut **tx).await.map_err(|_|ApiError::storage())?;
         count += 1;
     }
     Ok(count)
@@ -455,6 +460,20 @@ mod tests {
             .await
             .unwrap(),
             "critical"
+        );
+        sqlx::query("UPDATE monitored_domains SET ssl_warn_days_override=2, ssl_critical_days_override=1 WHERE domain_id=$1")
+            .bind(did).execute(&pool).await.unwrap();
+        let overridden_digest = insert(&pool, owner, "ssl_digest", json!({})).await;
+        process_one(&pool).await.unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, String>(
+                "SELECT severity FROM alert_outbox WHERE alert_job_id=$1"
+            )
+            .bind(overridden_digest)
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+            "high"
         );
         setting(
             &pool,
