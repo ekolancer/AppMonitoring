@@ -15,7 +15,7 @@ function invalidateMetadata(session, method, path) {
   const restore = method === "POST" && /^\/backup\/netwatch\/[^/]+\/activate$/.test(path);
   const resource = path.split("?", 1)[0];
   const editedConfig = resource === "/config" && ["PATCH", "PUT"].includes(method);
-  const editedDomain = (resource === "/monitor/domains" && method === "POST")
+  const editedDomain = (["/monitor/domains", "/monitor/domains/bulk/apply"].includes(resource) && method === "POST")
     || (resource.startsWith("/monitor/domains/") && ["PUT", "DELETE"].includes(method));
   if (editedConfig || editedDomain || restore) session.version++;
   if (restore) session.entries.clear();
@@ -199,6 +199,8 @@ export const api = {
   health: (options = {}) => apiRequest("/health/ready", { ...options, auth: false }),
   getDomains: (options) => apiRequest("/monitor/domains", { ...options, revalidate: true }),
   getDomainDetail: (domain, options) => apiRequest(`/monitor/domains/${enc(domain)}`, { ...options, revalidate: true }),
+  previewDomainBulk: (domains, changes, options = {}) => apiRequest("/monitor/domains/bulk/preview", { ...options, method: "POST", body: { domains, changes } }),
+  applyDomainBulk: (targets, changes, options = {}) => apiRequest("/monitor/domains/bulk/apply", { ...options, method: "POST", body: { targets, changes }, timeoutMs: 60000 }),
   updateDomainMeta: (domain, body, options = {}) => apiRequest(`/monitor/domains/${enc(domain)}`, { ...options, method: "PUT", body }),
   openResultEvents: async ({ signal, since }) => {
     const bearer = token;

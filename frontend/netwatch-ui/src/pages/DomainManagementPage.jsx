@@ -977,6 +977,148 @@ function DomainDetailPanel({
 
 // ── FilterPanel ───────────────────────────────────────────────────────────────
 
+const BULK_DOMAIN_LIMIT = 50;
+const BULK_FIELDS = [
+  { key: "environment", label: "Lingkungan", choices: ENVIRONMENT_LABELS },
+  { key: "service_type", label: "Kategori layanan" },
+  { key: "tags", label: "Tag pengganti" },
+  { key: "criticality", label: "Kritikalitas", choices: CRITICALITY_LABELS },
+  { key: "scan_interval_override", label: "Interval (detik)", min: 60, max: 86400 },
+  ...MONITORING_OVERRIDES,
+];
+
+function BulkDomainDialog({ domains, onClose, onSaved }) {
+  const [draft, setDraft] = useState({});
+  const [preview, setPreview] = useState(null);
+  const [applied, setApplied] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  async function review() {
+    setBusy(true);
+    setError(null);
+    try {
+      const changes = {};
+      for (const { key, min, max, label } of BULK_FIELDS) {
+        if (!(key in draft)) continue;
+        const raw = draft[key].trim();
+        if (key === "tags") {
+          changes[key] = parseDomainTags(raw).join(", ");
+        } else if (!raw || min == null) {
+          changes[key] = raw || null;
+        } else {
+          const value = Number(raw);
+          if (!Number.isInteger(value) || value < min || value > max)
+            throw new Error(`${label} harus bilangan bulat antara ${min} dan ${max}.`);
+          changes[key] = value;
+        }
+      }
+      const response = await api.previewDomainBulk(domains, changes);
+      setPreview({ changes, results: response.results });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function apply() {
+    setBusy(true);
+    setError(null);
+    try {
+      const targets = preview.results.filter(({ status }) => status === "ready")
+        .map(({ domain, version }) => ({ domain, version }));
+      const response = await api.applyDomainBulk(targets, preview.changes);
+      setApplied(new Map(response.results.map((row) => [row.domain, row])));
+      for (const row of response.results) {
+        if (row.status === "applied") onSaved(row.metadata);
+      }
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
+      <DialogContent className="dm-dialog dm-bulk-dialog" onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}>
+        <DialogHeader>
+          <DialogTitle>Edit massal domain</DialogTitle>
+          <DialogDescription>{domains.length} domain dipilih.</DialogDescription>
+        </DialogHeader>
+        {error && <p role="alert" className="dm-feedback dm-feedback-error">{error}</p>}
+        {!preview ? (
+          <>
+            <p>Centang kolom yang ingin diubah. Nilai kosong menghapus pengaturan kolom tersebut.</p>
+            <fieldset disabled={busy} className="dm-bulk-body">
+              <legend className="sr-only">Kolom konfigurasi</legend>
+              {BULK_FIELDS.map(({ key, label, min, max, choices }) => (
+                <div key={key} className="dm-bulk-field">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={key in draft}
+                      onChange={(event) => setDraft((current) => {
+                        const next = { ...current };
+                        if (event.target.checked) next[key] = "";
+                        else delete next[key];
+                        return next;
+                      })}
+                    />
+                    {label}
+                  </label>
+                  {key in draft && (choices ? (
+                    <select className="dm-input" aria-label={`Nilai ${label}`} value={draft[key]}
+                      onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}>
+                      <option value="">Kosongkan</option>
+                      {Object.entries(choices).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                    </select>
+                  ) : (
+                    <input className="dm-input" aria-label={`Nilai ${label}`}
+                      type={min == null ? "text" : "number"} min={min} max={max} value={draft[key]}
+                      onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
+                  ))}
+                </div>
+              ))}
+            </fieldset>
+          </>
+        ) : (
+          <ul className="dm-bulk-body" aria-label={applied ? "Hasil per domain" : "Pratinjau per domain"}>
+            {preview.results.map((row) => {
+              const outcome = applied?.get(row.domain) ?? row;
+              const label = {
+                ready: "Siap", unchanged: "Tidak ada perubahan", failed: "Gagal", applied: "Tersimpan",
+              }[outcome.status];
+              return (
+                <li key={row.domain}>
+                  <strong>{row.domain}</strong> · {label}
+                  {outcome.detail && <p>{outcome.detail}</p>}
+                  {row.changes && Object.entries(row.changes).map(([key, { before, after }]) => (
+                    <div key={key}>
+                      {BULK_FIELDS.find((field) => field.key === key)?.label ?? key}
+                      {" "}{before == null || before === "" ? "Kosong" : String(before)} → {after == null || after === "" ? "Kosong" : String(after)}
+                    </div>
+                  ))}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <DialogFooter>
+          {!applied && preview && <button className="dm-button" disabled={busy} onClick={() => setPreview(null)}>Ubah pilihan</button>}
+          <button className="dm-button" disabled={busy} onClick={onClose}>{applied ? "Tutup" : "Batal"}</button>
+          {!preview && <button className="dm-button dm-button-primary"
+            disabled={busy || Object.keys(draft).length === 0} onClick={review}>Pratinjau</button>}
+          {preview && !applied && <button className="dm-button dm-button-primary"
+            disabled={busy || !preview.results.some(({ status }) => status === "ready")}
+            onClick={apply}>Terapkan perubahan</button>}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function FilterPanel({
   search,
   setSearch,
@@ -1387,6 +1529,7 @@ export function DomainManagementPage({
   const pendingMutations = useRef(new Set());
   const [pendingDomains, setPendingDomains] = useState(new Set());
   const [selectedDomains, setSelectedDomains] = useState(new Set()); // bulk select
+  const [bulkTargets, setBulkTargets] = useState(null);
 
   // ── Filter state ───────────────────────────────────────────────────────────
   const [search, setSearch] = useState("");
@@ -1901,6 +2044,15 @@ export function DomainManagementPage({
                     <div className="dm-selection-bar" role="status">
                       <Check size={15} />
                       <span>{selectedDomains.size} domain dipilih</span>
+                      {isAdmin && (
+                        <button
+                          disabled={selectedDomains.size > BULK_DOMAIN_LIMIT}
+                          onClick={() => setBulkTargets([...selectedDomains])}
+                        >
+                          Edit massal
+                        </button>
+                      )}
+                      {isAdmin && selectedDomains.size > BULK_DOMAIN_LIMIT && <span>Maksimal 50 domain per edit</span>}
                       <button onClick={() => setSelectedDomains(new Set())}>
                         Batalkan pilihan
                       </button>
@@ -1994,6 +2146,9 @@ export function DomainManagementPage({
             }
           }}
         />
+      )}
+      {bulkTargets && (
+        <BulkDomainDialog domains={bulkTargets} onClose={() => setBulkTargets(null)} onSaved={handleSaved} />
       )}
       {showAdd && (
         <AddModal

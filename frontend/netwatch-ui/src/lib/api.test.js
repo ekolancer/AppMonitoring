@@ -67,6 +67,21 @@ test('quick diagnostics submit a dedicated job for a single registered domain', 
   assert.equal(job.result, undefined);
 });
 
+test('bulk domain preview and apply preserve the patch and reviewed versions', async () => {
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, method: options.method, body: JSON.parse(options.body) });
+    return json({ results: [] });
+  };
+  const changes = { ssl_warn_days_override: 5, tags: "" };
+  await api.previewDomainBulk(["example.com"], changes);
+  await api.applyDomainBulk([{ domain: "example.com", version: "reviewed" }], changes);
+  assert.deepEqual(calls, [
+    { url: "/api/monitor/domains/bulk/preview", method: "POST", body: { domains: ["example.com"], changes } },
+    { url: "/api/monitor/domains/bulk/apply", method: "POST", body: { targets: [{ domain: "example.com", version: "reviewed" }], changes } },
+  ]);
+});
+
 test('manual checks submit canonical durable jobs and never pretend 202 is a result', async () => {
   let captured;
   globalThis.fetch = async (url, options) => { captured = { url, options }; return json({ job_id: 'job-1', status: 'pending', status_url: '/api/jobs/job-1' }, 202); };

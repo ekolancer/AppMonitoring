@@ -4,11 +4,12 @@ use axum::{
     Json, Router,
     extract::{Path, Query, State},
     response::Response,
-    routing::get,
+    routing::{get, post},
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use sqlx::PgConnection;
+use sha2::{Digest, Sha256};
+use sqlx::{PgConnection, Row};
 use std::{collections::BTreeSet, net::IpAddr};
 
 pub fn canonicalize(raw: &str) -> Result<String, ApiError> {
@@ -337,6 +338,64 @@ fn validate_metadata(input: &Map<String, Value>) -> Result<(), ApiError> {
     }
     Ok(())
 }
+fn merge_metadata(before: &Value, input: &Map<String, Value>) -> Result<Value, ApiError> {
+    let mut after = before.clone();
+    for (key, value) in input {
+        after[key] = value.clone();
+    }
+    if let Some(codes) = after["accepted_http_status_codes"].as_array() {
+        let mut codes: Vec<i16> = codes
+            .iter()
+            .map(|code| code.as_i64().unwrap() as i16)
+            .collect();
+        codes.sort_unstable();
+        codes.dedup();
+        after["accepted_http_status_codes"] = json!(codes);
+    }
+    if after["ssl_critical_days_override"]
+        .as_i64()
+        .zip(after["ssl_warn_days_override"].as_i64())
+        .is_some_and(|(critical, warn)| critical > warn)
+    {
+        return Err(ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "INVALID_SSL_THRESHOLDS",
+            "The SSL critical threshold must not exceed the warning threshold",
+        ));
+    }
+    Ok(after)
+}
+
+fn metadata_changes(
+    before: &Value,
+    after: &Value,
+    input: &Map<String, Value>,
+) -> Map<String, Value> {
+    input
+        .keys()
+        .filter(|key| before[key.as_str()] != after[key.as_str()])
+        .map(|key| {
+            (
+                key.clone(),
+                json!({"before":before[key],"after":after[key]}),
+            )
+        })
+        .collect()
+}
+
+fn metadata_version(
+    epoch: uuid::Uuid,
+    before: &Value,
+    xmin: &str,
+    changes: &Map<String, Value>,
+) -> String {
+    let review = json!([epoch, before["domain_id"], xmin, changes]);
+    format!(
+        "{:x}",
+        Sha256::digest(crate::canonical::bytes(&review).expect("serializable domain preview"))
+    )
+}
+
 async fn update(
     State(state): State<AppState>,
     principal: Principal,
@@ -346,34 +405,44 @@ async fn update(
     principal.require_admin()?;
     let domain = canonicalize(&raw)?;
     validate_metadata(&input)?;
+    let row = write_metadata(&state, &principal, &domain, &input, None).await?;
+    state.monitoring.request_schedule_reconciliation();
+    Ok(Json(row))
+}
+
+async fn write_metadata(
+    state: &AppState,
+    principal: &Principal,
+    domain: &str,
+    input: &Map<String, Value>,
+    expected_version: Option<&str>,
+) -> Result<Value, ApiError> {
     let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
-    let _: i64 =
-        sqlx::query_scalar("SELECT revision FROM config_state WHERE singleton=true FOR UPDATE")
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(ApiError::storage_from)?;
-    let before=sqlx::query_scalar::<_,Value>("SELECT to_jsonb(d) FROM monitored_domains d WHERE domain=$1 AND retired_at IS NULL AND managed=true FOR UPDATE").bind(&domain).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::not_found)?;
-    let mut after = before.clone();
-    for (key, value) in input {
-        after[key] = value;
+    sqlx::query_scalar::<_, i64>(
+        "SELECT revision FROM config_state WHERE singleton=true FOR UPDATE",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?;
+    let row = sqlx::query("SELECT to_jsonb(d) AS metadata,xmin::text AS version FROM monitored_domains d WHERE domain=$1 AND retired_at IS NULL AND managed=true FOR UPDATE")
+        .bind(domain).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::not_found)?;
+    let before: Value = row.get("metadata");
+    if expected_version.is_some_and(|expected| {
+        expected != metadata_version(state.instance_epoch, &before, row.get("version"), input)
+    }) {
+        return Err(ApiError::conflict(
+            "STALE_DOMAIN_PREVIEW",
+            "Domain metadata changed after preview",
+        ));
     }
+    let after = merge_metadata(&before, input)?;
+    let integer = |key: &str| after[key].as_i64().map(|value| value as i32);
     let accepted_codes = after["accepted_http_status_codes"].as_array().map(|codes| {
-        let mut codes: Vec<i16> = codes
+        codes
             .iter()
             .map(|code| code.as_i64().unwrap() as i16)
-            .collect();
-        codes.sort_unstable();
-        codes.dedup();
-        codes
+            .collect::<Vec<_>>()
     });
-    after["accepted_http_status_codes"] = json!(accepted_codes);
-    let integer = |key: &str| after[key].as_i64().map(|value| value as i32);
-    if integer("ssl_critical_days_override")
-        .zip(integer("ssl_warn_days_override"))
-        .is_some_and(|(critical, warn)| critical > warn)
-    {
-        return Err(ApiError::validation());
-    }
     let profile_changed = before["monitoring_profile"] != after["monitoring_profile"];
     let latency_changed =
         profile_changed || before["latency_threshold_ms"] != after["latency_threshold_ms"];
@@ -396,7 +465,7 @@ async fn update(
     let changed_schedule =
         profile_changed || before["scan_interval_override"] != after["scan_interval_override"];
     sqlx::query("UPDATE monitored_domains SET tags=$2,unit_owner=$3,pic_name=$4,pic_contact=$5,description=$6,environment=$7,is_public=$8,is_active=$9,in_use=$10,service_type=$11,scan_interval_override=$12,public_label=$13,generation=generation+$14,schedule_revision=schedule_revision+$15,allow_http_fallback=$16,health_policy=$17,accepted_http_status_codes=$18,required_http_keyword=$19,forbidden_http_keyword=$20,expected_http_title=$21,expected_http_final_url=$22,check_timeout_override=$23,latency_threshold_ms=$24,ssl_warn_days_override=$25,ssl_critical_days_override=$26,failure_confirmations_override=$27,monitoring_profile=$28,criticality=$29 WHERE domain=$1")
-        .bind(&domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).bind(accepted_codes).bind(after["required_http_keyword"].as_str()).bind(after["forbidden_http_keyword"].as_str()).bind(after["expected_http_title"].as_str()).bind(after["expected_http_final_url"].as_str())
+        .bind(domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).bind(accepted_codes).bind(after["required_http_keyword"].as_str()).bind(after["forbidden_http_keyword"].as_str()).bind(after["expected_http_title"].as_str()).bind(after["expected_http_final_url"].as_str())
         .bind(integer("check_timeout_override"))
         .bind(integer("latency_threshold_ms"))
         .bind(integer("ssl_warn_days_override"))
@@ -407,30 +476,141 @@ async fn update(
         .execute(&mut *tx).await.map_err(ApiError::storage_from)?;
     if latency_changed || confirmations_changed {
         sqlx::query("UPDATE alert_state SET consecutive_anomalies=CASE WHEN $2 THEN 0 ELSE consecutive_anomalies END, consecutive_failures=CASE WHEN $3 THEN 0 ELSE consecutive_failures END, offline_since=CASE WHEN $3 AND NOT COALESCE(alerted_offline,false) THEN NULL ELSE offline_since END WHERE domain=$1")
-            .bind(&domain).bind(latency_changed).bind(confirmations_changed)
+            .bind(domain).bind(latency_changed).bind(confirmations_changed)
             .execute(&mut *tx).await.map_err(ApiError::storage_from)?;
     }
     if changed_generation || changed_schedule {
-        lifecycle(&mut tx, &domain, &principal.username, "domain.update").await?;
+        lifecycle(&mut tx, domain, &principal.username, "domain.update").await?;
     }
     audit::record(
         &mut tx,
         &principal.username,
         "domain.update",
-        &domain,
+        domain,
         &json!({"generation_changed":changed_generation,"schedule_changed":changed_schedule,"criticality":after["criticality"]}),
     )
     .await?;
     let row = sqlx::query_scalar::<_, Value>(
         "SELECT to_jsonb(d) || (to_jsonb(c) - 'domain_id') FROM monitor_domain_metadata d JOIN monitor_domain_criticality c USING(domain_id) WHERE domain=$1",
     )
-    .bind(&domain)
+    .bind(domain)
     .fetch_one(&mut *tx)
     .await
     .map_err(ApiError::storage_from)?;
     tx.commit().await.map_err(ApiError::storage_from)?;
-    state.monitoring.request_schedule_reconciliation();
-    Ok(Json(view(row)))
+    Ok(view(row))
+}
+
+const MAX_BULK_DOMAINS: usize = 50;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BulkPreview {
+    domains: Vec<String>,
+    changes: Map<String, Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BulkTarget {
+    domain: String,
+    version: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BulkApply {
+    targets: Vec<BulkTarget>,
+    changes: Map<String, Value>,
+}
+
+fn validate_bulk(
+    domains: &[String],
+    changes: &Map<String, Value>,
+) -> Result<Vec<String>, ApiError> {
+    if !(1..=MAX_BULK_DOMAINS).contains(&domains.len()) || changes.is_empty() {
+        return Err(ApiError::validation());
+    }
+    validate_metadata(changes)?;
+    let domains = domains
+        .iter()
+        .map(|domain| canonicalize(domain))
+        .collect::<Result<Vec<_>, _>>()?;
+    if domains.iter().collect::<BTreeSet<_>>().len() != domains.len() {
+        return Err(ApiError::validation());
+    }
+    Ok(domains)
+}
+
+fn bulk_failure(domain: &str, error: ApiError) -> Value {
+    json!({"domain":domain,"status":"failed","code":error.code,"detail":error.detail})
+}
+
+async fn bulk_preview(
+    State(state): State<AppState>,
+    principal: Principal,
+    Json(input): Json<BulkPreview>,
+) -> Result<Json<Value>, ApiError> {
+    principal.require_admin()?;
+    let domains = validate_bulk(&input.domains, &input.changes)?;
+    let rows = sqlx::query("SELECT domain,to_jsonb(d) AS metadata,xmin::text AS version FROM monitored_domains d WHERE domain=ANY($1) AND retired_at IS NULL AND managed=true")
+        .bind(&domains).fetch_all(&state.pool).await.map_err(ApiError::storage_from)?;
+    let results = domains.iter().map(|domain| {
+        let Some(row) = rows.iter().find(|row| row.get::<&str, _>("domain") == domain) else {
+            return bulk_failure(domain, ApiError::not_found());
+        };
+        let before: Value = row.get("metadata");
+        match merge_metadata(&before, &input.changes) {
+            Ok(after) => {
+                let changes = metadata_changes(&before, &after, &input.changes);
+                json!({"domain":domain,"status":if changes.is_empty() {"unchanged"} else {"ready"},
+                    "version":metadata_version(state.instance_epoch, &before, row.get("version"), &input.changes),"changes":changes})
+            }
+            Err(error) => bulk_failure(domain, error),
+        }
+    }).collect::<Vec<_>>();
+    Ok(Json(json!({"results":results})))
+}
+
+async fn bulk_apply(
+    State(state): State<AppState>,
+    principal: Principal,
+    Json(input): Json<BulkApply>,
+) -> Result<Json<Value>, ApiError> {
+    principal.require_admin()?;
+    let domains = input
+        .targets
+        .iter()
+        .map(|target| target.domain.clone())
+        .collect::<Vec<_>>();
+    let domains = validate_bulk(&domains, &input.changes)?;
+    if input
+        .targets
+        .iter()
+        .any(|target| target.version.is_empty() || target.version.len() > 128)
+    {
+        return Err(ApiError::validation());
+    }
+    let mut results = Vec::with_capacity(domains.len());
+    for (domain, target) in domains.iter().zip(input.targets) {
+        let result = match write_metadata(
+            &state,
+            &principal,
+            domain,
+            &input.changes,
+            Some(&target.version),
+        )
+        .await
+        {
+            Ok(metadata) => {
+                state.monitoring.request_schedule_reconciliation();
+                json!({"domain":domain,"status":"applied","metadata":metadata})
+            }
+            Err(error) => bulk_failure(domain, error),
+        };
+        results.push(result);
+    }
+    Ok(Json(json!({"results":results})))
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -496,6 +676,8 @@ pub(crate) async fn lifecycle(
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/monitor/domains", get(list).post(add))
+        .route("/monitor/domains/bulk/preview", post(bulk_preview))
+        .route("/monitor/domains/bulk/apply", post(bulk_apply))
         .route(
             "/monitor/domains/{domain}",
             get(detail).put(update).delete(remove),

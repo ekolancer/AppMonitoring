@@ -1360,3 +1360,105 @@ async fn metadata_cache_reloads_after_switching_to_restored_data_with_an_older_r
         admin.close().await;
     }
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn bulk_metadata_preview_validates_and_fences_each_domain() {
+    let (admin, pool, schema, state, admin_token, user_token) = isolated().await;
+    let router = app::router(state);
+    sqlx::query("INSERT INTO monitored_domains(domain,added_at,tags,ssl_warn_days_override,ssl_critical_days_override) VALUES
+        ('bulk-a.example',now(),'keep',NULL,NULL),
+        ('bulk-b.example',now(),'keep',30,7),
+        ('bulk-c.example',now(),'keep',5,NULL),
+        ('bulk-d.example',now(),'keep',NULL,NULL)")
+        .execute(&pool).await.unwrap();
+    let body = json!({
+        "domains":["bulk-a.example","bulk-b.example","bulk-c.example","bulk-d.example","absent.example"],
+        "changes":{"ssl_warn_days_override":5}
+    });
+    let preview_path = "/monitor/domains/bulk/preview";
+    let apply_path = "/monitor/domains/bulk/apply";
+    let (status, _) = request(
+        &router,
+        "POST",
+        preview_path,
+        Some(&user_token),
+        Some(body.clone()),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, preview) = request(
+        &router,
+        "POST",
+        preview_path,
+        Some(&admin_token),
+        Some(body),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(
+        preview["results"][0]["changes"]["ssl_warn_days_override"],
+        json!({"before":null,"after":5})
+    );
+    assert_eq!(preview["results"][1]["code"], "INVALID_SSL_THRESHOLDS");
+    assert_eq!(preview["results"][2]["status"], "unchanged");
+    assert_eq!(preview["results"][4]["status"], "failed");
+    assert_eq!(
+        sqlx::query_scalar::<_, Option<i32>>(
+            "SELECT ssl_warn_days_override FROM monitored_domains WHERE domain='bulk-a.example'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        None
+    );
+    let target_a = json!({"domain":"bulk-a.example","version":preview["results"][0]["version"]});
+    let target_d = json!({"domain":"bulk-d.example","version":preview["results"][3]["version"]});
+    let (_, tampered) = request(
+        &router,
+        "POST",
+        apply_path,
+        Some(&admin_token),
+        Some(json!({"targets":[target_a.clone()],"changes":{"ssl_warn_days_override":6}})),
+        None,
+    )
+    .await;
+    assert_eq!(tampered["results"][0]["code"], "STALE_DOMAIN_PREVIEW");
+    sqlx::query("UPDATE monitored_domains SET tags='newer' WHERE domain='bulk-d.example'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (status, applied) = request(
+        &router,
+        "POST",
+        apply_path,
+        Some(&admin_token),
+        Some(json!({"targets":[target_a,target_d],"changes":{"ssl_warn_days_override":5}})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{applied}");
+    assert_eq!(applied["results"][0]["status"], "applied");
+    assert_eq!(applied["results"][0]["metadata"]["tags"], "keep");
+    assert_eq!(applied["results"][0]["metadata"]["generation"], 2);
+    assert_eq!(applied["results"][1]["code"], "STALE_DOMAIN_PREVIEW");
+    assert_eq!(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_lifecycle_events WHERE domain_id=(SELECT domain_id FROM monitored_domains WHERE domain='bulk-a.example')")
+        .fetch_one(&pool).await.unwrap(), 1);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM audit_events WHERE object_id='bulk-a.example'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        1
+    );
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

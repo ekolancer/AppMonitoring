@@ -1325,3 +1325,25 @@ textarea.dm-input {
     transition-duration: 0.01ms;
   }
 }
+
+.dm-bulk-dialog[role="dialog"] {
+  max-width: min(40rem, calc(100vw - 2rem));
+}
+
+.dm-bulk-body {
+  display: grid;
+  gap: 0.75rem;
+  max-height: min(48vh, 26rem);
+  overflow: auto;
+}
+
+.dm-bulk-field {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.dm-bulk-field label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
