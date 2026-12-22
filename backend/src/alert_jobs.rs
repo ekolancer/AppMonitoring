@@ -122,7 +122,7 @@ async fn digest(tx: &mut Transaction<'_, Postgres>, id: Uuid) -> Result<usize, A
         return Ok(0);
     }
     let day = (now + chrono::Duration::hours(7)).date_naive();
-    let rows=sqlx::query("SELECT d.domain,d.domain_id,d.generation,d.ssl_warn_days_override,d.ssl_critical_days_override,l.result_json FROM monitored_domains d JOIN monitor_latest_results l USING(domain_id) LEFT JOIN alert_state a ON a.domain=d.domain WHERE d.is_active AND d.in_use AND d.retired_at IS NULL AND l.generation=d.generation AND (a.muted_until IS NULL OR a.muted_until<=clock_timestamp()) AND NOT COALESCE(a.muted_until_resolved,false) ORDER BY d.domain LIMIT 1000").fetch_all(&mut **tx).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT d.domain,d.domain_id,d.generation,p.ssl_warn_days_override,p.ssl_critical_days_override,l.result_json FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id) JOIN monitor_latest_results l USING(domain_id) LEFT JOIN alert_state a ON a.domain=d.domain WHERE d.is_active AND d.in_use AND d.retired_at IS NULL AND l.generation=d.generation AND (a.muted_until IS NULL OR a.muted_until<=clock_timestamp()) AND NOT COALESCE(a.muted_until_resolved,false) ORDER BY d.domain LIMIT 1000").fetch_all(&mut **tx).await.map_err(|_|ApiError::storage())?;
     let mut count = 0;
     for row in rows {
         let result: Value = row.get("result_json");

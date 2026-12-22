@@ -240,7 +240,12 @@ function AppInner() {
     if (!domain) return [];
     return [{
       ...entry,
-      observationState: observationState(entry, domain.scan_interval_override, schedulerInterval, observationNow),
+      observationState: observationState(
+        entry,
+        domain.effective_monitoring?.interval_seconds ?? domain.scan_interval_override,
+        schedulerInterval,
+        observationNow,
+      ),
       refreshFailed: Boolean(loadError),
       _checking: jobs.some((job) => !terminal(job.status) && job.domains.includes(entry.domain)),
       is_active: domain.is_active,

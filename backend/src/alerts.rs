@@ -225,7 +225,7 @@ async fn enqueue_ssl_digest_at(
     {
         return Ok(());
     }
-    let rows=sqlx::query("SELECT d.domain,d.domain_id,d.generation,d.ssl_warn_days_override,d.ssl_critical_days_override,l.result_json FROM monitored_domains d JOIN monitor_latest_results l USING(domain_id) JOIN alert_state a ON a.domain=d.domain WHERE d.is_active AND d.in_use AND d.retired_at IS NULL AND l.generation=d.generation AND (a.muted_until IS NULL OR a.muted_until<=$1) AND NOT COALESCE(a.muted_until_resolved,false) AND a.ssl_digest_last_date IS DISTINCT FROM $2 ORDER BY d.domain LIMIT 1000 FOR UPDATE OF a").bind(now).bind(day).fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT d.domain,d.domain_id,d.generation,p.ssl_warn_days_override,p.ssl_critical_days_override,l.result_json FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id) JOIN monitor_latest_results l USING(domain_id) JOIN alert_state a ON a.domain=d.domain WHERE d.is_active AND d.in_use AND d.retired_at IS NULL AND l.generation=d.generation AND (a.muted_until IS NULL OR a.muted_until<=$1) AND NOT COALESCE(a.muted_until_resolved,false) AND a.ssl_digest_last_date IS DISTINCT FROM $2 ORDER BY d.domain LIMIT 1000 FOR UPDATE OF a").bind(now).bind(day).fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
     for row in rows {
         let result: Value = row.get("result_json");
         let Some(expiry) = result["ssl"]["expiry_date"].as_str().and_then(|raw| {

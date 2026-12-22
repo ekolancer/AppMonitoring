@@ -17,6 +17,11 @@ export interface Domain {
   forbidden_http_keyword:string|null;
   expected_http_title:string|null;
   expected_http_final_url:string|null;
+  monitoring_profile:"standard"|"critical"|"api"|"slow_response"|"low_priority"|"custom";
+  effective_monitoring:{
+    interval_seconds:number; timeout_seconds:number; latency_threshold_ms:number|null;
+    ssl_warn_days:number; ssl_critical_days:number; failure_confirmations:number;
+  };
   check_timeout_override:number|null; latency_threshold_ms:number|null;
   ssl_warn_days_override:number|null; ssl_critical_days_override:number|null;
   failure_confirmations_override:number|null;

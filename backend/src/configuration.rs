@@ -936,7 +936,7 @@ async fn persist(
     let policy_changed = snapshot.settings["network_policy"] != policy_before;
     let interval_changed = snapshot.settings["scheduler_interval"] != interval_before;
     let affected: Vec<String> = if policy_changed || interval_changed {
-        let affected: Vec<String> = sqlx::query_scalar("SELECT domain FROM monitored_domains WHERE retired_at IS NULL AND ($1 OR scan_interval_override IS NULL) ORDER BY domain LIMIT 1001 FOR UPDATE")
+        let affected: Vec<String> = sqlx::query_scalar("SELECT domain FROM monitored_domains WHERE retired_at IS NULL AND ($1 OR domain_id IN (SELECT domain_id FROM monitor_domain_profile_settings WHERE scan_interval_override IS NULL)) ORDER BY domain LIMIT 1001 FOR UPDATE")
             .bind(policy_changed).fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
         if affected.len() > 1000 {
             return Err(ApiError::conflict(
@@ -956,7 +956,7 @@ async fn persist(
             .map_err(|_| ApiError::storage())?;
     }
     if interval_changed {
-        sqlx::query("UPDATE monitored_domains SET schedule_revision=schedule_revision+1 WHERE domain=ANY($1) AND scan_interval_override IS NULL")
+        sqlx::query("UPDATE monitored_domains SET schedule_revision=schedule_revision+1 WHERE domain=ANY($1) AND domain_id IN (SELECT domain_id FROM monitor_domain_profile_settings WHERE scan_interval_override IS NULL)")
             .bind(&affected).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     }
     let action = match (policy_changed, interval_changed) {

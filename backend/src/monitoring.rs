@@ -962,10 +962,10 @@ async fn reconcile_schedules(state: &AppState) -> Result<(), ApiError> {
                    d.is_active AND d.in_use AND d.retired_at IS NULL AS enabled,
                    get_byte(uuid_send(d.domain_id),0)*256+
                        get_byte(uuid_send(d.domain_id),1) AS phase_seed,
-                   COALESCE(d.scan_interval_override,
+                   COALESCE(p.scan_interval_override,
                        (SELECT (value::jsonb)::integer FROM app_config
                         WHERE key='scheduler_interval'),60) AS interval_seconds
-            FROM monitored_domains d
+            FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id)
          )
          INSERT INTO monitor_schedules
              (domain_id,generation,schedule_revision,enabled,anchor_at,interval_seconds,next_due_at)
@@ -1149,7 +1149,7 @@ async fn claim(state: &AppState) -> Result<Option<Value>, ApiError> {
     }
     let allow_manual = active.get::<i64, _>("manual") < limits.manual;
 
-    let row=sqlx::query("SELECT j.job_id,j.domain,j.domain_id,j.generation,j.schedule_revision,LEAST(j.timeout_seconds,d.check_timeout_override) AS timeout_seconds,j.tls_port,j.override_pause,j.source_kind,d.generation AS current_generation,d.is_active,d.in_use,d.retired_at IS NOT NULL AS retired,st.lease_fence_counter,st.last_allocated_seq,st.last_allocated_observed_at FROM jobs j JOIN monitored_domains d ON d.domain_id=j.domain_id JOIN monitor_domain_state st ON st.domain_id=d.domain_id WHERE j.job_type='monitoring' AND j.status='pending' AND j.not_before<=clock_timestamp() AND ($1 OR j.source_kind<>'manual') AND st.active_job_id IS NULL AND j.generation=d.generation AND d.is_active AND d.retired_at IS NULL AND ((j.source_kind='scheduled' AND d.in_use AND j.schedule_revision=d.schedule_revision) OR (j.source_kind='manual' AND (d.in_use OR j.override_pause))) ORDER BY ($2 AND j.source_kind='manual') DESC,j.submitted_at,j.job_id FOR UPDATE OF d,st,j SKIP LOCKED LIMIT 1").bind(allow_manual).bind(limits.total > 1).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let row=sqlx::query("SELECT j.job_id,j.domain,j.domain_id,j.generation,j.schedule_revision,LEAST(j.timeout_seconds,p.check_timeout_override) AS timeout_seconds,j.tls_port,j.override_pause,j.source_kind,d.generation AS current_generation,d.is_active,d.in_use,d.retired_at IS NOT NULL AS retired,st.lease_fence_counter,st.last_allocated_seq,st.last_allocated_observed_at FROM jobs j JOIN monitored_domains d ON d.domain_id=j.domain_id JOIN monitor_domain_profile_settings p ON p.domain_id=d.domain_id JOIN monitor_domain_state st ON st.domain_id=d.domain_id WHERE j.job_type='monitoring' AND j.status='pending' AND j.not_before<=clock_timestamp() AND ($1 OR j.source_kind<>'manual') AND st.active_job_id IS NULL AND j.generation=d.generation AND d.is_active AND d.retired_at IS NULL AND ((j.source_kind='scheduled' AND d.in_use AND j.schedule_revision=d.schedule_revision) OR (j.source_kind='manual' AND (d.in_use OR j.override_pause))) ORDER BY ($2 AND j.source_kind='manual') DESC,j.submitted_at,j.job_id FOR UPDATE OF d,st,j SKIP LOCKED LIMIT 1").bind(allow_manual).bind(limits.total > 1).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
     let Some(row) = row else {
         tx.commit().await.map_err(|_| ApiError::storage())?;
         return Ok(None);
@@ -1339,7 +1339,7 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<Value,
     let lease_token = job["_lease_token"].as_i64().ok_or_else(ApiError::storage)?;
     let snapshot = state.configuration.snapshot().await;
     let revision = snapshot.revision;
-    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,accepted_http_status_codes,required_http_keyword,forbidden_http_keyword,expected_http_title,expected_http_final_url,ssl_warn_days_override,ssl_critical_days_override,retired_at IS NOT NULL AS retired FROM monitored_domains WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,accepted_http_status_codes,required_http_keyword,forbidden_http_keyword,expected_http_title,expected_http_final_url,p.ssl_warn_days_override,p.ssl_critical_days_override,retired_at IS NOT NULL AS retired FROM monitored_domains JOIN monitor_domain_profile_settings p USING(domain_id) WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
     if current.get::<i64, _>("generation") != generation
         || !current.get::<bool, _>("is_active")
         || current.get::<bool, _>("retired")
@@ -1784,7 +1784,7 @@ mod pipeline {
                 "PUT",
                 "/monitor/domains/fixture.example",
                 Some(token),
-                json!({"scan_interval_override":120,"check_timeout_override":7,
+                json!({"monitoring_profile":"api","scan_interval_override":120,"check_timeout_override":7,
                        "ssl_warn_days_override":45,"ssl_critical_days_override":10}),
             )
             .await;
@@ -1890,6 +1890,7 @@ mod pipeline {
         assert_eq!(result["ssl"]["verified"], !dns_failed);
         if with_overrides {
             assert_eq!(result["evidence"]["timeout_seconds"], 2);
+            assert_eq!(result["http"]["latency_threshold_ms"], 800);
             assert_eq!(result["ssl"]["warn_days"], 45);
             assert_eq!(result["ssl"]["critical_days"], 10);
             let (budget, deadline): (i32, f64) = sqlx::query_as(

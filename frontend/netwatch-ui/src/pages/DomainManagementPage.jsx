@@ -66,7 +66,7 @@ import { AddModal } from "../components/modals/AddModal";
 const PAGE_SIZE = 20;
 
 const INTERVAL_OPTIONS = [
-  { value: null, label: "Global" },
+  { value: null, label: "Bawaan profil" },
   { value: 60, label: "1 min" },
   { value: 300, label: "5 min" },
   { value: 600, label: "10 min" },
@@ -368,12 +368,21 @@ function ServiceTypeCombobox({ value, onChange, options }) {
 
 // ── DomainDetailPanel ─────────────────────────────────────────────────────────
 
+const MONITORING_PROFILES = {
+  standard: "Standard",
+  critical: "Critical",
+  api: "API",
+  slow_response: "Slow Response",
+  low_priority: "Low Priority",
+  custom: "Custom",
+};
+
 const MONITORING_OVERRIDES = [
-  { key: "check_timeout_override", label: "Timeout (detik)", min: 1, max: 20 },
-  { key: "latency_threshold_ms", label: "Ambang latency (ms)", min: 1, max: 20000 },
-  { key: "ssl_warn_days_override", label: "Peringatan kedaluwarsa SSL (hari)", min: 0, max: 36500 },
-  { key: "ssl_critical_days_override", label: "Kritis kedaluwarsa SSL (hari)", min: 0, max: 36500 },
-  { key: "failure_confirmations_override", label: "Konfirmasi kegagalan berturut-turut", min: 1, max: 10000 },
+  { key: "check_timeout_override", effective: "timeout_seconds", label: "Timeout (detik)", min: 1, max: 20 },
+  { key: "latency_threshold_ms", effective: "latency_threshold_ms", label: "Ambang latency (ms)", min: 1, max: 20000 },
+  { key: "ssl_warn_days_override", effective: "ssl_warn_days", label: "Peringatan kedaluwarsa SSL (hari)", min: 0, max: 36500 },
+  { key: "ssl_critical_days_override", effective: "ssl_critical_days", label: "Kritis kedaluwarsa SSL (hari)", min: 0, max: 36500 },
+  { key: "failure_confirmations_override", effective: "failure_confirmations", label: "Konfirmasi kegagalan berturut-turut", min: 1, max: 10000 },
 ];
 
 function DomainDetailPanel({
@@ -393,6 +402,7 @@ function DomainDetailPanel({
   );
   const [form, setForm] = useState({
     ...configuredOverrides,
+    monitoring_profile: domain.monitoring_profile ?? "standard",
     required_http_keyword: domain.required_http_keyword ?? "",
     forbidden_http_keyword: domain.forbidden_http_keyword ?? "",
     expected_http_title: domain.expected_http_title ?? "",
@@ -508,6 +518,7 @@ function DomainDetailPanel({
     setEditing(false);
     setForm({
       ...configuredOverrides,
+      monitoring_profile: domain.monitoring_profile ?? "standard",
       required_http_keyword: domain.required_http_keyword ?? "",
       forbidden_http_keyword: domain.forbidden_http_keyword ?? "",
       expected_http_title: domain.expected_http_title ?? "",
@@ -665,7 +676,9 @@ function DomainDetailPanel({
                 </Select>
               ) : (
                 <p className="dm-summary-value" data-tone="warning">
-                  {intervalLabel}
+                  {domain.effective_monitoring
+                    ? `${domain.effective_monitoring.interval_seconds} detik`
+                    : intervalLabel}
                 </p>
               )}
             </div>
@@ -782,7 +795,23 @@ function DomainDetailPanel({
               <span>{domain.expected_http_final_url || <Muted>—</Muted>}</span>
             )}
           </FieldRow>
-          {MONITORING_OVERRIDES.map(({ key, label, min, max }) => (
+          <FieldRow icon={Clock} label="Profil monitoring">
+            {editing ? (
+              <select
+                className="dm-input"
+                aria-label="Profil monitoring"
+                value={form.monitoring_profile}
+                onChange={(event) => set("monitoring_profile", event.target.value)}
+              >
+                {Object.entries(MONITORING_PROFILES).map(([key, label]) => (
+                  <option key={key} value={key}>{label}</option>
+                ))}
+              </select>
+            ) : (
+              <span>{MONITORING_PROFILES[domain.monitoring_profile] ?? "Standard"}</span>
+            )}
+          </FieldRow>
+          {MONITORING_OVERRIDES.map(({ key, effective, label, min, max }) => (
             <FieldRow key={key} icon={Clock} label={label}>
               {editing ? (
                 <input
@@ -797,7 +826,12 @@ function DomainDetailPanel({
                   onChange={(event) => set(key, event.target.value === "" ? null : Number(event.target.value))}
                 />
               ) : (
-                <span>{domain[key] ?? "Bawaan"}</span>
+                <span>
+                  {domain.effective_monitoring
+                    ? domain.effective_monitoring[effective] ?? "Adaptif"
+                    : domain[key] ?? "Bawaan"}
+                  {domain[key] != null && " (override)"}
+                </span>
               )}
             </FieldRow>
           ))}

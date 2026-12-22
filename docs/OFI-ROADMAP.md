@@ -223,7 +223,7 @@ Mulai dari [Domain](../backend/src/domains.rs), [pemeriksaan jaringan](../backen
 - [x] **APP-04** Cocokkan judul halaman HTML setelah normalisasi spasi dan encoding.
 - [x] **APP-05** Validasi tujuan akhir redirect, catat rantai yang disanitasi dan batasi jumlah pengalihan.
 - [x] **APP-08** Atur interval, timeout, ambang latency, masa berlaku SSL serta jumlah konfirmasi per domain.
-- [ ] **APP-09** Sediakan profil Standard, Critical, API, Slow Response, Low Priority dan Custom. Tampilkan nilai efektif setelah override.
+- [x] **APP-09** Sediakan profil Standard, Critical, API, Slow Response, Low Priority dan Custom. Tampilkan nilai efektif setelah override.
 - [ ] **APP-10** Bedakan Healthy, Degraded, Unstable, Down, Application Error, Maintenance, Unknown dan Stale. Pisahkan indikator SSL dan keamanan.
 - [ ] **APP-11** Rekam durasi DNS, TCP, TLS, waktu tunggu respons awal, unduh dan total. Tandai tahap yang tidak diukur tanpa mengisinya dengan nol.
 - [ ] **APP-12** Sediakan Quick Diagnostics untuk domain terdaftar dengan kebijakan, batas waktu dan validasi yang sama. Pisahkan hasil manual dari SLA rutin.
@@ -266,6 +266,19 @@ Mulai dari [Domain](../backend/src/domains.rs), [pemeriksaan jaringan](../backen
 - **APP-05** Administrator dapat mengatur URL akhir yang diharapkan melalui Metadata Domain atau `expected_http_final_url` pada API. URL konfigurasi memakai HTTP atau HTTPS, dengan batas 2048 byte dan tanpa kredensial, query, atau fragmen. Nilai `null` atau kolom kosong menonaktifkan validasi. Pemeriksaan membandingkan skema, host kanonis, port efektif, dan path hasil parsing pada respons akhir. Query aktual diabaikan saat pencocokan. Ketidakcocokan menurunkan status kesehatan sambil mempertahankan kode HTTP aktual. Rantai yang dicatat berisi origin dari respons redirect yang diteruskan ke tahap berikutnya, sedangkan origin respons terakhir ditampilkan terpisah. Observasi tidak menyimpan path, query, fragmen, atau kredensial dari rantai. Batas tiga pengalihan berlaku per percobaan, dengan kebijakan jaringan tiap tujuan, perlindungan downgrade, dan deteksi loop yang sudah ada. Fixture memverifikasi kecocokan dan ketidakcocokan URL, rantai lintas host yang disanitasi, serta tidak adanya permintaan jaringan untuk pengalihan keempat. Sebanyak 92 tes backend, 4 tes integrasi TimescaleDB, dan 40 tes frontend lulus, serta build frontend berhasil.
 
 - **APP-08** Metadata Domain dan API mendukung `scan_interval_override` (60–86.400 detik), `check_timeout_override` (1–20 detik), `latency_threshold_ms` (1–20.000 ms), `ssl_warn_days_override` dan `ssl_critical_days_override` (0–36.500 hari), serta `failure_confirmations_override` (1–10.000 kegagalan beruntun). Nilai kosong atau `null` mengikuti perilaku bawaan. Timeout domain membatasi anggaran jaringan job terjadwal dan manual, dengan tetap menghormati timeout manual yang lebih pendek. Ambang latency tetap memakai aturan pengiriman alert yang ada dan tidak mengubah status HTTP atau SLA. Ambang SSL berlaku pada digest terjadwal dan manual. Jika ambang SSL diisi sebagian, nilai efektif yang diwarisi disesuaikan agar ambang kritis tidak melewati peringatan. Jumlah konfirmasi mengatur pembukaan insiden. Perilaku pemulihan tetap mengikuti aturan yang ada. Verifikasi TimescaleDB mencakup empat tes konfigurasi domain, empat tes alert, tiga regresi pipeline scheduler, serta masing-masing satu tes digest SSL terjadwal dan manual. Fixture memverifikasi interval 120 detik, anggaran terjadwal 7 detik, permintaan manual lebih pendek 2 detik, alert latency pada ambang 250 ms, pembukaan insiden setelah tiga kegagalan beruntun, dan perubahan kelayakan serta tingkat keparahan digest berdasarkan override SSL. Sebanyak 92 tes backend dan 40 tes frontend lulus. Build produksi frontend berhasil.
+
+- **APP-09** Metadata Domain menyimpan `monitoring_profile` dan menampilkan `effective_monitoring` setelah override tersimpan. Domain lama memakai Standard yang mewarisi kebijakan sebelumnya. Custom juga mewarisi nilai bawaan untuk kolom kosong. Beralih profil mempertahankan override APP-08. Timeout manual yang lebih pendek tetap berlaku. Ambang latency kosong memakai deteksi adaptif dan ambang SSL efektif dijaga agar kritis tidak melewati peringatan.
+
+  | Profil | Interval (detik) | Timeout (detik) | Latency (ms) | SSL peringatan / kritis (hari) | Konfirmasi gagal |
+  |---|---:|---:|---:|---:|---:|
+  | Standard | Bawaan | 20 | Adaptif | Bawaan | Bawaan |
+  | Critical | 60 | 5 | 500 | 45 / 14 | 1 |
+  | API | 60 | 5 | 800 | 30 / 7 | 2 |
+  | Slow Response | 120 | 20 | 3.000 | 30 / 7 | 3 |
+  | Low Priority | 300 | 10 | 2.000 | 14 / 3 | 3 |
+  | Custom | Bawaan | 20 | Adaptif | Bawaan | Bawaan |
+
+  Verifikasi mencakup keenam profil, prioritas override, nilai efektif pada API, penerapan profil API pada pipeline monitoring, scheduler, dan digest SSL terjadwal serta manual. Sebanyak 92 tes unit backend, 9 tes integrasi TimescaleDB, 40 tes frontend, dan build produksi frontend lulus.
 
 - [ ] Gunakan fixture untuk HTTP 200 dengan konten salah, redirect, TLS gagal, timeout, JSON rusak, rotasi DNS dan endpoint tambahan yang gagal saat halaman utama sehat.
 - [ ] Domain lama tetap berjalan dengan konfigurasi bawaan. Status, alasan dan durasi dapat ditelusuri. Ulangi uji kapasitas dengan beberapa endpoint per domain sebelum menaikkan batas.

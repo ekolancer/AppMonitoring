@@ -714,6 +714,58 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
         assert_eq!(inherited[field], Value::Null);
     }
 
+    for (profile, interval, timeout, latency) in [
+        ("standard", 60, 20, Value::Null),
+        ("critical", 60, 5, json!(500)),
+        ("api", 60, 5, json!(800)),
+        ("slow_response", 120, 20, json!(3000)),
+        ("low_priority", 300, 10, json!(2000)),
+        ("custom", 60, 20, Value::Null),
+    ] {
+        let (status, row) = request(
+            &router,
+            "PUT",
+            "/monitor/domains/example.com",
+            Some(&admin_token),
+            Some(json!({"monitoring_profile":profile})),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{row}");
+        assert_eq!(row["monitoring_profile"], profile);
+        assert_eq!(row["effective_monitoring"]["interval_seconds"], interval);
+        assert_eq!(row["effective_monitoring"]["timeout_seconds"], timeout);
+        assert_eq!(row["effective_monitoring"]["latency_threshold_ms"], latency);
+    }
+    let (status, row) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(
+            json!({"monitoring_profile":"critical","scan_interval_override":180,
+                    "check_timeout_override":9,"ssl_warn_days_override":5}),
+        ),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{row}");
+    assert_eq!(
+        row["effective_monitoring"],
+        json!({"interval_seconds":180,"timeout_seconds":9,
+        "latency_threshold_ms":500,"ssl_warn_days":5,"ssl_critical_days":5,"failure_confirmations":1})
+    );
+    let (_, listed) = request(
+        &router,
+        "GET",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(listed["effective_monitoring"], row["effective_monitoring"]);
+
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)

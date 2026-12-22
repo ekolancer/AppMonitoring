@@ -120,7 +120,7 @@ async fn commit_inner(
             .fetch_one(&mut *tx)
             .await
             .map_err(ApiError::storage_from)?;
-    let domain_settings = sqlx::query("SELECT domain_id=$2 AND generation=$3 AND is_active AND retired_at IS NULL AS eligible, latency_threshold_ms, failure_confirmations_override FROM monitored_domains WHERE domain=$1 FOR UPDATE").bind(domain).bind(domain_id).bind(generation).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
+    let domain_settings = sqlx::query("SELECT domain_id=$2 AND generation=$3 AND is_active AND retired_at IS NULL AS eligible, p.latency_threshold_ms, p.failure_confirmations_override FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id) WHERE domain=$1 FOR UPDATE OF d").bind(domain).bind(domain_id).bind(generation).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
     let locked = std::time::Instant::now();
     let Some(domain_settings) =
         domain_settings.filter(|row| row.get::<bool, _>("eligible") && revision == config_revision)
