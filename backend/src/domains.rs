@@ -115,7 +115,7 @@ async fn list(
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let rows = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(d) FROM monitor_domain_metadata d WHERE retired_at IS NULL AND managed=true ORDER BY domain LIMIT 1001",
+        "SELECT to_jsonb(d) || (to_jsonb(c) - 'domain_id') FROM monitor_domain_metadata d JOIN monitor_domain_criticality c USING(domain_id) WHERE retired_at IS NULL AND managed=true ORDER BY domain LIMIT 1001",
     )
     .fetch_all(&state.pool)
     .await
@@ -138,7 +138,7 @@ async fn detail(
 ) -> Result<Response, ApiError> {
     let host = canonicalize(&raw)?;
     let row = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(d) FROM monitor_domain_metadata d WHERE domain=$1 AND retired_at IS NULL AND managed=true",
+        "SELECT to_jsonb(d) || (to_jsonb(c) - 'domain_id') FROM monitor_domain_metadata d JOIN monitor_domain_criticality c USING(domain_id) WHERE domain=$1 AND retired_at IS NULL AND managed=true",
     )
     .bind(&host)
     .fetch_optional(&state.pool)
@@ -273,6 +273,14 @@ fn validate_metadata(input: &Map<String, Value>) -> Result<(), ApiError> {
                 }
                 continue;
             }
+            "criticality" => {
+                if !value.is_null()
+                    && !matches!(value.as_str(), Some("critical" | "high" | "normal" | "low"))
+                {
+                    return Err(ApiError::validation());
+                }
+                continue;
+            }
             "monitoring_profile" => {
                 if !matches!(
                     value.as_str(),
@@ -387,7 +395,7 @@ async fn update(
         || confirmations_changed;
     let changed_schedule =
         profile_changed || before["scan_interval_override"] != after["scan_interval_override"];
-    sqlx::query("UPDATE monitored_domains SET tags=$2,unit_owner=$3,pic_name=$4,pic_contact=$5,description=$6,environment=$7,is_public=$8,is_active=$9,in_use=$10,service_type=$11,scan_interval_override=$12,public_label=$13,generation=generation+$14,schedule_revision=schedule_revision+$15,allow_http_fallback=$16,health_policy=$17,accepted_http_status_codes=$18,required_http_keyword=$19,forbidden_http_keyword=$20,expected_http_title=$21,expected_http_final_url=$22,check_timeout_override=$23,latency_threshold_ms=$24,ssl_warn_days_override=$25,ssl_critical_days_override=$26,failure_confirmations_override=$27,monitoring_profile=$28 WHERE domain=$1")
+    sqlx::query("UPDATE monitored_domains SET tags=$2,unit_owner=$3,pic_name=$4,pic_contact=$5,description=$6,environment=$7,is_public=$8,is_active=$9,in_use=$10,service_type=$11,scan_interval_override=$12,public_label=$13,generation=generation+$14,schedule_revision=schedule_revision+$15,allow_http_fallback=$16,health_policy=$17,accepted_http_status_codes=$18,required_http_keyword=$19,forbidden_http_keyword=$20,expected_http_title=$21,expected_http_final_url=$22,check_timeout_override=$23,latency_threshold_ms=$24,ssl_warn_days_override=$25,ssl_critical_days_override=$26,failure_confirmations_override=$27,monitoring_profile=$28,criticality=$29 WHERE domain=$1")
         .bind(&domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).bind(accepted_codes).bind(after["required_http_keyword"].as_str()).bind(after["forbidden_http_keyword"].as_str()).bind(after["expected_http_title"].as_str()).bind(after["expected_http_final_url"].as_str())
         .bind(integer("check_timeout_override"))
         .bind(integer("latency_threshold_ms"))
@@ -395,6 +403,7 @@ async fn update(
         .bind(integer("ssl_critical_days_override"))
         .bind(integer("failure_confirmations_override"))
         .bind(after["monitoring_profile"].as_str())
+        .bind(after["criticality"].as_str())
         .execute(&mut *tx).await.map_err(ApiError::storage_from)?;
     if latency_changed || confirmations_changed {
         sqlx::query("UPDATE alert_state SET consecutive_anomalies=CASE WHEN $2 THEN 0 ELSE consecutive_anomalies END, consecutive_failures=CASE WHEN $3 THEN 0 ELSE consecutive_failures END, offline_since=CASE WHEN $3 AND NOT COALESCE(alerted_offline,false) THEN NULL ELSE offline_since END WHERE domain=$1")
@@ -409,11 +418,11 @@ async fn update(
         &principal.username,
         "domain.update",
         &domain,
-        &json!({"generation_changed":changed_generation,"schedule_changed":changed_schedule}),
+        &json!({"generation_changed":changed_generation,"schedule_changed":changed_schedule,"criticality":after["criticality"]}),
     )
     .await?;
     let row = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(d) FROM monitor_domain_metadata d WHERE domain=$1",
+        "SELECT to_jsonb(d) || (to_jsonb(c) - 'domain_id') FROM monitor_domain_metadata d JOIN monitor_domain_criticality c USING(domain_id) WHERE domain=$1",
     )
     .bind(&domain)
     .fetch_one(&mut *tx)

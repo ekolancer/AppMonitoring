@@ -907,8 +907,8 @@ async fn durable_alert_commands_webhook_auth_roles_replay_and_atomic_admission()
 async fn domain_thresholds_drive_latency_and_failure_confirmation() {
     let (admin, pool, schema, _, _, _) = isolated().await;
     let did: Uuid = sqlx::query_scalar(
-        "INSERT INTO monitored_domains(domain,added_at,latency_threshold_ms,failure_confirmations_override)
-         VALUES('timeline.example',clock_timestamp(),250,3) RETURNING domain_id",
+        "INSERT INTO monitored_domains(domain,added_at,latency_threshold_ms,failure_confirmations_override,criticality)
+         VALUES('timeline.example',clock_timestamp(),250,3,'high') RETURNING domain_id",
     ).fetch_one(&pool).await.unwrap();
     let below = observed(&pool, did, 1, 1, true, 249.0).await;
     assert_eq!(below["http"]["latency_threshold_exceeded"], false);
@@ -944,7 +944,25 @@ async fn domain_thresholds_drive_latency_and_failure_confirmation() {
             .unwrap(),
         1
     );
+    let severity: (String, String) = sqlx::query_as(
+        "SELECT (SELECT severity FROM monitor_incidents),
+                (SELECT severity FROM alert_outbox WHERE event_type='offline')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(severity, ("high".into(), "high".into()));
     observed(&pool, did, 7, 7, true, 50.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, String>(
+            "SELECT severity FROM alert_outbox WHERE event_type='recovery'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        "info"
+    );
+
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents WHERE NOT resolved")
             .fetch_one(&pool)

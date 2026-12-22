@@ -838,6 +838,40 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
         assert_eq!(read["schedule_revision"], cleared_tags["schedule_revision"]);
     }
 
+    for (level, boost, severity) in [
+        (Some("critical"), 5, "critical"),
+        (Some("high"), 3, "high"),
+        (Some("normal"), 0, "medium"),
+        (Some("low"), -3, "low"),
+        (None, 5, "critical"),
+    ] {
+        let (status, row) = request(
+            &router,
+            "PUT",
+            "/monitor/domains/example.com",
+            Some(&admin_token),
+            Some(json!({"criticality":level,"tags":"monitor-critical"})),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{row}");
+        assert_eq!(row["criticality"], json!(level));
+        assert_eq!(row["priority_boost_seconds"], boost);
+        assert_eq!(row["default_incident_severity"], severity);
+        assert_eq!(row["generation"], cleared_tags["generation"]);
+        assert_eq!(row["schedule_revision"], cleared_tags["schedule_revision"]);
+    }
+    let (status, _) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"criticality":"emergency"})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)

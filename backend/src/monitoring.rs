@@ -1076,12 +1076,10 @@ static ENQUEUE_BATCH_SQL: std::sync::LazyLock<String> = std::sync::LazyLock::new
         "WITH candidates AS MATERIALIZED (
              SELECT s.domain_id,s.generation,s.schedule_revision,s.next_due_at,d.domain,
                     slot.latest_slot,
-                    s.next_due_at-CASE
-                        WHEN 'monitor-critical'=ANY(regexp_split_to_array(
-                            btrim(lower(COALESCE(d.tags,''))), '[[:space:]]*,[[:space:]]*'))
-                        THEN interval '5 seconds' ELSE interval '0 seconds' END AS priority_at
+                    s.next_due_at-make_interval(secs=>c.priority_boost_seconds) AS priority_at
              FROM monitor_schedules s
              JOIN monitored_domains d USING(domain_id)
+             JOIN monitor_domain_criticality c USING(domain_id)
              JOIN monitor_domain_state st USING(domain_id)
              CROSS JOIN LATERAL (
                  SELECT GREATEST(s.next_due_at,
@@ -2558,6 +2556,20 @@ mod pipeline {
         .await
         .unwrap();
         reconcile_schedules(&state).await.unwrap();
+        sqlx::query("UPDATE monitored_domains SET criticality='critical',tags='' WHERE domain='critical1.example'")
+            .execute(pool).await.unwrap();
+        sqlx::query(
+            "UPDATE monitored_domains SET criticality='low' WHERE domain='critical8.example'",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "UPDATE monitored_domains SET criticality='high' WHERE domain='regular.example'",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
         let schedules: Vec<(Uuid, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
             "SELECT domain_id,next_due_at FROM monitor_schedules WHERE enabled ORDER BY domain_id",
         )
@@ -2625,6 +2637,8 @@ mod pipeline {
         .unwrap();
         assert_eq!(first.len(), 8);
         assert_eq!(first[0], "old.example");
+        assert!(first.iter().any(|domain| domain == "critical1.example"));
+        assert!(!first.iter().any(|domain| domain == "critical8.example"));
         assert!(
             first[1..]
                 .iter()
@@ -2640,6 +2654,14 @@ mod pipeline {
             .unwrap(),
             1
         );
+
+        let last: Vec<String> = sqlx::query_scalar(
+            "SELECT domain FROM jobs WHERE status='pending' ORDER BY submitted_at,job_id OFFSET 8",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        assert_eq!(last, ["regular.example", "critical8.example"]);
 
         let (status, body) = call(
             &router,

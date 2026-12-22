@@ -17,6 +17,8 @@ export interface Domain {
   forbidden_http_keyword:string|null;
   expected_http_title:string|null;
   expected_http_final_url:string|null;
+  criticality?:"critical"|"high"|"normal"|"low"|null;
+  priority_boost_seconds?:number; default_incident_severity?:string;
   monitoring_profile:"standard"|"critical"|"api"|"slow_response"|"low_priority"|"custom";
   effective_monitoring:{
     interval_seconds:number; timeout_seconds:number; latency_threshold_ms:number|null;
@@ -52,7 +54,7 @@ export interface MonitoringSubmission extends RequestOptions {
   timeout_seconds?:number; tls_port?:number; override_pause?:boolean; idempotencyKey?:string;
 }
 export interface JobPollingOptions extends RequestOptions { pollIntervalMs?:number; onUpdate?:(job:Job)=>void }
-export interface Incident { incident_id:string; domain:string; opened_at:string; resolved_at:string|null; resolved:boolean; duration_seconds:number|null; trigger_reason:string }
+export interface Incident { incident_id:string; domain:string; opened_at:string; resolved_at:string|null; resolved:boolean; duration_seconds:number|null; trigger_reason:string; severity?:string }
 export interface IncidentsEnvelope { incidents:Incident[]; total:number; limit:number; offset:number }
 export interface OutboxItem { id:number; domain:string; severity:string; event_type:string|null; status:'pending'|'sent'|'failed'; attempts:number; created_at:string; next_attempt_at:string; last_error_code:string|null; terminal_reason:string|null }
 export interface OutboxEnvelope { counts:Record<string,number>; held_import:number; items:OutboxItem[]; delivery_enabled:boolean; limit:number }

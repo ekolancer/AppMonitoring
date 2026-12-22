@@ -387,6 +387,13 @@ const MONITORING_OVERRIDES = [
   { key: "failure_confirmations_override", effective: "failure_confirmations", label: "Konfirmasi kegagalan berturut-turut", min: 1, max: 10000 },
 ];
 
+const CRITICALITY_LABELS = {
+  critical: "Critical",
+  high: "High",
+  normal: "Normal",
+  low: "Low",
+};
+
 function DomainDetailPanel({
   domain,
   entry,
@@ -405,6 +412,7 @@ function DomainDetailPanel({
   );
   const [form, setForm] = useState({
     ...configuredOverrides,
+    criticality: domain.criticality ?? "",
     monitoring_profile: domain.monitoring_profile ?? "standard",
     required_http_keyword: domain.required_http_keyword ?? "",
     forbidden_http_keyword: domain.forbidden_http_keyword ?? "",
@@ -437,6 +445,7 @@ function DomainDetailPanel({
         Object.entries({
           ...form,
           environment: form.environment || null,
+          criticality: form.criticality || null,
           required_http_keyword: form.required_http_keyword.trim() ? form.required_http_keyword : null,
           expected_http_title: form.expected_http_title.trim() ? form.expected_http_title : null,
           expected_http_final_url: form.expected_http_final_url.trim() || null,
@@ -524,6 +533,7 @@ function DomainDetailPanel({
     setEditing(false);
     setForm({
       ...configuredOverrides,
+      criticality: domain.criticality ?? "",
       monitoring_profile: domain.monitoring_profile ?? "standard",
       required_http_keyword: domain.required_http_keyword ?? "",
       forbidden_http_keyword: domain.forbidden_http_keyword ?? "",
@@ -801,6 +811,28 @@ function DomainDetailPanel({
               <span>{domain.expected_http_final_url || <Muted>—</Muted>}</span>
             )}
           </FieldRow>
+          <FieldRow icon={Activity} label="Kritikalitas domain">
+            {editing ? (
+              <select
+                className="dm-input"
+                aria-label="Kritikalitas domain"
+                value={form.criticality}
+                onChange={(event) => set("criticality", event.target.value)}
+              >
+                <option value="">Bawaan</option>
+                {Object.entries(CRITICALITY_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            ) : (
+              <span>{CRITICALITY_LABELS[domain.criticality] ?? "Bawaan"}</span>
+            )}
+          </FieldRow>
+          {!editing && domain.default_incident_severity && (
+            <FieldRow icon={AlertCircle} label="Severity bawaan insiden">
+              <span>{domain.default_incident_severity}</span>
+            </FieldRow>
+          )}
           <FieldRow icon={Clock} label="Profil monitoring">
             {editing ? (
               <select

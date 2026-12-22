@@ -138,7 +138,7 @@ async fn commit_inner(
             .fetch_one(&mut *tx)
             .await
             .map_err(ApiError::storage_from)?;
-    let domain_settings = sqlx::query("SELECT domain_id=$2 AND generation=$3 AND is_active AND retired_at IS NULL AS eligible, p.latency_threshold_ms, p.failure_confirmations_override FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id) WHERE domain=$1 FOR UPDATE OF d").bind(domain).bind(domain_id).bind(generation).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
+    let domain_settings = sqlx::query("SELECT domain_id=$2 AND generation=$3 AND is_active AND retired_at IS NULL AS eligible, p.latency_threshold_ms, p.failure_confirmations_override, c.default_incident_severity FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id) JOIN monitor_domain_criticality c USING(domain_id) WHERE domain=$1 FOR UPDATE OF d").bind(domain).bind(domain_id).bind(generation).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
     let locked = std::time::Instant::now();
     let Some(domain_settings) =
         domain_settings.filter(|row| row.get::<bool, _>("eligible") && revision == config_revision)
@@ -258,6 +258,7 @@ async fn commit_inner(
             job_id,
             &result,
             domain_settings.get("failure_confirmations_override"),
+            domain_settings.get("default_incident_severity"),
         )
         .await?;
         let released=sqlx::query("UPDATE monitor_domain_state SET last_applied_seq=$2,latest_result=$3,active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,updated_at=clock_timestamp() WHERE domain_id=$1 AND active_job_id=$4 AND active_lease_owner=$5 AND active_lease_token=$6 AND active_lease_until>clock_timestamp() AND last_applied_seq<$2").bind(domain_id).bind(seq).bind(&result).bind(job_id).bind(lease_owner).bind(lease_token).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
@@ -323,6 +324,7 @@ async fn apply_incident_transition(
     job_id: Uuid,
     result: &Value,
     failure_confirmations: Option<i32>,
+    default_severity: &str,
 ) -> Result<Vec<(Uuid, bool)>, ApiError> {
     let checked_at = result["checked_at"]
         .as_str()
@@ -414,9 +416,9 @@ async fn apply_incident_transition(
     let mut incidents = Vec::new();
     if is_down && !was_down {
         let incident_id = Uuid::new_v4();
-        sqlx::query("INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,trigger_reason) VALUES($1,$2,$3,$4,$5,$6,'HTTP unavailable')").bind(incident_id).bind(domain_id).bind(domain).bind(generation).bind(seq).bind(checked_at).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
+        sqlx::query("INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,trigger_reason,severity) VALUES($1,$2,$3,$4,$5,$6,'HTTP unavailable',$7)").bind(incident_id).bind(domain_id).bind(domain).bind(generation).bind(seq).bind(checked_at).bind(default_severity).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
         incidents.push((incident_id, true));
-        transition = Some(("offline", "critical"));
+        transition = Some(("offline", default_severity));
     } else if online && was_down {
         let ids = sqlx::query_scalar::<_, Uuid>(
             "UPDATE monitor_incidents SET resolved=true,resolved_at=$2,closing_generation=$3,closing_seq=$4
