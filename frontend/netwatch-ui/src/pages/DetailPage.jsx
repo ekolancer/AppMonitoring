@@ -604,7 +604,7 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                       (dHttp.online === false ? "OFFLINE" : "Unknown")}
                     {dHttp.status_mismatch === true
                       ? ` · di luar daftar (${dHttp.accepted_status_codes?.join(", ")})`
-                      : dHttp.status_code === 200 ? " OK" : ""}
+                      : dHttp.status_code === 200 && dHttp.online ? " OK" : ""}
                   </MonitoringBadge>
                 )}
               </div>
@@ -617,6 +617,15 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                 </p>
               ) : (
                 <>
+                  {dHttp.keyword_validation && (
+                    <p className="monitoring-section-description">
+                      {{
+                        matched: "Keyword wajib ditemukan.",
+                        missing: "Keyword wajib tidak ditemukan.",
+                        incomplete: "Keyword wajib belum dapat diverifikasi karena respons tidak lengkap.",
+                      }[dHttp.keyword_validation]}
+                    </p>
+                  )}
                   {dHttp.latency_ms != null && (
                     <div className="monitoring-measure">
                       <div>

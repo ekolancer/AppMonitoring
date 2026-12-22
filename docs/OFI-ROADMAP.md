@@ -218,7 +218,7 @@ Mulai dari [Domain](../backend/src/domains.rs), [pemeriksaan jaringan](../backen
 ### Fase 3 · P1
 
 - [x] **APP-01** Tentukan daftar status HTTP yang diterima per domain atau endpoint dan tampilkan nilai aktual saat tidak cocok.
-- [ ] **APP-02** Validasi keyword wajib pada respons dengan batas ukuran dan penanganan konten terpotong.
+- [x] **APP-02** Validasi keyword wajib pada respons dengan batas ukuran dan penanganan konten terpotong.
 - [ ] **APP-03** Deteksi keyword terlarang tanpa menyimpan isi halaman dalam log.
 - [ ] **APP-04** Cocokkan judul halaman HTML setelah normalisasi spasi dan encoding.
 - [ ] **APP-05** Validasi tujuan akhir redirect, catat rantai yang disanitasi dan batasi jumlah pengalihan.
@@ -256,6 +256,8 @@ Mulai dari [Domain](../backend/src/domains.rs), [pemeriksaan jaringan](../backen
 ### Verifikasi fase 3
 
 - **APP-01** Administrator dapat mengatur kode HTTP melalui Metadata Domain atau `PUT /monitor/domains/{domain}` dengan `accepted_http_status_codes`. Daftar memakai kode 100–599, diurutkan dan dideduplikasi. Nilai `null` atau kolom UI kosong memakai kebijakan domain semula. Pemeriksaan menilai kode respons akhir setelah redirect yang diizinkan dan mempertahankan kode aktual. Kartu menandai ketidakcocokan dan detail menampilkan daftar yang diterapkan pada observasi tersebut. Fixture TLS memverifikasi HTTP 404 dengan kebijakan bawaan, daftar yang menerima 404, dan daftar yang menolaknya. Empat tes integrasi TimescaleDB lulus, termasuk penerapan migrasi, validasi input, perubahan generasi, dan reset konfigurasi. Sebanyak 86 tes backend dan 40 tes frontend lulus. Build frontend juga lulus.
+
+- **APP-02** Administrator dapat mengatur satu keyword literal UTF-8 per domain melalui Metadata Domain atau `required_http_keyword` pada API. Pencocokan peka huruf besar dan kecil, dengan batas 256 byte untuk keyword. Nilai `null` atau kolom kosong menonaktifkan validasi. Pemeriksaan memakai respons akhir dan mempertahankan batas 1 MiB untuk data sebelum dan sesudah dekompresi. Pencarian dilakukan per blok, dengan menyimpan hanya bagian akhir blok yang dapat melanjutkan kecocokan pada blok berikutnya. Detail mencatat hasil `matched`, `missing`, atau `incomplete` tanpa menyimpan isi respons. Respons tak lengkap menghasilkan `incomplete` meskipun keyword sudah terbaca. Domain dengan keyword wajib dinilai sehat jika status HTTP diterima dan keyword ditemukan pada respons lengkap. Fixture mencakup HTTP 200 dengan isi salah, keyword yang melintasi batas baca, respons terputus, dan payload gzip yang melewati batas dekompresi. Sebanyak 87 tes backend, 4 tes integrasi TimescaleDB, dan 40 tes frontend lulus, serta build frontend berhasil. Tes integrasi cache restore sempat mengalami deadlock saat pembersihan skema dan lulus pada pengulangan di database baru.
 
 - [ ] Gunakan fixture untuk HTTP 200 dengan konten salah, redirect, TLS gagal, timeout, JSON rusak, rotasi DNS dan endpoint tambahan yang gagal saat halaman utama sehat.
 - [ ] Domain lama tetap berjalan dengan konfigurasi bawaan. Status, alasan dan durasi dapat ditelusuri. Ulangi uji kapasitas dengan beberapa endpoint per domain sebelum menaikkan batas.

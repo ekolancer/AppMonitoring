@@ -381,6 +381,7 @@ function DomainDetailPanel({
   const savedHttpCodes = domain.accepted_http_status_codes?.join(", ") ?? "";
   const [httpCodes, setHttpCodes] = useState(savedHttpCodes);
   const [form, setForm] = useState({
+    required_http_keyword: domain.required_http_keyword ?? "",
     unit_owner: domain.unit_owner || "",
     pic_name: domain.pic_name || "",
     pic_contact: domain.pic_contact || "",
@@ -408,6 +409,7 @@ function DomainDetailPanel({
         Object.entries({
           ...form,
           environment: form.environment || null,
+          required_http_keyword: form.required_http_keyword.trim() ? form.required_http_keyword : null,
         }).filter(
           ([key, value]) =>
             !(value === domain[key] || (value === "" && domain[key] == null)),
@@ -420,6 +422,7 @@ function DomainDetailPanel({
         body.accepted_http_status_codes = codes.length ? codes.map(Number) : null;
       }
       const maximum = {
+        required_http_keyword: 256,
         tags: 500,
         unit_owner: 255,
         pic_name: 255,
@@ -473,6 +476,7 @@ function DomainDetailPanel({
     setHttpCodes(savedHttpCodes);
     setEditing(false);
     setForm({
+      required_http_keyword: domain.required_http_keyword ?? "",
       unit_owner: domain.unit_owner || "",
       pic_name: domain.pic_name || "",
       pic_contact: domain.pic_contact || "",
@@ -689,6 +693,19 @@ function DomainDetailPanel({
               />
             ) : (
               <span>{savedHttpCodes || "Kebijakan bawaan"}</span>
+            )}
+          </FieldRow>
+          <FieldRow icon={Globe} label="Keyword wajib HTTP">
+            {editing ? (
+              <input
+                className="dm-input"
+                aria-label="Keyword wajib HTTP"
+                value={form.required_http_keyword}
+                onChange={(event) => set("required_http_keyword", event.target.value)}
+                placeholder="Peka huruf besar dan kecil"
+              />
+            ) : (
+              <span>{domain.required_http_keyword || <Muted>—</Muted>}</span>
             )}
           </FieldRow>
           <FieldRow icon={Server} label="Alamat IP">

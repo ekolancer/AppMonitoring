@@ -583,6 +583,15 @@ impl NetworkChecker {
                 result["http"]["status_mismatch"] = json!(!accepted);
                 result["http"]["accepted_status_codes"] = json!(codes);
             }
+            let keyword = policy["required_http_keyword"].as_str();
+            let mut keyword_overlap = Vec::new();
+            let mut keyword_matched = false;
+            let status_online = result["http"]["online"].as_bool() == Some(true);
+            if keyword.is_some() {
+                // Keep the result inconclusive if the body stops before EOF.
+                result["http"]["keyword_validation"] = json!("incomplete");
+                result["http"]["online"] = json!(false);
+            }
             let encoding = response
                 .headers()
                 .get("content-encoding")
@@ -657,6 +666,26 @@ impl NetworkChecker {
                     result["evidence"]["body_truncated"] = json!(true);
                     return Err("BODY_TOO_LARGE");
                 }
+                if let Some(keyword) = keyword.filter(|_| !keyword_matched) {
+                    keyword_overlap.extend_from_slice(&buffer[..length]);
+                    keyword_matched = keyword_overlap
+                        .utf8_chunks()
+                        .any(|chunk| chunk.valid().contains(keyword));
+                    // Retain only bytes that could start a match in the next read.
+                    let start = keyword_overlap
+                        .len()
+                        .saturating_sub(keyword.len().saturating_sub(1));
+                    keyword_overlap.copy_within(start.., 0);
+                    keyword_overlap.truncate(keyword_overlap.len() - start);
+                }
+            }
+            if keyword.is_some() {
+                result["http"]["keyword_validation"] = json!(if keyword_matched {
+                    "matched"
+                } else {
+                    "missing"
+                });
+                result["http"]["online"] = json!(status_online && keyword_matched);
             }
             drop(guard);
             return Ok(());
@@ -2085,6 +2114,70 @@ mod tests {
         task.abort();
     }
     #[tokio::test]
+    async fn required_http_keyword_checks_complete_decoded_body() {
+        let keyword = "Siap ✓";
+        let mut crossing = vec![b'x'; 8191];
+        crossing.extend_from_slice(keyword.as_bytes());
+        let cases = [
+            (
+                crossing,
+                8191 + keyword.len(),
+                200,
+                Some(keyword),
+                "matched",
+                true,
+            ),
+            (b"siap".to_vec(), 4, 200, Some(keyword), "missing", false),
+            (
+                keyword.as_bytes().to_vec(),
+                keyword.len() + 10,
+                200,
+                Some(keyword),
+                "incomplete",
+                false,
+            ),
+            (
+                keyword.as_bytes().to_vec(),
+                keyword.len(),
+                503,
+                Some(keyword),
+                "matched",
+                false,
+            ),
+            (b"other".to_vec(), 5, 200, None, "", true),
+        ];
+        for (body, declared_size, status, configured, validation, online) in cases {
+            let mut response =
+                format!("HTTP/1.1 {status} Test\r\nContent-Length: {declared_size}\r\n\r\n")
+                    .into_bytes();
+            response.extend_from_slice(&body);
+            let (checker, _, task) = fixture(response, true, false).await;
+            let mut policy = policy();
+            policy["required_http_keyword"] = json!(configured);
+            let result = checker
+                .check(
+                    "fixture.example",
+                    &policy,
+                    Duration::from_secs(2),
+                    443,
+                    CancellationToken::new(),
+                )
+                .await;
+            assert_eq!(result["http"]["status_code"], status);
+            assert_eq!(result["http"]["online"], online);
+            assert_eq!(
+                result["http"]["keyword_validation"].as_str().unwrap_or(""),
+                validation
+            );
+            assert!(!result.to_string().contains(keyword));
+            if validation == "incomplete" {
+                assert_eq!(result["evidence"]["body_truncated"], true);
+            }
+            task.abort();
+        }
+    }
+
+    #[tokio::test]
     async fn compressed_bomb_rebinding_and_permit_cancellation_are_bounded() {
         let mut compressed = decode(
             "H4sIAAAAAAACE+3BAQ0AAADCoNqPbw8HFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8GOwNKZCBOEAA=",
@@ -2099,10 +2192,12 @@ mod tests {
         .into_bytes();
         response.extend(compressed);
         let (checker, _, task) = fixture(response, true, false).await;
+        let mut keyword_policy = policy();
+        keyword_policy["required_http_keyword"] = json!("ok");
         let result = checker
             .check(
                 "fixture.example",
-                &policy(),
+                &keyword_policy,
                 Duration::from_secs(2),
                 443,
                 CancellationToken::new(),
@@ -2111,6 +2206,8 @@ mod tests {
         assert_eq!(result["evidence"]["error_code"], "BODY_TOO_LARGE");
         assert_eq!(result["evidence"]["body_truncated"], true);
         assert_eq!(result["http"]["response_size_bytes"], BODY_CAP);
+        assert_eq!(result["http"]["keyword_validation"], "incomplete");
+        assert_eq!(result["http"]["online"], false);
         assert_eq!(checker.active_probes(), 0);
         task.abort();
         let (mut checker, requests, task) = NetworkChecker::test_fixture().await;

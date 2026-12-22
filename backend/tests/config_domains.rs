@@ -544,6 +544,46 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
         network_options["generation"].as_i64().map(|v| v + 1)
     );
 
+    assert!(cleared["required_http_keyword"].is_null());
+    for invalid in [json!(""), json!("  "), json!("é".repeat(129)), json!(42)] {
+        let (status, _) = request(
+            &router,
+            "PUT",
+            "/monitor/domains/example.com",
+            Some(&admin_token),
+            Some(json!({"required_http_keyword": invalid})),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let (status, configured) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"required_http_keyword":"Siap ✓"})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{configured}");
+    assert_eq!(configured["required_http_keyword"], "Siap ✓");
+    assert_eq!(
+        configured["generation"].as_i64(),
+        cleared["generation"].as_i64().map(|value| value + 1)
+    );
+    let (status, reset) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"required_http_keyword":null})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{reset}");
+    assert!(reset["required_http_keyword"].is_null());
+
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)
