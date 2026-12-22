@@ -35,6 +35,7 @@ mod html_title;
 mod metadata_cache;
 mod rate_limit;
 
+mod dns_comparison;
 mod observation_metrics;
 #[cfg(test)]
 mod pilot_test;

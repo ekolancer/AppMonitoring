@@ -1974,6 +1974,15 @@ mod pipeline {
         assert_eq!(status, StatusCode::OK, "{result}");
         assert_eq!(result["http"]["online"], !dns_failed);
         assert_eq!(result["ssl"]["verified"], !dns_failed);
+        if dns_failed {
+            assert!(result.get("dns_comparison").is_none());
+        } else {
+            assert_eq!(
+                result["dns_comparison"]["a"],
+                json!({"status":"unchanged","count":1})
+            );
+        }
+        assert!(result.get("_dns_addresses").is_none());
         if with_overrides {
             assert_eq!(result["evidence"]["timeout_seconds"], 2);
             assert_eq!(result["http"]["latency_threshold_ms"], 800);
@@ -2133,6 +2142,8 @@ mod pipeline {
             assert_eq!(view["result"]["evidence"]["timeout_seconds"], 7);
             assert!(view["result"]["evidence"]["timings_ms"]["total_ms"].is_number());
             assert!(view["results"][0]["result_url"].is_null());
+            assert!(view["result"].get("_dns_addresses").is_none());
+            assert!(view["result"].get("dns_comparison").is_none());
             assert_eq!(read_routine_state().await.unwrap(), before);
             assert_eq!(state.monitoring.observation_health()["committed_total"], 2);
         }

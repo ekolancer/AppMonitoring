@@ -34,9 +34,14 @@ export interface NetworkTimings {
   dns_ms:number|null; tcp_ms:number|null; tls_ms:number|null;
   ttfb_ms:number|null; download_ms:number|null; total_ms:number|null;
 }
+export interface DnsRecordComparison {
+  status:"baseline"|"unchanged"|"rotation"|"pending"|"changed";
+  count:number;
+}
 export interface MonitoringResult {
   domain:string; checked_at:string|null; monitoring_paused:boolean; stale:boolean;
   flapping?:boolean; latency_anomaly?:boolean;
+  dns_comparison?:{a:DnsRecordComparison; aaaa:DnsRecordComparison};
   evidence?:{timings_ms?:NetworkTimings; [key:string]:unknown};
   http:null|{online:boolean; status_code:number|null; status_mismatch?:boolean|null; keyword_validation?:"matched"|"missing"|"incomplete"; forbidden_keyword_validation?:"detected"|"clear"|"incomplete"; title_validation?:"matched"|"mismatch"|"missing"|"not_html"|"invalid_encoding"|"incomplete"; final_url_validation?:"matched"|"mismatch"|"incomplete"; redirect_chain?:string[]; accepted_status_codes?:number[]; latency_ms:number|null; latency_threshold_exceeded?:boolean|null; error?:string|null; [key:string]:unknown};
   ssl:null|{valid:boolean; days_remaining:number|null; grade:string|null; [key:string]:unknown};

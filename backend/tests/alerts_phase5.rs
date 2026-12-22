@@ -977,3 +977,65 @@ async fn domain_thresholds_drive_latency_and_failure_confirmation() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn dns_comparison_persists_only_a_rolling_baseline_and_safe_status() {
+    let (admin, pool, schema, _, _, _) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES('timeline.example',clock_timestamp()) RETURNING domain_id",
+    ).fetch_one(&pool).await.unwrap();
+    for (offset, (addresses, expected)) in [
+        (json!(["8.8.8.8", "9.9.9.9"]), Some("baseline")),
+        (json!(["9.9.9.9", "8.8.8.8"]), Some("unchanged")),
+        (json!(["9.9.9.9", "1.1.1.1"]), Some("rotation")),
+        (json!(["208.67.222.222"]), Some("pending")),
+        (Value::Null, None),
+        (json!(["208.67.222.222"]), Some("changed")),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let seq = i64::try_from(offset + 1).unwrap();
+        let (fence, mut result, revision) = staged_job(&pool, did, seq, seq, true, 100.0).await;
+        result["_dns_addresses"] = addresses;
+        let committed = app_mon_backend::history::commit_job(
+            &pool,
+            "timeline.example",
+            did,
+            1,
+            revision,
+            result,
+            fence,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            committed["dns_comparison"]["a"]["status"].as_str(),
+            expected
+        );
+        assert!(committed.get("_dns_addresses").is_none());
+        let persisted: Value =
+            sqlx::query_scalar("SELECT result_json FROM check_history WHERE job_id=$1")
+                .bind(fence.job_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(!persisted.to_string().contains("208.67.222.222"));
+    }
+    let working: Value = sqlx::query_scalar(
+        "SELECT dns_comparison_state FROM monitor_domain_state WHERE domain_id=$1",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(working["a"]["baseline"], json!(["208.67.222.222"]));
+    assert!(working["a"]["candidate"].is_null());
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

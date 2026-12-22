@@ -46,6 +46,19 @@ import { HealthMatrix } from "../components/HealthMatrix";
 import { LatencyChart } from "../components/LatencyChart";
 import "./monitoring-detail.css";
 
+const DNS_COMPARISON_LABELS = {
+  baseline: "Acuan awal",
+  unchanged: "Sama",
+  rotation: "Rotasi dengan alamat yang masih sama",
+  pending: "Menunggu konfirmasi",
+  changed: "Perubahan terkonfirmasi",
+};
+function dnsRecordSummary(record) {
+  return record
+    ? DNS_COMPARISON_LABELS[record.status] + " · " + record.count + " alamat"
+    : "Tidak diukur";
+}
+
 const NETWORK_STAGES = [
   ["dns_ms", "DNS"],
   ["tcp_ms", "TCP"],
@@ -798,6 +811,8 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                   />
                   <MonitoringFields
                     rows={[
+                      { label: "DNS A", value: dnsRecordSummary(detail.dns_comparison?.a) },
+                      { label: "DNS AAAA", value: dnsRecordSummary(detail.dns_comparison?.aaaa) },
                       { label: "Versi HTTP", value: dHttp.http_version },
                       {
                         label: "Timeout pemeriksaan",

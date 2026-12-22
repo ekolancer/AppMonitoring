@@ -568,6 +568,9 @@ impl NetworkChecker {
             let plan = self
                 .plan_with_timing(&url, policy, Some(&mut timings.dns_ms))
                 .await?;
+            if hop == 0 && origin_host.parse::<IpAddr>().is_err() {
+                result["_dns_addresses"] = json!(plan.addresses);
+            }
             result["evidence"]["approved_ip"] = json!(plan.address.ip().to_string());
             result["http"]["resolved_ip"] = json!(plan.address.ip().to_string());
             let _permit = self.permits.acquire().await.map_err(|_| "CANCELLED")?;
@@ -1021,6 +1024,7 @@ async fn connect(address: SocketAddr) -> Result<TcpStream, &'static str> {
 pub struct ConnectionPlan {
     pub host: String,
     pub address: SocketAddr,
+    addresses: Vec<IpAddr>,
 }
 pub fn normalize_ip(ip: IpAddr) -> IpAddr {
     match ip {
@@ -1274,6 +1278,7 @@ fn authorize_plan(
     Ok(ConnectionPlan {
         host,
         address: SocketAddr::new(approved[0], port),
+        addresses: approved,
     })
 }
 
