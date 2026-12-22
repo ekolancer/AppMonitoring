@@ -122,6 +122,7 @@ async fn commit_inner(
     let object = result.as_object_mut().ok_or_else(ApiError::validation)?;
     let dns_addresses = object.remove("_dns_addresses");
     object.remove("dns_comparison");
+    object.remove("ssl_certificate_change");
     object.insert("domain".into(), json!(domain));
     object.insert(
         "checked_at".into(),
@@ -168,14 +169,15 @@ async fn commit_inner(
     let mut parent_job_id: Option<Uuid> = None;
     let mut incident_transitions = Vec::new();
     let mut dns_state = None;
+    let mut ssl_state = None;
     if let Some(JobFence {
         job_id,
         owner: lease_owner,
         token: lease_token,
     }) = job_claim
     {
-        let state=sqlx::query("SELECT active_job_id,active_lease_owner,active_lease_token,last_applied_seq,dns_comparison_state FROM monitor_domain_state WHERE domain_id=$1 FOR UPDATE").bind(domain_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::storage)?;
-        let job=sqlx::query("SELECT status,result,diagnostic_only,domain_id,generation,config_revision,observation_seq,observed_at,lease_owner,lease_token,submission_request_id,parent_job_id,lease_until>=clock_timestamp() AS lease_valid,network_not_after+interval '5 seconds'>=clock_timestamp() AS within_deadline FROM jobs WHERE job_id=$1 FOR UPDATE").bind(job_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::not_found)?;
+        let state=sqlx::query("SELECT active_job_id,active_lease_owner,active_lease_token,last_applied_seq,dns_comparison_state,ssl_certificate_state FROM monitor_domain_state WHERE domain_id=$1 FOR UPDATE").bind(domain_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::storage)?;
+        let job=sqlx::query("SELECT status,result,diagnostic_only,tls_port,domain_id,generation,config_revision,observation_seq,observed_at,lease_owner,lease_token,submission_request_id,parent_job_id,lease_until>=clock_timestamp() AS lease_valid,network_not_after+interval '5 seconds'>=clock_timestamp() AS within_deadline FROM jobs WHERE job_id=$1 FOR UPDATE").bind(job_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::not_found)?;
         if job.get::<String, _>("status") == "completed" {
             return job
                 .get::<Option<Value>, _>("result")
@@ -214,6 +216,21 @@ async fn commit_inner(
                 .bind(job_id).bind(lease_token).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
             tx.commit().await.map_err(ApiError::storage_from)?;
             return Ok(result);
+        }
+        let ssl = &result["ssl"];
+        let current = (job.get::<i32, _>("tls_port") == 443
+            && ssl["verified"].as_bool() == Some(true))
+        .then(|| crate::ssl_certificate::Certificate::from_ssl(ssl))
+        .flatten();
+        let (next, last_change) = crate::ssl_certificate::observe(
+            generation,
+            state.get("ssl_certificate_state"),
+            current,
+            checked_at,
+        );
+        ssl_state = next;
+        if let Some(change) = last_change {
+            result["ssl_certificate_change"] = change;
         }
         if let Some(addresses) = dns_addresses
             && let Some((next_state, addresses, comparison)) = crate::dns_comparison::compare(
@@ -295,7 +312,7 @@ async fn commit_inner(
             domain_settings.get("default_incident_severity"),
         )
         .await?;
-        let released=sqlx::query("UPDATE monitor_domain_state SET last_applied_seq=$2,latest_result=$3,dns_comparison_state=COALESCE($7,dns_comparison_state),active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,updated_at=clock_timestamp() WHERE domain_id=$1 AND active_job_id=$4 AND active_lease_owner=$5 AND active_lease_token=$6 AND active_lease_until>clock_timestamp() AND last_applied_seq<$2").bind(domain_id).bind(seq).bind(&result).bind(job_id).bind(lease_owner).bind(lease_token).bind(dns_state).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+        let released=sqlx::query("UPDATE monitor_domain_state SET last_applied_seq=$2,latest_result=$3,dns_comparison_state=COALESCE($7,dns_comparison_state),ssl_certificate_state=COALESCE($8,ssl_certificate_state),active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,updated_at=clock_timestamp() WHERE domain_id=$1 AND active_job_id=$4 AND active_lease_owner=$5 AND active_lease_token=$6 AND active_lease_until>clock_timestamp() AND last_applied_seq<$2").bind(domain_id).bind(seq).bind(&result).bind(job_id).bind(lease_owner).bind(lease_token).bind(dns_state).bind(ssl_state).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
         if released.rows_affected() != 1 {
             return Err(ApiError::conflict(
                 "STALE_JOB",
@@ -1143,6 +1160,7 @@ fn summarize_result(r: Value) -> Value {
         "domain":r["domain"], "checked_at":r["checked_at"],
         "monitoring_paused":r["monitoring_paused"], "stale":r["stale"], "error":r["error"],
         "flapping":r["flapping"], "latency_anomaly":r["latency_anomaly"],
+        "ssl_certificate_change":r["ssl_certificate_change"],
         "http":if r["http"].is_null() { Value::Null } else {
             json!({"online":r["http"]["online"], "status_code":r["http"]["status_code"],
                    "latency_ms":r["http"]["latency_ms"], "resolved_ip":r["http"]["resolved_ip"],

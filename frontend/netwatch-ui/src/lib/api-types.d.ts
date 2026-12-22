@@ -41,6 +41,7 @@ export interface DnsRecordComparison {
 export interface MonitoringResult {
   domain:string; checked_at:string|null; monitoring_paused:boolean; stale:boolean;
   flapping?:boolean; latency_anomaly?:boolean;
+  ssl_certificate_change?:{observed_at:string; identity:boolean; issuer:boolean; validity:boolean}|null;
   dns_comparison?:{a:DnsRecordComparison; aaaa:DnsRecordComparison};
   evidence?:{timings_ms?:NetworkTimings; [key:string]:unknown};
   http:null|{online:boolean; status_code:number|null; status_mismatch?:boolean|null; keyword_validation?:"matched"|"missing"|"incomplete"; forbidden_keyword_validation?:"detected"|"clear"|"incomplete"; title_validation?:"matched"|"mismatch"|"missing"|"not_html"|"invalid_encoding"|"incomplete"; final_url_validation?:"matched"|"mismatch"|"incomplete"; redirect_chain?:string[]; accepted_status_codes?:number[]; latency_ms:number|null; latency_threshold_exceeded?:boolean|null; error?:string|null; [key:string]:unknown};

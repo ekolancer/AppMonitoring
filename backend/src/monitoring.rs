@@ -1974,6 +1974,14 @@ mod pipeline {
         assert_eq!(status, StatusCode::OK, "{result}");
         assert_eq!(result["http"]["online"], !dns_failed);
         assert_eq!(result["ssl"]["verified"], !dns_failed);
+        if !dns_failed {
+            assert_eq!(
+                result["ssl"]["fingerprint_sha256"].as_str().unwrap().len(),
+                64
+            );
+            assert!(result["ssl"]["not_before"].is_string());
+            assert!(result.get("ssl_certificate_change").is_none());
+        }
         if dns_failed {
             assert!(result.get("dns_comparison").is_none());
         } else {
@@ -2101,7 +2109,8 @@ mod pipeline {
                     (SELECT count(*) FROM alert_outbox),
                     (SELECT count(*) FROM monitor_incidents),
                     (SELECT count(*) FROM check_commit_ledger),
-                    (SELECT count(*) FROM monitor_dns_history)
+                    (SELECT count(*) FROM monitor_dns_history),
+                    (SELECT ssl_certificate_state FROM monitor_domain_state)
                 )",
                 )
                 .fetch_one(&pool)

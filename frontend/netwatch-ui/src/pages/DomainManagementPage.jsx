@@ -1332,6 +1332,12 @@ function DomainTableRowFull({
   const inUse = domain.in_use !== false;
   const tags = parseDomainTags(domain.tags);
   const resolvedIP = entry?.http?.resolved_ip || domain.last_ip || null;
+  const sslChange = entry?.ssl_certificate_change;
+  const changedFields = sslChange && [
+    sslChange.identity && "identitas",
+    sslChange.issuer && "penerbit",
+    sslChange.validity && "masa berlaku",
+  ].filter(Boolean).join(", ");
   const issuer = entry?.ssl?.issuer;
   const days = entry?.ssl?.days_remaining;
   return (
@@ -1384,6 +1390,18 @@ function DomainTableRowFull({
         <div className="dm-ssl-issuer dm-cell">
           <span className="dm-cell-label">Penerbit SSL</span>
           <span title={issuer || undefined}>{issuer || "—"}</span>
+          {changedFields && (
+            <span className="dm-ssl-change">
+              Perubahan SSL (443) · {changedFields}
+              <time dateTime={sslChange.observed_at}>
+                {new Date(sslChange.observed_at).toLocaleString("id-ID", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                  timeZone: "Asia/Jakarta",
+                })} WIB
+              </time>
+            </span>
+          )}
         </div>
       </div>
       <div className="dm-row-service dm-cell">

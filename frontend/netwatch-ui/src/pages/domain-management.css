@@ -439,6 +439,15 @@
 .dm-ssl-issuer {
   font-size: 12px;
 }
+.dm-ssl-change {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+.dm-ssl-change time {
+  display: block;
+  font-weight: 400;
+}
 .dm-badge {
   display: inline-flex;
   align-items: center;

@@ -1074,3 +1074,84 @@ async fn dns_history_tracks_distinct_observations_without_exposing_address_sets(
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn ssl_inventory_change_survives_unchanged_unverified_and_alternate_port_checks() {
+    let (admin, pool, schema, router, _, user_token) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES('timeline.example',clock_timestamp()) RETURNING domain_id",
+    ).fetch_one(&pool).await.unwrap();
+    let mut last_change = Value::Null;
+    for (offset, (identity, issuer, expiry, verified, port, expected)) in [
+        ("a", "1", "00:00", true, 443, None),
+        ("b", "1", "00:00", true, 443, Some((true, false, false))),
+        ("x", "2", "12:00", false, 443, None),
+        ("b", "1", "00:00", true, 443, None),
+        ("x", "2", "12:00", true, 8443, None),
+        ("c", "2", "00:00", true, 443, Some((true, true, false))),
+        ("d", "2", "12:00", true, 443, Some((true, false, true))),
+        ("d", "2", "12:00", true, 443, None),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let seq = i64::try_from(offset + 1).unwrap();
+        let (fence, mut result, revision) = staged_job(&pool, did, seq, seq, true, 100.0).await;
+        if port != 443 {
+            sqlx::query("UPDATE jobs SET tls_port=$2 WHERE job_id=$1")
+                .bind(fence.job_id)
+                .bind(port)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        result["ssl"]["verified"] = json!(verified);
+        result["ssl"]["fingerprint_sha256"] = json!(identity.repeat(64));
+        result["ssl"]["issuer_fingerprint_sha256"] = json!(issuer.repeat(64));
+        result["ssl"]["not_before"] = json!("2026-11-01T11:00:00Z");
+        result["ssl"]["not_after"] = json!(format!("2027-01-01T{expiry}:00Z"));
+        let result = app_mon_backend::history::commit_job(
+            &pool,
+            "timeline.example",
+            did,
+            1,
+            revision,
+            result,
+            fence,
+        )
+        .await
+        .unwrap();
+        if let Some((identity, issuer, validity)) = expected {
+            last_change = json!({
+                "observed_at": result["checked_at"],
+                "identity": identity,
+                "issuer": issuer,
+                "validity": validity,
+            });
+        }
+        assert_eq!(result["ssl_certificate_change"], last_change);
+    }
+    let latest: Value =
+        sqlx::query_scalar("SELECT result_json FROM monitor_latest_results WHERE domain_id=$1")
+            .bind(did)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(latest["ssl_certificate_change"], last_change);
+    let (status, summary) = request(
+        &router,
+        "GET",
+        "/monitor/results/summary",
+        Some(&user_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(summary["results"][0]["ssl_certificate_change"], last_change);
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

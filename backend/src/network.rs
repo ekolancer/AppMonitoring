@@ -6,6 +6,7 @@ use hyper_util::rt::TokioIo;
 use ipnet::IpNet;
 use rustls::{ClientConfig, RootCertStore, pki_types::ServerName};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
     io,
@@ -1355,6 +1356,13 @@ fn certificate(connection: &rustls::ClientConnection, settings: &Value) -> Value
     if let Some(der) = connection.peer_certificates().and_then(|v| v.first())
         && let Ok((_, cert)) = x509_parser::parse_x509_certificate(der.as_ref())
     {
+        out["fingerprint_sha256"] = json!(format!("{:x}", Sha256::digest(der.as_ref())));
+        out["issuer_fingerprint_sha256"] =
+            json!(format!("{:x}", Sha256::digest(cert.issuer().as_raw())));
+        out["not_before"] = json!(
+            chrono::DateTime::from_timestamp(cert.validity().not_before.timestamp(), 0)
+                .map(|v| v.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
+        );
         let now = chrono::Utc::now().timestamp();
         let expires = cert.validity().not_after.timestamp();
         let days = (expires - now).div_euclid(86400);
