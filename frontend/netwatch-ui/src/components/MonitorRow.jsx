@@ -3,7 +3,7 @@ import { RefreshCw, Trash2, ArrowUpRight, Activity, Clock, Satellite, Globe, Glo
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { statusOf, fmtShort, sslDaysV, gradeV, monitoringFailure, monitoringStatusLabels } from "../lib/helpers";
+import { statusOf, fmtShort, sslDaysV, gradeV, monitoringFailure, monitoringStatusLabels, domainHealth, domainHealthLabels, domainHealthTones } from "../lib/helpers";
 import { Sparkline } from "./ui/Sparkline";
 import { Pill } from "./ui/Pill";
 import { PulseDot } from "./LivePulse";
@@ -11,6 +11,8 @@ import { PulseDot } from "./LivePulse";
 function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layout = "cards" }) {
   const [showConfirm, setShowConfirm] = useState(false);
   const st = statusOf(entry);
+  const health = domainHealth(entry);
+  const healthTone = domainHealthTones[health];
   const paused = entry.monitoring_paused === true;
   const neverChecked = st === "never";
   const latency = entry.http?.latency_ms;
@@ -64,6 +66,7 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
       role="group"
       aria-label={entry.domain}
       data-domain-status={paused ? "paused" : st}
+      data-domain-health={health}
       className={cn(
         "monitor-domain-card group relative flex flex-col p-4 rounded-md border bg-nw-surface h-[200px] cursor-pointer overflow-hidden transition-all duration-300 animate-in fade-in slide-in-from-bottom-3 fill-mode-both",
         "hover:-translate-y-1 hover:shadow-lg hover:border-nw-primary/30",
@@ -86,15 +89,16 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
           <span className="monitor-domain-icon" aria-hidden="true"><Globe size={23} /></span>
           <button type="button" onClick={(event)=>{event.stopPropagation();onSelect(entry.domain);}} className="text-left max-w-full text-[13.5px] font-bold text-nw-text truncate group-hover:text-nw-primary-ink transition-colors duration-150 leading-tight mb-0.5">{entry.domain}</button>
           <div className="monitor-domain-status flex items-center gap-1">
-            <PulseDot status={st} size={6} />
+            <PulseDot status={st === "checking" ? st : { green: "online", red: "offline" }[healthTone] ?? "unknown"} size={6} />
             <span className={cn(
               "text-[9.5px] font-semibold uppercase tracking-wider",
-              paused || neverChecked ? "text-nw-text-muted"
-                : st === "online" ? "text-nw-success-ink"
-                  : st === "offline" ? "text-nw-danger-ink"
-                    : "text-nw-primary-ink"
+              {
+                green: "text-nw-success-ink",
+                amber: "text-nw-warning",
+                red: "text-nw-danger-ink",
+              }[healthTone] || "text-nw-text-muted"
             )}>
-              {monitoringStatusLabels[paused ? "paused" : st]}
+              {domainHealthLabels[health]}
             </span>
           </div>
         </div>
@@ -145,7 +149,10 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
         <div className="monitor-domain-ssl flex items-center gap-1.5">
           {layout === "list" && httpBadge}
           {entry.ssl && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5" aria-label="Indikator SSL">
+              <span className={cn("text-[9px] font-semibold", entry.ssl.valid === false && "text-nw-danger-ink")}>
+                {entry.ssl.valid === false ? "SSL bermasalah" : "SSL"}
+              </span>
               {entry.ssl.grade && (
                 <div className={cn(
                   "h-6 px-1.5 flex items-center justify-center rounded-sm font-bold text-[9px] uppercase tracking-wider",
@@ -213,6 +220,7 @@ export const MonitorRow = memo(MonitorRowBase, (prev, next) => {
     prev.onRecheck === next.onRecheck &&
     prev.onRemove === next.onRemove &&
     a.domain === b.domain &&
+    domainHealth(a) === domainHealth(b) &&
     a.checked_at === b.checked_at &&
     a._checking === b._checking &&
     a.stale === b.stale &&

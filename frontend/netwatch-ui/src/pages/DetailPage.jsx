@@ -32,7 +32,9 @@ import { saveDownload } from "../lib/download";
 import { api } from "../lib/api";
 import {
   statusOf,
-  monitoringStatusLabels,
+  domainHealth,
+  domainHealthLabels,
+  domainHealthTones,
   sslDaysV,
   gradeV,
   fmtDt,
@@ -190,6 +192,21 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
   const [pdfState, setPdfState] = useState({ pending: false, error: "" });
 
   const { domain, ssl, checked_at } = entry;
+  const [securitySnapshot, setSecuritySnapshot] = useState(null);
+  const security = securitySnapshot?.domain === domain ? securitySnapshot : null;
+  useEffect(() => {
+    const controller = new AbortController();
+    api.securityLatest(domain, { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted)
+          setSecuritySnapshot({ domain, data });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted)
+          setSecuritySnapshot({ domain, missing: error.status === 404 });
+      });
+    return () => controller.abort();
+  }, [domain]);
   const offset = pagination.domain === domain ? pagination.offset : 0;
   const setOffset = (update) =>
     setPagination((previous) => ({
@@ -219,8 +236,15 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
   const status = statusOf(entry);
   const paused = entry.monitoring_paused === true;
   const sslV = sslDaysV(ssl?.days_remaining, ssl?.warn_days, ssl?.critical_days);
-  const statusLabel = monitoringStatusLabels[status];
-  const statusPill = { online: "green", offline: "red", checking: "blue" }[status] || "neutral";
+  const health = domainHealth(entry);
+  const statusLabel = domainHealthLabels[health];
+  const statusPill = domainHealthTones[health] ?? "neutral";
+  const securityLabel = security?.data
+    ? security.data.completeness === "partial" ? "Pemindaian parsial"
+      : security.data.overall_grade ? `Grade ${security.data.overall_grade}`
+        : "Hasil tersedia"
+    : security?.missing ? "Belum dipindai"
+      : security ? "Hasil tidak tersedia" : "Memuat hasil";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -511,7 +535,7 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                   <MonitoringBadge tone={statusPill}>
                     {statusLabel}
                   </MonitoringBadge>
-                  {paused && status !== "paused" && (
+                  {paused && (
                     <MonitoringBadge dot={false}>
                       <PauseCircle size={14} />
                       {t.paused}
@@ -523,6 +547,10 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                       {ssl.valid ? t.sslValidLabel : t.sslWarningLabel}
                     </MonitoringBadge>
                   )}
+                  <MonitoringBadge dot={false}>
+                    <Shield size={13} aria-hidden="true" />
+                    Keamanan · {securityLabel}
+                  </MonitoringBadge>
                   {dHttp?.server && (
                     <MonitoringBadge dot={false}>
                       {dHttp.server}

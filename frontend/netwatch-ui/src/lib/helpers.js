@@ -37,6 +37,53 @@ export const monitoringStatusLabels = {
   unknown: "Belum diketahui",
 };
 
+export const domainHealthLabels = {
+  healthy: "Healthy",
+  degraded: "Degraded",
+  unstable: "Unstable",
+  down: "Down",
+  application_error: "Application Error",
+  maintenance: "Maintenance",
+  unknown: "Unknown",
+  stale: "Stale",
+};
+
+export const domainHealthTones = {
+  healthy: "green",
+  degraded: "amber",
+  unstable: "amber",
+  down: "red",
+  application_error: "red",
+};
+
+export function domainHealth(entry) {
+  if (entry.monitoring_paused) return "maintenance";
+  if (entry.checked_at == null || ["missing", "unknown"].includes(entry.observationState))
+    return "unknown";
+  if (entry.observationState === "stale" || entry.stale) return "stale";
+  if (entry.refreshFailed || typeof entry.http?.online !== "boolean") return "unknown";
+  if (entry.flapping === true) return "unstable";
+
+  const http = entry.http;
+  if (
+    http.status_mismatch === true ||
+    http.keyword_validation === "missing" ||
+    http.forbidden_keyword_validation === "detected" ||
+    ["mismatch", "missing", "not_html", "invalid_encoding"].includes(http.title_validation) ||
+    http.final_url_validation === "mismatch"
+  ) return "application_error";
+
+  if (http.status_code != null && (
+    http.keyword_validation === "incomplete" ||
+    http.forbidden_keyword_validation === "incomplete" ||
+    http.title_validation === "incomplete"
+  )) return "degraded";
+  if (!http.online) return http.status_code != null && !http.error ? "application_error" : "down";
+  if (http.latency_threshold_exceeded === true || entry.latency_anomaly === true || http.error)
+    return "degraded";
+  return "healthy";
+}
+
 export const sslDaysV = (d, warn, critical) =>
   d == null ? "neutral" : d > (warn ?? 60) ? "green" : d > (critical ?? 14) ? "amber" : "red";
 

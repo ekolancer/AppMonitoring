@@ -1009,8 +1009,11 @@ where
 {
     let mut query = QueryBuilder::new(
         "SELECT d.domain,d.in_use,d.generation,l.generation AS result_generation,
-                COALESCE(l.result_json,h.row) AS result
+                COALESCE(l.result_json,h.row) AS result,
+                COALESCE(a.is_flapping,false) AS flapping,
+                COALESCE(a.consecutive_anomalies,0)>0 AS latency_anomaly
          FROM monitored_domains d LEFT JOIN monitor_latest_results l ON l.domain_id=d.domain_id
+         LEFT JOIN alert_state a ON a.domain=d.domain AND a.generation=d.generation
          LEFT JOIN LATERAL (SELECT to_jsonb(h) AS row FROM check_history h
              WHERE l.domain_id IS NULL AND h.domain=d.domain AND h.result_json IS NULL
              ORDER BY h.checked_at DESC,h.id DESC LIMIT 1) h ON true
@@ -1051,6 +1054,8 @@ where
             crate::redaction::evidence(&mut result);
             result["domain"] = json!(domain);
             result["monitoring_paused"] = json!(paused);
+            result["flapping"] = json!(row.get::<bool, _>("flapping"));
+            result["latency_anomaly"] = json!(row.get::<bool, _>("latency_anomaly"));
             result["stale"] =
                 json!(paused || result_generation != Some(row.get::<i64, _>("generation")));
             result
@@ -1061,14 +1066,32 @@ async fn results(State(state): State<AppState>, _: Principal) -> Result<Json<Val
     let results = latest(&state.pool, None).await?;
     Ok(Json(json!({"total":results.len(),"results":results})))
 }
+#[cfg(test)]
+#[test]
+fn health_inputs_survive_the_summary_without_copying_content() {
+    let summary = summarize_result(json!({
+        "flapping":true,"latency_anomaly":false,
+        "http":{"online":false,"status_code":200,"title_validation":"mismatch","body":"fixture"}
+    }));
+    assert_eq!(summary["flapping"], true);
+    assert_eq!(summary["latency_anomaly"], false);
+    assert_eq!(summary["http"]["title_validation"], "mismatch");
+    assert!(summary["http"].get("body").is_none());
+}
+
 fn summarize_result(r: Value) -> Value {
     json!({
         "domain":r["domain"], "checked_at":r["checked_at"],
         "monitoring_paused":r["monitoring_paused"], "stale":r["stale"], "error":r["error"],
+        "flapping":r["flapping"], "latency_anomaly":r["latency_anomaly"],
         "http":if r["http"].is_null() { Value::Null } else {
             json!({"online":r["http"]["online"], "status_code":r["http"]["status_code"],
                    "latency_ms":r["http"]["latency_ms"], "resolved_ip":r["http"]["resolved_ip"],
-                   "status_mismatch":r["http"]["status_mismatch"],
+                   "status_mismatch":r["http"]["status_mismatch"], "error":r["http"]["error"],
+                   "keyword_validation":r["http"]["keyword_validation"],
+                   "forbidden_keyword_validation":r["http"]["forbidden_keyword_validation"],
+                   "title_validation":r["http"]["title_validation"],
+                   "final_url_validation":r["http"]["final_url_validation"],
                    "latency_threshold_exceeded":r["http"]["latency_threshold_exceeded"]})
         },
         "ssl":if r["ssl"].is_null() { Value::Null } else {

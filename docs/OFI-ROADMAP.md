@@ -224,7 +224,7 @@ Mulai dari [Domain](../backend/src/domains.rs), [pemeriksaan jaringan](../backen
 - [x] **APP-05** Validasi tujuan akhir redirect, catat rantai yang disanitasi dan batasi jumlah pengalihan.
 - [x] **APP-08** Atur interval, timeout, ambang latency, masa berlaku SSL serta jumlah konfirmasi per domain.
 - [x] **APP-09** Sediakan profil Standard, Critical, API, Slow Response, Low Priority dan Custom. Tampilkan nilai efektif setelah override.
-- [ ] **APP-10** Bedakan Healthy, Degraded, Unstable, Down, Application Error, Maintenance, Unknown dan Stale. Pisahkan indikator SSL dan keamanan.
+- [x] **APP-10** Bedakan Healthy, Degraded, Unstable, Down, Application Error, Maintenance, Unknown dan Stale. Pisahkan indikator SSL dan keamanan.
 - [ ] **APP-11** Rekam durasi DNS, TCP, TLS, waktu tunggu respons awal, unduh dan total. Tandai tahap yang tidak diukur tanpa mengisinya dengan nol.
 - [ ] **APP-12** Sediakan Quick Diagnostics untuk domain terdaftar dengan kebijakan, batas waktu dan validasi yang sama. Pisahkan hasil manual dari SLA rutin.
 - [ ] **APP-13** Tambahkan tag domain yang bisa dicari, diedit dan difilter.
@@ -279,6 +279,8 @@ Mulai dari [Domain](../backend/src/domains.rs), [pemeriksaan jaringan](../backen
   | Custom | Bawaan | 20 | Adaptif | Bawaan | Bawaan |
 
   Verifikasi mencakup keenam profil, prioritas override, nilai efektif pada API, penerapan profil API pada pipeline monitoring, scheduler, dan digest SSL terjadwal serta manual. Sebanyak 92 tes unit backend, 9 tes integrasi TimescaleDB, 40 tes frontend, dan build produksi frontend lulus.
+
+- **APP-10** Kartu dan detail menampilkan kesehatan domain secara terpisah dari status operasional pemeriksaan dan metrik uptime. **Maintenance** menunjukkan monitoring yang dijeda operator. **Stale** menunjukkan observasi lama, sedangkan **Unknown** menunjukkan observasi belum tersedia, tidak dapat diandalkan, atau penyegaran gagal. Untuk observasi aktif dan segar, **Unstable** memakai status flapping pada generasi domain saat ini. **Application Error** menunjukkan kegagalan respons atau validasi aplikasi, **Down** menunjukkan gangguan yang menghalangi pemeriksaan, dan **Degraded** menunjukkan latency melewati ambang, anomali latency, atau respons yang hanya dapat diverifikasi sebagian. Observasi yang sehat tampil sebagai **Healthy**. Indikator SSL tetap terpisah. Detail menampilkan hasil pemindaian keamanan terakhir melalui API yang sudah ada, termasuk kondisi belum dipindai dan hasil parsial. Klasifikasi tampilan memakai observasi yang sama dengan monitoring dan mempertahankan perhitungan uptime serta SLA. Fixture frontend memverifikasi kedelapan status dan independensi indikator. Sebanyak 93 tes unit backend, tiga regresi pipeline TimescaleDB, 42 tes frontend, dan build produksi frontend lulus.
 
 - [ ] Gunakan fixture untuk HTTP 200 dengan konten salah, redirect, TLS gagal, timeout, JSON rusak, rotasi DNS dan endpoint tambahan yang gagal saat halaman utama sehat.
 - [ ] Domain lama tetap berjalan dengan konfigurasi bawaan. Status, alasan dan durasi dapat ditelusuri. Ulangi uji kapasitas dengan beberapa endpoint per domain sebelum menaikkan batas.
