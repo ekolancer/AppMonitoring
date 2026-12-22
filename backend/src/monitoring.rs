@@ -1991,6 +1991,7 @@ mod pipeline {
             );
         }
         assert!(result.get("_dns_addresses").is_none());
+        assert!(result.get("_redirect_destination").is_none());
         if with_overrides {
             assert_eq!(result["evidence"]["timeout_seconds"], 2);
             assert_eq!(result["http"]["latency_threshold_ms"], 800);
@@ -2110,7 +2111,8 @@ mod pipeline {
                     (SELECT count(*) FROM monitor_incidents),
                     (SELECT count(*) FROM check_commit_ledger),
                     (SELECT count(*) FROM monitor_dns_history),
-                    (SELECT ssl_certificate_state FROM monitor_domain_state)
+                    (SELECT ssl_certificate_state FROM monitor_domain_state),
+                    (SELECT redirect_destination_state FROM monitor_domain_state)
                 )",
                 )
                 .fetch_one(&pool)
@@ -2154,6 +2156,8 @@ mod pipeline {
             assert!(view["results"][0]["result_url"].is_null());
             assert!(view["result"].get("_dns_addresses").is_none());
             assert!(view["result"].get("dns_comparison").is_none());
+            assert!(view["result"].get("_redirect_destination").is_none());
+            assert!(view["result"].get("redirect_change").is_none());
             assert_eq!(read_routine_state().await.unwrap(), before);
             assert_eq!(state.monitoring.observation_health()["committed_total"], 2);
         }

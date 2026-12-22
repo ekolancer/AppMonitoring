@@ -123,6 +123,8 @@ async fn commit_inner(
     let dns_addresses = object.remove("_dns_addresses");
     object.remove("dns_comparison");
     object.remove("ssl_certificate_change");
+    let redirect_destination = object.remove("_redirect_destination");
+    object.remove("redirect_change");
     object.insert("domain".into(), json!(domain));
     object.insert(
         "checked_at".into(),
@@ -170,13 +172,14 @@ async fn commit_inner(
     let mut incident_transitions = Vec::new();
     let mut dns_state = None;
     let mut ssl_state = None;
+    let mut redirect_state = None;
     if let Some(JobFence {
         job_id,
         owner: lease_owner,
         token: lease_token,
     }) = job_claim
     {
-        let state=sqlx::query("SELECT active_job_id,active_lease_owner,active_lease_token,last_applied_seq,dns_comparison_state,ssl_certificate_state FROM monitor_domain_state WHERE domain_id=$1 FOR UPDATE").bind(domain_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::storage)?;
+        let state=sqlx::query("SELECT active_job_id,active_lease_owner,active_lease_token,last_applied_seq,dns_comparison_state,ssl_certificate_state,redirect_destination_state FROM monitor_domain_state WHERE domain_id=$1 FOR UPDATE").bind(domain_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::storage)?;
         let job=sqlx::query("SELECT status,result,diagnostic_only,tls_port,domain_id,generation,config_revision,observation_seq,observed_at,lease_owner,lease_token,submission_request_id,parent_job_id,lease_until>=clock_timestamp() AS lease_valid,network_not_after+interval '5 seconds'>=clock_timestamp() AS within_deadline FROM jobs WHERE job_id=$1 FOR UPDATE").bind(job_id).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?.ok_or_else(ApiError::not_found)?;
         if job.get::<String, _>("status") == "completed" {
             return job
@@ -216,6 +219,16 @@ async fn commit_inner(
                 .bind(job_id).bind(lease_token).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
             tx.commit().await.map_err(ApiError::storage_from)?;
             return Ok(result);
+        }
+        let (next, last_change) = crate::redirect_destination::observe(
+            generation,
+            state.get("redirect_destination_state"),
+            redirect_destination,
+            checked_at,
+        );
+        redirect_state = next;
+        if let Some(change) = last_change {
+            result["redirect_change"] = change;
         }
         let ssl = &result["ssl"];
         let current = (job.get::<i32, _>("tls_port") == 443
@@ -334,7 +347,7 @@ async fn commit_inner(
             domain_settings.get("default_incident_severity"),
         )
         .await?;
-        let released=sqlx::query("UPDATE monitor_domain_state SET last_applied_seq=$2,latest_result=$3,dns_comparison_state=COALESCE($7,dns_comparison_state),ssl_certificate_state=COALESCE($8,ssl_certificate_state),active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,updated_at=clock_timestamp() WHERE domain_id=$1 AND active_job_id=$4 AND active_lease_owner=$5 AND active_lease_token=$6 AND active_lease_until>clock_timestamp() AND last_applied_seq<$2").bind(domain_id).bind(seq).bind(&result).bind(job_id).bind(lease_owner).bind(lease_token).bind(dns_state).bind(ssl_state).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+        let released=sqlx::query("UPDATE monitor_domain_state SET last_applied_seq=$2,latest_result=$3,dns_comparison_state=COALESCE($7,dns_comparison_state),ssl_certificate_state=COALESCE($8,ssl_certificate_state),redirect_destination_state=COALESCE($9,redirect_destination_state),active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,updated_at=clock_timestamp() WHERE domain_id=$1 AND active_job_id=$4 AND active_lease_owner=$5 AND active_lease_token=$6 AND active_lease_until>clock_timestamp() AND last_applied_seq<$2").bind(domain_id).bind(seq).bind(&result).bind(job_id).bind(lease_owner).bind(lease_token).bind(dns_state).bind(ssl_state).bind(redirect_state).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
         if released.rows_affected() != 1 {
             return Err(ApiError::conflict(
                 "STALE_JOB",

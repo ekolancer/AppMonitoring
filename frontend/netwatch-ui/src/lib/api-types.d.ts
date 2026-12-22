@@ -41,6 +41,7 @@ export interface DnsRecordComparison {
 export interface MonitoringResult {
   domain:string; checked_at:string|null; monitoring_paused:boolean; stale:boolean;
   flapping?:boolean; latency_anomaly?:boolean;
+  redirect_change?:{kind:"added"|"removed"|"destination_changed"; observed_at:string; previous_origin:string; current_origin:string; path_changed:boolean};
   ssl_certificate_change?:{observed_at:string; identity:boolean; issuer:boolean; validity:boolean}|null;
   dns_comparison?:{a:DnsRecordComparison; aaaa:DnsRecordComparison};
   evidence?:{timings_ms?:NetworkTimings; [key:string]:unknown};

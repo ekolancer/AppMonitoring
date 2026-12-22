@@ -852,6 +852,22 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                       },
                     ]}
                   />
+                  {detail.redirect_change && (
+                    <p className="monitoring-section-description">
+                      {{
+                        added: "Redirect ditambahkan",
+                        removed: "Redirect dihapus",
+                        destination_changed: "Tujuan redirect berubah",
+                      }[detail.redirect_change.kind]}
+                      {" · "}
+                      <time dateTime={detail.redirect_change.observed_at}>
+                        {fmtDt(detail.redirect_change.observed_at)} WIB
+                      </time>
+                      {detail.redirect_change.previous_origin !== detail.redirect_change.current_origin
+                        && <> · {detail.redirect_change.previous_origin} → {detail.redirect_change.current_origin}</>}
+                      {detail.redirect_change.path_changed && " · Path berubah"}
+                    </p>
+                  )}
                   {dHttp.final_url_validation && (
                     <p className="monitoring-section-description">
                       {{

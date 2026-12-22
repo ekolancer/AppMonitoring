@@ -671,6 +671,14 @@ impl NetworkChecker {
                 url = next;
                 continue;
             }
+            if let Ok(origin) = endpoint_url(&plan.host, url.scheme(), plan.address.port()) {
+                result["_redirect_destination"] =
+                    json!(crate::redirect_destination::Destination::new(
+                        sanitize(&origin),
+                        url.path(),
+                        hop > 0,
+                    ));
+            }
             if let Some(codes) = policy["accepted_http_status_codes"].as_array() {
                 let accepted = codes.contains(&json!(status.as_u16()));
                 result["http"]["online"] = json!(accepted);
@@ -2298,6 +2306,14 @@ mod tests {
                 json!(["http://fixture.example/", "http://next.fixture.example/"])
             );
             assert_eq!(result["http"]["final_url"], "http://next.fixture.example/");
+            assert_eq!(
+                result["_redirect_destination"],
+                json!(crate::redirect_destination::Destination::new(
+                    "http://next.fixture.example/".into(),
+                    "/private-fixture-end",
+                    true,
+                ))
+            );
             assert!(!result.to_string().contains("private-fixture"));
             assert!(!result.to_string().contains("fixture-secret"));
         }
@@ -2316,6 +2332,7 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(error, "REDIRECT_LIMIT");
+        assert!(result.get("_redirect_destination").is_none());
         assert_eq!(requests.load(Ordering::SeqCst) - before, 4);
         assert_eq!(result["http"]["redirect_count"], 3);
         assert_eq!(

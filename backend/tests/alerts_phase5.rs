@@ -1179,3 +1179,89 @@ async fn ssl_inventory_change_survives_unchanged_unverified_and_alternate_port_c
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn redirect_change_persists_safe_values_and_skips_unfinished_chains() {
+    let (admin, pool, schema, router, _, user_token) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES('timeline.example',clock_timestamp()) RETURNING domain_id",
+    ).fetch_one(&pool).await.unwrap();
+    let first = "https://timeline.example/";
+    let other = "https://next.example/";
+    let mut last_change = Value::Null;
+    for (offset, (destination, expected)) in [
+        (Some((first, "a", false)), None),
+        (
+            Some((first, "b", true)),
+            Some(("added", first, first, true)),
+        ),
+        (Some((first, "b", true)), None),
+        (None, None),
+        (
+            Some((first, "c", true)),
+            Some(("destination_changed", first, first, true)),
+        ),
+        (
+            Some((other, "c", true)),
+            Some(("destination_changed", first, other, false)),
+        ),
+        (
+            Some((first, "a", false)),
+            Some(("removed", other, first, true)),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let seq = i64::try_from(offset + 1).unwrap();
+        let (fence, mut result, revision) = staged_job(&pool, did, seq, seq, true, 100.0).await;
+        if let Some((origin, path, redirected)) = destination {
+            result["_redirect_destination"] = json!({
+                "origin":origin, "path_sha256":path.repeat(64), "redirected":redirected
+            });
+        }
+        let result = app_mon_backend::history::commit_job(
+            &pool,
+            "timeline.example",
+            did,
+            1,
+            revision,
+            result,
+            fence,
+        )
+        .await
+        .unwrap();
+        if let Some((kind, before, current, path_changed)) = expected {
+            last_change = json!({
+                "kind": kind, "observed_at": result["checked_at"],
+                "previous_origin": before, "current_origin": current,
+                "path_changed": path_changed,
+            });
+        }
+        assert_eq!(result["redirect_change"], last_change);
+        assert!(result.get("_redirect_destination").is_none());
+        let persisted: Value =
+            sqlx::query_scalar("SELECT result_json FROM check_history WHERE job_id=$1")
+                .bind(fence.job_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(!persisted.to_string().contains("path_sha256"));
+    }
+    let (status, detail) = request(
+        &router,
+        "GET",
+        "/monitor/results/timeline.example",
+        Some(&user_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(detail["redirect_change"], last_change);
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

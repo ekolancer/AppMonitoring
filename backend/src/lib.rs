@@ -39,6 +39,7 @@ mod dns_comparison;
 mod observation_metrics;
 #[cfg(test)]
 mod pilot_test;
+mod redirect_destination;
 mod ssl_certificate;
 
 pub mod system_health;
