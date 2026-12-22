@@ -17,6 +17,7 @@ import { GlobalTrend } from "../components/GlobalTrend";
 import { MonitorRow } from "../components/MonitorRow";
 import { TagFilterBar } from "../components/TagFilter";
 import { useTagFilter } from "../components/useTagFilter";
+import { groupDomains } from "../lib/domain-groups";
 
 function StatusBreakdown({ categories, label }) {
   return <>
@@ -42,6 +43,7 @@ export function DashboardPage({
   const warnDays = config?.ssl_warn_days ?? 30;
   const criticalDays = config?.ssl_critical_days ?? 7;
   const [activeTag, setActiveTag] = useState(null);
+  const [groupBy, setGroupBy] = useState("none");
   const [layout, setLayout] = useState(() => { try { return localStorage.getItem("appmon-dashboard-layout") === "list" ? "list" : "cards"; } catch { return "cards"; } });
   const [sortOrder, setSortOrder] = useState(() => { try { return localStorage.getItem("appmon-dashboard-sort") === "desc" ? "desc" : "asc"; } catch { return "asc"; } });
   const [trendError, setTrendError] = useState(null);
@@ -60,6 +62,7 @@ export function DashboardPage({
     const result = a.domain.localeCompare(b.domain, undefined, { numeric: true, sensitivity: "base" });
     return sortOrder === "asc" ? result : -result;
   }), [tagFiltered, sortOrder]);
+  const groups = useMemo(() => groupDomains(filtered, groupBy), [filtered, groupBy]);
   const setDashboardLayout = (value) => { setLayout(value); try { localStorage.setItem("appmon-dashboard-layout", value); } catch { /* Layout still works for this session. */ } };
   const setDashboardSort = (value) => { setSortOrder(value); try { localStorage.setItem("appmon-dashboard-sort", value); } catch { /* Sort still works for this session. */ } };
 
@@ -319,6 +322,14 @@ export function DashboardPage({
             <div className="dashboard-toolbar-tags"><TagFilterBar entries={statusFiltered} activeTag={activeTag} onTagChange={setActiveTag} /></div>
             <div className="dashboard-toolbar-actions">
               <label className="dashboard-sort"><SlidersHorizontal size={15} aria-hidden="true" /><span>{t.sortLabel || "Urutkan"}</span><select aria-label="Urutkan domain" value={sortOrder} onChange={(event) => setDashboardSort(event.target.value)}><option value="asc">Nama domain A–Z</option><option value="desc">Nama domain Z–A</option></select></label>
+              <label className="dashboard-sort">
+                <span>Kelompokkan</span>
+                <select aria-label="Kelompokkan domain" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}>
+                  <option value="none">Tanpa pengelompokan</option>
+                  <option value="environment">Lingkungan</option>
+                  <option value="service_type">Kategori layanan</option>
+                </select>
+              </label>
               <div className="dashboard-layout-toggle" role="group" aria-label="Layout domain">
                 <button type="button" aria-pressed={layout === "cards"} onClick={() => setDashboardLayout("cards")}><LayoutGrid size={16} aria-hidden="true" /><span>Kartu</span></button>
                 <button type="button" aria-pressed={layout === "list"} onClick={() => setDashboardLayout("list")}><List size={16} aria-hidden="true" /><span>List</span></button>
@@ -356,19 +367,28 @@ export function DashboardPage({
               </div>
             </div>
           ) : (
-            <div className={cn("dashboard-domain-results", layout === "list" ? "is-list" : "is-cards")}>
-              {filtered.map((e, i) => (
-                <MonitorRow
-                  key={e.domain}
-                  entry={e}
-                  layout={layout}
-                  index={i}
-                  onSelect={onSelect}
-                  onRecheck={onRecheck}
-                  onRemove={onRemove}
-                />
-              ))}
-            </div>
+            groups.map((group) => (
+              <section key={group.key} aria-label={group.label ?? "Semua domain"}>
+                {group.label && (
+                  <h2 className="mb-2 text-sm font-semibold text-nw-text">
+                    {group.label} <span className="text-nw-text-secondary">· {group.entries.length} domain</span>
+                  </h2>
+                )}
+                <div className={cn("dashboard-domain-results", layout === "list" ? "is-list" : "is-cards")}>
+                  {group.entries.map((entry, index) => (
+                    <MonitorRow
+                      key={entry.domain}
+                      entry={entry}
+                      layout={layout}
+                      index={index}
+                      onSelect={onSelect}
+                      onRecheck={onRecheck}
+                      onRemove={onRemove}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))
           )}
         </div>
 

@@ -56,6 +56,7 @@ import {
 } from "@/components/ui/dialog";
 import "./domain-management.css";
 import { api } from "../lib/api";
+import { ENVIRONMENT_LABELS, environmentLabel } from "../lib/domain-groups";
 import { parseDomainTags, tagKey, tagOptions } from "../lib/domain-tags";
 import { useRole } from "../context/AuthContext";
 import { T } from "../lib/i18n";
@@ -294,7 +295,7 @@ function ServiceTypeCombobox({ value, onChange, options }) {
       <input
         className="dm-input"
         role="combobox"
-        aria-label="Service Type"
+        aria-label="Kategori layanan"
         aria-autocomplete="list"
         aria-expanded={open && filtered.length > 0}
         aria-controls={listId}
@@ -342,7 +343,7 @@ function ServiceTypeCombobox({ value, onChange, options }) {
         <div
           id={listId}
           role="listbox"
-          aria-label="Service Type"
+          aria-label="Kategori layanan"
           className="dm-combobox-options"
         >
           {filtered.map((option, index) => (
@@ -413,7 +414,7 @@ function DomainDetailPanel({
     pic_name: domain.pic_name || "",
     pic_contact: domain.pic_contact || "",
     description: domain.description || "",
-    environment: domain.environment || "", // kept for API compat, hidden from UI
+    environment: domain.environment || "",
     is_public: domain.is_public ?? true,
     public_label: domain.public_label || "",
     is_active: domain.is_active ?? true,
@@ -492,10 +493,10 @@ function DomainDetailPanel({
       if (
         body.environment !== undefined &&
         body.environment !== null &&
-        !["production", "staging", "development"].includes(body.environment)
+        !Object.hasOwn(ENVIRONMENT_LABELS, body.environment)
       )
         throw new Error(
-          "Environment harus production, staging, development atau kosong.",
+          "Pilih lingkungan domain yang tersedia.",
         );
       if (
         body.scan_interval_override !== undefined &&
@@ -861,7 +862,24 @@ function DomainDetailPanel({
               </div>
             )}
           </FieldRow>
-          <FieldRow icon={Server} label="Service Type">
+          <FieldRow icon={Globe} label="Lingkungan">
+            {editing ? (
+              <select
+                className="dm-input"
+                aria-label="Lingkungan domain"
+                value={form.environment}
+                onChange={(event) => set("environment", event.target.value)}
+              >
+                <option value="">Tanpa lingkungan</option>
+                {Object.entries(ENVIRONMENT_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            ) : (
+              <span>{environmentLabel(domain.environment)}</span>
+            )}
+          </FieldRow>
+          <FieldRow icon={Server} label="Kategori layanan">
             {editing ? (
               <ServiceTypeCombobox
                 value={form.service_type}
@@ -939,6 +957,8 @@ function FilterPanel({
   filterServiceTypes,
   setFilterServiceTypes,
   serviceTypeOptions,
+  filterEnvironments,
+  setFilterEnvironments,
   filterTags,
   setFilterTags,
   tagChoices,
@@ -951,7 +971,7 @@ function FilterPanel({
     filterStatuses.length +
     filterUsage.length +
     filterPublics.length +
-    filterServiceTypes.length + filterTags.length;
+    filterServiceTypes.length + filterTags.length + filterEnvironments.length;
   function clearAll() {
     setSearch("");
     setFilterStatuses([]);
@@ -959,6 +979,7 @@ function FilterPanel({
     setFilterPublics([]);
     setFilterServiceTypes([]);
     setFilterTags([]);
+    setFilterEnvironments([]);
   }
   return (
     <div className="dm-filters">
@@ -969,7 +990,7 @@ function FilterPanel({
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            aria-label="Cari domain, unit, atau tag"
+            aria-label="Cari domain, unit, tag, lingkungan, atau kategori"
             placeholder={T.ID.dmSearchPlaceholder}
           />
           {search && (
@@ -1024,7 +1045,7 @@ function FilterPanel({
         )}
         {serviceTypeOptions.length > 0 && (
           <FilterDropdown
-            label="Service Type"
+            label="Kategori layanan"
             options={serviceTypeOptions.map((value) => ({
               value,
               label: value,
@@ -1033,6 +1054,15 @@ function FilterPanel({
             onChange={setFilterServiceTypes}
           />
         )}
+        <FilterDropdown
+          label="Lingkungan"
+          options={[
+            ...Object.entries(ENVIRONMENT_LABELS).map(([value, label]) => ({ value, label })),
+            { value: "", label: "Tanpa lingkungan" },
+          ]}
+          selected={filterEnvironments}
+          onChange={setFilterEnvironments}
+        />
         {(tagChoices.length > 0 || filterTags.length > 0) && (
           <FilterDropdown label="Tag" options={tagChoices} selected={filterTags} onChange={setFilterTags} />
         )}
@@ -1099,6 +1129,7 @@ function DomainTableRowFull({
             )}
           </div>
         )}
+        {domain.environment && <span className="text-xs text-nw-text-secondary">{environmentLabel(domain.environment)}</span>}
         <span className="dm-identity-ip dm-mono">{resolvedIP || "—"}</span>
       </div>
       <div className="dm-row-ip dm-cell">
@@ -1122,7 +1153,7 @@ function DomainTableRowFull({
         </div>
       </div>
       <div className="dm-row-service dm-cell">
-        <span className="dm-cell-label">Service Type</span>
+        <span className="dm-cell-label">Kategori layanan</span>
         {domain.service_type ? (
           <span className="dm-badge dm-service-badge">
             {domain.service_type}
@@ -1270,7 +1301,7 @@ function SortableTableHeader({
       </DropdownMenu>
       <SortBtn
         col="service_type"
-        label="Service Type"
+        label="Kategori layanan"
         sort={sort}
         onSort={onSort}
       />
@@ -1332,6 +1363,7 @@ export function DomainManagementPage({
   const [filterPublics, setFilterPublics] = useState([]); // any public_label value
   const [filterServiceTypes, setFilterServiceTypes] = useState([]); // any service_type value
   const [filterTags, setFilterTags] = useState([]);
+  const [filterEnvironments, setFilterEnvironments] = useState([]);
 
   // ── Sort state ─────────────────────────────────────────────────────────────
   const [sort, setSort] = useState({ column: "domain", direction: "asc" });
@@ -1390,8 +1422,9 @@ export function DomainManagementPage({
     const q = tagKey(search.trim());
     let list = domains.filter((d) => {
       const tags = tagsByDomain.get(d.domain);
-      if (q && ![d.domain, d.unit_owner].filter(Boolean).some((field) => tagKey(field).includes(q))
+      if (q && ![d.domain, d.unit_owner, d.environment, d.service_type].filter(Boolean).some((field) => tagKey(field).includes(q))
         && !tags.some((tag) => tag.includes(q))) return false;
+      if (filterEnvironments.length > 0 && !filterEnvironments.includes(d.environment || "")) return false;
       if (filterTags.length > 0 && !filterTags.some((tag) => tags.includes(tag))) return false;
       if (filterStatuses.length > 0) {
         const active = d.is_active !== false;
@@ -1463,6 +1496,7 @@ export function DomainManagementPage({
     filterPublics,
     filterServiceTypes,
     filterTags,
+    filterEnvironments,
     tagsByDomain,
     sort,
     entryMap,
@@ -1477,6 +1511,7 @@ export function DomainManagementPage({
     filterPublics,
     filterServiceTypes,
     filterTags,
+    filterEnvironments,
     sort,
   ]);
 
@@ -1703,6 +1738,8 @@ export function DomainManagementPage({
                 filterServiceTypes={filterServiceTypes}
                 setFilterServiceTypes={setFilterServiceTypes}
                 serviceTypeOptions={serviceTypeOptions}
+                filterEnvironments={filterEnvironments}
+                setFilterEnvironments={setFilterEnvironments}
                 filterTags={filterTags}
                 setFilterTags={setFilterTags}
                 tagChoices={tagChoices}
@@ -1808,10 +1845,10 @@ export function DomainManagementPage({
                           Penerbit SSL Z–A
                         </SelectItem>
                         <SelectItem value="service_type:asc">
-                          Service Type A–Z
+                          Kategori layanan A–Z
                         </SelectItem>
                         <SelectItem value="service_type:desc">
-                          Service Type Z–A
+                          Kategori layanan Z–A
                         </SelectItem>
                         <SelectItem value="unit_owner:asc">
                           Unit Pemilik A–Z

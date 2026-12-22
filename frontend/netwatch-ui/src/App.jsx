@@ -251,6 +251,7 @@ function AppInner() {
       is_active: domain.is_active,
       in_use: domain.in_use,
       environment: domain.environment,
+      service_type: domain.service_type,
       tags: domain.tags,
     }];
   }), [snapshot?.results, domains, jobs, loadError, schedulerInterval, observationNow]);

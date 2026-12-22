@@ -229,6 +229,9 @@ async fn add(
     state.monitoring.request_schedule_reconciliation();
     Ok(Json(json!({"added":added,"total":total})))
 }
+pub(crate) const DOMAIN_ENVIRONMENTS: &[&str] =
+    &["production", "staging", "development", "internal"];
+
 fn validate_metadata(input: &Map<String, Value>) -> Result<(), ApiError> {
     for (key, value) in input {
         let range = match key.as_str() {
@@ -320,7 +323,7 @@ fn validate_metadata(input: &Map<String, Value>) -> Result<(), ApiError> {
         {
             return Err(ApiError::validation());
         }
-        if key == "environment" && !["production", "staging", "development"].contains(&text) {
+        if key == "environment" && !DOMAIN_ENVIRONMENTS.contains(&text) {
             return Err(ApiError::validation());
         }
     }

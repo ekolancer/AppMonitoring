@@ -408,8 +408,10 @@ pub fn parse_snapshot(bytes: &[u8]) -> Result<PreparedImport, ImportError> {
                     ));
                 }
                 if !row["environment"].is_null()
-                    && !["", "production", "staging", "development"]
-                        .contains(&row["environment"].as_str().unwrap_or_default())
+                    && !row["environment"].as_str().is_some_and(|environment| {
+                        environment.is_empty()
+                            || crate::domains::DOMAIN_ENVIRONMENTS.contains(&environment)
+                    })
                 {
                     return Err(issue("INVALID_ENVIRONMENT", &table.name, "environment"));
                 }

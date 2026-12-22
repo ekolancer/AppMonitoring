@@ -804,6 +804,40 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
         tagged["schedule_revision"]
     );
 
+    for environment in [
+        Some("production"),
+        Some("staging"),
+        Some("internal"),
+        Some("development"),
+        None,
+    ] {
+        let (status, grouped) = request(
+            &router,
+            "PUT",
+            "/monitor/domains/example.com",
+            Some(&admin_token),
+            Some(json!({"environment":environment,"service_type":"Portal"})),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{grouped}");
+        let (_, read) = request(
+            &router,
+            "GET",
+            "/monitor/domains/example.com",
+            Some(&user_token),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(read["environment"], json!(environment));
+        assert_eq!(read["service_type"], "Portal");
+        assert_eq!(read["is_public"], cleared_tags["is_public"]);
+        assert_eq!(read["tags"], cleared_tags["tags"]);
+        assert_eq!(read["generation"], cleared_tags["generation"]);
+        assert_eq!(read["schedule_revision"], cleared_tags["schedule_revision"]);
+    }
+
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)

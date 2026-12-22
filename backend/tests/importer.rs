@@ -9,6 +9,17 @@ fn parse(value: &Value) -> Result<importer::PreparedImport, importer::ImportErro
 }
 
 #[test]
+fn legacy_import_accepts_unassigned_and_internal_environments() {
+    let mut source = fixture();
+    for environment in ["", "production", "staging", "development", "internal"] {
+        source["tables"]["monitored_domains"][0]["environment"] = json!(environment);
+        parse(&source).unwrap();
+    }
+    source["tables"]["monitored_domains"][0]["environment"] = json!("invalid");
+    assert_eq!(parse(&source).err().unwrap().code, "INVALID_ENVIRONMENT");
+}
+
+#[test]
 fn dry_run_validates_all_tables_without_database_or_secret_echo() {
     let import = parse(&fixture()).unwrap();
     assert_eq!(import.report().table_counts.len(), 15);
