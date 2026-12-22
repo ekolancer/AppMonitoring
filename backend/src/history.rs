@@ -216,12 +216,33 @@ async fn commit_inner(
             return Ok(result);
         }
         if let Some(addresses) = dns_addresses
-            && let Some((next_state, comparison)) = crate::dns_comparison::compare(
+            && let Some((next_state, addresses, comparison)) = crate::dns_comparison::compare(
                 generation,
                 state.get("dns_comparison_state"),
                 addresses,
             )
         {
+            // The locked domain state serializes the previous-set lookup and append.
+            sqlx::query(
+                "WITH previous AS (
+                    SELECT addresses FROM monitor_dns_history
+                    WHERE domain_id=$1 AND generation=$2
+                    ORDER BY observation_seq DESC LIMIT 1
+                 )
+                 INSERT INTO monitor_dns_history
+                    (domain_id,generation,observation_seq,observed_at,addresses,previous_addresses)
+                 SELECT $1,$2,$3,$4,$5,previous.addresses
+                 FROM (VALUES (1)) AS observation(dummy) LEFT JOIN previous ON true
+                 WHERE previous.addresses IS DISTINCT FROM $5",
+            )
+            .bind(domain_id)
+            .bind(generation)
+            .bind(job.get::<i64, _>("observation_seq"))
+            .bind(checked_at)
+            .bind(addresses)
+            .execute(&mut *tx)
+            .await
+            .map_err(ApiError::storage_from)?;
             dns_state = Some(next_state);
             result["dns_comparison"] = comparison;
         }

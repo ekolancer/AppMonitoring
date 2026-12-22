@@ -2100,7 +2100,8 @@ mod pipeline {
                     (SELECT to_jsonb(a) FROM alert_state a),
                     (SELECT count(*) FROM alert_outbox),
                     (SELECT count(*) FROM monitor_incidents),
-                    (SELECT count(*) FROM check_commit_ledger)
+                    (SELECT count(*) FROM check_commit_ledger),
+                    (SELECT count(*) FROM monitor_dns_history)
                 )",
                 )
                 .fetch_one(&pool)

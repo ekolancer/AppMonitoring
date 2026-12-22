@@ -40,7 +40,7 @@ pub(crate) fn compare(
     generation: i64,
     previous: Option<Value>,
     observed: Value,
-) -> Option<(Value, Value)> {
+) -> Option<(Value, Value, Value)> {
     let records: Vec<IpAddr> = serde_json::from_value(observed).ok()?;
     if records.is_empty() || records.len() > 64 {
         return None;
@@ -50,6 +50,7 @@ pub(crate) fn compare(
         .map(crate::network::normalize_ip)
         .partition(IpAddr::is_ipv4);
     let counts = (a.len(), aaaa.len());
+    let addresses = json!(a.iter().chain(&aaaa).collect::<Vec<_>>());
     let (state, a_status, aaaa_status) = match previous
         .and_then(|state| serde_json::from_value::<ComparisonState>(state).ok())
         .filter(|state| state.generation == generation)
@@ -77,6 +78,7 @@ pub(crate) fn compare(
     };
     Some((
         json!(state),
+        addresses,
         json!({
             "a":{"status":a_status,"count":counts.0},
             "aaaa":{"status":aaaa_status,"count":counts.1},
@@ -90,22 +92,23 @@ mod tests {
 
     #[test]
     fn order_duplicates_and_ipv4_mapped_addresses_do_not_change_the_set() {
-        let (state, initial) =
+        let (state, addresses, initial) =
             compare(1, None, json!(["8.8.8.8", "1.1.1.1", "2001:4860::8888"])).unwrap();
         assert_eq!(initial["a"]["status"], "baseline");
-        let (_, observation) = compare(
+        let (_, reordered, observation) = compare(
             1,
             Some(state),
             json!(["2001:4860::8888", "::ffff:1.1.1.1", "8.8.8.8", "8.8.8.8"]),
         )
         .unwrap();
+        assert_eq!(addresses, reordered);
         assert_eq!(observation["a"], json!({"status":"unchanged","count":2}));
         assert_eq!(observation["aaaa"], json!({"status":"unchanged","count":1}));
     }
 
     #[test]
     fn rotation_does_not_promote_an_unconfirmed_disjoint_set() {
-        let (mut state, _) =
+        let (mut state, _, _) =
             compare(1, None, json!(["8.8.8.8", "1.1.1.1", "2001:4860::8888"])).unwrap();
         for (addresses, a_status, aaaa_status) in [
             (
@@ -126,12 +129,12 @@ mod tests {
             (json!(["1.0.0.1"]), "pending", "pending"),
             (json!(["1.0.0.1"]), "changed", "changed"),
         ] {
-            let (next, result) = compare(1, Some(state), addresses).unwrap();
+            let (next, _, result) = compare(1, Some(state), addresses).unwrap();
             assert_eq!(result["a"]["status"], a_status);
             assert_eq!(result["aaaa"]["status"], aaaa_status);
             state = next;
         }
-        let (_, result) = compare(2, Some(state), json!(["1.0.0.1"])).unwrap();
+        let (_, _, result) = compare(2, Some(state), json!(["1.0.0.1"])).unwrap();
         assert_eq!(result["a"]["status"], "baseline");
         assert!(compare(2, None, json!([])).is_none());
         assert!(compare(2, None, json!(["invalid-address"])).is_none());
