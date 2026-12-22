@@ -62,6 +62,7 @@ import { useRole } from "../context/AuthContext";
 import { T } from "../lib/i18n";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AddModal } from "../components/modals/AddModal";
+import { ConfigRevisionHistory } from "../components/ConfigRevisionHistory";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -729,6 +730,7 @@ function DomainDetailPanel({
       )}
       <section className="dm-metadata">
         <h3>Metadata Domain</h3>
+        {isAdmin && !editing && <ConfigRevisionHistory domain={domain.domain} revision={domain.metadata_revision} />}
         <fieldset className="dm-metadata-fields" disabled={saving}>
           <legend className="sr-only">Metadata {domain.domain}</legend>
           {fields.map(({ key, label, icon: Icon, placeholder }) => (

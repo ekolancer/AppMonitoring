@@ -1594,3 +1594,136 @@ async fn bulk_profiles_keep_or_reset_overrides_and_preview_effective_impact() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn revision_history_records_safe_global_and_domain_diffs() {
+    let (admin, pool, schema, state, admin_token, user_token) = isolated().await;
+    let initial = state.configuration.snapshot().await.revision;
+    let router = app::router(state);
+    let history = "/config/revisions";
+    let (status, _) = request(&router, "GET", history, Some(&user_token), None, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let secret = "fixture-unpublished-secret-APP20";
+    let policy_host = "fixture-private-policy.example";
+    let (status, saved) = request(
+        &router, "PATCH", "/config", Some(&admin_token),
+        Some(json!({"settings":{"timeout":9,
+            "network_policy":{"private_target_allowlist":[{"host":policy_host,"ports":[443],"schemes":["https"],"cidrs":["10.20.30.0/24"]}]}},
+            "secrets":{"telegram_bot_token":{"op":"set","value":secret}}})),
+        Some(initial),
+    ).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    let (_, global) = request(&router, "GET", history, Some(&admin_token), None, None).await;
+    let item = &global["revisions"][0];
+    assert_eq!(item["revision"], initial + 1);
+    assert_eq!(item["previous_revision"], initial);
+    assert_eq!(item["actor"], "owner");
+    assert!(
+        item["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row == &json!({"field":"timeout","before":10.0,"after":9}))
+    );
+    assert!(
+        item["changes"]
+            .as_array()
+            .unwrap()
+            .contains(&json!({"field":"network_policy","redacted":true}))
+    );
+    assert_eq!(item["changed_secrets"], json!(["telegram_bot_token"]));
+
+    sqlx::query("INSERT INTO monitored_domains(domain,added_at) VALUES('revision.example',now())")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let contact = "fixture-personal-contact@example.invalid";
+    let body = json!({"scan_interval_override":120,"monitoring_profile":"critical","pic_contact":contact,
+        "required_http_keyword":"fixture-private-content","expected_http_final_url":"https://revision.example/fixture-private-path"});
+    for _ in 0..2 {
+        let (status, saved) = request(
+            &router,
+            "PUT",
+            "/monitor/domains/revision.example",
+            Some(&admin_token),
+            Some(body.clone()),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        assert_eq!(saved["metadata_revision"], 1);
+    }
+    let (status, saved) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/revision.example",
+        Some(&admin_token),
+        Some(json!({"criticality":"high"})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["metadata_revision"], 2);
+    let (_, newest) = request(
+        &router,
+        "GET",
+        "/config/revisions?domain=revision.example&limit=1",
+        Some(&admin_token),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(newest["revisions"][0]["revision"], 2);
+    let cursor = newest["next_before_id"].as_i64().unwrap();
+    let (_, older) = request(
+        &router,
+        "GET",
+        &format!("/config/revisions?domain=revision.example&limit=1&before_id={cursor}"),
+        Some(&admin_token),
+        None,
+        None,
+    )
+    .await;
+    let item = &older["revisions"][0];
+    assert_eq!(item["revision"], 1);
+    assert_eq!(item["global_revision"], initial + 1);
+    assert_eq!(item["actor"], "owner");
+    let changes = item["changes"].as_array().unwrap();
+    assert!(changes.contains(&json!({"field":"scan_interval_override","before":null,"after":120})));
+    assert!(
+        changes.contains(
+            &json!({"field":"monitoring_profile","before":"standard","after":"critical"})
+        )
+    );
+    for field in [
+        "pic_contact",
+        "required_http_keyword",
+        "expected_http_final_url",
+    ] {
+        assert!(changes.contains(&json!({"field":field,"redacted":true})));
+    }
+    assert!(older["next_before_id"].is_null());
+    let audit_values: String = sqlx::query_scalar(
+        "SELECT jsonb_agg(details)::text FROM audit_events WHERE action IN ('config.update','domain.update')"
+    ).fetch_one(&pool).await.unwrap();
+    for needle in [
+        secret,
+        policy_host,
+        "10.20.30.0/24",
+        contact,
+        "fixture-private-content",
+        "fixture-private-path",
+    ] {
+        assert!(!audit_values.contains(needle), "{needle}");
+        assert!(!global.to_string().contains(needle), "{needle}");
+        assert!(!older.to_string().contains(needle), "{needle}");
+    }
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

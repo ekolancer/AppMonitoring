@@ -228,6 +228,7 @@ export const api = {
   getStatus: (options) => apiRequest("/monitor/status", options),
   getJob: (id, options) => apiRequest(`/jobs/${enc(id)}`, options),
   waitForJob,
+  configRevisions: ({ domain, beforeId, ...options } = {}) => apiRequest("/config/revisions" + query({ domain, before_id: beforeId }), options),
   getConfig: (options) => apiRequest("/config", { ...options, revalidate: true }),
   getIntervals: (options) => apiRequest("/config/intervals", { ...options, revalidate: true }),
   /** @param {Partial<ConfigEnvelope> & {secrets?: object}} patch */

@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { api } from "../../lib/api";
+import { ConfigRevisionHistory } from "../ConfigRevisionHistory";
 
 const SECRET_FIELDS = [
   ["telegram_bot_token", "Bot token"],
@@ -176,6 +177,7 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
       <DialogHeader className="px-5 sm:px-6 py-5 border-b border-nw-border pr-12 shrink-0">
         <DialogTitle className="flex items-center gap-3"><Settings size={20} aria-hidden="true" />Konfigurasi</DialogTitle>
         <DialogDescription className="text-nw-text-secondary text-xs leading-relaxed">Atur monitoring, TLS, dan alert. Perubahan diterapkan setelah tersimpan.</DialogDescription>
+        <ConfigRevisionHistory revision={baseline?.revision} />
       </DialogHeader>
       {!available ? <div className="p-6 space-y-4"><p role="alert">Konfigurasi belum tersedia.</p><button className="nw-btn-secondary" type="button" onClick={reload} disabled={reloading}>Muat ulang</button></div>
       : <form onSubmit={save} className="flex min-h-0 flex-col" aria-busy={saving}>

@@ -67,6 +67,17 @@ test('quick diagnostics submit a dedicated job for a single registered domain', 
   assert.equal(job.result, undefined);
 });
 
+test('configuration revision history distinguishes global and domain cursors', async () => {
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(url);
+    return json({ revisions: [], next_before_id: null });
+  };
+  await api.configRevisions();
+  await api.configRevisions({ domain: "example.com", beforeId: 12 });
+  assert.deepEqual(calls, ["/api/config/revisions", "/api/config/revisions?domain=example.com&before_id=12"]);
+});
+
 test('bulk domain preview and apply preserve the patch and reviewed versions', async () => {
   const calls = [];
   globalThis.fetch = async (url, options) => {

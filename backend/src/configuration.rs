@@ -873,6 +873,7 @@ async fn persist(
             "Configuration revision changed",
         ));
     }
+    let before_settings = snapshot.settings.clone();
     let policy_requested = patch.settings.contains_key("network_policy");
     let policy_before = snapshot.settings["network_policy"].clone();
     let interval_before = snapshot.settings["scheduler_interval"].clone();
@@ -976,7 +977,17 @@ async fn persist(
                 "changed":network_policy_change(&policy_before,&snapshot.settings["network_policy"])}),
         ).await?;
     }
-    audit::record(&mut tx,&principal.username,"config.update","config",&json!({"previous_revision":snapshot.revision,"revision":next,"secret_names":changed_secrets})).await?;
+    audit::record(
+        &mut tx,
+        &principal.username,
+        "config.update",
+        "config",
+        &json!({
+            "previous_revision":snapshot.revision,"revision":next,"secret_names":changed_secrets,
+            "config_changes":audit::config_changes(&before_settings, &snapshot.settings)
+        }),
+    )
+    .await?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
     snapshot.revision = next;
     *configuration.current.write().await = snapshot.clone();
@@ -1074,6 +1085,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/config", get(read).patch(patch).put(legacy))
         .route("/config/intervals", get(intervals))
+        .route("/config/revisions", get(audit::configuration_revisions))
 }
 
 #[cfg(test)]
