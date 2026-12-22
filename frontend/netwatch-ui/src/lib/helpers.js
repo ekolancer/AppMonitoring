@@ -66,6 +66,7 @@ export function domainHealth(entry) {
 
   const http = entry.http;
   if (
+    http.required_endpoint_failed === true ||
     http.status_mismatch === true ||
     http.keyword_validation === "missing" ||
     http.forbidden_keyword_validation === "detected" ||

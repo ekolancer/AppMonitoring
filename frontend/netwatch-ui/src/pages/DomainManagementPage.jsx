@@ -408,6 +408,9 @@ function DomainDetailPanel({
   const domainTags = parseDomainTags(domain.tags);
   const savedHttpCodes = domain.accepted_http_status_codes?.join(", ") ?? "";
   const [httpCodes, setHttpCodes] = useState(savedHttpCodes);
+  const savedEndpoints = (domain.monitoring_endpoints ?? [])
+    .map(({ path, required }) => required ? `!${path}` : path).join("\n");
+  const [endpointPaths, setEndpointPaths] = useState(savedEndpoints);
   const configuredOverrides = Object.fromEntries(
     MONITORING_OVERRIDES.map(({ key }) => [key, domain[key] ?? null]),
   );
@@ -458,6 +461,19 @@ function DomainDetailPanel({
             !(value === domain[key] || (value === "" && domain[key] == null)),
         ),
       );
+      if (endpointPaths !== savedEndpoints) {
+        const endpoints = endpointPaths.split("\n").map(line => line.trim()).filter(Boolean)
+          .map(line => ({ path: line.replace(/^!/, ""), required: line.startsWith("!") }));
+        const valid = endpoints.length <= 3
+          && new Set(endpoints.map(endpoint => endpoint.path)).size === endpoints.length
+          && endpoints.every(({ path }) =>
+            /^\/[A-Za-z0-9/._~-]{1,159}$/.test(path) && !path.includes("//")
+            && !path.split("/").some(segment => segment === "." || segment === ".."));
+        if (!valid) {
+          throw new Error("Masukkan maksimal tiga path unik, seperti /login atau /api/health, tanpa URL lengkap atau query.");
+        }
+        body.monitoring_endpoints = endpoints;
+      }
       if (httpCodes !== savedHttpCodes) {
         const codes = httpCodes.trim() ? httpCodes.split(",").map((code) => code.trim()) : [];
         if (codes.length > 500 || codes.some((code) => !/^[1-5][0-9]{2}$/.test(code)))
@@ -531,6 +547,7 @@ function DomainDetailPanel({
 
   const cancelEdit = () => {
     setHttpCodes(savedHttpCodes);
+    setEndpointPaths(savedEndpoints);
     setEditing(false);
     setForm({
       ...configuredOverrides,
@@ -811,6 +828,30 @@ function DomainDetailPanel({
               />
             ) : (
               <span>{domain.expected_http_final_url || <Muted>—</Muted>}</span>
+            )}
+          </FieldRow>
+          <FieldRow icon={Globe} label="Endpoint tambahan">
+            {editing ? (
+              <div>
+                <textarea
+                  className="dm-input"
+                  aria-label="Endpoint tambahan"
+                  aria-describedby="dm-endpoint-note"
+                  rows={3}
+                  value={endpointPaths}
+                  onChange={(event) => setEndpointPaths(event.target.value)}
+                  placeholder={"/login\n!/api/health"}
+                />
+                <span id="dm-endpoint-note">
+                  Maksimal tiga path, satu per baris. Awali dengan ! jika kegagalan endpoint memengaruhi status domain.
+                </span>
+              </div>
+            ) : (
+              (domain.monitoring_endpoints ?? []).length > 0
+                ? <ul>{domain.monitoring_endpoints.map(({ path, required }) => (
+                  <li key={path}>{path} · {required ? "Wajib" : "Opsional"}</li>
+                ))}</ul>
+                : <Muted>—</Muted>
             )}
           </FieldRow>
           <FieldRow icon={Activity} label="Kritikalitas domain">

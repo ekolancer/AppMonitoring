@@ -60,6 +60,27 @@ function dnsRecordSummary(record) {
     : "Tidak diukur";
 }
 
+function EndpointResults({ endpoints }) {
+  if (!endpoints?.length) return null;
+  return (
+    <div className="monitoring-endpoints">
+      <h3>Endpoint tambahan</h3>
+      <ul>
+        {endpoints.map((endpoint) => (
+          <li key={endpoint.path}>
+            <strong>{endpoint.path}</strong>
+            {" · "}{endpoint.required ? "Wajib" : "Opsional"}
+            {" · "}{{ passed: "Lulus", failed: "Gagal", skipped: "Tidak diperiksa" }[endpoint.status]}
+            {endpoint.status_code != null && ` · HTTP ${endpoint.status_code}`}
+            {Number.isFinite(endpoint.duration_ms) && ` · ${displayNumber(Math.round(endpoint.duration_ms))} ms`}
+            {endpoint.error && ` · ${endpoint.error}`}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 const NETWORK_STAGES = [
   ["dns_ms", "DNS"],
   ["tcp_ms", "TCP"],
@@ -544,6 +565,7 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
               <p className="monitoring-section-description">Hasil manual di luar SLA rutin</p>
               {diagnostic.busy && <p>Menunggu hasil pemeriksaan…</p>}
               {diagnostic.error && <p className="monitoring-notice tone-red">{diagnostic.error}</p>}
+              {diagnostic.result && <EndpointResults endpoints={diagnostic.result.endpoints} />}
               {diagnostic.result && (
                 <MonitoringFields rows={[
                   { label: "Waktu pemeriksaan", value: `${fmtDt(diagnostic.result.checked_at)} WIB` },
@@ -853,6 +875,7 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                       },
                     ]}
                   />
+                  <EndpointResults endpoints={detail.endpoints} />
                   {detail.redirect_change && (
                     <p className="monitoring-section-description">
                       {{

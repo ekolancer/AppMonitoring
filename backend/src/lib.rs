@@ -37,6 +37,7 @@ mod rate_limit;
 
 mod dns_comparison;
 mod domain_timeline;
+mod monitoring_endpoints;
 mod observation_metrics;
 #[cfg(test)]
 mod pilot_test;

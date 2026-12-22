@@ -1225,3 +1225,8 @@
 .monitoring-timeline-values dd {
   margin: 0;
 }
+
+.monitoring-endpoints ul {
+  padding-inline-start: 18px;
+  overflow-wrap: anywhere;
+}

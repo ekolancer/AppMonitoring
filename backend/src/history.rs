@@ -1207,6 +1207,7 @@ fn summarize_result(r: Value) -> Value {
                    "forbidden_keyword_validation":r["http"]["forbidden_keyword_validation"],
                    "title_validation":r["http"]["title_validation"],
                    "final_url_validation":r["http"]["final_url_validation"],
+                   "required_endpoint_failed":r["http"]["required_endpoint_failed"],
                    "latency_threshold_exceeded":r["http"]["latency_threshold_exceeded"]})
         },
         "ssl":if r["ssl"].is_null() { Value::Null } else {

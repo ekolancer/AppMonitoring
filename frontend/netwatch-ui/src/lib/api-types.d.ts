@@ -17,6 +17,7 @@ export interface Domain {
   forbidden_http_keyword:string|null;
   expected_http_title:string|null;
   expected_http_final_url:string|null;
+  monitoring_endpoints?:{path:string; required:boolean}[];
   criticality?:"critical"|"high"|"normal"|"low"|null;
   priority_boost_seconds?:number; default_incident_severity?:string;
   monitoring_profile:"standard"|"critical"|"api"|"slow_response"|"low_priority"|"custom";
@@ -41,11 +42,12 @@ export interface DnsRecordComparison {
 export interface MonitoringResult {
   domain:string; checked_at:string|null; monitoring_paused:boolean; stale:boolean;
   flapping?:boolean; latency_anomaly?:boolean;
+  endpoints?:{path:string; required:boolean; status:"passed"|"failed"|"skipped"; status_code:number|null; error:string|null; duration_ms:number|null}[];
   redirect_change?:{kind:"added"|"removed"|"destination_changed"; observed_at:string; previous_origin:string; current_origin:string; path_changed:boolean};
   ssl_certificate_change?:{observed_at:string; identity:boolean; issuer:boolean; validity:boolean}|null;
   dns_comparison?:{a:DnsRecordComparison; aaaa:DnsRecordComparison};
   evidence?:{timings_ms?:NetworkTimings; [key:string]:unknown};
-  http:null|{online:boolean; status_code:number|null; status_mismatch?:boolean|null; keyword_validation?:"matched"|"missing"|"incomplete"; forbidden_keyword_validation?:"detected"|"clear"|"incomplete"; title_validation?:"matched"|"mismatch"|"missing"|"not_html"|"invalid_encoding"|"incomplete"; final_url_validation?:"matched"|"mismatch"|"incomplete"; redirect_chain?:string[]; accepted_status_codes?:number[]; latency_ms:number|null; latency_threshold_exceeded?:boolean|null; error?:string|null; [key:string]:unknown};
+  http:null|{online:boolean; status_code:number|null; status_mismatch?:boolean|null; required_endpoint_failed?:boolean|null; keyword_validation?:"matched"|"missing"|"incomplete"; forbidden_keyword_validation?:"detected"|"clear"|"incomplete"; title_validation?:"matched"|"mismatch"|"missing"|"not_html"|"invalid_encoding"|"incomplete"; final_url_validation?:"matched"|"mismatch"|"incomplete"; redirect_chain?:string[]; accepted_status_codes?:number[]; latency_ms:number|null; latency_threshold_exceeded?:boolean|null; error?:string|null; [key:string]:unknown};
   ssl:null|{valid:boolean; days_remaining:number|null; grade:string|null; [key:string]:unknown};
   error:string|null;
 }

@@ -646,6 +646,66 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
     assert!(reset["expected_http_final_url"].is_null());
 
     for invalid in [
+        json!([{"path":"//other.example/path"}]),
+        json!([{"path":"/login?secret=fixture"}]),
+        json!([{"path":"/a/../b"}]),
+        json!([{"path":"/%2fredirect"}]),
+        json!([{"path":"/login","required":"yes"}]),
+        json!([{"path":"/login"},{"path":"/login"}]),
+        json!([{"path":"/a"},{"path":"/b"},{"path":"/c"},{"path":"/d"}]),
+    ] {
+        let (status, _) = request(
+            &router,
+            "PUT",
+            "/monitor/domains/example.com",
+            Some(&admin_token),
+            Some(json!({"monitoring_endpoints":invalid})),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let endpoints =
+        json!([{"path":"/login","required":false},{"path":"/api/health","required":true}]);
+    let (status, configured) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"monitoring_endpoints":endpoints})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{configured}");
+    assert_eq!(configured["monitoring_endpoints"], endpoints);
+    assert_eq!(
+        configured["generation"].as_i64(),
+        reset["generation"].as_i64().map(|value| value + 1)
+    );
+    let (status, read) = request(
+        &router,
+        "GET",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{read}");
+    assert_eq!(read["monitoring_endpoints"], endpoints);
+    let (status, reset) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"monitoring_endpoints":[]})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{reset}");
+    assert_eq!(reset["monitoring_endpoints"], json!([]));
+
+    for invalid in [
         json!({"check_timeout_override":21}),
         json!({"latency_threshold_ms":0}),
         json!({"ssl_warn_days_override":3,"ssl_critical_days_override":4}),

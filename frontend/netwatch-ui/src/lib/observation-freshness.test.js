@@ -47,6 +47,7 @@ test("domain health distinguishes application failures, outages, latency, and fl
   assert.equal(domainHealth({ ...up, flapping: true }), "unstable");
   assert.equal(domainHealth({ ...up, http: { online: false, error: "CONNECT_FAILED" } }), "down");
   assert.equal(domainHealth({ ...up, http: { online: false, status_code: 503 } }), "application_error");
+  assert.equal(domainHealth({ ...up, http: { online: false, required_endpoint_failed: true, status_code: 200 } }), "application_error");
   assert.equal(domainHealth({ ...up, http: { online: false, status_code: 200, title_validation: "mismatch" } }), "application_error");
   assert.equal(domainHealth({ ...up, http: { online: false, status_code: 200, keyword_validation: "incomplete" } }), "degraded");
   assert.equal(domainHealth({ ...up, http: { online: false, status_code: 200, forbidden_keyword_validation: "detected" } }), "application_error");

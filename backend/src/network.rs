@@ -170,6 +170,8 @@ impl NetworkChecker {
         let started = Instant::now();
         let mut result = empty_result(host);
         let mut timings = HttpTimings::default();
+        let timeout = timeout.min(Duration::from_secs(20));
+        let mut endpoint_scheme = "https";
         let work = async {
             let _low = if low {
                 Some(self.low.acquire().await.map_err(|_| "CANCELLED")?)
@@ -189,6 +191,7 @@ impl NetworkChecker {
                 ]
                 .contains(&code)
             {
+                endpoint_scheme = "http";
                 let fallback = endpoint_url(host, "http", 80)?;
                 result["http"]["note"] = json!("Administrator-authorized HTTP fallback");
                 fetched = self
@@ -212,7 +215,7 @@ impl NetworkChecker {
         };
         let outcome = tokio::select! {
             _ = cancel.cancelled() => Err("CANCELLED"),
-            value = tokio::time::timeout(timeout.min(Duration::from_secs(20)),work) => value.unwrap_or(Err("DEADLINE_EXCEEDED")),
+            value = tokio::time::timeout(timeout,work) => value.unwrap_or(Err("DEADLINE_EXCEEDED")),
         };
         if let Err(code) = outcome {
             result["evidence"]["failure_stage"] = json!(stage(code));
@@ -237,6 +240,59 @@ impl NetworkChecker {
             if tls_port == 443 && code.starts_with("TLS") {
                 result["ssl"]["error"] = json!(code);
                 result["ssl"]["verified"] = json!(false);
+            }
+        }
+        if let Some(endpoints) = crate::monitoring_endpoints::parse(&policy["monitoring_endpoints"])
+            && !endpoints.is_empty()
+        {
+            let origin = endpoint_url(
+                host,
+                endpoint_scheme,
+                if endpoint_scheme == "https" { 443 } else { 80 },
+            );
+            let mut endpoint_results = Vec::with_capacity(endpoints.len());
+            let mut required_failed = false;
+            for endpoint in endpoints {
+                let started_endpoint = Instant::now();
+                let budget = timeout
+                    .saturating_sub(started.elapsed())
+                    .min(Duration::from_secs(1));
+                let (status, code, error) = if outcome.is_err() {
+                    ("skipped", None, Some("PRIMARY_CHECK_INCOMPLETE"))
+                } else if budget < Duration::from_millis(100) || cancel.is_cancelled() {
+                    ("skipped", None, Some("ENDPOINT_BUDGET_EXHAUSTED"))
+                } else if let Ok(origin) = &origin {
+                    let mut url = origin.clone();
+                    url.set_path(&endpoint.path);
+                    tokio::select! {
+                        _ = cancel.cancelled() => ("skipped", None, Some("CANCELLED")),
+                        observed = tokio::time::timeout(budget, self.security_fetch(url, policy)) => {
+                            match observed {
+                                Ok(Ok(response)) => {
+                                    let code = response["status_code"].as_u64();
+                                    let ok = code.is_some_and(|code| (200..300).contains(&code));
+                                    (if ok { "passed" } else { "failed" }, code, None)
+                                }
+                                Ok(Err(error)) => ("failed", None, Some(error)),
+                                Err(_) if budget < Duration::from_secs(1) => ("skipped", None, Some("ENDPOINT_BUDGET_EXHAUSTED")),
+                                Err(_) => ("failed", None, Some("ENDPOINT_TIMEOUT")),
+                            }
+                        }
+                    }
+                } else {
+                    ("skipped", None, Some("INVALID_TARGET"))
+                };
+                required_failed |= endpoint.required && status == "failed";
+                endpoint_results.push(json!({
+                    "path": endpoint.path,"required": endpoint.required,"status": status,
+                    "status_code": code,"error": error,
+                    "duration_ms": (status != "skipped").then(|| started_endpoint.elapsed().as_secs_f64() * 1000.0),
+                }));
+            }
+            result["endpoints"] = json!(endpoint_results);
+            result["http"]["required_endpoint_failed"] = json!(required_failed);
+            if required_failed {
+                result["http"]["online"] = json!(false);
             }
         }
         let total = started.elapsed().as_secs_f64() * 1000.0;
@@ -2792,6 +2848,62 @@ mod tests {
             assert_eq!(result["http"]["status_mismatch"], mismatch);
             task.abort();
         }
+    }
+
+    #[tokio::test]
+    async fn endpoint_failures_only_affect_health_when_required_and_stay_within_probe_limit() {
+        let (checker, requests, task) = fixture(
+            b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".to_vec(),
+            true,
+            false,
+        )
+        .await;
+        for required in [false, true] {
+            let mut policy = policy();
+            policy["monitoring_endpoints"] = json!([
+                {"path":"/a","required":required},
+                {"path":"/b"},
+                {"path":"/c"},
+            ]);
+            let result = checker
+                .check(
+                    "fixture.example",
+                    &policy,
+                    Duration::from_secs(4),
+                    443,
+                    CancellationToken::new(),
+                )
+                .await;
+            assert_eq!(result["http"]["status_code"], 404);
+            assert_eq!(result["http"]["online"], !required);
+            assert_eq!(result["http"]["required_endpoint_failed"], required);
+            for (endpoint, path) in result["endpoints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(["/a", "/b", "/c"])
+            {
+                assert_eq!(endpoint["path"], path);
+                assert_eq!(endpoint["status"], "failed");
+                assert_eq!(endpoint["status_code"], 404);
+            }
+        }
+        assert_eq!(requests.load(Ordering::SeqCst), 8);
+        let mut policy = policy();
+        policy["monitoring_endpoints"] = json!([{"path":"/health","required":true}]);
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy,
+                Duration::ZERO,
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["endpoints"][0]["status"], "skipped");
+        assert_eq!(result["http"]["required_endpoint_failed"], false);
+        assert_eq!(requests.load(Ordering::SeqCst), 8);
+        task.abort();
     }
 
     #[tokio::test]
