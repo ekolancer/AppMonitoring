@@ -696,13 +696,27 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                             : null,
                       },
                       {
-                        label: "Target akhir",
+                        label: "Rantai redirect",
+                        value: dHttp.redirect_chain?.join(" → ") || null,
+                        spacious: true,
+                      },
+                      {
+                        label: "Origin respons terakhir",
                         value: dHttp.final_url,
                         url: true,
                         spacious: true,
                       },
                     ]}
                   />
+                  {dHttp.final_url_validation && (
+                    <p className="monitoring-section-description">
+                      {{
+                        matched: "Tujuan akhir sesuai.",
+                        mismatch: "Tujuan akhir berbeda dari yang diharapkan.",
+                        incomplete: "Tujuan akhir belum dapat dipastikan.",
+                      }[dHttp.final_url_validation]}
+                    </p>
+                  )}
                   {(dHttp.note || dHttp.error) && (
                     <div className="monitoring-technical-notes">
                       {dHttp.note && (

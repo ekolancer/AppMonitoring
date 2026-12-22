@@ -597,6 +597,54 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
         cleared = reset;
     }
 
+    for invalid in [
+        "/health",
+        "file:///tmp/health",
+        "https://user:pass@example.com/health",
+        "https://example.com/health?token=fixture",
+        "https://example.com/health#fragment",
+    ] {
+        let (status, _) = request(
+            &router,
+            "PUT",
+            "/monitor/domains/example.com",
+            Some(&admin_token),
+            Some(json!({"expected_http_final_url": invalid})),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let (status, configured) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"expected_http_final_url":"https://example.com/health"})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{configured}");
+    assert_eq!(
+        configured["expected_http_final_url"],
+        "https://example.com/health"
+    );
+    assert_eq!(
+        configured["generation"].as_i64(),
+        cleared["generation"].as_i64().map(|value| value + 1)
+    );
+    let (status, reset) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"expected_http_final_url":null})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{reset}");
+    assert!(reset["expected_http_final_url"].is_null());
+
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)

@@ -384,6 +384,7 @@ function DomainDetailPanel({
     required_http_keyword: domain.required_http_keyword ?? "",
     forbidden_http_keyword: domain.forbidden_http_keyword ?? "",
     expected_http_title: domain.expected_http_title ?? "",
+    expected_http_final_url: domain.expected_http_final_url ?? "",
     unit_owner: domain.unit_owner || "",
     pic_name: domain.pic_name || "",
     pic_contact: domain.pic_contact || "",
@@ -413,6 +414,7 @@ function DomainDetailPanel({
           environment: form.environment || null,
           required_http_keyword: form.required_http_keyword.trim() ? form.required_http_keyword : null,
           expected_http_title: form.expected_http_title.trim() ? form.expected_http_title : null,
+          expected_http_final_url: form.expected_http_final_url.trim() || null,
           forbidden_http_keyword: form.forbidden_http_keyword.trim()
             ? form.forbidden_http_keyword
             : null,
@@ -431,6 +433,7 @@ function DomainDetailPanel({
         required_http_keyword: 256,
         forbidden_http_keyword: 256,
         expected_http_title: 512,
+        expected_http_final_url: 2048,
         tags: 500,
         unit_owner: 255,
         pic_name: 255,
@@ -487,6 +490,7 @@ function DomainDetailPanel({
       required_http_keyword: domain.required_http_keyword ?? "",
       forbidden_http_keyword: domain.forbidden_http_keyword ?? "",
       expected_http_title: domain.expected_http_title ?? "",
+      expected_http_final_url: domain.expected_http_final_url ?? "",
       unit_owner: domain.unit_owner || "",
       pic_name: domain.pic_name || "",
       pic_contact: domain.pic_contact || "",
@@ -742,6 +746,19 @@ function DomainDetailPanel({
               />
             ) : (
               <span>{domain.expected_http_title || <Muted>—</Muted>}</span>
+            )}
+          </FieldRow>
+          <FieldRow icon={Globe} label="URL akhir yang diharapkan">
+            {editing ? (
+              <input
+                className="dm-input"
+                aria-label="URL akhir yang diharapkan"
+                value={form.expected_http_final_url}
+                onChange={(event) => set("expected_http_final_url", event.target.value)}
+                placeholder="https://example.com/health"
+              />
+            ) : (
+              <span>{domain.expected_http_final_url || <Muted>—</Muted>}</span>
             )}
           </FieldRow>
           <FieldRow icon={Server} label="Alamat IP">

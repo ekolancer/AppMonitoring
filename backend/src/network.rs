@@ -25,6 +25,7 @@ use tokio_rustls::TlsConnector;
 use tokio_util::{io::StreamReader, sync::CancellationToken};
 use url::Url;
 
+const MAX_REDIRECTS: usize = 3;
 const BODY_CAP: usize = 1024 * 1024;
 const STEP: Duration = Duration::from_secs(5);
 
@@ -480,9 +481,15 @@ impl NetworkChecker {
     ) -> Result<(), &'static str> {
         let started = Instant::now();
         let (origin_host, _) = target_identity(&url)?;
+        let expected_final_url = policy["expected_http_final_url"].as_str();
+        if expected_final_url.is_some() {
+            result["http"]["final_url_validation"] = json!("incomplete");
+        }
         let mut visited = BTreeSet::new();
         let mut chain = Vec::new();
-        for hop in 0..=3 {
+        result["http"]["redirect_count"] = json!(0);
+        result["http"]["redirect_chain"] = json!([]);
+        for hop in 0..=MAX_REDIRECTS {
             if !visited.insert(url.to_string()) {
                 return Err("REDIRECT_LOOP");
             }
@@ -529,8 +536,6 @@ impl NetworkChecker {
             });
             result["http"]["latency_ms"] = json!(started.elapsed().as_secs_f64() * 1000.0);
             result["http"]["http_version"] = json!("HTTP/1.1");
-            result["http"]["redirect_count"] = json!(hop);
-            result["http"]["redirect_chain"] = json!(chain);
             result["http"]["final_url"] = json!(sanitize(&url));
             for (header, key, max) in [
                 ("server", "server", 255),
@@ -548,6 +553,9 @@ impl NetworkChecker {
             // Only expose stable descriptive fields, never cookies, auth, Location or arbitrary target headers.
             result["http"]["headers"] = json!({"server":result["http"]["server"],"content-type":result["http"]["content_type"]});
             if status.is_redirection() && [301, 302, 303, 307, 308].contains(&status.as_u16()) {
+                if expected_final_url.is_some() {
+                    result["http"]["online"] = json!(false);
+                }
                 let destination = response
                     .headers()
                     .get("location")
@@ -567,10 +575,12 @@ impl NetworkChecker {
                 {
                     return Err("HTTPS_DOWNGRADE_DENIED");
                 }
-                if hop == 3 {
+                if hop == MAX_REDIRECTS {
                     return Err("REDIRECT_LIMIT");
                 }
                 chain.push(sanitize(&url));
+                result["http"]["redirect_count"] = json!(chain.len());
+                result["http"]["redirect_chain"] = json!(chain);
                 drop(response);
                 drop(guard);
                 drop(_permit);
@@ -582,6 +592,20 @@ impl NetworkChecker {
                 result["http"]["online"] = json!(accepted);
                 result["http"]["status_mismatch"] = json!(!accepted);
                 result["http"]["accepted_status_codes"] = json!(codes);
+            }
+            if let Some(expected) = expected_final_url {
+                let matched = parse_expected_http_final_url(expected).is_ok_and(|expected| {
+                    expected.scheme() == url.scheme()
+                        && target_identity(&expected).is_ok_and(|(host, port)| {
+                            host == plan.host && port == plan.address.port()
+                        })
+                        && expected.path() == url.path()
+                });
+                result["http"]["final_url_validation"] =
+                    json!(if matched { "matched" } else { "mismatch" });
+                if !matched {
+                    result["http"]["online"] = json!(false);
+                }
             }
             let required = policy["required_http_keyword"].as_str();
             let forbidden = policy["forbidden_http_keyword"].as_str();
@@ -1100,6 +1124,22 @@ fn endpoint_url(host: &str, scheme: &str, port: u16) -> Result<Url, &'static str
         host
     };
     Url::parse(&format!("{scheme}://{authority}:{port}/")).map_err(|_| "INVALID_TARGET")
+}
+
+pub(crate) fn parse_expected_http_final_url(raw: &str) -> Result<Url, &'static str> {
+    if raw.len() > 2048
+        || raw
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace() || c == '\\')
+    {
+        return Err("INVALID_TARGET");
+    }
+    let url = Url::parse(raw).map_err(|_| "INVALID_TARGET")?;
+    target_identity(&url)?;
+    if url.query().is_some() {
+        return Err("INVALID_TARGET");
+    }
+    Ok(url)
 }
 
 fn target_identity(url: &Url) -> Result<(String, u16), &'static str> {
@@ -1985,6 +2025,115 @@ mod tests {
             80,
             &policy
         ));
+    }
+
+    #[tokio::test]
+    async fn validates_final_url_and_caps_sanitized_redirect_chain() {
+        let (mut checker, _, tls_task) = NetworkChecker::test_fixture().await;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        checker.fixture_http = Some(listener.local_addr().unwrap());
+        let requests = Arc::new(AtomicUsize::new(0));
+        let count = requests.clone();
+        let server = tokio::spawn(async move {
+            loop {
+                let (mut tcp, _) = listener.accept().await.unwrap();
+                let mut buf = [0; 4096];
+                let read = tcp.read(&mut buf).await.unwrap();
+                let request = std::str::from_utf8(&buf[..read]).unwrap();
+                let path = request.split_whitespace().nth(1).unwrap();
+                count.fetch_add(1, Ordering::SeqCst);
+                let location = match path {
+                    "/" => {
+                        Some("http://next.fixture.example/private-fixture-step?key=fixture-secret")
+                    }
+                    "/private-fixture-step?key=fixture-secret" => {
+                        Some("/private-fixture-end?sid=fixture-secret")
+                    }
+                    "/limit/0" => Some("/limit/1"),
+                    "/limit/1" => Some("/limit/2"),
+                    "/limit/2" => Some("/limit/3"),
+                    "/limit/3" => Some("/limit/4"),
+                    _ => None,
+                };
+                let response = match location {
+                    Some(location) => format!(
+                        "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\n\r\n"
+                    ),
+                    None => "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".to_owned(),
+                };
+                tcp.write_all(response.as_bytes()).await.unwrap();
+            }
+        });
+        for (expected, validation, online) in [
+            (None, Value::Null, true),
+            (
+                Some("http://NEXT.fixture.example:80/private-fixture-end"),
+                json!("matched"),
+                true,
+            ),
+            (
+                Some("http://next.fixture.example/somewhere-else"),
+                json!("mismatch"),
+                false,
+            ),
+            (
+                Some("https://next.fixture.example/private-fixture-end"),
+                json!("mismatch"),
+                false,
+            ),
+            (
+                Some("http://next.fixture.example:8080/private-fixture-end"),
+                json!("mismatch"),
+                false,
+            ),
+        ] {
+            let mut policy = policy();
+            policy["expected_http_final_url"] = json!(expected);
+            let mut result = empty_result("fixture.example");
+            checker
+                .fetch_once(
+                    Url::parse("http://fixture.example/").unwrap(),
+                    &policy,
+                    &mut result,
+                )
+                .await
+                .unwrap();
+            assert_eq!(result["http"]["status_code"], 200);
+            assert_eq!(result["http"]["online"], online);
+            assert_eq!(result["http"]["final_url_validation"], validation);
+            assert_eq!(result["http"]["redirect_count"], 2);
+            assert_eq!(
+                result["http"]["redirect_chain"],
+                json!(["http://fixture.example/", "http://next.fixture.example/"])
+            );
+            assert_eq!(result["http"]["final_url"], "http://next.fixture.example/");
+            assert!(!result.to_string().contains("private-fixture"));
+            assert!(!result.to_string().contains("fixture-secret"));
+        }
+
+        let before = requests.load(Ordering::SeqCst);
+        let mut policy = policy();
+        policy["expected_http_final_url"] = json!("http://fixture.example/limit/4");
+        let mut result = empty_result("fixture.example");
+        let error = checker
+            .fetch_once(
+                Url::parse("http://fixture.example/limit/0").unwrap(),
+                &policy,
+                &mut result,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(error, "REDIRECT_LIMIT");
+        assert_eq!(requests.load(Ordering::SeqCst) - before, 4);
+        assert_eq!(result["http"]["redirect_count"], 3);
+        assert_eq!(
+            result["http"]["redirect_chain"],
+            json!(vec!["http://fixture.example/"; 3])
+        );
+        assert_eq!(result["http"]["final_url_validation"], "incomplete");
+        assert_eq!(result["http"]["online"], false);
+        server.abort();
+        tls_task.abort();
     }
 
     #[tokio::test]

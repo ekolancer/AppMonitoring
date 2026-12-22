@@ -16,12 +16,13 @@ export interface Domain {
   required_http_keyword:string|null;
   forbidden_http_keyword:string|null;
   expected_http_title:string|null;
+  expected_http_final_url:string|null;
   scan_interval_override:number|null; allow_http_fallback:boolean; health_policy:'legacy_lt500'|'healthy_2xx3xx';
   [key:string]:unknown;
 }
 export interface MonitoringResult {
   domain:string; checked_at:string|null; monitoring_paused:boolean; stale:boolean;
-  http:null|{online:boolean; status_code:number|null; status_mismatch?:boolean|null; keyword_validation?:"matched"|"missing"|"incomplete"; forbidden_keyword_validation?:"detected"|"clear"|"incomplete"; title_validation?:"matched"|"mismatch"|"missing"|"not_html"|"invalid_encoding"|"incomplete"; accepted_status_codes?:number[]; latency_ms:number|null; [key:string]:unknown};
+  http:null|{online:boolean; status_code:number|null; status_mismatch?:boolean|null; keyword_validation?:"matched"|"missing"|"incomplete"; forbidden_keyword_validation?:"detected"|"clear"|"incomplete"; title_validation?:"matched"|"mismatch"|"missing"|"not_html"|"invalid_encoding"|"incomplete"; final_url_validation?:"matched"|"mismatch"|"incomplete"; redirect_chain?:string[]; accepted_status_codes?:number[]; latency_ms:number|null; [key:string]:unknown};
   ssl:null|{valid:boolean; days_remaining:number|null; grade:string|null; [key:string]:unknown};
   error:string|null;
 }
