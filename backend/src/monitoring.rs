@@ -1939,6 +1939,14 @@ mod pipeline {
             "initial scheduled check and manual check are both durable"
         );
         assert_eq!(
+            history["results"][0]["evidence"]["timings_ms"],
+            result["evidence"]["timings_ms"],
+        );
+        assert!(history["results"][0]["evidence"]["timings_ms"]["total_ms"].is_number());
+        if dns_failed {
+            assert!(history["results"][0]["evidence"]["timings_ms"]["tcp_ms"].is_null());
+        }
+        assert_eq!(
             history["results"][0]["http"]["status_code"],
             if dns_failed { Value::Null } else { json!(200) }
         );

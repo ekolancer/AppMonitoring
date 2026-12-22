@@ -1,7 +1,7 @@
 use bytes::Bytes;
 use futures_util::TryStreamExt;
 use http_body_util::{BodyExt, Empty};
-use hyper::{Request, client::conn::http1};
+use hyper::{Request, body::Body, client::conn::http1};
 use hyper_util::rt::TokioIo;
 use ipnet::IpNet;
 use rustls::{ClientConfig, RootCertStore, pki_types::ServerName};
@@ -11,7 +11,7 @@ use std::{
     io,
     net::{IpAddr, SocketAddr},
     sync::{
-        Arc,
+        Arc, OnceLock,
         atomic::{AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
@@ -28,6 +28,61 @@ use url::Url;
 const MAX_REDIRECTS: usize = 3;
 const BODY_CAP: usize = 1024 * 1024;
 const STEP: Duration = Duration::from_secs(5);
+
+#[derive(Default, serde::Serialize)]
+struct HttpTimings {
+    dns_ms: Option<f64>,
+    tcp_ms: Option<f64>,
+    tls_ms: Option<f64>,
+    ttfb_ms: Option<f64>,
+    download_ms: Option<f64>,
+    total_ms: Option<f64>,
+}
+
+fn add_duration(target: &mut Option<f64>, duration: Duration) {
+    *target = Some(target.unwrap_or_default() + duration.as_secs_f64() * 1000.0);
+}
+
+// Drop also captures elapsed work when the outer deadline cancels an in-flight stage.
+struct StageTimer<'a> {
+    started: Instant,
+    target: Option<&'a mut Option<f64>>,
+}
+
+impl<'a> StageTimer<'a> {
+    fn new(target: Option<&'a mut Option<f64>>) -> Self {
+        Self {
+            started: Instant::now(),
+            target,
+        }
+    }
+}
+
+impl Drop for StageTimer<'_> {
+    fn drop(&mut self) {
+        if let Some(target) = self.target.as_deref_mut() {
+            add_duration(target, self.started.elapsed());
+        }
+    }
+}
+
+struct FirstByteTimer<'a> {
+    started: Instant,
+    first_read: Arc<OnceLock<Instant>>,
+    target: &'a mut Option<f64>,
+}
+
+impl Drop for FirstByteTimer<'_> {
+    fn drop(&mut self) {
+        if let Some(duration) = self
+            .first_read
+            .get()
+            .and_then(|at| at.checked_duration_since(self.started))
+        {
+            add_duration(self.target, duration);
+        }
+    }
+}
 
 pub struct NetworkChecker {
     permits: Arc<Semaphore>,
@@ -113,6 +168,7 @@ impl NetworkChecker {
     ) -> Value {
         let started = Instant::now();
         let mut result = empty_result(host);
+        let mut timings = HttpTimings::default();
         let work = async {
             let _low = if low {
                 Some(self.low.acquire().await.map_err(|_| "CANCELLED")?)
@@ -120,7 +176,7 @@ impl NetworkChecker {
                 None
             };
             let url = endpoint_url(host, "https", 443)?;
-            let mut fetched = self.fetch(url, policy, &mut result).await;
+            let mut fetched = self.fetch(url, policy, &mut result, &mut timings).await;
             if let Err(code) = fetched
                 && (policy["allow_http_fallback"].as_bool() == Some(true)
                     || domain_suffix_allowed(host, policy))
@@ -134,7 +190,9 @@ impl NetworkChecker {
             {
                 let fallback = endpoint_url(host, "http", 80)?;
                 result["http"]["note"] = json!("Administrator-authorized HTTP fallback");
-                fetched = self.fetch(fallback, policy, &mut result).await;
+                fetched = self
+                    .fetch(fallback, policy, &mut result, &mut timings)
+                    .await;
             }
             if tls_port != 443 && !matches!(fetched, Err("TARGET_NOT_ALLOWED" | "INVALID_TARGET")) {
                 let url = endpoint_url(host, "https", tls_port)?;
@@ -180,7 +238,10 @@ impl NetworkChecker {
                 result["ssl"]["verified"] = json!(false);
             }
         }
-        result["evidence"]["total_duration_ms"] = json!(started.elapsed().as_secs_f64() * 1000.0);
+        let total = started.elapsed().as_secs_f64() * 1000.0;
+        timings.total_ms = Some(total);
+        result["evidence"]["total_duration_ms"] = json!(total);
+        result["evidence"]["timings_ms"] = json!(timings);
         result
     }
     pub async fn admit(
@@ -265,9 +326,9 @@ impl NetworkChecker {
                 .await
                 .map_err(|_| "TLS_TIMEOUT")?
                 .map_err(|_| "TLS_VERIFICATION_FAILED")?;
-                request(tls, &url).await?
+                request(tls, &url, None).await?
             } else {
-                request(tcp, &url).await?
+                request(tcp, &url, None).await?
             };
             let status = response.status().as_u16();
             let mut headers = serde_json::Map::new();
@@ -369,6 +430,15 @@ impl NetworkChecker {
         16usize.saturating_sub(self.permits.available_permits())
     }
     async fn plan(&self, url: &Url, policy: &Value) -> Result<ConnectionPlan, &'static str> {
+        self.plan_with_timing(url, policy, None).await
+    }
+
+    async fn plan_with_timing(
+        &self,
+        url: &Url,
+        policy: &Value,
+        dns_ms: Option<&mut Option<f64>>,
+    ) -> Result<ConnectionPlan, &'static str> {
         #[cfg(test)]
         if let Some((answers, _)) = &self.fixture {
             let (host, port) = target_identity(url)?;
@@ -381,7 +451,7 @@ impl NetworkChecker {
             let actual = host.parse::<IpAddr>().map(|ip| vec![ip]).unwrap_or(answers);
             return authorize_plan(host, port, url.scheme(), &actual, policy);
         }
-        resolve(url, policy).await
+        resolve(url, policy, dns_ms).await
     }
     async fn dial(&self, address: SocketAddr) -> Result<TcpStream, &'static str> {
         #[cfg(test)]
@@ -460,14 +530,15 @@ impl NetworkChecker {
         url: Url,
         policy: &Value,
         result: &mut Value,
+        timings: &mut HttpTimings,
     ) -> Result<(), &'static str> {
-        let first = self.fetch_once(url.clone(), policy, result).await;
+        let first = self.fetch_once(url.clone(), policy, result, timings).await;
         if first.as_ref().err().is_some_and(|code| retryable(code)) {
             retry_wait().await;
             // A second attempt starts at the original URL and validates every DNS answer again.
             *result = empty_result(result["domain"].as_str().unwrap_or_default());
             result["evidence"]["http_attempts"] = json!(2);
-            self.fetch_once(url, policy, result).await
+            self.fetch_once(url, policy, result, timings).await
         } else {
             result["evidence"]["http_attempts"] = json!(1);
             first
@@ -478,6 +549,7 @@ impl NetworkChecker {
         mut url: Url,
         policy: &Value,
         result: &mut Value,
+        timings: &mut HttpTimings,
     ) -> Result<(), &'static str> {
         let started = Instant::now();
         let (origin_host, _) = target_identity(&url)?;
@@ -493,19 +565,27 @@ impl NetworkChecker {
             if !visited.insert(url.to_string()) {
                 return Err("REDIRECT_LOOP");
             }
-            let plan = self.plan(&url, policy).await?;
+            let plan = self
+                .plan_with_timing(&url, policy, Some(&mut timings.dns_ms))
+                .await?;
             result["evidence"]["approved_ip"] = json!(plan.address.ip().to_string());
             result["http"]["resolved_ip"] = json!(plan.address.ip().to_string());
             let _permit = self.permits.acquire().await.map_err(|_| "CANCELLED")?;
-            let tcp = self.dial(plan.address).await?;
+            let tcp = {
+                let _timer = StageTimer::new(Some(&mut timings.tcp_ms));
+                self.dial(plan.address).await?
+            };
             let (response, guard) = if url.scheme() == "https" {
                 let name = ServerName::try_from(plan.host.clone()).map_err(|_| "INVALID_TARGET")?;
-                let tls = match tokio::time::timeout(
-                    STEP,
-                    TlsConnector::from(self.tls.clone()).connect(name, tcp),
-                )
-                .await
-                {
+                let handshake = {
+                    let _timer = StageTimer::new(Some(&mut timings.tls_ms));
+                    tokio::time::timeout(
+                        STEP,
+                        TlsConnector::from(self.tls.clone()).connect(name, tcp),
+                    )
+                    .await
+                };
+                let tls = match handshake {
                     Err(_) => return Err("TLS_TIMEOUT"),
                     Ok(Err(_)) => {
                         // This second socket is certificate-only: no HTTP request is ever sent.
@@ -519,9 +599,9 @@ impl NetworkChecker {
                 if hop == 0 {
                     result["ssl"] = certificate(tls.get_ref().1, &policy["settings"]);
                 }
-                request(tls, &url).await?
+                request(tls, &url, Some(&mut timings.ttfb_ms)).await?
             } else {
-                request(tcp, &url).await?
+                request(tcp, &url, Some(&mut timings.ttfb_ms)).await?
             };
             let status = response.status();
             result["http"]["reachable"] = json!(true);
@@ -644,6 +724,7 @@ impl NetworkChecker {
                 .and_then(|v| v.to_str().ok())
                 .unwrap_or("identity")
                 .to_ascii_lowercase();
+            let has_body = !response.body().is_end_stream();
             let count = Arc::new(AtomicUsize::new(0));
             let counter = count.clone();
             let body = response
@@ -686,6 +767,7 @@ impl NetworkChecker {
                     return Err("UNSUPPORTED_ENCODING");
                 }
             };
+            let download = StageTimer::new(has_body.then_some(&mut timings.download_ms));
             let mut size = 0usize;
             let mut buffer = [0u8; 8192];
             loop {
@@ -736,6 +818,7 @@ impl NetworkChecker {
                     return Err("BODY_TOO_LARGE");
                 }
             }
+            drop(download);
             if required.is_some() {
                 result["http"]["keyword_validation"] =
                     json!(if required_found { "matched" } else { "missing" });
@@ -769,6 +852,7 @@ struct HeaderBound<T> {
     complete: bool,
     prefix: Vec<u8>,
     wire_count: usize,
+    first_read: Option<Arc<OnceLock<Instant>>>,
 }
 impl<T> HeaderBound<T> {
     fn new(inner: T) -> Self {
@@ -779,6 +863,7 @@ impl<T> HeaderBound<T> {
             complete: false,
             prefix: Vec::with_capacity(12),
             wire_count: 0,
+            first_read: None,
         }
     }
 }
@@ -791,6 +876,12 @@ impl<T: AsyncRead + Unpin> AsyncRead for HeaderBound<T> {
         let before = buffer.filled().len();
         match std::pin::Pin::new(&mut self.inner).poll_read(cx, buffer) {
             std::task::Poll::Ready(Ok(())) => {
+                if self.wire_count == 0
+                    && buffer.filled().len() > before
+                    && let Some(first_read) = &self.first_read
+                {
+                    first_read.get_or_init(Instant::now);
+                }
                 self.wire_count = self
                     .wire_count
                     .saturating_add(buffer.filled().len() - before);
@@ -863,14 +954,18 @@ impl Drop for ConnectionGuard {
 async fn request<T>(
     io: T,
     url: &Url,
+    ttfb_ms: Option<&mut Option<f64>>,
 ) -> Result<(hyper::Response<hyper::body::Incoming>, ConnectionGuard), &'static str>
 where
     T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
+    let mut bounded = HeaderBound::new(io);
+    let first_read = ttfb_ms.as_ref().map(|_| Arc::new(OnceLock::new()));
+    bounded.first_read = first_read.clone();
     let (mut sender, connection) = http1::Builder::new()
         .max_buf_size(32768)
         .max_headers(100)
-        .handshake::<_, Empty<Bytes>>(TokioIo::new(HeaderBound::new(io)))
+        .handshake::<_, Empty<Bytes>>(TokioIo::new(bounded))
         .await
         .map_err(|_| "HTTP_PROTOCOL_ERROR")?;
     let guard = ConnectionGuard(tokio::spawn(async move {
@@ -887,6 +982,13 @@ where
         .header("user-agent", "App-Mon-Rust/0.1")
         .body(Empty::<Bytes>::new())
         .map_err(|_| "INVALID_TARGET")?;
+    let _timer = ttfb_ms
+        .zip(first_read)
+        .map(|(target, first_read)| FirstByteTimer {
+            started: Instant::now(),
+            first_read,
+            target,
+        });
     let response = tokio::time::timeout(STEP, sender.send_request(req))
         .await
         .map_err(|_| "HEADER_TIMEOUT")?
@@ -1185,12 +1287,17 @@ fn dns_query_name(host: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-async fn resolve(url: &Url, policy: &Value) -> Result<ConnectionPlan, &'static str> {
+async fn resolve(
+    url: &Url,
+    policy: &Value,
+    dns_ms: Option<&mut Option<f64>>,
+) -> Result<ConnectionPlan, &'static str> {
     let (host, port) = target_identity(url)?;
     let answers = if let Ok(ip) = host.parse() {
         vec![ip]
     } else {
         let query = dns_query_name(&host);
+        let _timer = StageTimer::new(dns_ms);
         tokio::time::timeout(STEP, tokio::net::lookup_host((query.as_ref(), port)))
             .await
             .map_err(|_| "DNS_TIMEOUT")?
@@ -1225,7 +1332,7 @@ fn stage(code: &str) -> &'static str {
     }
 }
 fn empty_result(host: &str) -> Value {
-    json!({"domain":host,"checked_at":chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis,true),"http":{"reachable":false,"online":false,"status_code":null,"status_text":null,"latency_ms":null,"resolved_ip":null,"http_version":null,"server":null,"content_type":null,"response_size_bytes":0,"redirect_count":0,"redirect_chain":[],"final_url":null,"headers":{},"note":null,"error":null},"ssl":{"valid":false,"subject":null,"issuer":null,"issuer_detail":{},"subject_detail":{},"expiry_date":null,"issued_date":null,"days_remaining":null,"tls_version":null,"cipher_suite":null,"cipher_bits":null,"san_domains":[],"wildcard":false,"grade":null,"serial_number":null,"self_signed":false,"verified":false,"note":null,"error":null},"error":null,"monitoring_paused":false,"evidence":{"failure_stage":null,"error_code":null,"approved_ip":null,"total_duration_ms":0,"body_truncated":false,"encoded_bytes":0}})
+    json!({"domain":host,"checked_at":chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis,true),"http":{"reachable":false,"online":false,"status_code":null,"status_text":null,"latency_ms":null,"resolved_ip":null,"http_version":null,"server":null,"content_type":null,"response_size_bytes":0,"redirect_count":0,"redirect_chain":[],"final_url":null,"headers":{},"note":null,"error":null},"ssl":{"valid":false,"subject":null,"issuer":null,"issuer_detail":{},"subject_detail":{},"expiry_date":null,"issued_date":null,"days_remaining":null,"tls_version":null,"cipher_suite":null,"cipher_bits":null,"san_domains":[],"wildcard":false,"grade":null,"serial_number":null,"self_signed":false,"verified":false,"note":null,"error":null},"error":null,"monitoring_paused":false,"evidence":{"failure_stage":null,"error_code":null,"approved_ip":null,"total_duration_ms":null,"body_truncated":false,"encoded_bytes":0}})
 }
 fn certificate(connection: &rustls::ClientConnection, settings: &Value) -> Value {
     let mut out = empty_result("")["ssl"].clone();
@@ -1367,9 +1474,9 @@ fn certificate(connection: &rustls::ClientConnection, settings: &Value) -> Value
 
 /// Validate admission using the same DNS/address policy as every subsequent dial.
 pub async fn admit(host: &str, policy: &Value, tls_port: u16) -> Result<(), &'static str> {
-    resolve(&endpoint_url(host, "https", 443)?, policy).await?;
+    resolve(&endpoint_url(host, "https", 443)?, policy, None).await?;
     if tls_port != 443 {
-        resolve(&endpoint_url(host, "https", tls_port)?, policy).await?;
+        resolve(&endpoint_url(host, "https", tls_port)?, policy, None).await?;
     }
     Ok(())
 }
@@ -1539,6 +1646,74 @@ mod tests {
         );
     }
     #[tokio::test]
+    async fn stage_timings_distinguish_measured_and_skipped_operations() {
+        for (response, trusted, measured) in [
+            (
+                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".as_slice(),
+                true,
+                [true, true],
+            ),
+            (
+                b"HTTP/1.1 204 No Content\r\n\r\n".as_slice(),
+                true,
+                [true, false],
+            ),
+            (b"".as_slice(), false, [false, false]),
+        ] {
+            let (checker, _, task) = fixture(response.to_vec(), trusted, false).await;
+            let result = checker
+                .check(
+                    "fixture.example",
+                    &policy(),
+                    Duration::from_secs(3),
+                    443,
+                    CancellationToken::new(),
+                )
+                .await;
+            let times = &result["evidence"]["timings_ms"];
+            assert!(times["dns_ms"].is_null(), "{times}");
+            let total = times["total_ms"].as_f64().unwrap();
+            assert_eq!(times["total_ms"], result["evidence"]["total_duration_ms"]);
+            for key in ["tcp_ms", "tls_ms"] {
+                assert!(
+                    times[key]
+                        .as_f64()
+                        .is_some_and(|ms| ms > 0.0 && ms <= total),
+                    "{times}"
+                );
+            }
+            for (key, measured) in ["ttfb_ms", "download_ms"].into_iter().zip(measured) {
+                if measured {
+                    assert!(
+                        times[key]
+                            .as_f64()
+                            .is_some_and(|ms| ms > 0.0 && ms <= total),
+                        "{times}"
+                    );
+                } else {
+                    assert!(times[key].is_null(), "{times}");
+                }
+            }
+            task.abort();
+        }
+        let mut dns = None;
+        let _ = resolve(
+            &Url::parse("http://127.0.0.1/").unwrap(),
+            &policy(),
+            Some(&mut dns),
+        )
+        .await;
+        assert!(dns.is_none());
+        let _ = resolve(
+            &Url::parse("http://localhost/").unwrap(),
+            &policy(),
+            Some(&mut dns),
+        )
+        .await;
+        assert!(dns.is_some_and(|ms| ms > 0.0));
+    }
+
+    #[tokio::test]
     async fn bnpb_http_fallback_redirect_dns_rotation_and_pinning() {
         let (mut checker, _, tls_task) = NetworkChecker::test_fixture().await;
         checker.fixture.as_mut().unwrap().0 = vec!["10.1.2.3".parse().unwrap()];
@@ -1585,6 +1760,7 @@ mod tests {
                 Url::parse("http://other.bnpb.go.id/").unwrap(),
                 &policy,
                 &mut result,
+                &mut HttpTimings::default(),
             )
             .await
             .unwrap();
@@ -1595,7 +1771,8 @@ mod tests {
                 .fetch(
                     Url::parse("http://escape.bnpb.go.id/").unwrap(),
                     &policy,
-                    &mut result
+                    &mut result,
+                    &mut HttpTimings::default(),
                 )
                 .await
                 .unwrap_err(),
@@ -2095,6 +2272,7 @@ mod tests {
                     Url::parse("http://fixture.example/").unwrap(),
                     &policy,
                     &mut result,
+                    &mut HttpTimings::default(),
                 )
                 .await
                 .unwrap();
@@ -2120,6 +2298,7 @@ mod tests {
                 Url::parse("http://fixture.example/limit/0").unwrap(),
                 &policy,
                 &mut result,
+                &mut HttpTimings::default(),
             )
             .await
             .unwrap_err();

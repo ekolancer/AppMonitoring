@@ -46,6 +46,15 @@ import { HealthMatrix } from "../components/HealthMatrix";
 import { LatencyChart } from "../components/LatencyChart";
 import "./monitoring-detail.css";
 
+const NETWORK_STAGES = [
+  ["dns_ms", "DNS"],
+  ["tcp_ms", "TCP"],
+  ["tls_ms", "TLS"],
+  ["ttfb_ms", "TTFB"],
+  ["download_ms", "Unduh"],
+  ["total_ms", "Total pemeriksaan"],
+];
+
 const numberFormat = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 20,
 });
@@ -707,6 +716,17 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                       />
                     </div>
                   )}
+                  <MonitoringFields
+                    rows={NETWORK_STAGES.map(([key, label]) => {
+                      const value = detail.evidence?.timings_ms?.[key];
+                      return {
+                        label,
+                        value: Number.isFinite(value)
+                          ? `${displayNumber(Number(value.toFixed(2)))} ms`
+                          : "Tidak diukur",
+                      };
+                    })}
+                  />
                   <MonitoringFields
                     rows={[
                       { label: "Versi HTTP", value: dHttp.http_version },
