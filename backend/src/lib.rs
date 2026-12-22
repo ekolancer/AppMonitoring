@@ -31,6 +31,7 @@ pub mod security_scanning;
 pub mod webshield;
 
 mod canonical;
+mod html_title;
 mod metadata_cache;
 mod rate_limit;
 

@@ -545,9 +545,18 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
     );
 
     let mut cleared = cleared;
-    for field in ["required_http_keyword", "forbidden_http_keyword"] {
+    for (field, limit) in [
+        ("required_http_keyword", 256),
+        ("forbidden_http_keyword", 256),
+        ("expected_http_title", 512),
+    ] {
         assert!(cleared[field].is_null());
-        for invalid in [json!(""), json!("  "), json!("é".repeat(129)), json!(42)] {
+        for invalid in [
+            json!(""),
+            json!("  "),
+            json!("é".repeat(limit / 2 + 1)),
+            json!(42),
+        ] {
             let (status, _) = request(
                 &router,
                 "PUT",

@@ -585,6 +585,14 @@ impl NetworkChecker {
             }
             let required = policy["required_http_keyword"].as_str();
             let forbidden = policy["forbidden_http_keyword"].as_str();
+            let mut title_check = policy["expected_http_title"].as_str().map(|expected| {
+                let content_type = response
+                    .headers()
+                    .get("content-type")
+                    .and_then(|value| value.to_str().ok())
+                    .map(str::to_owned);
+                (expected, content_type, Vec::new())
+            });
             let overlap_bytes = required
                 .map_or(0, str::len)
                 .max(forbidden.map_or(0, str::len))
@@ -600,7 +608,10 @@ impl NetworkChecker {
             if forbidden.is_some() {
                 result["http"]["forbidden_keyword_validation"] = json!("incomplete");
             }
-            if required.is_some() || forbidden.is_some() {
+            if title_check.is_some() {
+                result["http"]["title_validation"] = json!("incomplete");
+            }
+            if required.is_some() || forbidden.is_some() || title_check.is_some() {
                 result["http"]["online"] = json!(false);
             }
             let encoding = response
@@ -674,6 +685,9 @@ impl NetworkChecker {
                 result["http"]["response_size_bytes"] = json!(size.min(BODY_CAP));
                 result["evidence"]["encoded_bytes"] =
                     json!(count.load(Ordering::Relaxed).min(BODY_CAP));
+                if let Some((_, _, body)) = &mut title_check {
+                    body.extend_from_slice(&buffer[..searchable]);
+                }
                 let required_pending = required.filter(|_| !required_found);
                 let forbidden_pending = forbidden.filter(|_| !forbidden_found);
                 if required_pending.is_some() || forbidden_pending.is_some() {
@@ -705,8 +719,18 @@ impl NetworkChecker {
             if forbidden.is_some() && !forbidden_found {
                 result["http"]["forbidden_keyword_validation"] = json!("clear");
             }
-            result["http"]["online"] =
-                json!(status_online && (required.is_none() || required_found) && !forbidden_found);
+            let title_matches = title_check.is_none_or(|(expected, content_type, body)| {
+                let validation =
+                    crate::html_title::validate(&body, content_type.as_deref(), expected);
+                result["http"]["title_validation"] = json!(validation);
+                validation == "matched"
+            });
+            result["http"]["online"] = json!(
+                status_online
+                    && (required.is_none() || required_found)
+                    && !forbidden_found
+                    && title_matches
+            );
             drop(guard);
             return Ok(());
         }
@@ -2245,6 +2269,54 @@ mod tests {
             let serialized = result.to_string();
             assert!(!serialized.contains(keyword));
             assert!(!serialized.contains(marker));
+            task.abort();
+        }
+    }
+
+    #[tokio::test]
+    async fn html_title_check_uses_complete_responses_and_preserves_other_rules() {
+        let body = b"<title>  Caf\xe9 &amp;   Health </title><p>private fixture text</p>";
+        let cases = [
+            (Some("Café & Health"), false, None, "matched", true),
+            (Some("Unexpected"), false, None, "mismatch", false),
+            (Some("Café & Health"), true, None, "incomplete", false),
+            (
+                Some("Café & Health"),
+                false,
+                Some("absent keyword"),
+                "matched",
+                false,
+            ),
+            (None, true, None, "", true),
+        ];
+        for (expected, truncated, required, validation, online) in cases {
+            let declared = body.len() + usize::from(truncated) * 10;
+            let mut response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=windows-1252\r\nContent-Length: {declared}\r\n\r\n"
+            ).into_bytes();
+            response.extend_from_slice(body);
+            let (checker, _, task) = fixture(response, true, false).await;
+            let mut policy = policy();
+            policy["expected_http_title"] = json!(expected);
+            policy["required_http_keyword"] = json!(required);
+            let result = checker
+                .check(
+                    "fixture.example",
+                    &policy,
+                    Duration::from_secs(2),
+                    443,
+                    CancellationToken::new(),
+                )
+                .await;
+            assert_eq!(result["http"]["status_code"], 200);
+            assert_eq!(result["http"]["online"], online);
+            assert_eq!(
+                result["http"]["title_validation"].as_str().unwrap_or(""),
+                validation
+            );
+            let serialized = result.to_string();
+            assert!(!serialized.contains("Café & Health"));
+            assert!(!serialized.contains("private fixture text"));
             task.abort();
         }
     }

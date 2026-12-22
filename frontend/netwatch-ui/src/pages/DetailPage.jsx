@@ -635,6 +635,18 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, onRemove
                       }[dHttp.forbidden_keyword_validation]}
                     </p>
                   )}
+                  {dHttp.title_validation && (
+                    <p className="monitoring-section-description">
+                      {{
+                        matched: "Judul halaman sesuai.",
+                        mismatch: "Judul halaman berbeda dari yang diharapkan.",
+                        missing: "Judul halaman tidak ditemukan.",
+                        not_html: "Tipe respons bukan HTML.",
+                        invalid_encoding: "Encoding respons tidak dapat dibaca.",
+                        incomplete: "Judul belum dapat dipastikan karena respons tidak lengkap.",
+                      }[dHttp.title_validation]}
+                    </p>
+                  )}
                   {dHttp.latency_ms != null && (
                     <div className="monitoring-measure">
                       <div>

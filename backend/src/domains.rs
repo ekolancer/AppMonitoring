@@ -263,6 +263,7 @@ fn validate_metadata(input: &Map<String, Value>) -> Result<(), ApiError> {
                 continue;
             }
             "required_http_keyword" | "forbidden_http_keyword" => 256,
+            "expected_http_title" => 512,
             "scan_interval_override" => {
                 if !value.is_null() && !value.as_i64().is_some_and(|n| (60..=86400).contains(&n)) {
                     return Err(ApiError::validation());
@@ -280,7 +281,7 @@ fn validate_metadata(input: &Map<String, Value>) -> Result<(), ApiError> {
             .ok_or_else(ApiError::validation)?;
         if matches!(
             key.as_str(),
-            "required_http_keyword" | "forbidden_http_keyword"
+            "required_http_keyword" | "forbidden_http_keyword" | "expected_http_title"
         ) && text.trim().is_empty()
         {
             return Err(ApiError::validation());
@@ -327,10 +328,11 @@ async fn update(
         || before["health_policy"] != after["health_policy"]
         || before["accepted_http_status_codes"] != after["accepted_http_status_codes"]
         || before["required_http_keyword"] != after["required_http_keyword"]
-        || before["forbidden_http_keyword"] != after["forbidden_http_keyword"];
+        || before["forbidden_http_keyword"] != after["forbidden_http_keyword"]
+        || before["expected_http_title"] != after["expected_http_title"];
     let changed_schedule = before["scan_interval_override"] != after["scan_interval_override"];
-    sqlx::query("UPDATE monitored_domains SET tags=$2,unit_owner=$3,pic_name=$4,pic_contact=$5,description=$6,environment=$7,is_public=$8,is_active=$9,in_use=$10,service_type=$11,scan_interval_override=$12,public_label=$13,generation=generation+$14,schedule_revision=schedule_revision+$15,allow_http_fallback=$16,health_policy=$17,accepted_http_status_codes=$18,required_http_keyword=$19,forbidden_http_keyword=$20 WHERE domain=$1")
-        .bind(&domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).bind(accepted_codes).bind(after["required_http_keyword"].as_str()).bind(after["forbidden_http_keyword"].as_str()).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+    sqlx::query("UPDATE monitored_domains SET tags=$2,unit_owner=$3,pic_name=$4,pic_contact=$5,description=$6,environment=$7,is_public=$8,is_active=$9,in_use=$10,service_type=$11,scan_interval_override=$12,public_label=$13,generation=generation+$14,schedule_revision=schedule_revision+$15,allow_http_fallback=$16,health_policy=$17,accepted_http_status_codes=$18,required_http_keyword=$19,forbidden_http_keyword=$20,expected_http_title=$21 WHERE domain=$1")
+        .bind(&domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).bind(accepted_codes).bind(after["required_http_keyword"].as_str()).bind(after["forbidden_http_keyword"].as_str()).bind(after["expected_http_title"].as_str()).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
     if changed_generation || changed_schedule {
         lifecycle(&mut tx, &domain, &principal.username, "domain.update").await?;
     }
