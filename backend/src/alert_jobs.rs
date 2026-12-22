@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 /// Reconcile delivery separately from sender I/O and transactions holding outbox row locks.
 pub async fn reconcile(pool: &PgPool) -> Result<(), ApiError> {
-    sqlx::query("UPDATE alert_jobs j SET status=CASE WHEN EXISTS(SELECT 1 FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status='failed') THEN 'failed' ELSE 'completed' END,error_code=CASE WHEN EXISTS(SELECT 1 FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status='failed') THEN 'DELIVERY_FAILED' ELSE NULL END,finished_at=clock_timestamp(),lease_owner=NULL,lease_until=NULL WHERE j.status='running' AND EXISTS(SELECT 1 FROM alert_outbox o WHERE o.alert_job_id=j.id) AND (EXISTS(SELECT 1 FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status='failed') OR NOT EXISTS(SELECT 1 FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status<>'sent'))").execute(pool).await.map_err(|_|ApiError::storage())?;
+    sqlx::query("UPDATE alert_jobs j SET status=CASE WHEN EXISTS(SELECT 1 FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status='failed') THEN 'failed' ELSE 'completed' END,error_code=CASE WHEN EXISTS(SELECT 1 FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status='failed') THEN 'DELIVERY_FAILED' ELSE NULL END,finished_at=clock_timestamp(),lease_owner=NULL,lease_until=NULL WHERE j.status='running' AND EXISTS(SELECT 1 FROM alert_outbox o WHERE o.alert_job_id=j.id) AND (EXISTS(SELECT 1 FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status='failed') OR NOT EXISTS(SELECT 1 FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status NOT IN ('sent','cancelled')))").execute(pool).await.map_err(|_|ApiError::storage())?;
     Ok(())
 }
 
@@ -122,13 +122,11 @@ async fn digest(tx: &mut Transaction<'_, Postgres>, id: Uuid) -> Result<usize, A
         return Ok(0);
     }
     let day = (now + chrono::Duration::hours(7)).date_naive();
-    let rows=sqlx::query("SELECT d.domain,d.domain_id,d.generation,p.ssl_warn_days_override,p.ssl_critical_days_override,l.result_json FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id) JOIN monitor_latest_results l USING(domain_id) LEFT JOIN alert_state a ON a.domain=d.domain WHERE d.is_active AND d.in_use AND d.retired_at IS NULL AND l.generation=d.generation AND (a.muted_until IS NULL OR a.muted_until<=clock_timestamp()) AND NOT COALESCE(a.muted_until_resolved,false) ORDER BY d.domain LIMIT 1000").fetch_all(&mut **tx).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT d.domain,d.domain_id,d.generation,p.ssl_warn_days_override,p.ssl_critical_days_override,COALESCE(CASE WHEN s.ssl_certificate_state->>'generation'=d.generation::text THEN s.ssl_certificate_state#>>'{certificate,not_after}' END,l.result_json#>>'{ssl,expiry_date}') AS expiry FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id) JOIN monitor_latest_results l USING(domain_id) LEFT JOIN monitor_domain_state s USING(domain_id) LEFT JOIN alert_state a ON a.domain=d.domain WHERE d.is_active AND d.in_use AND d.retired_at IS NULL AND l.generation=d.generation AND (a.muted_until IS NULL OR a.muted_until<=clock_timestamp()) AND NOT COALESCE(a.muted_until_resolved,false) ORDER BY d.domain LIMIT 1000").fetch_all(&mut **tx).await.map_err(|_|ApiError::storage())?;
     let mut count = 0;
     for row in rows {
-        let result: Value = row.get("result_json");
-        let Some(expiry) = result["ssl"]["expiry_date"].as_str().and_then(|s| {
-            chrono::NaiveDate::parse_from_str(s.get(..10).unwrap_or(s), "%Y-%m-%d").ok()
-        }) else {
+        let raw: Option<String> = row.get("expiry");
+        let Some(expiry) = raw.as_deref().and_then(crate::alerts::ssl_expiry_date) else {
             continue;
         };
         let days = expiry.signed_duration_since(day).num_days();
@@ -143,7 +141,7 @@ async fn digest(tx: &mut Transaction<'_, Postgres>, id: Uuid) -> Result<usize, A
         let domain: String = row.get("domain");
         let did: Uuid = row.get("domain_id");
         let generation: i64 = row.get("generation");
-        let message = format!("SSL DAILY DIGEST {day} WIB\n{domain}: {days} hari; expiry {expiry}");
+        let message = crate::alerts::ssl_digest_payload(&domain, day, expiry);
         enqueue(
             tx,
             id,
@@ -295,8 +293,8 @@ pub async fn job_view(
     principal: &Principal,
     request_id: &str,
 ) -> Result<Option<Value>, ApiError> {
-    let row=sqlx::query("SELECT id,owner_id,kind,status,submitted_at,finished_at,error_code,(SELECT count(*) FROM alert_outbox o WHERE o.alert_job_id=j.id) AS total,(SELECT count(*) FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status='sent') AS sent,(SELECT count(*) FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status='failed') AS failed FROM alert_jobs j WHERE id=$1 AND (owner_id=$2 OR $3)").bind(id).bind(principal.user_id).bind(principal.role=="admin").fetch_optional(pool).await.map_err(|_|ApiError::storage())?;
-    Ok(row.map(|r|json!({"job_id":r.get::<Uuid,_>("id"),"kind":match r.get::<String,_>("kind").as_str(){"ssl_digest"=>"alert_digest","bot_command"=>"alert_command",_=>"alert_test"},"job_type":match r.get::<String,_>("kind").as_str(){"ssl_digest"=>"alert_digest","bot_command"=>"alert_command",_=>"alert_test"},"status":r.get::<String,_>("status"),"submitted_at":r.get::<DateTime<Utc>,_>("submitted_at"),"finished_at":r.get::<Option<DateTime<Utc>>,_>("finished_at"),"error_code":r.get::<Option<String>,_>("error_code"),"progress":{"total":r.get::<i64,_>("total"),"completed":r.get::<i64,_>("sent"),"failed":r.get::<i64,_>("failed")},"request_id":request_id})))
+    let row=sqlx::query("SELECT id,owner_id,kind,status,submitted_at,finished_at,error_code,(SELECT count(*) FROM alert_outbox o WHERE o.alert_job_id=j.id) AS total,(SELECT count(*) FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status='sent') AS sent,(SELECT count(*) FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status='cancelled') AS skipped,(SELECT count(*) FROM alert_outbox o WHERE o.alert_job_id=j.id AND o.status='failed') AS failed FROM alert_jobs j WHERE id=$1 AND (owner_id=$2 OR $3)").bind(id).bind(principal.user_id).bind(principal.role=="admin").fetch_optional(pool).await.map_err(|_|ApiError::storage())?;
+    Ok(row.map(|r|json!({"job_id":r.get::<Uuid,_>("id"),"kind":match r.get::<String,_>("kind").as_str(){"ssl_digest"=>"alert_digest","bot_command"=>"alert_command",_=>"alert_test"},"job_type":match r.get::<String,_>("kind").as_str(){"ssl_digest"=>"alert_digest","bot_command"=>"alert_command",_=>"alert_test"},"status":r.get::<String,_>("status"),"submitted_at":r.get::<DateTime<Utc>,_>("submitted_at"),"finished_at":r.get::<Option<DateTime<Utc>>,_>("finished_at"),"error_code":r.get::<Option<String>,_>("error_code"),"progress":{"total":r.get::<i64,_>("total"),"completed":r.get::<i64,_>("sent"),"skipped":r.get::<i64,_>("skipped"),"failed":r.get::<i64,_>("failed")},"request_id":request_id})))
 }
 
 #[cfg(test)]
@@ -481,6 +479,21 @@ mod tests {
             json!([{"chat_id":"123","user_id":"456","role":"admin"}]),
         )
         .await;
+        let renewed = day + chrono::Duration::days(60);
+        sqlx::query("INSERT INTO monitor_domain_state(domain_id,generation,ssl_certificate_state) VALUES($1,1,$2)")
+            .bind(did).bind(json!({"generation":1,"certificate":{"not_after":format!("{renewed}T12:00:00Z")}}))
+            .execute(&pool).await.unwrap();
+        let post_renewal = insert(&pool, owner, "ssl_digest", json!({})).await;
+        process_one(&pool).await.unwrap();
+        assert_eq!(status(&pool, post_renewal).await, "completed");
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM alert_outbox WHERE alert_job_id=$1")
+                .bind(post_renewal)
+                .fetch_one(&pool)
+                .await
+                .unwrap(),
+            0
+        );
         let payload = |command: &str| json!({"command":command,"domain":"command.example","chat_id":"123","user_id":"456","role":"admin"});
         let pause = insert(&pool, Uuid::nil(), "bot_command", payload("/pause")).await;
         process_one(&pool).await.unwrap();

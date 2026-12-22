@@ -222,12 +222,34 @@ async fn commit_inner(
             && ssl["verified"].as_bool() == Some(true))
         .then(|| crate::ssl_certificate::Certificate::from_ssl(ssl))
         .flatten();
-        let (next, last_change) = crate::ssl_certificate::observe(
+        let (next, last_change, renewal) = crate::ssl_certificate::observe(
             generation,
             state.get("ssl_certificate_state"),
             current,
             checked_at,
         );
+        if let Some(renewal) = renewal {
+            sqlx::query(
+                "INSERT INTO monitor_ssl_renewals
+                 (domain_id,generation,observation_seq,observed_at,previous_fingerprint,fingerprint,
+                  previous_not_before,previous_not_after,not_before,not_after)
+                 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+                 ON CONFLICT (domain_id,generation,fingerprint) DO NOTHING",
+            )
+            .bind(domain_id)
+            .bind(generation)
+            .bind(job.get::<i64, _>("observation_seq"))
+            .bind(checked_at)
+            .bind(renewal.previous.fingerprint_sha256)
+            .bind(renewal.current.fingerprint_sha256)
+            .bind(renewal.previous.not_before)
+            .bind(renewal.previous.not_after)
+            .bind(renewal.current.not_before)
+            .bind(renewal.current.not_after)
+            .execute(&mut *tx)
+            .await
+            .map_err(ApiError::storage_from)?;
+        }
         ssl_state = next;
         if let Some(change) = last_change {
             result["ssl_certificate_change"] = change;

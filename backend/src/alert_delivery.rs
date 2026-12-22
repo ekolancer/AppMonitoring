@@ -215,19 +215,60 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
     }
     // A crashed eighth attempt is terminal on lease expiry; ambiguous delivery remains auditable.
     sqlx::query("UPDATE alert_outbox SET status='failed',terminal_reason='RETRY_EXHAUSTED',last_error_code='DELIVERY_UNCONFIRMED',lease_owner=NULL,lease_until=NULL WHERE id IN (SELECT id FROM alert_outbox WHERE status='pending' AND import_hold=false AND attempts>=8 AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 100)").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    let row=sqlx::query("SELECT id,payload,event_id,lease_token,attempts,destination_chat_id,(SELECT payload FROM alert_jobs j WHERE j.id=alert_outbox.alert_job_id AND j.kind='bot_command') AS subject FROM alert_outbox WHERE status='pending' AND import_hold=false AND attempts<8 AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY next_attempt_at,id FOR UPDATE SKIP LOCKED LIMIT 1").fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let row=sqlx::query("SELECT id,domain,event_type,payload,event_id,lease_token,attempts,destination_chat_id,(SELECT payload FROM alert_jobs j WHERE j.id=alert_outbox.alert_job_id AND j.kind='bot_command') AS subject FROM alert_outbox WHERE status='pending' AND import_hold=false AND attempts<8 AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY next_attempt_at,id FOR UPDATE SKIP LOCKED LIMIT 1").fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
     let Some(row) = row else {
         tx.commit().await.map_err(|_| ApiError::storage())?;
         return Ok(None);
     };
     let id: i32 = row.get("id");
+    let mut payload: String = row.get("payload");
+    let mut severity = None;
+    if row.get::<Option<&str>, _>("event_type") == Some("ssl_digest")
+        && let Some(cert) = sqlx::query(
+            "SELECT s.ssl_certificate_state#>>'{certificate,not_after}' AS expiry,
+                    p.ssl_warn_days_override,p.ssl_critical_days_override,
+                    (SELECT COALESCE(jsonb_object_agg(key,value::jsonb),'{}') FROM app_config
+                     WHERE key IN ('ssl_warn_days','ssl_critical_days')) AS config,
+                    (clock_timestamp() AT TIME ZONE 'Asia/Jakarta')::date AS day
+             FROM alert_outbox o JOIN monitored_domains d ON d.domain_id=o.domain_id
+             JOIN monitor_domain_state s ON s.domain_id=d.domain_id
+             JOIN monitor_domain_profile_settings p ON p.domain_id=d.domain_id
+             WHERE o.id=$1 AND o.generation=d.generation
+               AND s.ssl_certificate_state->>'generation'=d.generation::text
+               AND EXISTS (SELECT 1 FROM monitor_ssl_renewals r
+                           WHERE r.domain_id=d.domain_id AND r.generation=d.generation)",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|_| ApiError::storage())?
+        && let Some(expiry) = cert
+            .get::<Option<&str>, _>("expiry")
+            .and_then(crate::alerts::ssl_expiry_date)
+    {
+        let day = cert.get("day");
+        let days = expiry.signed_duration_since(day).num_days();
+        let (warn, critical) = crate::alerts::ssl_expiry_thresholds(
+            &cert.get("config"),
+            cert.get("ssl_warn_days_override"),
+            cert.get("ssl_critical_days_override"),
+        );
+        if days > warn {
+            sqlx::query("UPDATE alert_outbox SET status='cancelled',terminal_reason='SSL_RENEWAL_SUPERSEDED',last_error_code=NULL,lease_owner=NULL,lease_until=NULL WHERE id=$1")
+                .bind(id).execute(&mut *tx).await.map_err(|_| ApiError::storage())?;
+            tx.commit().await.map_err(|_| ApiError::storage())?;
+            return Ok(None);
+        }
+        payload = crate::alerts::ssl_digest_payload(row.get("domain"), day, expiry);
+        severity = Some(if days <= critical { "critical" } else { "high" });
+    }
     let owner = Uuid::new_v4();
     let fence = row.get::<i64, _>("lease_token") + 1;
     let event = row
         .get::<Option<Uuid>, _>("event_id")
         .unwrap_or_else(Uuid::new_v4);
     let attempt = row.get::<i32, _>("attempts") + 1;
-    sqlx::query("UPDATE alert_outbox SET event_id=$2,lease_owner=$3,lease_token=$4,lease_until=clock_timestamp()+interval '30 seconds',attempts=$5 WHERE id=$1").bind(id).bind(event).bind(owner).bind(fence).bind(attempt).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    sqlx::query("UPDATE alert_outbox SET event_id=$2,lease_owner=$3,lease_token=$4,lease_until=clock_timestamp()+interval '30 seconds',attempts=$5,payload=$6,severity=COALESCE($7,severity) WHERE id=$1").bind(id).bind(event).bind(owner).bind(fence).bind(attempt).bind(&payload).bind(severity).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     sqlx::query("UPDATE alert_delivery_clock SET next_send_at=clock_timestamp()+interval '3 seconds' WHERE singleton").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(Some(Claim {
@@ -238,7 +279,7 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
         fence,
         attempt,
         event,
-        payload: row.get("payload"),
+        payload,
     }))
 }
 fn retry_delay(attempt: i32, after: Option<u64>) -> u64 {
@@ -491,6 +532,101 @@ mod tests {
         .await
         .unwrap();
     }
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn queued_ssl_digest_uses_renewed_expiry_or_is_cancelled() {
+        let (pool, admin, schema) = isolated().await;
+        let domain = "renewal.example";
+        let did: Uuid = sqlx::query_scalar(
+            "INSERT INTO monitored_domains(domain,added_at,ssl_warn_days_override,ssl_critical_days_override)
+             VALUES($1,clock_timestamp(),4,1) RETURNING domain_id",
+        ).bind(domain).fetch_one(&pool).await.unwrap();
+        let today: chrono::NaiveDate =
+            sqlx::query_scalar("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Jakarta')::date")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let expiry = today + chrono::Duration::days(3);
+        sqlx::query("INSERT INTO monitor_domain_state(domain_id,generation,ssl_certificate_state) VALUES($1,1,$2)")
+            .bind(did).bind(json!({"generation":1,"certificate":{"not_after":format!("{expiry}T12:00:00Z")}}))
+            .execute(&pool).await.unwrap();
+        sqlx::query(
+            "INSERT INTO monitor_ssl_renewals
+             (domain_id,generation,observation_seq,observed_at,previous_fingerprint,fingerprint,
+              previous_not_before,previous_not_after,not_before,not_after)
+             VALUES($1,1,1,clock_timestamp(),'previous','current',
+                    clock_timestamp()-interval '60 days',clock_timestamp(),
+                    clock_timestamp()-interval '1 day',clock_timestamp()+interval '3 days')",
+        )
+        .bind(did)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let enqueue =
+            || {
+                sqlx::query_scalar::<_,i32>(
+            "INSERT INTO alert_outbox(domain,domain_id,generation,event_type,payload,severity)
+             VALUES($1,$2,1,'ssl_digest','old expiry','critical') RETURNING id",
+        ).bind(domain).bind(did).fetch_one(&pool)
+            };
+        let first = enqueue().await.unwrap();
+        let reminder = claim(&pool).await.unwrap().unwrap();
+        assert_eq!(reminder.id, first);
+        assert!(
+            reminder
+                .payload
+                .contains(&format!("3 hari; expiry {expiry}"))
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, String>("SELECT severity FROM alert_outbox WHERE id=$1")
+                .bind(first)
+                .fetch_one(&pool)
+                .await
+                .unwrap(),
+            "high"
+        );
+        assert!(
+            finish(&pool, &reminder, Delivery::Sent(None))
+                .await
+                .unwrap()
+        );
+
+        let second = enqueue().await.unwrap();
+        let expiry = today + chrono::Duration::days(60);
+        sqlx::query("UPDATE monitor_domain_state SET ssl_certificate_state=$2 WHERE domain_id=$1")
+            .bind(did)
+            .bind(json!({"generation":1,"certificate":{"not_after":format!("{expiry}T12:00:00Z")}}))
+            .execute(&pool)
+            .await
+            .unwrap();
+        ready(&pool).await;
+        assert!(claim(&pool).await.unwrap().is_none());
+        let state: (String, String, i32) =
+            sqlx::query_as("SELECT status,terminal_reason,attempts FROM alert_outbox WHERE id=$1")
+                .bind(second)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            state,
+            ("cancelled".into(), "SSL_RENEWAL_SUPERSEDED".into(), 0)
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, String>("SELECT status FROM alert_outbox WHERE id=$1")
+                .bind(first)
+                .fetch_one(&pool)
+                .await
+                .unwrap(),
+            "sent"
+        );
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+
     #[tokio::test]
     #[ignore = "requires isolated phase3_ PostgreSQL database"]
     async fn durable_sender_claim_retry_fencing_dead_letter_and_ambiguous_acceptance() {

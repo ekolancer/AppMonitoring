@@ -53,7 +53,7 @@ export type JobStatus='pending'|'running'|'completed'|'failed'|'cancelled';
 export interface Job {
   job_id:string; status:JobStatus; kind?:string; status_url?:string; submitted_at?:string; finished_at?:string|null;
   result?:MonitoringResult|null; error_code?:string|null; request_id?:string;
-  progress?:{total:number; completed:number; failed:number};
+  progress?:{total:number; completed:number; failed:number; skipped?:number};
   results?:{domain:string; status:JobStatus; error_code:string|null; result:MonitoringResult|null}[];
 }
 export interface MonitoringSubmission extends RequestOptions {
@@ -62,7 +62,7 @@ export interface MonitoringSubmission extends RequestOptions {
 export interface JobPollingOptions extends RequestOptions { pollIntervalMs?:number; onUpdate?:(job:Job)=>void }
 export interface Incident { incident_id:string; domain:string; opened_at:string; resolved_at:string|null; resolved:boolean; duration_seconds:number|null; trigger_reason:string; severity?:string }
 export interface IncidentsEnvelope { incidents:Incident[]; total:number; limit:number; offset:number }
-export interface OutboxItem { id:number; domain:string; severity:string; event_type:string|null; status:'pending'|'sent'|'failed'; attempts:number; created_at:string; next_attempt_at:string; last_error_code:string|null; terminal_reason:string|null }
+export interface OutboxItem { id:number; domain:string; severity:string; event_type:string|null; status:'pending'|'sent'|'failed'|'cancelled'; attempts:number; created_at:string; next_attempt_at:string; last_error_code:string|null; terminal_reason:string|null }
 export interface OutboxEnvelope { counts:Record<string,number>; held_import:number; items:OutboxItem[]; delivery_enabled:boolean; limit:number }
 export interface SchedulerStatus { enabled:boolean; active_domains:number; pending_jobs:number; running_jobs:number; next_due_at:string|null; interval:number; interval_label:string; status_meaning:'schedule_eligibility' }
 export interface SlaReport {

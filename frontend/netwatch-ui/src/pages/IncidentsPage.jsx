@@ -10,6 +10,7 @@ import "./incidents.css";
 const PAGE_SIZE = 25;
 const filters = [["all", "Semua"], ["open", "Terbuka"], ["resolved", "Pulih"]];
 const deliveryStatuses = {
+  cancelled: { label: "Dibatalkan", color: "neutral" },
   failed: { label: "Gagal", color: "danger" },
   pending: { label: "Menunggu", color: "warning" },
   sent: { label: "Terkirim", color: "success" },

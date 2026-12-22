@@ -2,12 +2,12 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-#[derive(Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Deserialize, PartialEq, Serialize)]
 pub(crate) struct Certificate {
-    fingerprint_sha256: String,
+    pub fingerprint_sha256: String,
     issuer_fingerprint_sha256: String,
-    not_before: DateTime<Utc>,
-    not_after: DateTime<Utc>,
+    pub not_before: DateTime<Utc>,
+    pub not_after: DateTime<Utc>,
 }
 
 impl Certificate {
@@ -19,6 +19,11 @@ impl Certificate {
             not_after: ssl["not_after"].as_str()?.parse().ok()?,
         })
     }
+}
+
+pub(crate) struct Renewal {
+    pub previous: Certificate,
+    pub current: Certificate,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -33,25 +38,36 @@ pub(crate) fn observe(
     previous: Option<Value>,
     current: Option<Certificate>,
     observed_at: DateTime<Utc>,
-) -> (Option<Value>, Option<Value>) {
+) -> (Option<Value>, Option<Value>, Option<Renewal>) {
     let previous = previous
         .and_then(|value| serde_json::from_value::<State>(value).ok())
         .filter(|state| state.generation == generation);
     let Some(certificate) = current else {
-        return (None, previous.and_then(|state| state.last_change));
+        return (None, previous.and_then(|state| state.last_change), None);
     };
+    let mut renewal = None;
     let last_change = match previous {
         Some(state) => {
             let before = state.certificate;
             if before == certificate {
-                return (None, state.last_change);
+                return (None, state.last_change, None);
             }
-            Some(json!({
+            let change = json!({
                 "observed_at": observed_at,
                 "identity": before.fingerprint_sha256 != certificate.fingerprint_sha256,
                 "issuer": before.issuer_fingerprint_sha256 != certificate.issuer_fingerprint_sha256,
                 "validity": before.not_before != certificate.not_before || before.not_after != certificate.not_after,
-            }))
+            });
+            if before.fingerprint_sha256 != certificate.fingerprint_sha256
+                && before.not_after < certificate.not_after
+                && before.not_before <= certificate.not_before
+            {
+                renewal = Some(Renewal {
+                    previous: before,
+                    current: certificate.clone(),
+                });
+            }
+            Some(change)
         }
         None => None,
     };
@@ -60,5 +76,5 @@ pub(crate) fn observe(
         certificate,
         last_change,
     };
-    (Some(json!(state)), state.last_change)
+    (Some(json!(state)), state.last_change, renewal)
 }

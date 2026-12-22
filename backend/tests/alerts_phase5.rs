@@ -1132,6 +1132,30 @@ async fn ssl_inventory_change_survives_unchanged_unverified_and_alternate_port_c
         }
         assert_eq!(result["ssl_certificate_change"], last_change);
     }
+    let history: Vec<(
+        i64,
+        String,
+        String,
+        chrono::DateTime<chrono::Utc>,
+        chrono::DateTime<chrono::Utc>,
+    )> = sqlx::query_as(
+        "SELECT observation_seq,previous_fingerprint,fingerprint,previous_not_after,not_after
+             FROM monitor_ssl_renewals WHERE domain_id=$1 ORDER BY observation_seq",
+    )
+    .bind(did)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        history,
+        vec![(
+            7,
+            "c".repeat(64),
+            "d".repeat(64),
+            "2027-01-01T00:00:00Z".parse().unwrap(),
+            "2027-01-01T12:00:00Z".parse().unwrap(),
+        )]
+    );
     let latest: Value =
         sqlx::query_scalar("SELECT result_json FROM monitor_latest_results WHERE domain_id=$1")
             .bind(did)

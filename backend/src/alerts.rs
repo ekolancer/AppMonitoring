@@ -75,7 +75,8 @@ async fn outbox(
             | "PROVIDER_INVALID_RESPONSE"
             | "BOT_DESTINATION_REVOKED"
             | "MESSAGE_TOO_LONG"
-            | "RETRY_EXHAUSTED" => code,
+            | "RETRY_EXHAUSTED"
+            | "SSL_RENEWAL_SUPERSEDED" => code,
             _ => "DELIVERY_ERROR".to_owned(),
         })
     };
@@ -193,6 +194,19 @@ pub(crate) fn ssl_expiry_thresholds(
     (warn, critical)
 }
 
+pub(crate) fn ssl_expiry_date(raw: &str) -> Option<chrono::NaiveDate> {
+    chrono::NaiveDate::parse_from_str(raw.get(..10).unwrap_or(raw), "%Y-%m-%d").ok()
+}
+
+pub(crate) fn ssl_digest_payload(
+    domain: &str,
+    day: chrono::NaiveDate,
+    expiry: chrono::NaiveDate,
+) -> String {
+    let days = expiry.signed_duration_since(day).num_days();
+    format!("SSL DAILY DIGEST {day} WIB\n{domain}: {days} hari; expiry {expiry}")
+}
+
 /// Enqueue today's digest after 07:00 WIB, including restart catch-up, without outbound I/O.
 pub async fn enqueue_ssl_digest(pool: &sqlx::PgPool) -> Result<(), ApiError> {
     enqueue_ssl_digest_at(pool, None).await
@@ -225,12 +239,10 @@ async fn enqueue_ssl_digest_at(
     {
         return Ok(());
     }
-    let rows=sqlx::query("SELECT d.domain,d.domain_id,d.generation,p.ssl_warn_days_override,p.ssl_critical_days_override,l.result_json FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id) JOIN monitor_latest_results l USING(domain_id) JOIN alert_state a ON a.domain=d.domain WHERE d.is_active AND d.in_use AND d.retired_at IS NULL AND l.generation=d.generation AND (a.muted_until IS NULL OR a.muted_until<=$1) AND NOT COALESCE(a.muted_until_resolved,false) AND a.ssl_digest_last_date IS DISTINCT FROM $2 ORDER BY d.domain LIMIT 1000 FOR UPDATE OF a").bind(now).bind(day).fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT d.domain,d.domain_id,d.generation,p.ssl_warn_days_override,p.ssl_critical_days_override,COALESCE(CASE WHEN s.ssl_certificate_state->>'generation'=d.generation::text THEN s.ssl_certificate_state#>>'{certificate,not_after}' END,l.result_json#>>'{ssl,expiry_date}') AS expiry FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id) JOIN monitor_latest_results l USING(domain_id) LEFT JOIN monitor_domain_state s USING(domain_id) JOIN alert_state a ON a.domain=d.domain WHERE d.is_active AND d.in_use AND d.retired_at IS NULL AND l.generation=d.generation AND (a.muted_until IS NULL OR a.muted_until<=$1) AND NOT COALESCE(a.muted_until_resolved,false) AND a.ssl_digest_last_date IS DISTINCT FROM $2 ORDER BY d.domain LIMIT 1000 FOR UPDATE OF a").bind(now).bind(day).fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
     for row in rows {
-        let result: Value = row.get("result_json");
-        let Some(expiry) = result["ssl"]["expiry_date"].as_str().and_then(|raw| {
-            chrono::NaiveDate::parse_from_str(raw.get(..10).unwrap_or(raw), "%Y-%m-%d").ok()
-        }) else {
+        let raw: Option<String> = row.get("expiry");
+        let Some(expiry) = raw.as_deref().and_then(crate::alerts::ssl_expiry_date) else {
             continue;
         };
         let days = expiry.signed_duration_since(day).num_days();
@@ -247,7 +259,7 @@ async fn enqueue_ssl_digest_at(
         let generation: i64 = row.get("generation");
         let severity = if days <= critical { "critical" } else { "high" };
         let event_key = format!("{did}:{generation}:ssl_digest:{day}");
-        let payload = format!("SSL DAILY DIGEST {day} WIB\n{domain}: {days} hari; expiry {expiry}");
+        let payload = crate::alerts::ssl_digest_payload(&domain, day, expiry);
         sqlx::query("INSERT INTO alert_outbox(event_id,event_key,domain_id,generation,domain,payload,severity,event_type,status,next_attempt_at) VALUES($1,$2,$3,$4,$5,$6,$7,'ssl_digest','pending',$8) ON CONFLICT(event_key) WHERE event_key IS NOT NULL DO NOTHING").bind(uuid::Uuid::new_v4()).bind(event_key).bind(did).bind(generation).bind(&domain).bind(payload).bind(severity).bind(now).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
         sqlx::query("UPDATE alert_state SET ssl_digest_last_date=$2 WHERE domain=$1")
             .bind(domain)
@@ -387,6 +399,23 @@ mod digest_tests {
             .await
             .unwrap();
         assert_eq!(count().await.unwrap(), 3);
+        sqlx::query("INSERT INTO monitor_domain_state(domain_id,generation,ssl_certificate_state) VALUES($1,1,$2)")
+            .bind(did)
+            .bind(json!({"generation":1,"certificate":{"not_after":"2027-01-20T07:00:00Z"}}))
+            .execute(&pool).await.unwrap();
+        enqueue_ssl_digest_at(&pool, Some(at("2026-11-30T05:00:00Z")))
+            .await
+            .unwrap();
+        assert_eq!(count().await.unwrap(), 3);
+        enqueue_ssl_digest_at(&pool, Some(at("2027-01-18T05:00:00Z")))
+            .await
+            .unwrap();
+        let payload: String =
+            sqlx::query_scalar("SELECT payload FROM alert_outbox ORDER BY id DESC LIMIT 1")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(payload.contains("2 hari; expiry 2027-01-20"));
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
             .execute(&admin)
