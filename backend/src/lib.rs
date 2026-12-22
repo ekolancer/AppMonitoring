@@ -36,6 +36,7 @@ mod metadata_cache;
 mod rate_limit;
 
 mod dns_comparison;
+mod domain_timeline;
 mod observation_metrics;
 #[cfg(test)]
 mod pilot_test;

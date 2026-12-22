@@ -6,15 +6,27 @@ use serde_json::{Value, json};
 pub(crate) struct Certificate {
     pub fingerprint_sha256: String,
     issuer_fingerprint_sha256: String,
+    #[serde(default)]
+    issuer: Option<String>,
     pub not_before: DateTime<Utc>,
     pub not_after: DateTime<Utc>,
 }
 
 impl Certificate {
+    fn timeline_value(&self) -> Value {
+        json!({
+            "fingerprint": self.fingerprint_sha256,
+            "issuer": self.issuer,
+            "not_before": self.not_before,
+            "not_after": self.not_after,
+        })
+    }
+
     pub(crate) fn from_ssl(ssl: &Value) -> Option<Self> {
         Some(Self {
             fingerprint_sha256: ssl["fingerprint_sha256"].as_str()?.to_owned(),
             issuer_fingerprint_sha256: ssl["issuer_fingerprint_sha256"].as_str()?.to_owned(),
+            issuer: ssl["issuer"].as_str().map(str::to_owned),
             not_before: ssl["not_before"].as_str()?.parse().ok()?,
             not_after: ssl["not_after"].as_str()?.parse().ok()?,
         })
@@ -49,11 +61,24 @@ pub(crate) fn observe(
     let last_change = match previous {
         Some(state) => {
             let before = state.certificate;
-            if before == certificate {
-                return (None, state.last_change, None);
+            if before.fingerprint_sha256 == certificate.fingerprint_sha256
+                && before.issuer_fingerprint_sha256 == certificate.issuer_fingerprint_sha256
+                && before.not_before == certificate.not_before
+                && before.not_after == certificate.not_after
+            {
+                let refreshed = (before.issuer != certificate.issuer).then(|| {
+                    json!(State {
+                        generation,
+                        certificate,
+                        last_change: state.last_change.clone(),
+                    })
+                });
+                return (refreshed, state.last_change, None);
             }
             let change = json!({
                 "observed_at": observed_at,
+                "before": before.timeline_value(),
+                "after": certificate.timeline_value(),
                 "identity": before.fingerprint_sha256 != certificate.fingerprint_sha256,
                 "issuer": before.issuer_fingerprint_sha256 != certificate.issuer_fingerprint_sha256,
                 "validity": before.not_before != certificate.not_before || before.not_after != certificate.not_after,

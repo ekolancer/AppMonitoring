@@ -218,6 +218,7 @@ export const api = {
     return response;
   },
   getResults: ({ since, ...options } = {}) => apiRequest(`/monitor/results/summary${query({ since })}`, options),
+  getDomainTimeline: (domain, { before, ...options } = {}) => apiRequest(`/monitor/results/${enc(domain)}/timeline${query({ before })}`, options),
   getResultDetail: (domain, options) => apiRequest(`/monitor/results/${enc(domain)}`, options),
   addDomains: (domains, options = {}) => apiRequest("/monitor/domains", { ...options, method: "POST", body: { domains } }),
   removeDomain: (domain, purgeData = false, options = {}) => apiRequest(`/monitor/domains/${enc(domain)}${query({ purge_data: purgeData })}`, { ...options, method: "DELETE" }),

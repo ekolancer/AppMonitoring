@@ -981,7 +981,7 @@ async fn domain_thresholds_drive_latency_and_failure_confirmation() {
 #[tokio::test]
 #[ignore = "requires isolated phase3_ PostgreSQL database"]
 async fn dns_history_tracks_distinct_observations_without_exposing_address_sets() {
-    let (admin, pool, schema, _, _, _) = isolated().await;
+    let (admin, pool, schema, router, admin_token, user_token) = isolated().await;
     let did: Uuid = sqlx::query_scalar(
         "INSERT INTO monitored_domains(domain,added_at) VALUES('timeline.example',clock_timestamp()) RETURNING domain_id",
     ).fetch_one(&pool).await.unwrap();
@@ -1067,6 +1067,61 @@ async fn dns_history_tracks_distinct_observations_without_exposing_address_sets(
     .unwrap();
     assert_eq!(working["a"]["baseline"], json!(["208.67.222.222"]));
     assert!(working["a"]["candidate"].is_null());
+    // Share the DNS event's timestamp to exercise cursor tie-breaking across sources.
+    sqlx::query(
+        "INSERT INTO audit_events(actor,action,object_id,created_at,details)
+         VALUES('fixture','domain.update','timeline.example',$1,$2)",
+    )
+    .bind(observed_times[&4])
+    .bind(json!({"revision":2,"config_changes":[
+        {"field":"criticality","before":"normal","after":"critical"},
+        {"field":"required_http_keyword","before":"private-before","after":"private-after"}
+    ]}))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let path = "/monitor/results/timeline.example/timeline";
+    let (status, user) = request(&router, "GET", path, Some(&user_token)).await;
+    assert_eq!(status, StatusCode::OK, "{user}");
+    assert_eq!(user["events"].as_array().unwrap().len(), 2);
+    assert_eq!(user["events"][0]["kind"], "dns");
+    assert_eq!(
+        user["events"][0]["changes"][0]["before"],
+        json!(["1.1.1.1", "9.9.9.9"])
+    );
+    assert_eq!(
+        user["events"][0]["changes"][0]["after"],
+        json!(["208.67.222.222"])
+    );
+
+    let first_url = format!("{path}?limit=1");
+    let (status, first) = request(&router, "GET", &first_url, Some(&admin_token)).await;
+    assert_eq!(status, StatusCode::OK, "{first}");
+    assert_eq!(first["events"][0]["id"], user["events"][0]["id"]);
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("before", first["next_cursor"].as_str().unwrap())
+        .finish();
+    let (status, tail) = request(
+        &router,
+        "GET",
+        &format!("{path}?{query}"),
+        Some(&admin_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{tail}");
+    assert_eq!(tail["events"].as_array().unwrap().len(), 2);
+    assert_eq!(tail["events"][0]["kind"], "config");
+    assert_eq!(
+        tail["events"][0]["changes"][0],
+        json!({"field":"criticality","before":"normal","after":"critical"})
+    );
+    assert_eq!(
+        tail["events"][0]["changes"][1],
+        json!({"field":"required_http_keyword","redacted":true})
+    );
+    assert!(!tail.to_string().contains("private-before"));
+    assert_eq!(tail["events"][1]["kind"], "dns");
+    assert!(tail["next_cursor"].is_null());
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)
@@ -1083,6 +1138,14 @@ async fn ssl_inventory_change_survives_unchanged_unverified_and_alternate_port_c
         "INSERT INTO monitored_domains(domain,added_at) VALUES('timeline.example',clock_timestamp()) RETURNING domain_id",
     ).fetch_one(&pool).await.unwrap();
     let mut last_change = Value::Null;
+    let flags = |event: &Value| {
+        let mut event = event.clone();
+        if let Some(event) = event.as_object_mut() {
+            event.remove("before");
+            event.remove("after");
+        }
+        event
+    };
     for (offset, (identity, issuer, expiry, verified, port, expected)) in [
         ("a", "1", "00:00", true, 443, None),
         ("b", "1", "00:00", true, 443, Some((true, false, false))),
@@ -1130,7 +1193,7 @@ async fn ssl_inventory_change_survives_unchanged_unverified_and_alternate_port_c
                 "validity": validity,
             });
         }
-        assert_eq!(result["ssl_certificate_change"], last_change);
+        assert_eq!(flags(&result["ssl_certificate_change"]), last_change);
     }
     let history: Vec<(
         i64,
@@ -1162,7 +1225,7 @@ async fn ssl_inventory_change_survives_unchanged_unverified_and_alternate_port_c
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert_eq!(latest["ssl_certificate_change"], last_change);
+    assert_eq!(flags(&latest["ssl_certificate_change"]), last_change);
     let (status, summary) = request(
         &router,
         "GET",
@@ -1171,7 +1234,26 @@ async fn ssl_inventory_change_survives_unchanged_unverified_and_alternate_port_c
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(summary["results"][0]["ssl_certificate_change"], last_change);
+    assert_eq!(
+        flags(&summary["results"][0]["ssl_certificate_change"]),
+        last_change
+    );
+    let (status, timeline) = request(
+        &router,
+        "GET",
+        "/monitor/results/timeline.example/timeline",
+        Some(&user_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{timeline}");
+    let events = timeline["events"].as_array().unwrap();
+    assert_eq!(events.len(), 3);
+    assert_eq!(events[0]["kind"], "renewal");
+    assert_eq!(events[0]["changes"][0]["before"], "c".repeat(64));
+    assert_eq!(events[0]["changes"][0]["after"], "d".repeat(64));
+    assert_eq!(events[1]["importance"], "high");
+    assert_eq!(events[1]["changes"][0]["before"], "b".repeat(64));
+    assert_eq!(events[1]["changes"][0]["after"], "c".repeat(64));
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)
@@ -1258,6 +1340,25 @@ async fn redirect_change_persists_safe_values_and_skips_unfinished_chains() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(detail["redirect_change"], last_change);
+    let (status, timeline) = request(
+        &router,
+        "GET",
+        "/monitor/results/timeline.example/timeline",
+        Some(&user_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{timeline}");
+    assert_eq!(timeline["events"].as_array().unwrap().len(), 4);
+    assert_eq!(timeline["events"][0]["importance"], "high");
+    assert_eq!(
+        timeline["events"][0]["changes"][0],
+        json!({"field":"origin","before":other,"after":first})
+    );
+    assert_eq!(
+        timeline["events"][2]["changes"][1],
+        json!({"field":"path","redacted":true})
+    );
+    assert!(!timeline.to_string().contains("path_sha256"));
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)

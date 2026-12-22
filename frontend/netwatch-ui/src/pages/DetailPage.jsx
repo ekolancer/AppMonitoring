@@ -42,6 +42,7 @@ import {
 } from "../lib/helpers";
 import { Pill } from "../components/ui/Pill";
 import { PBar } from "../components/ui/PBar";
+import { DomainTimeline } from "../components/DomainTimeline";
 import { HealthMatrix } from "../components/HealthMatrix";
 import { LatencyChart } from "../components/LatencyChart";
 import "./monitoring-detail.css";
@@ -1035,6 +1036,8 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
               )}
             </section>
           )}
+
+          <DomainTimeline key={domain} domain={domain} checkedAt={checked_at} />
 
           {historyError && (
             <p role="alert" className="monitoring-notice tone-red">

@@ -210,6 +210,33 @@ pub(crate) fn config_changes(
         .collect()
 }
 
+pub(crate) fn safe_config_changes(details: &Value) -> Vec<Value> {
+    details["config_changes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|change| {
+            let field = change["field"].as_str()?;
+            if field.is_empty()
+                || field.len() > 100
+                || !field
+                    .bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+            {
+                return None;
+            }
+            if change["redacted"] == true {
+                return Some(json!({"field":field,"redacted":true}));
+            }
+            Some(config_change(
+                field,
+                change.get("before")?,
+                change.get("after")?,
+            ))
+        })
+        .collect::<Vec<_>>()
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RevisionQuery {
@@ -250,30 +277,7 @@ pub(crate) async fn configuration_revisions(
         .take(limit as usize)
         .map(|row| {
             let details: Value = row.get("details");
-            let changes = details["config_changes"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|change| {
-                    let field = change["field"].as_str()?;
-                    if field.is_empty()
-                        || field.len() > 100
-                        || !field
-                            .bytes()
-                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
-                    {
-                        return None;
-                    }
-                    if change["redacted"] == true {
-                        return Some(json!({"field":field,"redacted":true}));
-                    }
-                    Some(config_change(
-                        field,
-                        change.get("before")?,
-                        change.get("after")?,
-                    ))
-                })
-                .collect::<Vec<_>>();
+            let changes = safe_config_changes(&details);
             let changed_secrets = details["secret_names"]
                 .as_array()
                 .into_iter()

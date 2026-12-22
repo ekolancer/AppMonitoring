@@ -1195,7 +1195,10 @@ fn summarize_result(r: Value) -> Value {
         "domain":r["domain"], "checked_at":r["checked_at"],
         "monitoring_paused":r["monitoring_paused"], "stale":r["stale"], "error":r["error"],
         "flapping":r["flapping"], "latency_anomaly":r["latency_anomaly"],
-        "ssl_certificate_change":r["ssl_certificate_change"],
+        "ssl_certificate_change":r["ssl_certificate_change"].as_object().map(|change| {
+            json!({"observed_at":change.get("observed_at"), "identity":change.get("identity"),
+                   "issuer":change.get("issuer"), "validity":change.get("validity")})
+        }),
         "http":if r["http"].is_null() { Value::Null } else {
             json!({"online":r["http"]["online"], "status_code":r["http"]["status_code"],
                    "latency_ms":r["http"]["latency_ms"], "resolved_ip":r["http"]["resolved_ip"],
@@ -1473,6 +1476,10 @@ pub fn router() -> Router<AppState> {
         .route("/monitor/results/summary", get(summary))
         .route("/monitor/results/events", get(result_events))
         .route("/monitor/results/{domain}", get(detail))
+        .route(
+            "/monitor/results/{domain}/timeline",
+            get(crate::domain_timeline::timeline),
+        )
 }
 
 #[cfg(test)]

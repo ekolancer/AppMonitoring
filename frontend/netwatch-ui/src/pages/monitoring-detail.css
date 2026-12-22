@@ -1190,3 +1190,38 @@
     height: 18px;
   }
 }
+
+.monitoring-timeline-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+
+.monitoring-timeline-list > li {
+  border-top: 1px solid var(--nw-border);
+  padding: 12px 0;
+}
+
+.monitoring-timeline-event {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.monitoring-timeline-event time,
+.monitoring-timeline-values dd > span {
+  color: var(--nw-text-secondary);
+}
+
+.monitoring-timeline-values > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 4px 12px;
+  padding-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.monitoring-timeline-values dd {
+  margin: 0;
+}
