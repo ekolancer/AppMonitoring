@@ -1,29 +1,25 @@
 import { Tag } from "lucide-react";
 
-import { domainTags, useTagFilter } from "./useTagFilter";
+import { useMemo } from "react";
+import { dashboardTags, tagOptions } from "../lib/domain-tags";
 
 export function TagFilterBar({ entries, activeTag, onTagChange }) {
-  const { allTags } = useTagFilter(entries, activeTag);
-
-  const tagCount = (tag) => {
-    if (tag === "All") return entries.length;
-    return entries.filter((e) => {
-      const tags = domainTags(e);
-      return tags.includes(tag);
-    }).length;
-  };
+  const options = useMemo(() => [
+    { value: null, label: "Semua", count: entries.length },
+    ...tagOptions(entries, dashboardTags),
+  ], [entries]);
 
   return (
     <div className="dashboard-tag-filter" aria-label="Filter tags">
       <span className="dashboard-tag-heading"><Tag size={14} aria-hidden="true" /> Tags</span>
       <div className="dashboard-tag-options">
-      {allTags.length === 1 ? <span className="dashboard-tag-empty">Semua tag</span> : allTags.map((tag) => {
-        const active = activeTag === tag || (!activeTag && tag === "All");
-        const count = tagCount(tag);
+      {options.length === 1 && activeTag == null ? <span className="dashboard-tag-empty">Semua tag</span> : options.map(({ value, label, count }) => {
+        const active = activeTag === value;
         return (
           <button
-            key={tag}
-            onClick={() => onTagChange(tag === "All" ? null : tag)}
+            key={value === null ? "all-tags" : `tag:${value}`}
+            aria-pressed={active}
+            onClick={() => onTagChange(value)}
             className="flex items-center gap-1.5 px-3 py-1 rounded-sm text-xs font-semibold"
             style={
               active
@@ -35,7 +31,7 @@ export function TagFilterBar({ entries, activeTag, onTagChange }) {
                   }
             }
           >
-            {tag === "All" ? "Semua" : tag}
+            {label}
             <span
               className="px-1.5 py-0.5 rounded-full text-xs font-black"
               style={{

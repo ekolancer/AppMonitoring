@@ -766,6 +766,44 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
     .await;
     assert_eq!(listed["effective_monitoring"], row["effective_monitoring"]);
 
+    let (status, tagged) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"tags":"Portal, API, monitor-critical"})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{tagged}");
+    assert_eq!(tagged["tags"], "Portal, API, monitor-critical");
+    let (_, read) = request(
+        &router,
+        "GET",
+        "/monitor/domains/example.com",
+        Some(&user_token),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(read["tags"], tagged["tags"]);
+    let (status, cleared_tags) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"tags":""})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{cleared_tags}");
+    assert_eq!(cleared_tags["tags"], "");
+    assert_eq!(cleared_tags["generation"], tagged["generation"]);
+    assert_eq!(
+        cleared_tags["schedule_revision"],
+        tagged["schedule_revision"]
+    );
+
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)

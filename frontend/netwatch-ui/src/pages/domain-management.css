@@ -257,6 +257,10 @@
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
   font-family: inherit;
 }
+.dm-menu {
+  max-height: min(24rem, var(--radix-dropdown-menu-content-available-height, 24rem));
+  overflow-y: auto;
+}
 .dm-menu [role^="menuitem"],
 .dm-select-menu [role="option"] {
   min-height: 44px;

@@ -251,12 +251,20 @@ function AppInner() {
       is_active: domain.is_active,
       in_use: domain.in_use,
       environment: domain.environment,
+      tags: domain.tags,
     }];
   }), [snapshot?.results, domains, jobs, loadError, schedulerInterval, observationNow]);
   const activeEntries = useMemo(() => entries.filter((entry) => entry.in_use && entry.is_active), [entries]);
   const current = entries.find((entry) => entry.domain === page);
   const known = activeEntries.filter((entry) => isCurrentObservation(entry) && typeof entry.http?.online === "boolean");
   const stats = { all: activeEntries.length, online: known.filter((entry) => entry.http.online).length, offline: known.filter((entry) => !entry.http.online).length, "ssl-warn": activeEntries.filter((entry) => isCurrentObservation(entry) && entry.ssl?.days_remaining != null && entry.ssl.days_remaining <= (settings?.ssl_warn_days ?? 30)).length };
+
+  function updateDomainMetadata(updated) {
+    setSnapshot((previous) => previous && ({
+      ...previous,
+      domains: (previous.domains ?? []).map((domain) => domain.domain === updated.domain ? updated : domain),
+    }));
+  }
 
   function navigate(next) { setAnalyticsDomain(null); setAddRequest(0); setPage(next); setMobileNav(false); }
   function track(accepted, checkedDomains) {
@@ -313,7 +321,7 @@ function AppInner() {
       {jobs.length > 0 && <div className="border-b border-nw-border px-4 py-2 space-y-1 max-h-36 overflow-auto" aria-live="polite">{jobs.map((job) => <div key={job.id} className="text-xs flex flex-wrap gap-2 items-center"><RefreshCw size={12} className={!terminal(job.status) ? "animate-spin" : ""} /><span className="break-all">{job.domains.join(", ")}: {job.status}{job.progress ? ` ${job.progress.completed}/${job.progress.total}` : ""}{job.error ? ` · ${job.error}` : ""}</span><span className="text-nw-text-secondary">{job.id}</span>{terminal(job.status) && <button className="underline" onClick={() => setJobs((items) => items.filter((item) => item.id !== job.id))}>{text("Dismiss", "Tutup")}</button>}</div>)}</div>}
       <main className="flex-1 overflow-hidden relative min-h-0" aria-busy={loading || submitting}>
         {loading && !snapshot ? <div role="status" className="p-8 text-sm">{text("Loading monitoring data…", "Memuat data monitoring…")}</div> : !snapshot ? <div className="p-8"><p>{text("Monitoring data could not be loaded.", "Data monitoring belum dapat dimuat.")}</p><button className="nw-btn-secondary mt-4" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div> :
-          page === "domain-management" ? <DomainManagementPage key={addRequest} initialAddOpen={addRequest > 0} entries={entries} onAdd={isAdmin ? addDomains : null} onRemove={isAdmin ? removeDomain : null} onRecheck={isAdmin ? check : null} /> :
+          page === "domain-management" ? <DomainManagementPage key={addRequest} onMetadataSaved={updateDomainMetadata} initialAddOpen={addRequest > 0} entries={entries} onAdd={isAdmin ? addDomains : null} onRemove={isAdmin ? removeDomain : null} onRecheck={isAdmin ? check : null} /> :
           page === "incidents" ? <IncidentsPage onSelect={navigate} /> :
           page === "security" ? <SecurityPage domains={snapshot.domains} username={auth.username} /> :
           page === "webshield" ? <WebShieldPage domains={snapshot.domains} username={auth.username} /> :

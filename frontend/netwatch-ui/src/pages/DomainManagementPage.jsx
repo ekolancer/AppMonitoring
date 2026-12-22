@@ -56,6 +56,7 @@ import {
 } from "@/components/ui/dialog";
 import "./domain-management.css";
 import { api } from "../lib/api";
+import { parseDomainTags, tagKey, tagOptions } from "../lib/domain-tags";
 import { useRole } from "../context/AuthContext";
 import { T } from "../lib/i18n";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -395,6 +396,7 @@ function DomainDetailPanel({
 }) {
   const t = T.ID;
   const [editing, setEditing] = useState(false);
+  const domainTags = parseDomainTags(domain.tags);
   const savedHttpCodes = domain.accepted_http_status_codes?.join(", ") ?? "";
   const [httpCodes, setHttpCodes] = useState(savedHttpCodes);
   const configuredOverrides = Object.fromEntries(
@@ -459,6 +461,9 @@ function DomainDetailPanel({
       if (form.ssl_critical_days_override != null && form.ssl_warn_days_override != null &&
           form.ssl_critical_days_override > form.ssl_warn_days_override)
         throw new Error("Ambang kritis SSL harus sama dengan atau lebih kecil dari ambang peringatan.");
+      if (body.tags !== undefined) {
+        body.tags = parseDomainTags(body.tags).join(", ");
+      }
       const maximum = {
         required_http_keyword: 256,
         forbidden_http_keyword: 256,
@@ -849,13 +854,10 @@ function DomainDetailPanel({
               />
             ) : (
               <div className="dm-tags">
-                {domain.tags
-                  ?.split(",")
-                  .map((tag) => tag.trim())
-                  .filter(Boolean)
-                  .map((tag, index) => (
-                    <span key={`${tag}-${index}`}>{tag}</span>
-                  )) || <Muted>—</Muted>}
+                {domainTags.map((tag) => (
+                  <span key={tagKey(tag)}>{tag}</span>
+                ))}
+                {!domainTags.length && <Muted>—</Muted>}
               </div>
             )}
           </FieldRow>
@@ -937,6 +939,9 @@ function FilterPanel({
   filterServiceTypes,
   setFilterServiceTypes,
   serviceTypeOptions,
+  filterTags,
+  setFilterTags,
+  tagChoices,
   totalCount,
   publicOptions,
 }) {
@@ -946,13 +951,14 @@ function FilterPanel({
     filterStatuses.length +
     filterUsage.length +
     filterPublics.length +
-    filterServiceTypes.length;
+    filterServiceTypes.length + filterTags.length;
   function clearAll() {
     setSearch("");
     setFilterStatuses([]);
     setFilterUsage([]);
     setFilterPublics([]);
     setFilterServiceTypes([]);
+    setFilterTags([]);
   }
   return (
     <div className="dm-filters">
@@ -1027,6 +1033,9 @@ function FilterPanel({
             onChange={setFilterServiceTypes}
           />
         )}
+        {(tagChoices.length > 0 || filterTags.length > 0) && (
+          <FilterDropdown label="Tag" options={tagChoices} selected={filterTags} onChange={setFilterTags} />
+        )}
         {(count > 0 || search.trim()) && (
           <button className="dm-button dm-reset-filters" onClick={clearAll}>
             <X size={14} />
@@ -1057,11 +1066,7 @@ function DomainTableRowFull({
 }) {
   const isActive = domain.is_active !== false;
   const inUse = domain.in_use !== false;
-  const tags =
-    domain.tags
-      ?.split(",")
-      .map((tag) => tag.trim())
-      .filter(Boolean) || [];
+  const tags = parseDomainTags(domain.tags);
   const resolvedIP = entry?.http?.resolved_ip || domain.last_ip || null;
   const issuer = entry?.ssl?.issuer;
   const days = entry?.ssl?.days_remaining;
@@ -1288,6 +1293,7 @@ export function DomainManagementPage({
   entries = [],
   onAdd,
   onRemove,
+  onMetadataSaved,
   initialAddOpen = false,
 }) {
   const t = T.ID;
@@ -1325,6 +1331,7 @@ export function DomainManagementPage({
   const [filterUsage, setFilterUsage] = useState([]); // "in_use" | "unused"
   const [filterPublics, setFilterPublics] = useState([]); // any public_label value
   const [filterServiceTypes, setFilterServiceTypes] = useState([]); // any service_type value
+  const [filterTags, setFilterTags] = useState([]);
 
   // ── Sort state ─────────────────────────────────────────────────────────────
   const [sort, setSort] = useState({ column: "domain", direction: "asc" });
@@ -1372,17 +1379,20 @@ export function DomainManagementPage({
     [domains],
   );
 
+  const tagChoices = useMemo(() => tagOptions(domains), [domains]);
+  const tagsByDomain = useMemo(
+    () => new Map(domains.map((domain) => [domain.domain, parseDomainTags(domain.tags).map(tagKey)])),
+    [domains],
+  );
+
   // ── Filtered + sorted list ─────────────────────────────────────────────────
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = tagKey(search.trim());
     let list = domains.filter((d) => {
-      if (q) {
-        const hay = [d.domain, d.unit_owner, d.tags]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
+      const tags = tagsByDomain.get(d.domain);
+      if (q && ![d.domain, d.unit_owner].filter(Boolean).some((field) => tagKey(field).includes(q))
+        && !tags.some((tag) => tag.includes(q))) return false;
+      if (filterTags.length > 0 && !filterTags.some((tag) => tags.includes(tag))) return false;
       if (filterStatuses.length > 0) {
         const active = d.is_active !== false;
         const match = filterStatuses.some((s) =>
@@ -1452,6 +1462,8 @@ export function DomainManagementPage({
     filterUsage,
     filterPublics,
     filterServiceTypes,
+    filterTags,
+    tagsByDomain,
     sort,
     entryMap,
   ]);
@@ -1464,6 +1476,7 @@ export function DomainManagementPage({
     filterUsage,
     filterPublics,
     filterServiceTypes,
+    filterTags,
     sort,
   ]);
 
@@ -1563,6 +1576,7 @@ export function DomainManagementPage({
   }
 
   function handleSaved(updated) {
+    onMetadataSaved?.(updated);
     setDomains((prev) =>
       prev.map((d) => (d.domain === updated.domain ? { ...d, ...updated } : d)),
     );
@@ -1689,6 +1703,9 @@ export function DomainManagementPage({
                 filterServiceTypes={filterServiceTypes}
                 setFilterServiceTypes={setFilterServiceTypes}
                 serviceTypeOptions={serviceTypeOptions}
+                filterTags={filterTags}
+                setFilterTags={setFilterTags}
+                tagChoices={tagChoices}
                 totalCount={filtered.length}
                 publicOptions={publicOptions}
               />
