@@ -416,6 +416,8 @@ pub fn validate_settings(settings: &Map<String, Value>) -> Result<(), ApiError> 
         integer(settings, key, 0, 36500)?;
     }
     integer(settings, "auto_backup_interval_hours", 1, 8760)?;
+    integer(settings, "alert_offline_cooldown_mins", 0, 10000)?;
+    integer(settings, "latency_alert_cooldown_mins", 0, 10000)?;
     for key in [
         "telegram_digest_threshold",
         "alert_failure_threshold",

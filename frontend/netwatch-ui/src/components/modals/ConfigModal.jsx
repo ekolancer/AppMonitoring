@@ -17,10 +17,12 @@ const LATENCY_FIELDS = [
   ["latency_mad_k", "Ambang MAD", 0.1, 100000, 0.1],
   ["latency_spike_multiplier", "Pengali baseline", 0.1, 100000, 0.1],
   ["latency_min_floor_ms", "Batas bawah latency (ms)", 0, 100000, 1],
+  ["latency_alert_cooldown_mins", "Jeda alert latensi (menit)", 0, 10000],
   ["latency_recovery_grace_mins", "Jeda setelah pulih (menit)", 0, 10000],
 ];
 const FLAP_FIELDS = [
   ["alert_failure_threshold", "Kegagalan sebelum offline", 1, 10000],
+  ["alert_offline_cooldown_mins", "Jeda alert gangguan (menit)", 0, 10000],
   ["alert_recovery_threshold", "Sukses beruntun sebelum pulih", 1, 10000],
   ["flap_threshold", "Perubahan status untuk flapping", 1, 10000],
   ["flap_window_mins", "Jendela flapping (menit)", 1, 10000],

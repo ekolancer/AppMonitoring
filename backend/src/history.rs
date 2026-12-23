@@ -482,7 +482,7 @@ async fn apply_incident_transition(
         .map(|v| v.with_timezone(&Utc))
         .ok_or_else(ApiError::storage)?;
     let online = result["http"]["online"].as_bool().unwrap_or(false);
-    let state=sqlx::query("SELECT domain_id,generation,offline_since,first_failure_evidence,first_failure_evidence_expires_at,consecutive_failures,last_status,flap_transition_times,flap_window_start,flap_last_alert_at,is_flapping,muted_until,muted_until_resolved FROM alert_state WHERE domain=$1 FOR UPDATE").bind(domain).fetch_optional(&mut **tx).await.map_err(ApiError::storage_from)?;
+    let state=sqlx::query("SELECT domain_id,generation,offline_since,first_failure_evidence,first_failure_evidence_expires_at,consecutive_failures,last_status,flap_transition_times,flap_window_start,is_flapping,muted_until,muted_until_resolved FROM alert_state WHERE domain=$1 FOR UPDATE").bind(domain).fetch_optional(&mut **tx).await.map_err(ApiError::storage_from)?;
     // The domain row is already locked by commit_inner, so this streak belongs to one episode.
     let open_incident = sqlx::query_as::<_, OpenIncident>(
         "SELECT incident_id,recovery_successes,recovery_generation,
@@ -515,8 +515,6 @@ async fn apply_incident_transition(
     {
         flap.transitions.push(anchor);
     }
-    let previous_flap_alert =
-        same_generation.and_then(|row| row.get::<Option<DateTime<Utc>>, _>("flap_last_alert_at"));
     let muted_until = state
         .as_ref()
         .and_then(|r| r.get::<Option<DateTime<Utc>>, _>("muted_until"));
@@ -540,7 +538,7 @@ async fn apply_incident_transition(
         .unwrap_or(1),
     }
     .max(1);
-    let config=sqlx::query_scalar::<_,Value>("SELECT COALESCE(jsonb_object_agg(key,value::jsonb),'{}'::jsonb) FROM app_config WHERE key=ANY(ARRAY['flap_threshold','flap_window_mins','flap_cooldown_mins','flap_alert_enabled','alerts_maintenance_until','alert_recovery_threshold']::text[])").fetch_one(&mut **tx).await.map_err(ApiError::storage_from)?;
+    let config=sqlx::query_scalar::<_,Value>("SELECT COALESCE(jsonb_object_agg(key,value::jsonb),'{}'::jsonb) FROM app_config WHERE key=ANY(ARRAY['flap_threshold','flap_window_mins','flap_cooldown_mins','flap_alert_enabled','alert_offline_cooldown_mins','alerts_maintenance_until','alert_recovery_threshold']::text[])").fetch_one(&mut **tx).await.map_err(ApiError::storage_from)?;
     let flap_need = config["flap_threshold"]
         .as_u64()
         .unwrap_or(4)
@@ -551,7 +549,8 @@ async fn apply_incident_transition(
             .unwrap_or(15)
             .clamp(1, 10_000),
     );
-    let flap_cooldown = config["flap_cooldown_mins"].as_i64().unwrap_or(30).max(1);
+    let flap_cooldown = cooldown_minutes(&config, "flap_cooldown_mins", 30);
+    let offline_cooldown = cooldown_minutes(&config, "alert_offline_cooldown_mins", 5);
     let flap_enabled = config["flap_alert_enabled"].as_bool().unwrap_or(false);
     let observed_status = result["http"]["online"]
         .as_bool()
@@ -707,43 +706,48 @@ async fn apply_incident_transition(
     .execute(&mut **tx).await.map_err(ApiError::storage_from)?;
     sqlx::query(
         "UPDATE alert_state SET status_change_count=$2,flap_window_start=$3,is_flapping=$4,
-            flap_transition_times=$5,flap_last_alert_at=$6 WHERE domain=$1",
+            flap_transition_times=$5 WHERE domain=$1",
     )
     .bind(domain)
     .bind(flap.transitions.len() as i32)
     .bind(flap.transitions.first().copied())
     .bind(flapping)
     .bind(&flap.transitions)
-    .bind(previous_flap_alert)
     .execute(&mut **tx)
     .await
     .map_err(ApiError::storage_from)?;
     if !muted && !maintenance {
-        if let Some((kind, severity, incident_id)) = transition.filter(|_| !suppress_individual) {
-            enqueue_transition(
-                tx,
-                AlertTransition {
-                    domain,
-                    domain_id,
-                    generation,
-                    seq,
-                    job_id,
-                    kind,
-                    severity,
-                    incident_id: Some(incident_id),
-                    checked_at,
-                },
-            )
-            .await?;
+        if let Some((kind, severity, incident_id)) = transition {
+            let paired_recovery = kind == "recovery"
+                && suppress_individual
+                && opening_alert_queued(tx, incident_id).await?;
+            if !suppress_individual || paired_recovery {
+                enqueue_transition(
+                    tx,
+                    AlertTransition {
+                        domain,
+                        domain_id,
+                        generation,
+                        seq,
+                        job_id,
+                        kind,
+                        severity,
+                        incident_id: Some(incident_id),
+                        checked_at,
+                    },
+                    if kind == "recovery" {
+                        0
+                    } else {
+                        offline_cooldown
+                    },
+                )
+                .await?;
+            }
         }
         if flapping
             && observed_status.is_some()
             && flap_enabled
-            && previous_flap_alert.is_none_or(|last| {
-                checked_at.signed_duration_since(last).num_minutes() >= flap_cooldown
-            })
-        {
-            enqueue_transition(
+            && enqueue_transition(
                 tx,
                 AlertTransition {
                     domain,
@@ -756,8 +760,10 @@ async fn apply_incident_transition(
                     incident_id: None,
                     checked_at,
                 },
+                flap_cooldown,
             )
-            .await?;
+            .await?
+        {
             sqlx::query("UPDATE alert_state SET flap_last_alert_at=$2 WHERE domain=$1")
                 .bind(domain)
                 .bind(checked_at)
@@ -818,7 +824,12 @@ async fn apply_latency(
     .map_err(|_| ApiError::storage())?
     .with_timezone(&Utc);
     let cfg:Value=sqlx::query_scalar("SELECT COALESCE(jsonb_object_agg(key,value::jsonb),'{}') FROM app_config WHERE key LIKE 'latency_%'").fetch_one(&mut **tx).await.map_err(ApiError::storage_from)?;
-    let row=sqlx::query("SELECT consecutive_anomalies,latency_spike_last_at,recovered_at FROM alert_state WHERE domain=$1").bind(domain).fetch_one(&mut **tx).await.map_err(ApiError::storage_from)?;
+    let row =
+        sqlx::query("SELECT consecutive_anomalies,recovered_at FROM alert_state WHERE domain=$1")
+            .bind(domain)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(ApiError::storage_from)?;
     let grace = cfg["latency_recovery_grace_mins"].as_i64().unwrap_or(5);
     let in_grace = row
         .get::<Option<DateTime<Utc>>, _>("recovered_at")
@@ -848,14 +859,10 @@ async fn apply_latency(
     } else {
         0
     };
-    let emit = enabled
+    let queued = if enabled
         && anomaly
         && i64::from(consecutive) >= cfg["latency_anomaly_consecutive"].as_i64().unwrap_or(2)
-        && row
-            .get::<Option<DateTime<Utc>>, _>("latency_spike_last_at")
-            .is_none_or(|last| at.signed_duration_since(last).num_seconds() >= 900);
-    sqlx::query("UPDATE alert_state SET consecutive_anomalies=$2,latency_spike_last_at=CASE WHEN $3 THEN $4 ELSE latency_spike_last_at END WHERE domain=$1").bind(domain).bind(consecutive).bind(emit).bind(at).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
-    if emit {
+    {
         enqueue_transition(
             tx,
             AlertTransition {
@@ -869,9 +876,13 @@ async fn apply_latency(
                 severity: cfg["latency_anomaly_severity"].as_str().unwrap_or("info"),
                 checked_at: at,
             },
+            cooldown_minutes(&cfg, "latency_alert_cooldown_mins", 15),
         )
-        .await?;
-    }
+        .await?
+    } else {
+        false
+    };
+    sqlx::query("UPDATE alert_state SET consecutive_anomalies=$2,latency_spike_last_at=CASE WHEN $3 THEN $4 ELSE latency_spike_last_at END WHERE domain=$1").bind(domain).bind(consecutive).bind(queued).bind(at).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
     Ok(())
 }
 fn latency_anomaly(value: f64, samples: &[f64], window: usize, cfg: &Value) -> bool {
@@ -934,10 +945,27 @@ struct AlertTransition<'a> {
     severity: &'a str,
     checked_at: DateTime<Utc>,
 }
+fn cooldown_minutes(config: &Value, key: &str, default: i64) -> i32 {
+    config[key].as_i64().unwrap_or(default).clamp(0, 10_000) as i32
+}
+
+async fn opening_alert_queued(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    incident_id: Uuid,
+) -> Result<bool, ApiError> {
+    sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM monitor_incidents i JOIN alert_outbox o
+            ON o.domain_id=i.domain_id AND o.generation=i.opening_generation AND o.source_seq=i.opening_seq
+         WHERE i.incident_id=$1 AND o.event_type='offline' AND NOT o.import_hold)",
+    )
+    .bind(incident_id).fetch_one(&mut **tx).await.map_err(ApiError::storage_from)
+}
+
 async fn enqueue_transition(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     event: AlertTransition<'_>,
-) -> Result<(), ApiError> {
+    cooldown: i32,
+) -> Result<bool, ApiError> {
     let AlertTransition {
         domain,
         domain_id,
@@ -954,8 +982,33 @@ async fn enqueue_transition(
         None => format!("{domain_id}:{generation}:{kind}:{seq}"),
     };
     let payload = format!("{domain} {kind}");
-    sqlx::query("INSERT INTO alert_outbox(event_id,event_key,domain_id,generation,source_job_id,source_seq,domain,payload,severity,event_type,status,next_attempt_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11) ON CONFLICT(event_key) WHERE event_key IS NOT NULL DO NOTHING").bind(Uuid::new_v4()).bind(event_key).bind(domain_id).bind(generation).bind(job_id).bind(seq).bind(domain).bind(payload).bind(severity).bind(kind).bind(checked_at).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
-    Ok(())
+    // The monitoring commit already holds the domain lock, so the check and insert serialize per domain.
+    let inserted = sqlx::query(
+        "INSERT INTO alert_outbox(event_id,event_key,domain_id,generation,source_job_id,source_seq,
+             domain,payload,severity,event_type,status,next_attempt_at,source_observed_at)
+         SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11,$11
+         WHERE $12::integer=0 OR NOT EXISTS (
+             SELECT 1 FROM alert_outbox WHERE domain_id=$3 AND event_type=$10 AND NOT import_hold
+                AND source_observed_at>$11::timestamptz-make_interval(mins=>$12)
+         )
+         ON CONFLICT(event_key) WHERE event_key IS NOT NULL DO NOTHING",
+    )
+    .bind(Uuid::new_v4())
+    .bind(event_key)
+    .bind(domain_id)
+    .bind(generation)
+    .bind(job_id)
+    .bind(seq)
+    .bind(domain)
+    .bind(payload)
+    .bind(severity)
+    .bind(kind)
+    .bind(checked_at)
+    .bind(cooldown)
+    .execute(&mut **tx)
+    .await
+    .map_err(ApiError::storage_from)?;
+    Ok(inserted.rows_affected() == 1)
 }
 
 fn legacy(row: Value) -> Value {

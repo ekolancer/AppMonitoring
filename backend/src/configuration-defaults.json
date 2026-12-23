@@ -35,6 +35,8 @@
   "telegram_digest_threshold": 3,
   "alert_failure_threshold": 1,
   "alert_recovery_threshold": 1,
+  "alert_offline_cooldown_mins": 5,
+  "latency_alert_cooldown_mins": 15,
   "alerts_maintenance_until": "",
   "latency_spike_multiplier": 3.0,
   "latency_baseline_window": 10,

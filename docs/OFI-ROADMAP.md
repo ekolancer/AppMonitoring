@@ -366,7 +366,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [x] **APP-37** Konfirmasi pemulihan beruntun dan uji penghitung saat hasil kembali gagal.
 - [x] **APP-38** Deteksi flapping dari perubahan status dalam jendela waktu dan tandai Unstable sampai kondisi stabil.
 - [x] **APP-39** Deduplikasi notifikasi berdasarkan kejadian dan transisi, termasuk setelah retry atau restart.
-- [ ] **APP-40** Terapkan cooldown per domain dan jenis alert tanpa menahan pemberitahuan recovery penting.
+- [x] **APP-40** Terapkan cooldown per domain dan jenis alert tanpa menahan pemberitahuan recovery penting.
 - [ ] **APP-41** Kirim pengingat berkala selama downtime panjang dan hentikan setelah pulih.
 - [ ] **APP-42** Korelasikan waktu, tipe error, status HTTP, IP teramati dan kategori. Tampilkan alasan korelasi sebagai indikasi.
 - [ ] **APP-43** Kelompokkan notifikasi gangguan berkorelasi dengan daftar domain dan tautan ke setiap incident.
@@ -408,6 +408,8 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 **APP-38** Flapping memakai perubahan online/offline dari pemeriksaan rutin pada generasi domain yang sama. Jendela bergulir menyimpan waktu transisi dan mengecualikan perubahan yang tepat mencapai usia jendela. Ambang efektif minimal dua transisi. Setelah ambang tercapai, kondisi **Unstable** bertahan sampai pemeriksaan rutin mendapati status yang sama setelah satu jendela penuh tanpa perubahan. Hasil tanpa status online/offline dan Quick Diagnostics tidak menambah transisi. Deteksi tetap aktif ketika notifikasi flapping dimatikan. Fixture memverifikasi ambang, batas jendela, stabilisasi saat masih offline, isolasi diagnostik dan generasi, serta perilaku notifikasi yang sudah ada.
 
 **APP-39** Notifikasi pembukaan dan pemulihan memakai kunci unik per ID insiden dan jenis transisi. Notifikasi berbasis observasi tetap memakai identitas observasi, dan percobaan ulang memakai ID event yang sama. Worker menyimpan penanda pengiriman sebelum memanggil penyedia. Jika proses berhenti sebelum penanda ditulis, restart dapat melanjutkan pengiriman. Jika hasil tidak dapat dipastikan setelah penanda ditulis, antrean menampilkan **Pengiriman belum terkonfirmasi** dan menolak retry otomatis maupun manual. Kebijakan ini menghindari duplikat dengan kemungkinan sebagian pesan belum sampai. Migrasi menahan percobaan lama yang hasilnya tidak dapat dipastikan. Fixture menguji penolakan pasti, replay observasi, penerimaan penyedia sebelum crash, restart sebelum pengiriman, dan penolakan retry manual.
+
+**APP-40** Cooldown alert rutin dihitung terpisah untuk setiap domain dan jenis alert dari waktu observasi alert terakhir yang berhasil masuk antrean. Nilai bawaan adalah 5 menit untuk gangguan, 15 menit untuk latensi, dan 30 menit untuk flapping. Administrator dapat mengatur durasi per jenis. Cooldown tidak menunda pemulihan insiden atau penulisan observasi. Recovery melewati cooldown, termasuk saat flapping apabila alert pembuka insiden sudah masuk antrean. Aturan mute dan maintenance tetap berlaku. Fixture memverifikasi ambang waktu, domain dan jenis yang independen, insiden yang tetap tercatat saat alert ditahan, serta recovery berpasangan saat flapping.
 
 ### Verifikasi fase 4
 

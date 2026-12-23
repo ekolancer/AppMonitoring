@@ -2962,8 +2962,8 @@ async fn incident_notifications_deduplicate_replays_and_block_uncertain_retry() 
     .fetch_one(&pool)
     .await
     .unwrap();
-    for (seq, online) in [(1, false), (2, true), (3, false), (4, true)] {
-        let (fence, result, revision) = staged_job(&pool, did, seq, seq, online, 10.0).await;
+    for (seq, minute, online) in [(1, 1, false), (2, 2, true), (3, 6, false), (4, 7, true)] {
+        let (fence, result, revision) = staged_job(&pool, did, seq, minute, online, 10.0).await;
         for _ in 0..2 {
             app_mon_backend::history::commit_job(
                 &pool,
@@ -3036,6 +3036,106 @@ async fn incident_notifications_deduplicate_replays_and_block_uncertain_retry() 
         .unwrap();
     assert_eq!(item["retry_allowed"], false);
     assert_eq!(item["terminal_reason"], "DELIVERY_UNCONFIRMED");
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn routine_alert_cooldowns_are_per_domain_and_type_with_paired_recovery() {
+    let (admin, pool, schema, _, _, _) = isolated().await;
+    sqlx::query(
+        "INSERT INTO app_config(key,value) VALUES
+            ('latency_anomaly_consecutive','1'),('latency_recovery_grace_mins','0'),
+            ('latency_alert_cooldown_mins','4'),('alert_offline_cooldown_mins','5'),
+            ('flap_threshold','2'),('flap_alert_enabled','false')
+         ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile,latency_threshold_ms)
+         VALUES('timeline.example',clock_timestamp(),'critical',100) RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let other: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('other.example',clock_timestamp(),'critical') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    for (seq, minute, online) in [
+        (1, 0, true),
+        (2, 1, false),
+        (3, 2, true),
+        (4, 3, false),
+        (5, 4, true),
+        (6, 6, false),
+    ] {
+        observed(&pool, did, seq, minute, online, 200.0).await;
+    }
+    let (fence, result, revision) = staged_job(&pool, other, 1, 3, false, 0.0).await;
+    sqlx::query("UPDATE jobs SET domain='other.example' WHERE job_id=$1")
+        .bind(fence.job_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    app_mon_backend::history::commit_job(&pool, "other.example", other, 1, revision, result, fence)
+        .await
+        .unwrap();
+
+    sqlx::query("UPDATE app_config SET value='true' WHERE key='flap_alert_enabled'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    for (seq, minute, online) in [(7, 7, true), (8, 8, true), (9, 9, false), (10, 10, true)] {
+        observed(&pool, did, seq, minute, online, 200.0).await;
+    }
+    let events: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT event_type,source_seq FROM alert_outbox WHERE domain_id=$1 ORDER BY source_seq,event_type",
+    ).bind(did).fetch_all(&pool).await.unwrap();
+    assert_eq!(
+        events
+            .iter()
+            .map(|(kind, seq)| (kind.as_str(), *seq))
+            .collect::<Vec<_>>(),
+        [
+            ("latency", 1),
+            ("offline", 2),
+            ("recovery", 3),
+            ("latency", 5),
+            ("recovery", 5),
+            ("offline", 6),
+            ("flapping", 7),
+            ("recovery", 7),
+            ("latency", 8),
+        ]
+    );
+    let other: Vec<String> =
+        sqlx::query_scalar("SELECT event_type FROM alert_outbox WHERE domain_id=$1")
+            .bind(other)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(other, ["offline"]);
+    let incidents: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM monitor_incidents WHERE domain_id=$1 AND resolved",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(incidents, 4);
 
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))

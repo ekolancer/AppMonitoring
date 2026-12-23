@@ -173,6 +173,8 @@ fn safe_config_value(field: &str, value: &Value) -> bool {
         | "telegram_digest_threshold"
         | "alert_failure_threshold"
         | "alert_recovery_threshold"
+        | "alert_offline_cooldown_mins"
+        | "latency_alert_cooldown_mins"
         | "latency_spike_multiplier"
         | "latency_baseline_window"
         | "latency_mad_k"
