@@ -238,6 +238,11 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
               <section className="space-y-3" aria-labelledby="telegram-heading">
                 <h3 id="telegram-heading" className="text-sm font-semibold">Telegram</h3>
                 <Checkbox name="telegram_alerts_enabled" title="Aktifkan pengiriman alert Telegram" checked={draft.telegram_alerts_enabled} onChange={set} />
+                <label className="block text-sm" htmlFor="incident-link-origin">Alamat AppMon untuk tautan insiden</label>
+                <Input id="incident-link-origin" className={inputFocus} type="url" placeholder="https://monitor.example"
+                  value={draft.incident_link_base_url ?? ""} maxLength={255}
+                  onChange={event => set("incident_link_base_url", event.target.value.trim())} />
+                <small className="text-nw-text-secondary">Isi alamat dasar AppMon untuk mengaktifkan pengelompokan alert gangguan.</small>
                 <p className="text-xs text-nw-text-secondary leading-relaxed">Secret hanya dapat diganti atau dihapus. Nilai tersimpan tidak pernah ditampilkan. Simpan perubahan sebelum mengirim pesan uji.</p>
                 {SECRET_FIELDS.map(([key, title]) => <div key={key} className="rounded-md border border-nw-border p-3 space-y-3">
                   <div className="flex flex-wrap justify-between gap-2"><label htmlFor={`secret-action-${key}`} className="text-sm font-semibold">{title}</label><span className="text-xs text-nw-text-secondary">{configured(key) ? "Sudah dikonfigurasi" : "Belum dikonfigurasi"}</span></div>

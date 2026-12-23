@@ -37,6 +37,7 @@
   "alert_recovery_threshold": 1,
   "alert_offline_cooldown_mins": 5,
   "incident_reminder_interval_mins": 60,
+  "incident_link_base_url": "",
   "latency_alert_cooldown_mins": 15,
   "alerts_maintenance_until": "",
   "latency_spike_multiplier": 3.0,

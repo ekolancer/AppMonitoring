@@ -509,3 +509,11 @@ test('incident correlations have a dedicated authenticated read endpoint', async
   };
   assert.deepEqual(await api.getIncidentCorrelations(id), { candidates: [], window_minutes: 15, truncated: false });
 });
+
+test('notification incident links resolve to one incident ID', async () => {
+  const { incidentIdFromPath } = await import('./incident-navigation.js');
+  const id = '5e26c07b-2b3e-4224-b2a5-c5f7825261bb';
+  assert.equal(incidentIdFromPath(`/incidents/${id}`), id);
+  assert.equal(incidentIdFromPath('/incidents'), null);
+  assert.equal(incidentIdFromPath(`/incidents/${id}/other`), null);
+});

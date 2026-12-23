@@ -63,13 +63,13 @@ async fn outbox(
         .fetch_one(&state.pool)
         .await
         .map_err(|_| ApiError::storage())?;
-    let rows=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,sent_at,next_attempt_at,last_error_code,terminal_reason,
+    let rows=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,sent_at,next_attempt_at,last_error_code,terminal_reason,grouped_into_outbox_id,
         (status='failed' AND terminal_reason IS DISTINCT FROM 'DELIVERY_UNCONFIRMED' AND dispatch_started_at IS NULL
             AND (reminder_incident_id IS NULL OR (
                 EXISTS(SELECT 1 FROM monitor_incidents i WHERE i.incident_id=o.reminder_incident_id AND NOT i.resolved)
                 AND NOT EXISTS(SELECT 1 FROM alert_outbox p WHERE p.reminder_incident_id=o.reminder_incident_id AND p.status='pending')
             ))) AS retry_allowed FROM alert_outbox o WHERE import_hold=false ORDER BY created_at DESC,id DESC LIMIT 100").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
-    let failed=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,sent_at,next_attempt_at,last_error_code,terminal_reason,
+    let failed=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,sent_at,next_attempt_at,last_error_code,terminal_reason,grouped_into_outbox_id,
         (status='failed' AND terminal_reason IS DISTINCT FROM 'DELIVERY_UNCONFIRMED' AND dispatch_started_at IS NULL
             AND (reminder_incident_id IS NULL OR (
                 EXISTS(SELECT 1 FROM monitor_incidents i WHERE i.incident_id=o.reminder_incident_id AND NOT i.resolved)
@@ -103,6 +103,7 @@ async fn outbox(
             "sent_at":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("sent_at"),
             "next_attempt_at":r.get::<chrono::DateTime<chrono::Utc>,_>("next_attempt_at"),
             "retry_allowed":r.get::<bool,_>("retry_allowed"),
+            "grouped_into_outbox_id":r.get::<Option<i32>,_>("grouped_into_outbox_id"),
             "last_error_code":safe_code(r.get::<Option<String>,_>("last_error_code")),"terminal_reason":safe_code(r.get::<Option<String>,_>("terminal_reason"))
         })
     };

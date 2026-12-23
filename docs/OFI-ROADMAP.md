@@ -369,7 +369,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [x] **APP-40** Terapkan cooldown per domain dan jenis alert tanpa menahan pemberitahuan recovery penting.
 - [x] **APP-41** Kirim pengingat berkala selama downtime panjang dan hentikan setelah pulih.
 - [x] **APP-42** Korelasikan waktu, tipe error, status HTTP, IP teramati dan kategori. Tampilkan alasan korelasi sebagai indikasi.
-- [ ] **APP-43** Kelompokkan notifikasi gangguan berkorelasi dengan daftar domain dan tautan ke setiap incident.
+- [x] **APP-43** Kelompokkan notifikasi gangguan berkorelasi dengan daftar domain dan tautan ke setiap incident.
 - [ ] **APP-44** Buat pusat notifikasi dengan status dibaca per pengguna dan filter severity, domain, waktu serta status gangguan.
 - [ ] **APP-45** Tampilkan riwayat pengiriman per kanal, jumlah percobaan, waktu, status dan alasan kegagalan yang aman.
 - [ ] **APP-48** Jadwalkan maintenance per domain atau grup, termasuk pengulangan, alasan, mute, opsi SLA, akhir otomatis dan ringkasan pascapemeliharaan.
@@ -414,6 +414,8 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 **APP-41** Worker pengingat memeriksa insiden terbuka setiap 30 detik. Pengingat pertama jatuh tempo setelah 60 menit sejak konfirmasi secara bawaan. Administrator dapat mengatur interval atau memakai nol untuk menonaktifkan penjadwalan. Pengingat berkala memakai satu antrean aktif per insiden, tanpa mengejar interval yang terlewat. Penjadwalan menghormati mute dan maintenance. Pemulihan membatalkan pengingat yang masih menunggu atau baru diklaim sebelum pengiriman dimulai. Percobaan manual untuk pengingat insiden yang sudah pulih ditolak. Pengiriman yang sudah dimulai mengikuti aturan konfirmasi APP-39. Fixture memverifikasi batas waktu, scheduler serentak, pengiriman uji, pembatalan antrean, dan timeline.
 
 **APP-42** Panel **Indikasi insiden terkait** membandingkan insiden lintas domain dengan selisih waktu gagal pertama hingga 15 menit. Waktu konfirmasi dipakai jika waktu gagal pertama tidak tercatat. Kandidat memerlukan sedikitnya dua kecocokan dari tipe atau kode error, status HTTP, IP teramati, dan kategori layanan saat insiden dibuka. Hasil diutamakan menurut jumlah kecocokan dan kedekatan waktu. Pemilihan dibatasi pada 1.000 kandidat terdekat dan 20 hasil. Endpoint berbagi alasan kecocokan secara terpisah dari RCA. Alamat IP dan isi snapshot tetap dijaga oleh akses bukti yang sudah ada, dan sinyal dari snapshot kedaluwarsa dikecualikan. Fixture memverifikasi seluruh sinyal, normalisasi IP, kategori historis, urutan kandidat, penolakan kecocokan lemah, batas waktu, serta sanitasi respons.
+
+**APP-43** Administrator mengaktifkan pengelompokan dengan mengisi **Alamat AppMon untuk tautan insiden** di pengaturan Telegram. Alert gangguan menunggu 90 detik sejak waktu observasi untuk mengumpulkan kandidat. Worker menggabungkan alert pembuka yang belum dicoba dikirim, berasal dari domain berbeda, berjarak paling jauh 90 detik, dan memenuhi indikasi APP-42 terhadap insiden acuan. Pesan mencantumkan nama domain dan tautan langsung ke timeline setiap insiden. Susunan grup dan relasi anggota disimpan bersama klaim pengiriman agar retry memakai pesan yang sama. Recovery memakai antrean terpisah tanpa jeda pengelompokan. Fixture memverifikasi tautan final setelah sanitasi, pemisahan gangguan yang tidak berkorelasi, pencatatan anggota grup, dan stabilitas pesan saat retry.
 
 ### Verifikasi fase 4
 

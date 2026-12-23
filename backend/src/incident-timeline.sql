@@ -28,7 +28,7 @@ WITH incident AS (
            'alert'::text AS kind,
            jsonb_build_object(
                'type',a.event_type,
-               'status',CASE WHEN a.status IN ('pending','sending','sent','failed','cancelled') THEN a.status END,
+               'status',CASE WHEN a.status IN ('pending','sending','sent','failed','cancelled','grouped') THEN a.status END,
                'generation',a.generation,'observation_seq',a.source_seq) AS details
     FROM incident i JOIN alert_outbox a ON a.domain_id=i.domain_id
     WHERE (a.reminder_incident_id=i.incident_id OR (

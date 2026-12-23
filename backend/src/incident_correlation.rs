@@ -100,6 +100,33 @@ fn matches(target: &Signals<'_>, peer: &Signals<'_>) -> Vec<Value> {
     reasons
 }
 
+pub(crate) async fn grouped_matches(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    leader: Uuid,
+    ids: &[Uuid],
+) -> Result<Vec<Uuid>, ApiError> {
+    let rows = sqlx::query_as::<_, Incident>(&format!(
+        "SELECT {SIGNAL_COLUMNS} FROM monitor_incidents
+         WHERE NOT resolved AND (incident_id=$1 OR incident_id=ANY($2)) ORDER BY started_at,incident_id"
+    ))
+    .bind(leader).bind(ids).fetch_all(&mut **tx).await.map_err(ApiError::storage_from)?;
+    let Some(target) = rows.iter().find(|row| row.incident_id == leader) else {
+        return Ok(Vec::new());
+    };
+    let mut domains = std::collections::HashSet::from([target.domain_id]);
+    let signals = target.signals();
+    let window = TimeDelta::minutes(WINDOW_MINUTES);
+    Ok(rows
+        .iter()
+        .filter(|row| {
+            (row.started_at - target.started_at).abs() <= window
+                && matches(&signals, &row.signals()).len() >= 2
+                && domains.insert(row.domain_id)
+        })
+        .map(|row| row.incident_id)
+        .collect())
+}
+
 pub(crate) async fn list(
     State(state): State<AppState>,
     _principal: Principal,

@@ -12,6 +12,7 @@ const filters = [["all", "Semua"], ["open", "Belum pulih"], ["acknowledged", "Di
 const wibTimestamp = value => value ? `${value}${value.length === 16 ? ":00" : ""}+07:00` : undefined;
 const deliveryStatuses = {
   cancelled: { label: "Dibatalkan", color: "neutral" },
+  grouped: { label: "Dikelompokkan", color: "neutral" },
   failed: { label: "Gagal", color: "danger" },
   pending: { label: "Menunggu", color: "warning" },
   sent: { label: "Terkirim", color: "success" },
@@ -336,7 +337,7 @@ function IncidentTimeline({ incidentId, domain }) {
   return (
     <>
       <Dialog.Title>Timeline insiden</Dialog.Title>
-      <Dialog.Description className="inc-dialog-target">{domain}</Dialog.Description>
+      <Dialog.Description className="inc-dialog-target">{domain ?? page.domain ?? incidentId}</Dialog.Description>
       <IncidentCorrelations incidentId={incidentId} />
       {Number.isInteger(page.rca_revision) && <IncidentRca incidentId={incidentId} rca={page.rca}
         revision={page.rca_revision} onSaved={rca => setPage(previous =>
@@ -539,7 +540,7 @@ function NotificationQueue({ outbox, error, admin, busy, onRetry }) {
   );
 }
 
-export function IncidentsPage({ onSelect }) {
+export function IncidentsPage({ onSelect, linkedIncident, onDismissIncident }) {
   const { isAdmin } = useRole();
   const [domain, setDomain] = useState("");
   const [status, setStatus] = useState("all");
@@ -616,6 +617,14 @@ export function IncidentsPage({ onSelect }) {
   return (
     <ScrollArea className="h-full custom-scrollbar">
       <div className="inc-page">
+        {linkedIncident && <Dialog.Root open onOpenChange={open => { if (!open) onDismissIncident(); }}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="inc-dialog-scrim" />
+            <Dialog.Content className="inc-dialog">
+              <IncidentTimeline incidentId={linkedIncident} />
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>}
         <header className="inc-header">
           <div><h1>Insiden &amp; Alert</h1><p>Tinjau gangguan layanan, status alert, dan pengiriman notifikasi.</p></div>
           <button type="button" className="inc-button" onClick={refresh}><RefreshCw size={15} aria-hidden="true" />Muat ulang</button>

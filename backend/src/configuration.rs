@@ -382,6 +382,13 @@ pub fn validate_settings(settings: &Map<String, Value>) -> Result<(), ApiError> 
             return Err(ApiError::validation());
         }
     }
+    let incident_origin = settings["incident_link_base_url"]
+        .as_str()
+        .unwrap_or_default();
+    if !incident_origin.is_empty() && crate::incident_alert_group::origin(incident_origin).is_none()
+    {
+        return Err(ApiError::validation());
+    }
     integer(settings, "scheduler_interval", 60, 86400)?;
     integer(settings, "scheduler_max_concurrent", 1, 8)?;
     let min = integer(settings, "scheduler_min_concurrent", 1, 8)?;

@@ -24,6 +24,8 @@ import { mergeMonitoringResults } from "./lib/monitoring-results.js";
 import { startMonitoringUpdates } from "./lib/monitoring-stream.js";
 import { isCurrentObservation, observationState } from "./lib/observation-freshness.js";
 
+import { incidentIdFromPath } from "./lib/incident-navigation.js";
+
 const terminal = (status) => ["completed", "failed", "cancelled", "unavailable"].includes(status);
 function readJobs(username) {
   try {
@@ -35,7 +37,12 @@ function readJobs(username) {
 function AppInner() {
   const { auth, signOut, authNotice } = useAuth();
   const { isAdmin } = useRole();
-  const [page, setPage] = useState("dashboard");
+  const [linkedIncident, setLinkedIncident] = useState(() => incidentIdFromPath(window.location.pathname));
+  const [page, setPage] = useState(linkedIncident ? "incidents" : "dashboard");
+  function dismissIncidentLink() {
+    setLinkedIncident(null);
+    if (incidentIdFromPath(window.location.pathname)) window.history.replaceState(null, "", "/");
+  }
   const [analyticsDomain, setAnalyticsDomain] = useState(null);
   const [addRequest, setAddRequest] = useState(0);
   const [filter, setFilter] = useState("all");
@@ -323,7 +330,7 @@ function AppInner() {
       <main className="flex-1 overflow-hidden relative min-h-0" aria-busy={loading || submitting}>
         {loading && !snapshot ? <div role="status" className="p-8 text-sm">{text("Loading monitoring data…", "Memuat data monitoring…")}</div> : !snapshot ? <div className="p-8"><p>{text("Monitoring data could not be loaded.", "Data monitoring belum dapat dimuat.")}</p><button className="nw-btn-secondary mt-4" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div> :
           page === "domain-management" ? <DomainManagementPage key={addRequest} onMetadataSaved={updateDomainMetadata} initialAddOpen={addRequest > 0} entries={entries} onAdd={isAdmin ? addDomains : null} onRemove={isAdmin ? removeDomain : null} onRecheck={isAdmin ? check : null} /> :
-          page === "incidents" ? <IncidentsPage onSelect={navigate} /> :
+          page === "incidents" ? <IncidentsPage onSelect={navigate} linkedIncident={linkedIncident} onDismissIncident={dismissIncidentLink} /> :
           page === "security" ? <SecurityPage domains={snapshot.domains} username={auth.username} /> :
           page === "webshield" ? <WebShieldPage domains={snapshot.domains} username={auth.username} /> :
           page === "analytics" ? <AnalyticsPage domains={snapshot.domains} /> :

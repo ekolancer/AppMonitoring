@@ -235,7 +235,7 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
             AND (lease_until IS NULL OR lease_until<=clock_timestamp())
             ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 100)",
     ).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
-    let row=sqlx::query("SELECT id,domain,event_type,payload,event_id,lease_token,attempts,destination_chat_id,(SELECT payload FROM alert_jobs j WHERE j.id=alert_outbox.alert_job_id AND j.kind='bot_command') AS subject FROM alert_outbox WHERE status='pending' AND import_hold=false AND dispatch_started_at IS NULL AND attempts<8 AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY next_attempt_at,id FOR UPDATE SKIP LOCKED LIMIT 1").fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
+    let row=sqlx::query("SELECT id,domain,event_type,payload,event_id,lease_token,attempts,destination_chat_id,transition_incident_id,source_observed_at,severity,(SELECT payload FROM alert_jobs j WHERE j.id=alert_outbox.alert_job_id AND j.kind='bot_command') AS subject FROM alert_outbox WHERE status='pending' AND import_hold=false AND dispatch_started_at IS NULL AND attempts<8 AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY next_attempt_at,id FOR UPDATE SKIP LOCKED LIMIT 1").fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
     let Some(row) = row else {
         tx.commit().await.map_err(|_| ApiError::storage())?;
         return Ok(None);
@@ -281,6 +281,23 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
         }
         payload = crate::alerts::ssl_digest_payload(row.get("domain"), day, expiry);
         severity = Some(if days <= critical { "critical" } else { "high" });
+    }
+    if row.get::<Option<&str>, _>("event_type") == Some("offline")
+        && row.get::<i64, _>("lease_token") == 0
+        && let Some(incident_id) = row.get("transition_incident_id")
+        && let Some(observed_at) = row.get("source_observed_at")
+        && let Some((group_payload, group_severity)) = crate::incident_alert_group::group(
+            &mut tx,
+            id,
+            incident_id,
+            row.get("domain"),
+            observed_at,
+            row.get("severity"),
+        )
+        .await?
+    {
+        payload = group_payload;
+        severity = Some(group_severity);
     }
     let owner = Uuid::new_v4();
     let fence = row.get::<i64, _>("lease_token") + 1;
@@ -1002,6 +1019,136 @@ mod tests {
                 ("cancelled".into(), Some("INCIDENT_RECOVERED".into()))
             ]
         );
+
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn correlated_outages_group_once_with_links_that_survive_retry_and_redaction() {
+        let (pool, admin, schema) = isolated().await;
+        sqlx::query("INSERT INTO app_config(key,value) VALUES('incident_link_base_url',$1)")
+            .bind(json!("https://monitor.example").to_string())
+            .execute(&pool)
+            .await
+            .unwrap();
+        let start = chrono::Utc::now() - chrono::TimeDelta::minutes(5);
+        let mut rows = Vec::new();
+        for (domain, delay, status, severity) in [
+            ("leader.example", 0, 503, "medium"),
+            ("peer.example", 10, 503, "critical"),
+            ("noise.example", 20, 404, "high"),
+            ("late.example", 91, 503, "medium"),
+        ] {
+            let at = start + chrono::TimeDelta::seconds(delay);
+            let did: Uuid = sqlx::query_scalar(
+                "INSERT INTO monitored_domains(domain,added_at) VALUES($1,$2) RETURNING domain_id",
+            )
+            .bind(domain)
+            .bind(at)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            let incident: Uuid = sqlx::query_scalar(
+                "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,
+                    trigger_reason,first_failure_evidence,first_failure_evidence_expires_at,opening_service_type)
+                 VALUES(gen_random_uuid(),$1,$2,1,1,$3,'HTTP unavailable',$4,now()+interval '1 day','payments')
+                 RETURNING incident_id",
+            ).bind(did).bind(domain).bind(at).bind(json!({"http_status_code":status}))
+                .fetch_one(&pool).await.unwrap();
+            let id: i32 = sqlx::query_scalar(
+                "INSERT INTO alert_outbox(domain_id,domain,event_type,payload,severity,transition_incident_id,source_observed_at,next_attempt_at)
+                 VALUES($1,$2,'offline',$2,$3,$4,$5,$5+interval '90 seconds') RETURNING id",
+            ).bind(did).bind(domain).bind(severity).bind(incident).bind(at).fetch_one(&pool).await.unwrap();
+            rows.push((id, incident, domain));
+        }
+        let recovery: i32 = sqlx::query_scalar(
+            "INSERT INTO alert_outbox(domain,event_type,payload) VALUES('different.example','recovery','Recovery') RETURNING id",
+        ).fetch_one(&pool).await.unwrap();
+
+        let leader = claim(&pool).await.unwrap().unwrap();
+        assert_eq!(leader.id, rows[0].0);
+        let credentials = Credentials {
+            token: "fixture-token".into(),
+            chat: "fixture-chat".into(),
+        };
+        let message = notification_text(&leader.payload, &credentials, leader.event);
+        for (_, incident, domain) in &rows[..2] {
+            assert!(message.contains(&format!(
+                "{domain} — https://monitor.example/incidents/{incident}"
+            )));
+        }
+        for (_, _, domain) in &rows[2..] {
+            assert!(!message.contains(domain));
+        }
+        let states: Vec<(String, Option<i32>)> =
+            sqlx::query_as("SELECT status,grouped_into_outbox_id FROM alert_outbox ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            states,
+            [
+                ("pending".into(), None),
+                ("grouped".into(), Some(leader.id)),
+                ("pending".into(), None),
+                ("pending".into(), None),
+                ("pending".into(), None)
+            ]
+        );
+        let highest: String = sqlx::query_scalar("SELECT severity FROM alert_outbox WHERE id=$1")
+            .bind(leader.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(highest, "critical");
+
+        assert!(begin_dispatch(&pool, &leader).await.unwrap());
+        assert!(
+            finish(
+                &pool,
+                &leader,
+                Delivery::Retry("PROVIDER_RATE_LIMIT", Some(1))
+            )
+            .await
+            .unwrap()
+        );
+        sqlx::query("UPDATE alert_delivery_clock SET next_send_at=now()-interval '1 second'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE alert_outbox SET next_attempt_at=now()-interval '1 day' WHERE id=$1")
+            .bind(leader.id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let retry = claim(&pool).await.unwrap().unwrap();
+        assert_eq!(
+            (retry.id, retry.event, &retry.payload),
+            (leader.id, leader.event, &leader.payload)
+        );
+        assert!(begin_dispatch(&pool, &retry).await.unwrap());
+        assert!(
+            finish(
+                &pool,
+                &retry,
+                Delivery::Sent(Some("fixture-receipt".into()))
+            )
+            .await
+            .unwrap()
+        );
+        let pending_recovery: String =
+            sqlx::query_scalar("SELECT status FROM alert_outbox WHERE id=$1")
+                .bind(recovery)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(pending_recovery, "pending");
 
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))

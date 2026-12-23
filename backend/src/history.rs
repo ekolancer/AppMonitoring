@@ -989,8 +989,11 @@ async fn enqueue_transition(
     // The monitoring commit already holds the domain lock, so the check and insert serialize per domain.
     let inserted = sqlx::query(
         "INSERT INTO alert_outbox(event_id,event_key,domain_id,generation,source_job_id,source_seq,
-             domain,payload,severity,event_type,status,next_attempt_at,source_observed_at)
-         SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11,$11
+             domain,payload,severity,event_type,status,next_attempt_at,source_observed_at,transition_incident_id)
+         SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',
+             CASE WHEN $10='offline' AND EXISTS (
+                 SELECT 1 FROM app_config WHERE key='incident_link_base_url' AND value::jsonb<>'\"\"'::jsonb
+             ) THEN $11::timestamptz+make_interval(secs=>$14::integer) ELSE $11 END,$11,$13
          WHERE $12::integer=0 OR NOT EXISTS (
              SELECT 1 FROM alert_outbox WHERE domain_id=$3 AND event_type=$10 AND NOT import_hold
                 AND source_observed_at>$11::timestamptz-make_interval(mins=>$12)
@@ -1009,6 +1012,8 @@ async fn enqueue_transition(
     .bind(kind)
     .bind(checked_at)
     .bind(cooldown)
+    .bind(incident_id)
+    .bind(crate::incident_alert_group::WINDOW_SECONDS)
     .execute(&mut **tx)
     .await
     .map_err(ApiError::storage_from)?;
