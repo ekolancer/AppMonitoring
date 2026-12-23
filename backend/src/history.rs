@@ -266,11 +266,11 @@ async fn commit_inner(
                 checked_at,
             );
         }
-        if let Some(headers) = http_headers {
+        if let Some(headers) = http_headers.as_ref() {
             let (next, change) = crate::http_header_changes::observe(
                 generation,
                 state.get("http_header_state"),
-                headers,
+                headers.clone(),
                 checked_at,
             );
             header_state = next;
@@ -391,6 +391,8 @@ async fn commit_inner(
             seq,
             job_id,
             &result,
+            http_headers.as_ref(),
+            config_revision,
             domain_settings.get("failure_confirmations_override"),
             domain_settings.get("default_incident_severity"),
         )
@@ -457,6 +459,8 @@ async fn apply_incident_transition(
     seq: i64,
     job_id: Uuid,
     result: &Value,
+    headers: Option<&Value>,
+    config_revision: i64,
     failure_confirmations: Option<i32>,
     default_severity: &str,
 ) -> Result<Vec<(Uuid, bool)>, ApiError> {
@@ -466,12 +470,15 @@ async fn apply_incident_transition(
         .map(|v| v.with_timezone(&Utc))
         .ok_or_else(ApiError::storage)?;
     let online = result["http"]["online"].as_bool().unwrap_or(false);
-    let state=sqlx::query("SELECT alerted_offline,consecutive_failures,last_status,status_change_count,flap_window_start,flap_last_alert_at,is_flapping,muted_until,muted_until_resolved FROM alert_state WHERE domain=$1 FOR UPDATE").bind(domain).fetch_optional(&mut **tx).await.map_err(ApiError::storage_from)?;
+    let state=sqlx::query("SELECT domain_id,generation,offline_since,first_failure_evidence,first_failure_evidence_expires_at,alerted_offline,consecutive_failures,last_status,status_change_count,flap_window_start,flap_last_alert_at,is_flapping,muted_until,muted_until_resolved FROM alert_state WHERE domain=$1 FOR UPDATE").bind(domain).fetch_optional(&mut **tx).await.map_err(ApiError::storage_from)?;
     let was_down = state
         .as_ref()
         .is_some_and(|r| r.get::<Option<bool>, _>("alerted_offline").unwrap_or(false));
-    let failures = state
-        .as_ref()
+    let same_generation = state.as_ref().filter(|row| {
+        row.get::<Option<Uuid>, _>("domain_id") == Some(domain_id)
+            && row.get::<i64, _>("generation") == generation
+    });
+    let failures = same_generation
         .and_then(|r| r.get::<Option<i32>, _>("consecutive_failures"))
         .unwrap_or(0);
     let prior_status = state
@@ -548,9 +555,50 @@ async fn apply_incident_transition(
     let suppress_individual = flapping && flap_enabled;
     let mut transition: Option<(&str, &str)> = None;
     let mut incidents = Vec::new();
+    let first_failed_at = (!online).then(|| {
+        let previous = if was_down {
+            state.as_ref()
+        } else {
+            same_generation.filter(|_| failures > 0)
+        };
+        previous
+            .and_then(|row| row.get::<Option<DateTime<Utc>>, _>("offline_since"))
+            .unwrap_or(checked_at)
+    });
+    let now = Utc::now();
+    let (snapshot, snapshot_expiry) = if online || was_down {
+        (None, None)
+    } else if failures == 0 {
+        (
+            Some(crate::incident_evidence::capture(
+                result,
+                headers,
+                checked_at,
+                config_revision,
+            )),
+            Some(now + crate::incident_evidence::RETENTION),
+        )
+    } else if let Some(row) = same_generation {
+        let expiry = row
+            .get::<Option<DateTime<Utc>>, _>("first_failure_evidence_expires_at")
+            .filter(|expiry| *expiry > now);
+        (
+            expiry.and_then(|_| row.get("first_failure_evidence")),
+            expiry,
+        )
+    } else {
+        (None, None)
+    };
     if is_down && !was_down {
         let incident_id = Uuid::new_v4();
-        sqlx::query("INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,trigger_reason,severity) VALUES($1,$2,$3,$4,$5,$6,'HTTP unavailable',$7)").bind(incident_id).bind(domain_id).bind(domain).bind(generation).bind(seq).bind(checked_at).bind(default_severity).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
+        sqlx::query(
+            "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
+                opened_at,trigger_reason,severity,first_failed_at,first_failure_evidence,first_failure_evidence_expires_at)
+             VALUES($1,$2,$3,$4,$5,$6,'HTTP unavailable',$7,$8,$9,$10)",
+        )
+        .bind(incident_id).bind(domain_id).bind(domain).bind(generation).bind(seq).bind(checked_at)
+        .bind(default_severity).bind(first_failed_at).bind(&snapshot).bind(snapshot_expiry)
+        .execute(&mut **tx).await.map_err(ApiError::storage_from)?;
         incidents.push((incident_id, true));
         transition = Some(("offline", default_severity));
     } else if online && was_down {
@@ -562,8 +610,21 @@ async fn apply_incident_transition(
         incidents.extend(ids.into_iter().map(|id| (id, false)));
         transition = Some(("recovery", "info"));
     }
-    let alert_offline = if online { false } else { is_down };
-    sqlx::query("INSERT INTO alert_state(domain,domain_id,generation,last_applied_seq,last_status,consecutive_failures,alerted_offline,offline_since) VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $6>0 THEN $8 ELSE NULL END) ON CONFLICT(domain) DO UPDATE SET domain_id=EXCLUDED.domain_id,generation=EXCLUDED.generation,last_applied_seq=EXCLUDED.last_applied_seq,last_status=EXCLUDED.last_status,consecutive_failures=EXCLUDED.consecutive_failures,alerted_offline=EXCLUDED.alerted_offline,offline_since=CASE WHEN EXCLUDED.consecutive_failures>0 THEN COALESCE(alert_state.offline_since,$8) ELSE NULL END,alert_revision=alert_state.alert_revision+1 WHERE alert_state.last_applied_seq<EXCLUDED.last_applied_seq OR alert_state.generation<>EXCLUDED.generation").bind(domain).bind(domain_id).bind(generation).bind(seq).bind(status).bind(count).bind(alert_offline).bind(checked_at).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
+    sqlx::query(
+        "INSERT INTO alert_state(domain,domain_id,generation,last_applied_seq,last_status,consecutive_failures,
+            alerted_offline,offline_since,first_failure_evidence,first_failure_evidence_expires_at)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         ON CONFLICT(domain) DO UPDATE SET domain_id=EXCLUDED.domain_id,generation=EXCLUDED.generation,
+            last_applied_seq=EXCLUDED.last_applied_seq,last_status=EXCLUDED.last_status,
+            consecutive_failures=EXCLUDED.consecutive_failures,alerted_offline=EXCLUDED.alerted_offline,
+            offline_since=EXCLUDED.offline_since,first_failure_evidence=EXCLUDED.first_failure_evidence,
+            first_failure_evidence_expires_at=EXCLUDED.first_failure_evidence_expires_at,
+            alert_revision=alert_state.alert_revision+1
+         WHERE alert_state.last_applied_seq<EXCLUDED.last_applied_seq OR alert_state.generation<>EXCLUDED.generation",
+    )
+    .bind(domain).bind(domain_id).bind(generation).bind(seq).bind(status).bind(count).bind(is_down)
+    .bind(first_failed_at).bind(snapshot.as_ref().filter(|_| !is_down)).bind(snapshot_expiry.filter(|_| !is_down))
+    .execute(&mut **tx).await.map_err(ApiError::storage_from)?;
     sqlx::query("UPDATE alert_state SET status_change_count=$2,flap_window_start=$3,is_flapping=$4 WHERE domain=$1").bind(domain).bind(flips).bind(flap_start).bind(flapping).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
     if !muted && !maintenance {
         if let Some((kind, severity)) = transition.filter(|_| !suppress_individual) {

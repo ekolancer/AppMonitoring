@@ -80,7 +80,7 @@ function IncidentTable({ incidents, onSelect }) {
       <table className="inc-table">
         <thead><tr>
           <th scope="col">Domain</th><th scope="col">Status</th>
-          <th scope="col">Mulai (WIB)</th><th scope="col">Pulih (WIB)</th>
+          <th scope="col">Gagal pertama (WIB)</th><th scope="col">Terkonfirmasi (WIB)</th><th scope="col">Pulih (WIB)</th>
           <th scope="col"><span className="inc-duration-heading">Durasi tercatat <small>Skala 0–{fmtSecs(scaleSeconds)}</small></span></th>
         </tr></thead>
         <tbody>{incidents.map(item => (
@@ -90,7 +90,8 @@ function IncidentTable({ incidents, onSelect }) {
               <small className="inc-secondary">{item.trigger_reason === "HTTP unavailable" ? "HTTP tidak tersedia" : item.trigger_reason}</small>
             </th>
             <td><Badge tone={item.resolved ? "success" : "danger"}>{item.resolved ? "Pulih" : "Terbuka"}</Badge></td>
-            <td>{fmtDt(item.opened_at)}</td>
+            <td>{fmtDt(item.first_failed_at)}</td>
+            <td>{fmtDt(item.confirmed_at ?? item.opened_at)}</td>
             <td>{fmtDt(item.resolved_at)}</td>
             <td>{item.duration_seconds == null ? <small className="inc-muted">Belum diketahui{!item.resolved && " · insiden terbuka"}</small> : (
               <div className="inc-duration">

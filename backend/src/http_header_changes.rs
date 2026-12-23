@@ -68,6 +68,18 @@ pub(crate) fn capture(headers: &HeaderMap) -> Value {
     json!(samples)
 }
 
+pub(crate) fn evidence_headers(samples: &Value) -> Value {
+    let values: BTreeMap<_, _> = HEADERS
+        .into_iter()
+        .filter_map(|name| {
+            samples[name]["display"]
+                .as_str()
+                .map(|value| (name, safe_display(name, value)))
+        })
+        .collect();
+    json!(values)
+}
+
 fn canonical_csp(value: &str) -> BTreeMap<String, Vec<&str>> {
     let mut policy = BTreeMap::new();
     for directive in value.split(';') {

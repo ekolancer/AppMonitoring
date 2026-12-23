@@ -13,6 +13,7 @@ pub mod importer;
 
 pub mod heartbeat;
 pub mod history;
+mod incident_evidence;
 pub mod monitoring;
 pub mod network;
 

@@ -1,7 +1,8 @@
 use crate::{app::AppState, auth::Principal, error::ApiError};
 use axum::{
     Json, Router,
-    extract::{Query, State},
+    extract::{Path, Query, State},
+    http::header,
     routing::get,
 };
 use serde::Deserialize;
@@ -61,13 +62,36 @@ async fn load(pool: &PgPool, filters: Filters) -> Result<Value, ApiError> {
         .await
         .map_err(|_| ApiError::storage())?;
     let total:i64=sqlx::query_scalar("SELECT count(*) FROM monitor_incidents WHERE ($1::text IS NULL OR domain=$1) AND ($2::bool IS NULL OR resolved=$2)").bind(&domain).bind(resolved).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    let rows=sqlx::query("SELECT incident_id,domain,opened_at,resolved_at,resolved,trigger_reason,severity,CASE WHEN resolved AND resolved_at>=opened_at THEN EXTRACT(EPOCH FROM resolved_at-opened_at)::float8 ELSE NULL END AS duration_seconds FROM monitor_incidents WHERE ($1::text IS NULL OR domain=$1) AND ($2::bool IS NULL OR resolved=$2) ORDER BY opened_at DESC,incident_id DESC LIMIT $3 OFFSET $4").bind(domain).bind(resolved).bind(limit).bind(offset).fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    let incidents:Vec<Value>=rows.into_iter().map(|r|json!({"incident_id":r.get::<uuid::Uuid,_>("incident_id"),"domain":r.get::<String,_>("domain"),"opened_at":r.get::<chrono::DateTime<chrono::Utc>,_>("opened_at"),"resolved_at":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("resolved_at"),"resolved":r.get::<bool,_>("resolved"),"trigger_reason":crate::redaction::text(&r.get::<String,_>("trigger_reason")),"severity":r.get::<String,_>("severity"),"duration_seconds":r.get::<Option<f64>,_>("duration_seconds")})).collect();
+    let rows=sqlx::query("SELECT incident_id,domain,opened_at,first_failed_at,resolved_at,resolved,trigger_reason,severity,CASE WHEN resolved AND resolved_at>=opened_at THEN EXTRACT(EPOCH FROM resolved_at-opened_at)::float8 ELSE NULL END AS duration_seconds FROM monitor_incidents WHERE ($1::text IS NULL OR domain=$1) AND ($2::bool IS NULL OR resolved=$2) ORDER BY opened_at DESC,incident_id DESC LIMIT $3 OFFSET $4").bind(domain).bind(resolved).bind(limit).bind(offset).fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let incidents:Vec<Value>=rows.into_iter().map(|r|json!({"incident_id":r.get::<uuid::Uuid,_>("incident_id"),"domain":r.get::<String,_>("domain"),"opened_at":r.get::<chrono::DateTime<chrono::Utc>,_>("opened_at"),"confirmed_at":r.get::<chrono::DateTime<chrono::Utc>,_>("opened_at"),"first_failed_at":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("first_failed_at"),"resolved_at":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("resolved_at"),"resolved":r.get::<bool,_>("resolved"),"trigger_reason":crate::redaction::text(&r.get::<String,_>("trigger_reason")),"severity":r.get::<String,_>("severity"),"duration_seconds":r.get::<Option<f64>,_>("duration_seconds")})).collect();
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(json!({"incidents":incidents,"total":total,"limit":limit,"offset":offset}))
 }
+async fn first_failure_evidence(
+    State(state): State<AppState>,
+    principal: Principal,
+    Path(incident_id): Path<uuid::Uuid>,
+) -> Result<([(header::HeaderName, &'static str); 1], Json<Value>), ApiError> {
+    principal.require_admin()?;
+    let evidence = sqlx::query_scalar::<_, Value>(
+        "SELECT jsonb_build_object('incident_id',incident_id,'confirmed_at',opened_at,
+            'expires_at',first_failure_evidence_expires_at,'evidence',first_failure_evidence)
+         FROM monitor_incidents WHERE incident_id=$1 AND first_failure_evidence IS NOT NULL
+            AND first_failure_evidence_expires_at>statement_timestamp()",
+    )
+    .bind(incident_id)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::not_found)?;
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(evidence)))
+}
+
 pub fn router() -> Router<AppState> {
-    Router::new().route("/incidents", get(list))
+    Router::new().route("/incidents", get(list)).route(
+        "/incidents/{incident_id}/evidence",
+        get(first_failure_evidence),
+    )
 }
 
 #[cfg(test)]
@@ -207,6 +231,35 @@ mod tests {
         .unwrap();
         assert_eq!(empty["total"], 0);
         assert_eq!(empty["incidents"], json!([]));
+        assert!(page["incidents"][0]["first_failed_at"].is_null());
+        sqlx::query(
+            "UPDATE monitor_incidents SET first_failure_evidence='{}',
+                first_failure_evidence_expires_at=CASE WHEN resolved
+                    THEN now()-interval '1 hour' ELSE now()+interval '1 hour' END",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO alert_state(domain,first_failure_evidence,first_failure_evidence_expires_at)
+             VALUES('example.com','{}',now()-interval '1 hour')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        crate::incident_evidence::purge_expired(&pool)
+            .await
+            .unwrap();
+        let (expired, live, pending): (bool, bool, bool) = sqlx::query_as(
+            "SELECT
+                (SELECT first_failure_evidence IS NULL FROM monitor_incidents WHERE resolved),
+                (SELECT first_failure_evidence IS NOT NULL FROM monitor_incidents WHERE NOT resolved),
+                (SELECT first_failure_evidence IS NULL FROM alert_state WHERE domain='example.com')",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert!(expired && live && pending);
         use crate::{
             app::{self, AppState},
             auth::{AuthOptions, AuthService},

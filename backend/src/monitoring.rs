@@ -904,7 +904,11 @@ pub fn router() -> Router<AppState> {
 }
 
 pub async fn run(state: AppState) {
-    tokio::join!(run_probes(&state), run_ssl_digest(&state));
+    tokio::join!(
+        run_probes(&state),
+        run_ssl_digest(&state),
+        crate::incident_evidence::run_retention(&state)
+    );
 }
 
 async fn run_ssl_digest(state: &AppState) {

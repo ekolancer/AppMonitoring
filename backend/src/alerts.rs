@@ -154,7 +154,7 @@ async fn reset(
     .map_err(|_| ApiError::storage())?
     .ok_or_else(ApiError::not_found)?;
     // Preserve open-incident ownership so resetting notification controls cannot duplicate an incident.
-    sqlx::query("UPDATE alert_state SET consecutive_failures=0,consecutive_anomalies=0,latency_spike_last_at=NULL,status_change_count=0,flap_window_start=NULL,flap_last_alert_at=NULL,is_flapping=false,muted_until=NULL,muted_until_resolved=false,alerted_offline=EXISTS(SELECT 1 FROM monitor_incidents WHERE domain_id=$2 AND NOT resolved),alert_revision=alert_revision+1 WHERE domain=$1").bind(&domain).bind(did).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    sqlx::query("UPDATE alert_state SET consecutive_failures=0,first_failure_evidence=NULL,first_failure_evidence_expires_at=NULL,consecutive_anomalies=0,latency_spike_last_at=NULL,status_change_count=0,flap_window_start=NULL,flap_last_alert_at=NULL,is_flapping=false,muted_until=NULL,muted_until_resolved=false,alerted_offline=EXISTS(SELECT 1 FROM monitor_incidents WHERE domain_id=$2 AND NOT resolved),alert_revision=alert_revision+1 WHERE domain=$1").bind(&domain).bind(did).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     crate::audit::record(
         &mut tx,
         &principal.username,

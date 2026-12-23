@@ -354,7 +354,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 
 ### Fase 4 · P1
 
-- [ ] **APP-24** Buat satu incident saat kegagalan terkonfirmasi. Simpan waktu kegagalan pertama dan waktu konfirmasi.
+- [x] **APP-24** Buat satu incident saat kegagalan terkonfirmasi. Simpan waktu kegagalan pertama dan waktu konfirmasi.
 - [ ] **APP-25** Pulihkan incident otomatis setelah konfirmasi sukses meskipun belum diakui operator.
 - [ ] **APP-26** Tambahkan acknowledge opsional dengan identitas pengguna dan waktu. Cegah perubahan ganda saat dua operator bertindak bersamaan.
 - [ ] **APP-27** Gabungkan observasi, konfirmasi, alert, tindakan operator dan recovery dalam timeline berurutan.
@@ -362,7 +362,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [ ] **APP-29** Sediakan kolom RCA opsional. Bedakan dugaan awal dari penyebab yang sudah diverifikasi.
 - [ ] **APP-31** Tentukan severity berdasarkan kritikalitas dan jenis kegagalan. Catat perubahan severity.
 - [ ] **APP-32** Sediakan riwayat incident yang dapat difilter berdasarkan domain, waktu, status, severity dan jenis gangguan.
-- [ ] **APP-36** Konfirmasi kegagalan beruntun sesuai profil dan simpan seluruh observasi mentah.
+- [x] **APP-36** Konfirmasi kegagalan beruntun sesuai profil dan simpan seluruh observasi mentah.
 - [ ] **APP-37** Konfirmasi pemulihan beruntun dan uji penghitung saat hasil kembali gagal.
 - [ ] **APP-38** Deteksi flapping dari perubahan status dalam jendela waktu dan tandai Unstable sampai kondisi stabil.
 - [ ] **APP-39** Deduplikasi notifikasi berdasarkan kejadian dan transisi, termasuk setelah retry atau restart.
@@ -373,7 +373,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [ ] **APP-44** Buat pusat notifikasi dengan status dibaca per pengguna dan filter severity, domain, waktu serta status gangguan.
 - [ ] **APP-45** Tampilkan riwayat pengiriman per kanal, jumlah percobaan, waktu, status dan alasan kegagalan yang aman.
 - [ ] **APP-48** Jadwalkan maintenance per domain atau grup, termasuk pengulangan, alasan, mute, opsi SLA, akhir otomatis dan ringkasan pascapemeliharaan.
-- [ ] **APP-99** Simpan snapshot bukti saat kegagalan pertama untuk incident terkonfirmasi. Sertakan waktu, status, IP, durasi, TLS, redirect, ukuran, header aman, validasi, error dan revisi konfigurasi. Batasi retensi dan akses. Kecualikan cookie, token dan isi respons penuh.
+- [x] **APP-99** Simpan snapshot bukti saat kegagalan pertama untuk incident terkonfirmasi. Sertakan waktu, status, IP, durasi, TLS, redirect, ukuran, header aman, validasi, error dan revisi konfigurasi. Batasi retensi dan akses. Kecualikan cookie, token dan isi respons penuh.
 
 ### Fase 4 · P2
 
@@ -382,6 +382,12 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [ ] **APP-46** Jadwalkan ringkasan harian Telegram berisi kondisi domain, incident, SSL dan kesehatan AppMon.
 - [ ] **APP-47** Tambahkan ringkasan mingguan dan bulanan dengan zona waktu dan periode yang jelas.
 - [ ] **APP-69** Tambahkan penanda deployment, rollback atau perubahan konfigurasi ke timeline dengan versi, waktu, pengguna dan catatan.
+
+### Hasil implementasi awal Fase 4
+
+- **Preserve** Riwayat pemeriksaan tetap menyimpan setiap observasi rutin. Ambang konfirmasi efektif tetap berasal dari override, profil, atau konfigurasi global. Durasi insiden tetap dihitung dari waktu konfirmasi.
+- **Optimize** APP-24 dan APP-36 mencatat waktu kegagalan pertama dan waktu konfirmasi secara terpisah. Hasil sukses mereset rangkaian kegagalan yang belum terkonfirmasi. Konfirmasi dan penyimpanan riwayat berjalan dalam transaksi yang sama. Daftar insiden menampilkan kedua waktu dalam WIB. Fixture profil API memverifikasi konfirmasi pada kegagalan kedua, reset oleh hasil sukses, satu insiden meski kegagalan berlanjut, dan penyimpanan semua observasi.
+- **Extend** APP-99 menyimpan snapshot terpilih dari observasi gagal pertama selama 30 hari sejak direkam. Administrator dapat mengambilnya melalui `GET /incidents/{incident_id}/evidence`. Redirect disimpan sebagai origin dan header hanya menggunakan representasi aman. Cookie, token, dan isi respons penuh dikecualikan. Fixture memverifikasi akses admin, ketersediaan setelah pulih, penolakan akses saat kedaluwarsa, dan penghapusan data yang kedaluwarsa. Insiden historis yang belum memiliki snapshot tetap tersedia dalam daftar.
 
 ### Verifikasi fase 4
 

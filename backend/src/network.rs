@@ -26,7 +26,7 @@ use tokio_rustls::TlsConnector;
 use tokio_util::{io::StreamReader, sync::CancellationToken};
 use url::Url;
 
-const MAX_REDIRECTS: usize = 3;
+pub(crate) const MAX_REDIRECTS: usize = 3;
 pub(crate) const BODY_CAP: usize = 1024 * 1024;
 const STEP: Duration = Duration::from_secs(5);
 const COMPRESSED_ENCODINGS: &str = "gzip, deflate, br, zstd";

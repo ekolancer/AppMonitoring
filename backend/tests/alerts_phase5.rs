@@ -1676,3 +1676,130 @@ async fn safe_http_header_changes_are_recorded_once_in_the_domain_timeline() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn confirmed_incident_keeps_first_failure_evidence_and_every_observation() {
+    let (admin, pool, schema, router, admin_token, user_token) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('timeline.example',clock_timestamp(),'api') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 1, 1, false, 1.0).await;
+    observed(&pool, did, 2, 2, true, 2.0).await;
+
+    let (fence, mut result, revision) = staged_job(&pool, did, 3, 3, false, 3.0).await;
+    result["http"]["resolved_ip"] = json!("192.0.2.31");
+    result["http"]["redirect_chain"] =
+        json!(["https://operator:private-marker@next.example/private-marker?token=private-marker"]);
+    result["http"]["response_size_read_bytes"] = json!(17);
+    result["http"]["keyword_validation"] = json!("incomplete");
+    result["http"]["error"] = json!("private-marker");
+    result["ssl"]["verified"] = json!(true);
+    result["ssl"]["tls_version"] = json!("TLSv1.3");
+    result["evidence"]["body_truncated"] = json!(true);
+    result["evidence"]["error_code"] = json!("BODY_TOO_LARGE");
+    result["evidence"]["failure_stage"] = json!("body");
+    result["evidence"]["timings_ms"] = json!({"ttfb_ms":2.0});
+    result["http"]["headers"] = json!({"set-cookie":"private-marker"});
+    result["http"]["response_body"] = json!("private-marker");
+    result["_http_headers"] = json!({
+        "x-content-type-options":{"digest":"private-marker","display":"nosniff"},
+        "set-cookie":{"digest":"private-marker","display":"private-marker"}
+    });
+    app_mon_backend::history::commit_job(
+        &pool,
+        "timeline.example",
+        did,
+        1,
+        revision,
+        result,
+        fence,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        0
+    );
+    observed(&pool, did, 4, 4, false, 4.0).await;
+    observed(&pool, did, 5, 5, false, 5.0).await;
+    observed(&pool, did, 6, 6, true, 6.0).await;
+
+    assert_eq!(sqlx::query_scalar::<_, Vec<i64>>(
+        "SELECT array_agg(observation_seq ORDER BY observation_seq) FROM check_history WHERE domain_id=$1"
+    ).bind(did).fetch_one(&pool).await.unwrap(), vec![1, 2, 3, 4, 5, 6]);
+    let (_, list) = request(&router, "GET", "/incidents", Some(&user_token)).await;
+    assert_eq!(list["total"], 1);
+    let incident = &list["incidents"][0];
+    assert_eq!(incident["first_failed_at"], "2026-11-27T00:03:00Z");
+    assert_eq!(incident["confirmed_at"], "2026-11-27T00:04:00Z");
+    assert_eq!(incident["resolved"], true);
+    assert!(incident.get("evidence").is_none());
+    let incident_id = incident["incident_id"].as_str().unwrap();
+    let path = format!("/incidents/{incident_id}/evidence");
+    assert_eq!(
+        request(&router, "GET", &path, Some(&user_token)).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        request(&router, "GET", &path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, body) = request(&router, "GET", &path, Some(&admin_token)).await;
+    assert_eq!(status, StatusCode::OK);
+    let evidence = &body["evidence"];
+    assert_eq!(evidence["observed_at"], incident["first_failed_at"]);
+    assert_eq!(evidence["observation_seq"], 3);
+    assert_eq!(evidence["config_revision"], revision);
+    assert_eq!(evidence["http_status_code"], 503);
+    assert_eq!(evidence["resolved_ip"], "192.0.2.31");
+    assert_eq!(evidence["duration_ms"]["ttfb"], 2.0);
+    assert!(evidence["duration_ms"]["dns"].is_null());
+    assert_eq!(evidence["tls"]["version"], "TLSv1.3");
+    assert_eq!(
+        evidence["redirect"]["origins"],
+        json!(["https://next.example/"])
+    );
+    assert_eq!(
+        evidence["response_size"],
+        json!({"actual_bytes":null,"read_bytes":17,"truncated":true})
+    );
+    assert_eq!(
+        evidence["headers"],
+        json!({"x-content-type-options":"nosniff"})
+    );
+    assert_eq!(evidence["validation"]["required_keyword"], "incomplete");
+    assert_eq!(evidence["error_code"], "BODY_TOO_LARGE");
+    assert!(!body.to_string().contains("private-marker"));
+    assert_eq!(
+        sqlx::query_scalar::<_, Value>("SELECT first_failure_evidence FROM monitor_incidents")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        *evidence
+    );
+    sqlx::query(
+        "UPDATE monitor_incidents SET first_failure_evidence_expires_at=now()-interval '1 second'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        request(&router, "GET", &path, Some(&admin_token)).await.0,
+        StatusCode::NOT_FOUND
+    );
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

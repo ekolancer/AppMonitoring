@@ -43,9 +43,11 @@ impl JsonRule {
     }
 }
 
+pub(crate) const MAX_PER_DOMAIN: usize = 3;
+
 pub(crate) fn parse(value: &Value) -> Option<Vec<Endpoint>> {
     let items = value.as_array()?;
-    if items.len() > 3 {
+    if items.len() > MAX_PER_DOMAIN {
         return None;
     }
     let endpoints: Vec<Endpoint> = serde_json::from_value(value.clone()).ok()?;
