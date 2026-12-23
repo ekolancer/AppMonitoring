@@ -120,6 +120,20 @@ fn changes(kind: &str, data: &Value) -> (&'static str, Vec<Value>) {
             }
             (importance, changes)
         }
+        "http_headers" => {
+            let changes = data["changes"].as_array().cloned().unwrap_or_default();
+            let security_header_changed = changes
+                .iter()
+                .any(|change| change["field"] != "content-type");
+            (
+                if security_header_changed {
+                    "medium"
+                } else {
+                    "info"
+                },
+                changes,
+            )
+        }
         "config" => ("medium", crate::audit::safe_config_changes(data)),
         _ => {
             let importance = if kind == "renewal" {

@@ -33,6 +33,11 @@ WITH events AS (
           WHERE r.domain_id=h.domain_id AND r.generation=h.generation AND r.observation_seq=h.observation_seq
       ))
     UNION ALL
+    SELECT checked_at,'http_headers',generation,id::bigint,result_json->'http_header_change'
+    FROM check_history
+    WHERE domain_id=$1 AND domain=$2
+      AND result_json#>>'{http_header_change,observed_at}'=result_json->>'checked_at'
+    UNION ALL
     SELECT created_at,'config',0,id,details
     FROM audit_events
     WHERE $3 AND object_id=$2 AND action='domain.update' AND details ? 'revision'

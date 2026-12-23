@@ -1599,3 +1599,80 @@ async fn content_elements_keep_independent_baselines_and_hide_fingerprints() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn safe_http_header_changes_are_recorded_once_in_the_domain_timeline() {
+    let (admin, pool, schema, router, _, user_token) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at)
+         VALUES('timeline.example',clock_timestamp()) RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let expected = json!([
+        {"field":"content-security-policy","redacted":true},
+        {"field":"strict-transport-security","before":"max-age=60","after":"max-age=120"},
+        {"field":"x-frame-options","before":"deny","after":null}
+    ]);
+    let mut changed_at = Value::Null;
+    for seq in 1..=3 {
+        let (fence, mut result, revision) = staged_job(&pool, did, seq, seq, true, 100.0).await;
+        result["_http_headers"] = if seq == 1 {
+            json!({
+                "content-security-policy":{"digest":"a".repeat(64),"display":"present"},
+                "strict-transport-security":{"digest":"b".repeat(64),"display":"max-age=60"},
+                "x-frame-options":{"digest":"c".repeat(64),"display":"deny"}
+            })
+        } else {
+            json!({
+                "content-security-policy":{"digest":"d".repeat(64),"display":"present"},
+                "strict-transport-security":{"digest":"e".repeat(64),"display":"max-age=120"},
+                "x-frame-options":null
+            })
+        };
+        let result = app_mon_backend::history::commit_job(
+            &pool,
+            "timeline.example",
+            did,
+            1,
+            revision,
+            result,
+            fence,
+        )
+        .await
+        .unwrap();
+        assert!(result.get("_http_headers").is_none());
+        assert_eq!(result["http"]["online"], true);
+        if seq == 1 {
+            assert!(result.get("http_header_change").is_none());
+        } else {
+            if seq == 2 {
+                changed_at = result["checked_at"].clone();
+            }
+            assert_eq!(result["http_header_change"]["observed_at"], changed_at);
+            assert_eq!(result["http_header_change"]["changes"], expected);
+        }
+    }
+    let (status, timeline) = request(
+        &router,
+        "GET",
+        "/monitor/results/timeline.example/timeline",
+        Some(&user_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{timeline}");
+    let events = timeline["events"].as_array().unwrap();
+    assert_eq!(events.len(), 1, "{timeline}");
+    assert_eq!(events[0]["kind"], "http_headers");
+    assert_eq!(events[0]["observed_at"], changed_at);
+    assert_eq!(events[0]["changes"], expected);
+    assert!(!timeline.to_string().contains(&"d".repeat(64)));
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

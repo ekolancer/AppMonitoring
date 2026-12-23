@@ -979,6 +979,23 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                     ]}
                   />
                   <EndpointResults endpoints={detail.endpoints} />
+                  {detail.http_header_change && (
+                    <div className="monitoring-technical-notes">
+                      <p className="monitoring-section-description">
+                        Perubahan header HTTP terakhir ·{" "}
+                        <time dateTime={detail.http_header_change.observed_at}>
+                          {fmtDt(detail.http_header_change.observed_at)} WIB
+                        </time>
+                      </p>
+                      <MonitoringFields rows={detail.http_header_change.changes.map(change => ({
+                        label: change.field,
+                        value: change.redacted ? "Nilai berubah" :
+                          [change.before, change.after].map(value =>
+                            value == null ? "Tidak ada" : value === "present" ? "Ada" : value
+                          ).join(" → "),
+                      }))} />
+                    </div>
+                  )}
                   {detail.redirect_change && (
                     <p className="monitoring-section-description">
                       {{

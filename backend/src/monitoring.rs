@@ -2134,7 +2134,8 @@ mod pipeline {
                     (SELECT ssl_certificate_state FROM monitor_domain_state),
                     (SELECT redirect_destination_state FROM monitor_domain_state),
                     (SELECT response_size_baseline FROM monitor_domain_state),
-                    (SELECT html_element_state FROM monitor_domain_state)
+                    (SELECT html_element_state FROM monitor_domain_state),
+                    (SELECT http_header_state FROM monitor_domain_state)
                 )",
                 )
                 .fetch_one(&pool)
@@ -2188,6 +2189,8 @@ mod pipeline {
                 "missing"
             );
             assert!(view["result"].get("_html_element_fingerprints").is_none());
+            assert!(view["result"].get("_http_headers").is_none());
+            assert!(view["result"].get("http_header_change").is_none());
             assert!(
                 view["result"]["http"]
                     .get("response_size_comparison")

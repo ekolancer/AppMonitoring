@@ -762,6 +762,7 @@ impl NetworkChecker {
                 url = next;
                 continue;
             }
+            result["_http_headers"] = crate::http_header_changes::capture(response.headers());
             if let Ok(origin) = endpoint_url(&plan.host, url.scheme(), plan.address.port()) {
                 result["_redirect_destination"] =
                     json!(crate::redirect_destination::Destination::new(
@@ -2563,6 +2564,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(error, "REDIRECT_LIMIT");
         assert!(result.get("_redirect_destination").is_none());
+        assert!(result.get("_http_headers").is_none());
         assert_eq!(requests.load(Ordering::SeqCst) - before, 4);
         assert_eq!(result["http"]["redirect_count"], 3);
         assert_eq!(
@@ -2894,6 +2896,36 @@ mod tests {
             assert!(!serialized.contains(marker));
             task.abort();
         }
+    }
+
+    #[tokio::test]
+    async fn final_http_response_captures_only_allowlisted_safe_headers() {
+        let response = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nStrict-Transport-Security: max-age=60\r\nContent-Security-Policy: script-src 'nonce-fixture-sensitive'\r\nSet-Cookie: session=fixture-cookie\r\nX-Internal: fixture-private\r\nContent-Length: 0\r\n\r\n";
+        let (checker, requests, task) = fixture(response.to_vec(), true, false).await;
+        let result = checker
+            .check(
+                "fixture.example",
+                &policy(),
+                Duration::from_secs(3),
+                443,
+                CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(result["http"]["status_code"], 200);
+        assert_eq!(
+            result["_http_headers"]["strict-transport-security"]["display"],
+            "max-age=60"
+        );
+        assert_eq!(
+            result["_http_headers"]["content-security-policy"]["display"],
+            "present"
+        );
+        assert!(result["_http_headers"].get("set-cookie").is_none());
+        assert!(result["_http_headers"].get("x-internal").is_none());
+        assert!(!result.to_string().contains("fixture-sensitive"));
+        assert!(!result.to_string().contains("fixture-cookie"));
+        assert_eq!(requests.load(Ordering::SeqCst), 1);
+        task.abort();
     }
 
     #[tokio::test]

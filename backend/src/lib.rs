@@ -33,6 +33,7 @@ pub mod webshield;
 mod canonical;
 mod html_elements;
 mod html_title;
+mod http_header_changes;
 mod metadata_cache;
 mod rate_limit;
 

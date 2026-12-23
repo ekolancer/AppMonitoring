@@ -50,6 +50,7 @@ export interface MonitoringResult {
   domain:string; checked_at:string|null; monitoring_paused:boolean; stale:boolean;
   flapping?:boolean; latency_anomaly?:boolean;
   endpoints?:{path:string; required:boolean; status:"passed"|"failed"|"skipped"; json_checked?:boolean; status_code:number|null; error:string|null; duration_ms:number|null}[];
+  http_header_change?:{observed_at:string; changes:{field:string; before?:string|null; after?:string|null; redacted?:boolean}[]};
   redirect_change?:{kind:"added"|"removed"|"destination_changed"; observed_at:string; previous_origin:string; current_origin:string; path_changed:boolean};
   ssl_certificate_change?:{observed_at:string; identity:boolean; issuer:boolean; validity:boolean}|null;
   dns_comparison?:{a:DnsRecordComparison; aaaa:DnsRecordComparison};

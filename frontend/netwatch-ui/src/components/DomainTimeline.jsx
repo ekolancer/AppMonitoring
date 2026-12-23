@@ -9,6 +9,7 @@ const kinds = {
   certificate: "Sertifikat SSL",
   renewal: "Renewal SSL",
   config: "Konfigurasi domain",
+  http_headers: "Header HTTP",
 };
 const importance = { info: "Informasi", medium: "Sedang", high: "Tinggi" };
 const fields = {
@@ -22,7 +23,8 @@ const fields = {
   not_after: "Kedaluwarsa",
 };
 
-function displayValue(field, value) {
+function displayValue(field, value, kind) {
+  if (kind === "http_headers") return value == null ? "Tidak ada" : value === "present" ? "Ada" : String(value);
   if (value == null) return "—";
   if (typeof value === "boolean") return value ? "Ya" : "Tidak";
   if (Array.isArray(value)) return value.join(", ") || "Kosong";
@@ -73,8 +75,8 @@ export function DomainTimeline({ domain, checkedAt }) {
                     <dt>{fields[item.field] || item.field}</dt>
                     {item.redacted ? <dd>Nilai disembunyikan</dd> : (
                       <>
-                        <dd><span>Sebelum</span> {displayValue(item.field, item.before)}</dd>
-                        <dd><span>Sesudah</span> {displayValue(item.field, item.after)}</dd>
+                        <dd><span>Sebelum</span> {displayValue(item.field, item.before, event.kind)}</dd>
+                        <dd><span>Sesudah</span> {displayValue(item.field, item.after, event.kind)}</dd>
                       </>
                     )}
                   </div>
