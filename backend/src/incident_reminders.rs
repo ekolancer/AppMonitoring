@@ -39,6 +39,7 @@ pub(crate) async fn enqueue_due(pool: &PgPool, at: Option<DateTime<Utc>>) -> Res
             LEFT JOIN alert_state a ON a.domain=d.domain AND a.domain_id=d.domain_id
             WHERE NOT i.resolved AND d.managed AND d.is_active AND d.in_use AND d.retired_at IS NULL
               AND COALESCE(i.last_reminder_at,i.opened_at)<=$1::timestamptz-make_interval(mins=>$2)
+              AND NOT maintenance_mutes(i.domain_id,$1)
               AND NOT COALESCE(a.muted_until_resolved,false)
               AND (a.muted_until IS NULL OR a.muted_until<=$1)
               AND NOT EXISTS(SELECT 1 FROM alert_outbox o WHERE o.reminder_incident_id=i.incident_id

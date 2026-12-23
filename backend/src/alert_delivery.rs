@@ -242,7 +242,12 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
          FROM expired e WHERE a.outbox_id=e.id AND a.lease_token=e.lease_token
             AND a.status='started' AND e.terminal_reason='DELIVERY_UNCONFIRMED'",
     ).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
-    let row=sqlx::query("SELECT id,domain,event_type,payload,event_id,lease_token,attempts,destination_chat_id,transition_incident_id,source_observed_at,severity,(SELECT payload FROM alert_jobs j WHERE j.id=alert_outbox.alert_job_id AND j.kind='bot_command') AS subject FROM alert_outbox WHERE status='pending' AND import_hold=false AND dispatch_started_at IS NULL AND attempts<8 AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY next_attempt_at,id FOR UPDATE SKIP LOCKED LIMIT 1").fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
+    let row=sqlx::query("SELECT id,domain,event_type,payload,event_id,lease_token,attempts,destination_chat_id,transition_incident_id,source_observed_at,severity,(SELECT payload FROM alert_jobs j WHERE j.id=o.alert_job_id AND j.kind='bot_command') AS subject FROM alert_outbox o WHERE status='pending' AND import_hold=false AND dispatch_started_at IS NULL AND attempts<8 AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) AND (o.alert_job_id IS NOT NULL OR (
+        NOT maintenance_mutes(o.domain_id,statement_timestamp()) AND NOT EXISTS (
+            SELECT 1 FROM alert_outbox member WHERE member.grouped_into_outbox_id=o.id
+              AND maintenance_mutes(member.domain_id,statement_timestamp())
+        )
+    )) ORDER BY next_attempt_at,id FOR UPDATE SKIP LOCKED LIMIT 1").fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
     let Some(row) = row else {
         tx.commit().await.map_err(|_| ApiError::storage())?;
         return Ok(None);
@@ -332,6 +337,12 @@ async fn begin_dispatch(pool: &PgPool, claim: &Claim) -> Result<bool, ApiError> 
              UPDATE alert_outbox SET dispatch_started_at=clock_timestamp()
              WHERE id=$1 AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp()
                 AND status='pending' AND import_hold=false AND dispatch_started_at IS NULL
+                AND (alert_job_id IS NOT NULL OR (
+                    NOT maintenance_mutes(domain_id,statement_timestamp()) AND NOT EXISTS (
+                        SELECT 1 FROM alert_outbox member WHERE member.grouped_into_outbox_id=alert_outbox.id
+                          AND maintenance_mutes(member.domain_id,statement_timestamp())
+                    )
+                ))
                 AND (reminder_incident_id IS NULL OR EXISTS (
                     SELECT 1 FROM monitor_incidents i WHERE i.incident_id=reminder_incident_id AND NOT i.resolved
                 ))
@@ -401,6 +412,20 @@ async fn finish(pool: &PgPool, claim: &Claim, outcome: Delivery) -> Result<bool,
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(true)
 }
+async fn release_unsent_claim(pool: &PgPool, claim: &Claim) -> Result<(), ApiError> {
+    sqlx::query(
+        "UPDATE alert_outbox SET attempts=GREATEST(0,attempts-1),lease_owner=NULL,lease_until=NULL
+         WHERE id=$1 AND lease_owner=$2 AND lease_token=$3 AND dispatch_started_at IS NULL",
+    )
+    .bind(claim.id)
+    .bind(claim.owner)
+    .bind(claim.fence)
+    .execute(pool)
+    .await
+    .map_err(ApiError::storage_from)?;
+    Ok(())
+}
+
 async fn process_next(state: &AppState, transport: &impl Transport) -> Result<bool, ApiError> {
     if credentials(state).await?.is_none() {
         return Ok(false);
@@ -412,7 +437,7 @@ async fn process_next(state: &AppState, transport: &impl Transport) -> Result<bo
         return Ok(false);
     };
     let Some(mut credentials) = credentials(state).await? else {
-        sqlx::query("UPDATE alert_outbox SET attempts=GREATEST(0,attempts-1),lease_owner=NULL,lease_until=NULL WHERE id=$1 AND lease_owner=$2 AND lease_token=$3").bind(claim.id).bind(claim.owner).bind(claim.fence).execute(&state.pool).await.map_err(|_|ApiError::storage())?;
+        release_unsent_claim(&state.pool, &claim).await?;
         return Ok(false);
     };
     if let Some(chat) = &claim.destination {
@@ -444,6 +469,7 @@ async fn process_next(state: &AppState, transport: &impl Transport) -> Result<bo
         return finish(&state.pool, &claim, Delivery::Failed("MESSAGE_TOO_LONG")).await;
     }
     if state.cancel.is_cancelled() || !begin_dispatch(&state.pool, &claim).await? {
+        release_unsent_claim(&state.pool, &claim).await?;
         return Ok(false);
     }
     let outcome = tokio::select! {
@@ -1209,6 +1235,81 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(pending_recovery, "pending");
+
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn scheduled_maintenance_holds_alerts_and_summarizes_once_after_ending() {
+        let (pool, admin, schema) = isolated().await;
+        let did: Uuid = sqlx::query_scalar(
+            "INSERT INTO monitored_domains(domain,added_at) VALUES('maintenance.example',now()) RETURNING domain_id",
+        ).fetch_one(&pool).await.unwrap();
+        let schedule: Uuid = sqlx::query_scalar(
+            "INSERT INTO monitor_maintenance_schedules(id,scope,target,reason,mute,exclude_sla,recurrence,created_by)
+             VALUES(gen_random_uuid(),'domain','maintenance.example','Fixture',true,false,'once','fixture') RETURNING id",
+        ).fetch_one(&pool).await.unwrap();
+        sqlx::query("INSERT INTO monitor_maintenance_targets(schedule_id,domain_id) VALUES($1,$2)")
+            .bind(schedule)
+            .bind(did)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let window: i64 = sqlx::query_scalar(
+            "INSERT INTO monitor_maintenance_windows(schedule_id,starts_at,ends_at)
+             VALUES($1,now()-interval '2 minutes',now()+interval '2 minutes') RETURNING id",
+        )
+        .bind(schedule)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO check_history(domain,domain_id,checked_at,http_online)
+             VALUES('maintenance.example',$1,now()-interval '30 seconds',false)",
+        )
+        .bind(did)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,trigger_reason)
+             VALUES(gen_random_uuid(),$1,'maintenance.example',1,1,now()-interval '30 seconds','HTTP unavailable')",
+        ).bind(did).execute(&pool).await.unwrap();
+        let outbox: i32 = sqlx::query_scalar(
+            "INSERT INTO alert_outbox(domain,domain_id,event_type,payload) VALUES('maintenance.example',$1,'offline','message') RETURNING id",
+        ).bind(did).fetch_one(&pool).await.unwrap();
+        assert!(claim(&pool).await.unwrap().is_none());
+        assert_eq!(crate::maintenance::summarize_ended(&pool).await.unwrap(), 0);
+        sqlx::query(
+            "UPDATE monitor_maintenance_windows SET ends_at=now()-interval '1 second' WHERE id=$1",
+        )
+        .bind(window)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let (a, b) = tokio::join!(
+            crate::maintenance::summarize_ended(&pool),
+            crate::maintenance::summarize_ended(&pool)
+        );
+        assert_eq!(a.unwrap() + b.unwrap(), 1);
+        let summary: Value =
+            sqlx::query_scalar("SELECT summary FROM monitor_maintenance_windows WHERE id=$1")
+                .bind(window)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            summary,
+            json!({"online":0,"offline":1,"unknown":0,"open_incidents_at_end":1})
+        );
+        assert_eq!(claim(&pool).await.unwrap().unwrap().id, outbox);
 
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))

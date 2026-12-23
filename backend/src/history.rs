@@ -588,7 +588,13 @@ async fn apply_incident_transition(
     let maintenance = config["alerts_maintenance_until"]
         .as_str()
         .and_then(|raw| DateTime::parse_from_rfc3339(raw).ok())
-        .is_some_and(|until| checked_at < until.with_timezone(&Utc));
+        .is_some_and(|until| checked_at < until.with_timezone(&Utc))
+        || sqlx::query_scalar::<_, bool>("SELECT maintenance_mutes($1,$2)")
+            .bind(domain_id)
+            .bind(checked_at)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(ApiError::storage_from)?;
     let suppress_individual = flapping && flap_enabled;
     let mut transition: Option<(&str, &str, Uuid)> = None;
     let mut incidents = Vec::new();

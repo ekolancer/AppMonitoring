@@ -242,3 +242,5 @@
 .inc-notification-filters .inc-select-filter input { min-height: 36px; width: 10rem; padding: 0 8px; border: 1px solid var(--inc-line); border-radius: 8px; background: var(--inc-inset); }
 .inc-notification-list > li[data-unread="true"] { background: color-mix(in srgb, var(--inc-blue) 8%, var(--inc-surface)); }
 .inc-notification-links { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0; }
+.inc-maintenance { margin-top: 12px; }
+.inc-maintenance summary { cursor: pointer; font-weight: 650; }

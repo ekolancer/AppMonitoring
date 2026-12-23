@@ -372,7 +372,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [x] **APP-43** Kelompokkan notifikasi gangguan berkorelasi dengan daftar domain dan tautan ke setiap incident.
 - [x] **APP-44** Buat pusat notifikasi dengan status dibaca per pengguna dan filter severity, domain, waktu serta status gangguan.
 - [x] **APP-45** Tampilkan riwayat pengiriman per kanal, jumlah percobaan, waktu, status dan alasan kegagalan yang aman.
-- [ ] **APP-48** Jadwalkan maintenance per domain atau grup, termasuk pengulangan, alasan, mute, opsi SLA, akhir otomatis dan ringkasan pascapemeliharaan.
+- [x] **APP-48** Jadwalkan maintenance per domain atau grup, termasuk pengulangan, alasan, mute, opsi SLA, akhir otomatis dan ringkasan pascapemeliharaan.
 - [x] **APP-99** Simpan snapshot bukti saat kegagalan pertama untuk incident terkonfirmasi. Sertakan waktu, status, IP, durasi, TLS, redirect, ukuran, header aman, validasi, error dan revisi konfigurasi. Batasi retensi dan akses. Kecualikan cookie, token dan isi respons penuh.
 
 ### Fase 4 · P2
@@ -420,6 +420,8 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 **APP-44** **Pusat notifikasi** pada halaman **Insiden & Alert** menyimpan waktu baca per akun. Pengguna dapat menandai notifikasi dibaca atau belum dibaca. Filter mencakup severity, domain, waktu notifikasi dalam WIB, status gangguan terkini, dan status baca. Notifikasi grup muncul satu kali dengan tautan setiap insiden dan bisa ditemukan melalui domain anggota. Status grup tetap Belum pulih selama setidaknya satu insiden anggotanya terbuka. Notifikasi yang tidak terkait insiden memiliki status tersendiri. Pusat notifikasi membaca ringkasan aman dari antrean pengiriman. Fixture memverifikasi dua akun yang independen, penandaan berulang, filter gabungan, batas waktu, paginasi, dan perubahan status grup setelah pulih.
 
 **APP-45** Panel **Riwayat pengiriman** menampilkan kanal Telegram, jumlah percobaan, jadwal, waktu terkirim, status, dan keterangan yang aman. Detail percobaan menampilkan waktu mulai dan selesai dalam WIB serta status terkirim, dijadwalkan ulang, gagal, atau belum terkonfirmasi. Catatan percobaan baru disimpan bersama penanda dispatch dan hasil pengiriman. Percobaan dari data historis ditampilkan sebagai jumlah agregat yang tersedia. Alasan memakai daftar kode aman dan proyeksi riwayat hanya memuat metadata operasional. Fixture memverifikasi percobaan lintas retry, hasil setelah restart, paginasi histori, pembatasan akses, dan penggantian alasan yang tidak dikenal dengan keterangan umum.
+
+**APP-48** Administrator dapat menjadwalkan maintenance dari **Insiden & Alert** untuk satu domain, lingkungan, atau kategori layanan. Anggota grup dicatat saat jadwal dibuat. Setiap jadwal memiliki alasan, waktu WIB, pengulangan sekali, harian, atau mingguan hingga 52 periode, serta opsi terpisah untuk mute alert otomatis dan pengecualian SLA. Pemeriksaan dan pencatatan insiden tetap berjalan. Mute berakhir otomatis pada batas akhir. Laporan SLA menggabungkan interval pengecualian yang tumpang tindih dan menampilkan durasi yang dikecualikan. Panel jadwal menampilkan ringkasan online, offline, hasil tanpa status, dan jumlah insiden yang masih terbuka saat berakhir. Fixture memverifikasi hak akses, pengulangan grup, batas waktu mute, kelanjutan pengiriman, ringkasan satu kali, dan pengecualian SLA tanpa hitung ganda.
 
 ### Verifikasi fase 4
 

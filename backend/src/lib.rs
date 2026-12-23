@@ -20,6 +20,7 @@ mod incident_correlation;
 mod incident_evidence;
 mod incident_reminders;
 mod incident_severity;
+mod maintenance;
 pub mod monitoring;
 pub mod network;
 

@@ -549,3 +549,18 @@ test('delivery history scopes browsing by channel and loads attempts for a deliv
   assert.equal(calls[1].pathname, '/api/alerts/delivery-history/41/attempts');
   assert.equal(calls[1].searchParams.get('offset'), '25');
 });
+
+test('maintenance schedules send recurrence, mute, and SLA options together', async () => {
+  const schedule = {
+    scope: 'environment', target: 'production', starts_at: '2026-11-27T08:00:00+07:00',
+    ends_at: '2026-11-27T09:00:00+07:00', recurrence: 'weekly', occurrences: 4,
+    reason: 'Pembaruan', mute: true, exclude_sla: false,
+  };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/maintenance');
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), schedule);
+    return json({ id: 'fixture', domains: 2, occurrences: 4 }, 201);
+  };
+  assert.equal((await api.scheduleMaintenance(schedule)).occurrences, 4);
+});

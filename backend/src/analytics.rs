@@ -165,6 +165,29 @@ fn summarize(
     start: DateTime<Utc>,
     end: DateTime<Utc>,
 ) -> Value {
+    summarize_adjusted(samples, lives, start, end, &[])
+}
+
+type ExcludedWindow = (DateTime<Utc>, DateTime<Utc>);
+
+fn included_seconds(start: DateTime<Utc>, end: DateTime<Utc>, excluded: &[ExcludedWindow]) -> f64 {
+    let first = excluded.partition_point(|(_, stop)| *stop <= start);
+    let omitted: f64 = excluded[first..]
+        .iter()
+        .take_while(|(begin, _)| *begin < end)
+        .map(|(begin, stop)| seconds(start.max(*begin), end.min(*stop)))
+        .sum();
+    (seconds(start, end) - omitted).max(0.0)
+}
+
+fn summarize_adjusted(
+    samples: &[Sample],
+    lives: &[Life],
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+    excluded: &[ExcludedWindow],
+) -> Value {
+    let mut excluded_eligible = 0.0;
     let mut eligible = 0.0;
     let mut up = 0.0;
     let mut down = 0.0;
@@ -174,10 +197,11 @@ fn summarize(
     let mut latencies = Vec::new();
     for (i, l) in lives.iter().enumerate() {
         if l.eligible {
-            eligible += seconds(
-                l.at.max(start),
-                lives.get(i + 1).map_or(end, |n| n.at).min(end),
-            );
+            let begin = l.at.max(start);
+            let stop = lives.get(i + 1).map_or(end, |n| n.at).min(end);
+            let included = included_seconds(begin, stop, excluded);
+            eligible += included;
+            excluded_eligible += seconds(begin, stop) - included;
         }
     }
     let mut next_boundary = vec![end; lives.len()];
@@ -198,7 +222,9 @@ fn summarize(
         if !valid_sample(s, life) {
             continue;
         }
-        if s.at >= start && s.at < end {
+        let next = excluded.partition_point(|(_, stop)| *stop <= s.at);
+        if s.at >= start && s.at < end && excluded.get(next).is_none_or(|(begin, _)| s.at < *begin)
+        {
             match s.online {
                 Some(true) => ups += 1,
                 Some(false) => downs += 1,
@@ -217,7 +243,7 @@ fn summarize(
             .min(s.at + Duration::seconds(life.interval * 2))
             .min(end);
         let stop = stop.min(next_boundary[li]);
-        let duration = seconds(s.at.max(start), stop);
+        let duration = included_seconds(s.at.max(start), stop, excluded);
         match s.online {
             Some(true) => up += duration,
             Some(false) => down += duration,
@@ -235,7 +261,7 @@ fn summarize(
     if conflicting > 0 {
         quality_reasons.push("conflicting_observation_timestamps");
     }
-    json!({"sample_identity_complete":duplicate==0,"duplicate_timestamp_count":duplicate,"conflicting_timestamp_count":conflicting,"quality_reasons":quality_reasons,"total_checks":ups+downs,"online_checks":ups,"offline_checks":downs,"unknown_checks":unknowns,"raw_checks":samples.iter().filter(|s|s.at>=start&&s.at<end).count(),"uptime_pct":ratio(ups as f64,(ups+downs) as f64),"availability_time_pct":ratio(up,up+down),"coverage_pct":ratio(up+down,eligible),"known_up_secs":rounded(up),"known_down_secs":rounded(down),"downtime_secs":rounded(down),"eligible_secs":rounded(eligible),"unknown_secs":rounded((eligible-up-down).max(0.0)),"avg_latency_ms":avg.map(rounded),"p95_latency_ms":percentile(&latencies,0.95).map(rounded),"p50_latency_ms":percentile(&latencies,0.5).map(rounded),"p99_latency_ms":percentile(&latencies,0.99).map(rounded)})
+    json!({"sample_identity_complete":duplicate==0,"duplicate_timestamp_count":duplicate,"conflicting_timestamp_count":conflicting,"quality_reasons":quality_reasons,"total_checks":ups+downs,"online_checks":ups,"offline_checks":downs,"unknown_checks":unknowns,"raw_checks":samples.iter().filter(|s|s.at>=start&&s.at<end).count(),"uptime_pct":ratio(ups as f64,(ups+downs) as f64),"availability_time_pct":ratio(up,up+down),"coverage_pct":ratio(up+down,eligible),"known_up_secs":rounded(up),"known_down_secs":rounded(down),"downtime_secs":rounded(down),"eligible_secs":rounded(eligible),"maintenance_excluded_secs":rounded(excluded_eligible),"unknown_secs":rounded((eligible-up-down).max(0.0)),"avg_latency_ms":avg.map(rounded),"p95_latency_ms":percentile(&latencies,0.95).map(rounded),"p50_latency_ms":percentile(&latencies,0.5).map(rounded),"p99_latency_ms":percentile(&latencies,0.99).map(rounded)})
 }
 fn percentile(v: &[f64], p: f64) -> Option<f64> {
     if v.is_empty() {
@@ -252,6 +278,7 @@ struct Data {
     lives: Vec<Life>,
     incidents: Vec<Value>,
     raw_removed_before: Option<DateTime<Utc>>,
+    sla_exclusions: Vec<ExcludedWindow>,
 }
 async fn load_on(
     conn: &mut PgConnection,
@@ -303,11 +330,27 @@ async fn load_on(
     }
     let incidents=rows.into_iter().map(|r|json!({"id":r.get::<String,_>("id"),"domain":domain,"started_at":r.get::<DateTime<Utc>,_>("opened_at"),"resolved_at":r.get::<Option<DateTime<Utc>>,_>("resolved_at"),"resolved":r.get::<bool,_>("resolved"),"trigger_reason":crate::redaction::text(&r.get::<String,_>("trigger_reason")),"source":r.get::<String,_>("source"),"duration_secs":r.get::<Option<i64>,_>("duration_secs")})).collect();
     let raw_removed_before:Option<DateTime<Utc>>=sqlx::query_scalar("SELECT CASE WHEN raw_retention_days IS NULL THEN raw_removed_before ELSE GREATEST(raw_removed_before,clock_timestamp()-make_interval(days=>raw_retention_days)) END FROM analytics_storage_state WHERE singleton").fetch_one(&mut *conn).await.map_err(|_|ApiError::storage())?;
+    let sla_exclusions = sqlx::query_as::<_, ExcludedWindow>(
+        "SELECT lower(period),upper(period) FROM unnest(COALESCE((
+            SELECT range_agg(tstzrange(w.starts_at,w.ends_at,'[)') * tstzrange($2,$3,'[)'))
+            FROM monitor_maintenance_targets t
+            JOIN monitor_maintenance_schedules s ON s.id=t.schedule_id
+            JOIN monitor_maintenance_windows w ON w.schedule_id=t.schedule_id
+            WHERE t.domain_id=$1 AND s.exclude_sla AND w.starts_at<$3 AND w.ends_at>$2
+        ),'{}'::tstzmultirange)) period ORDER BY lower(period)",
+    )
+    .bind(id)
+    .bind(start)
+    .bind(end)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(ApiError::storage_from)?;
     Ok(Data {
         samples,
         lives,
         incidents,
         raw_removed_before,
+        sla_exclusions,
     })
 }
 async fn load(
@@ -346,7 +389,7 @@ pub async fn sla_report(
     Ok(report(&domain, &d, start, end))
 }
 fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> Value {
-    let mut result = summarize(&d.samples, &d.lives, start, end);
+    let mut result = summarize_adjusted(&d.samples, &d.lives, start, end, &d.sla_exclusions);
     let mut repairs = Vec::new();
     let mut started = 0;
     let mut open = 0;
@@ -406,6 +449,7 @@ fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> V
     object.insert("domain".into(), json!(domain));
     object.insert("period_start".into(), json!(start));
     object.insert("period_end".into(), json!(end));
+    object.insert("sla_maintenance_exclusions".into(), json!(d.sla_exclusions));
     object.insert("timezone".into(), json!("Asia/Jakarta"));
     object.insert(
         "mttr_secs".into(),
@@ -440,7 +484,7 @@ fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> V
         "completeness".into(),
         json!(if complete { "complete" } else { "partial" }),
     );
-    object.insert("method".into(),json!({"uptime":"eligible stored-row ratio; duplicate timestamps retained and diagnosed","timestamp_ties":"ordered by checked_at then history id; preceding equal-time rows hold zero duration; final id supplies held state","incident_identity":"legacy/runtime episodes are not merged or guessed; ambiguous exact metrics suppressed; reconciliation required before cutover","duration":"eligible lifecycle intersection; hold at most 2 effective intervals","mttr":"resolved overlapping incident wall-clock clipped to period","mtbf":"known_up_seconds / incident starts in period","rounding_decimals":4,"percentile":"continuous linear interpolation","raw_retention_boundary":d.raw_removed_before,"lifecycle_history_complete":d.lives.first().is_some_and(|l|l.at<=start)}));
+    object.insert("method".into(),json!({"uptime":"eligible stored-row ratio; duplicate timestamps retained and diagnosed","timestamp_ties":"ordered by checked_at then history id; preceding equal-time rows hold zero duration; final id supplies held state","incident_identity":"legacy/runtime episodes are not merged or guessed; ambiguous exact metrics suppressed; reconciliation required before cutover","duration":"eligible lifecycle intersection; hold at most 2 effective intervals","sla_maintenance":"merge and subtract marked half-open windows from availability and exclude samples taken in them; incident wall-clock history is retained","mttr":"resolved overlapping incident wall-clock clipped to period","mtbf":"known_up_seconds / incident starts in period","rounding_decimals":4,"percentile":"continuous linear interpolation","raw_retention_boundary":d.raw_removed_before,"lifecycle_history_complete":d.lives.first().is_some_and(|l|l.at<=start)}));
     result
 }
 #[derive(Default, Deserialize)]
@@ -1008,6 +1052,7 @@ mod tests {
                 lives,
                 incidents,
                 raw_removed_before: None,
+                sla_exclusions: vec![],
             },
             start,
             end,
@@ -1062,6 +1107,7 @@ mod tests {
             lives: l,
             incidents: vec![],
             raw_removed_before: Some(a + Duration::minutes(1)),
+            sla_exclusions: vec![],
         };
         assert_eq!(report("x", &data, a, b)["completeness"], "partial");
     }
@@ -1144,6 +1190,7 @@ mod tests {
                     lives,
                     incidents,
                     raw_removed_before: None,
+                    sla_exclusions: vec![],
                 },
                 a,
                 b,
@@ -1202,6 +1249,7 @@ mod tests {
                 lives,
                 incidents: vec![],
                 raw_removed_before: None,
+                sla_exclusions: vec![],
             },
             a,
             b,

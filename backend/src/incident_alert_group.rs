@@ -42,6 +42,7 @@ pub(crate) async fn group(
          WHERE id<>$1 AND transition_incident_id IS NOT NULL AND event_type='offline'
             AND status='pending' AND NOT import_hold AND lease_token=0 AND dispatch_started_at IS NULL
             AND source_observed_at BETWEEN $2 AND $3
+            AND NOT maintenance_mutes(domain_id,statement_timestamp())
          ORDER BY source_observed_at,id LIMIT 100 FOR UPDATE SKIP LOCKED",
     )
     .bind(id).bind(observed_at-TimeDelta::seconds(i64::from(WINDOW_SECONDS)))

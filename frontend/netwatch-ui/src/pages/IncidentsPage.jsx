@@ -7,6 +7,7 @@ import { useRole } from "../context/AuthContext";
 import { fmtDt, fmtSecs } from "../lib/helpers";
 import { wibTimestamp } from "../lib/period";
 import { NotificationCenter } from "./NotificationCenter";
+import { MaintenancePanel } from "./MaintenancePanel";
 import { DeliveryHistory } from "./DeliveryHistory";
 import "./incidents.css";
 
@@ -699,6 +700,7 @@ export function IncidentsPage({ onSelect, linkedIncident, onDismissIncident }) {
           </footer>
         </section>
 
+        <MaintenancePanel admin={isAdmin} revision={revision} />
         <NotificationCenter eventLabels={eventLabels} severityLabels={severityLabels} revision={revision} />
 
         <div className="inc-support-grid">

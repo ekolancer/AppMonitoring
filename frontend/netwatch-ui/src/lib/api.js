@@ -261,6 +261,8 @@ export const api = {
     if (!Array.isArray(states)) throw new ApiError("Response state alert tidak valid.", { code: "INVALID_RESPONSE" });
     return states;
   },
+  getMaintenance: (options = {}) => apiRequest("/maintenance", options),
+  scheduleMaintenance: (body, options = {}) => apiRequest("/maintenance", { ...options, method: "POST", body }),
   getNotifications: (options = {}) => apiRequest(`/notifications${query({
     domain: options.domain, severity: options.severity, from: options.from, to: options.to,
     incident_status: options.incidentStatus, read: options.read, limit: options.limit, offset: options.offset,

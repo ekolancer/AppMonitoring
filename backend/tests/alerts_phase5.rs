@@ -3631,3 +3631,144 @@ async fn delivery_history_exposes_channel_totals_timestamps_and_safe_outcomes() 
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn maintenance_schedules_groups_mutes_and_excludes_marked_sla_windows() {
+    use chrono::{DateTime, TimeDelta, Utc};
+    let (admin, pool, schema, router, administrator, operator) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile,environment)
+         VALUES('timeline.example',clock_timestamp(),'critical','production') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at,environment)
+         VALUES('peer.example',now(),'production'),('stage.example',now(),'staging')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let start = Utc::now() + TimeDelta::hours(1);
+    let input = json!({
+        "scope":"environment","target":"production","starts_at":start,
+        "ends_at":start+TimeDelta::hours(1),"recurrence":"daily","occurrences":2,
+        "reason":"Maintenance terjadwal","mute":true,"exclude_sla":true,
+    });
+    assert_eq!(
+        command_request(
+            &router,
+            "/maintenance",
+            Some(&operator),
+            None,
+            None,
+            input.clone()
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    let (status, created) = command_request(
+        &router,
+        "/maintenance",
+        Some(&administrator),
+        None,
+        None,
+        input,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(created["domains"], 2);
+    let schedule_id = Uuid::parse_str(created["id"].as_str().unwrap()).unwrap();
+    let (_, listing) = request(&router, "GET", "/maintenance", Some(&operator)).await;
+    let windows = listing["windows"].as_array().unwrap();
+    assert_eq!(windows.len(), 2);
+    let parse = |raw: &Value| {
+        DateTime::parse_from_rfc3339(raw.as_str().unwrap())
+            .unwrap()
+            .with_timezone(&Utc)
+    };
+    assert_eq!(
+        parse(&windows[0]["starts_at"]) - parse(&windows[1]["starts_at"]),
+        TimeDelta::days(1)
+    );
+    assert_eq!(windows[1]["reason"], "Maintenance terjadwal");
+
+    sqlx::query(
+        "UPDATE monitor_maintenance_windows SET starts_at='2026-11-27T00:01:00Z',ends_at='2026-11-27T00:03:00Z'
+         WHERE schedule_id=$1 AND starts_at=$2",
+    ).bind(schedule_id).bind(start).execute(&pool).await.unwrap();
+    let (status, overlap) = command_request(
+        &router,
+        "/maintenance",
+        Some(&administrator),
+        None,
+        None,
+        json!({
+            "scope":"domain","target":"timeline.example","starts_at":start,
+            "ends_at":start+TimeDelta::hours(1),"recurrence":"once","occurrences":1,
+            "reason":"Pengecualian SLA","mute":false,"exclude_sla":true,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let overlap_id = Uuid::parse_str(overlap["id"].as_str().unwrap()).unwrap();
+    sqlx::query("UPDATE monitor_maintenance_windows SET starts_at='2026-11-27T00:02:00Z',ends_at='2026-11-27T00:04:00Z' WHERE schedule_id=$1")
+        .bind(overlap_id).execute(&pool).await.unwrap();
+
+    let mute: (bool,bool,bool) = sqlx::query_as(
+        "SELECT maintenance_mutes($1,'2026-11-27T00:01:00Z'),
+                maintenance_mutes($1,'2026-11-27T00:03:00Z'),
+                maintenance_mutes((SELECT domain_id FROM monitored_domains WHERE domain='stage.example'),'2026-11-27T00:01:00Z')",
+    ).bind(did).fetch_one(&pool).await.unwrap();
+    assert_eq!(mute, (true, false, false));
+
+    sqlx::query(
+        "INSERT INTO monitor_lifecycle_events(domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+         VALUES($1,1,'2026-11-27T00:00:00Z',true,true,false,60,'fixture')",
+    ).bind(did).execute(&pool).await.unwrap();
+    for (seq, minute, online) in [
+        (1, 0, true),
+        (2, 1, false),
+        (3, 2, false),
+        (4, 3, false),
+        (5, 4, true),
+    ] {
+        observed(&pool, did, seq, minute, online, 10.0).await;
+    }
+    let alerts: Vec<String> =
+        sqlx::query_scalar("SELECT event_type FROM alert_outbox WHERE domain_id=$1")
+            .bind(did)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(alerts, ["recovery"]);
+    let report = app_mon_backend::analytics::sla_report(
+        &pool,
+        "timeline.example",
+        parse(&json!("2026-11-27T00:00:00Z")),
+        parse(&json!("2026-11-27T00:05:00Z")),
+    )
+    .await
+    .unwrap();
+    assert_eq!(report["maintenance_excluded_secs"], 180.0);
+    assert_eq!(report["eligible_secs"], 120.0);
+    assert_eq!(report["offline_checks"], 0);
+    assert_eq!(
+        report["sla_maintenance_exclusions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(report["incident_record_count"], 1);
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

@@ -908,6 +908,7 @@ pub async fn run(state: AppState) {
         run_probes(&state),
         run_ssl_digest(&state),
         crate::incident_reminders::run(&state),
+        crate::maintenance::run(&state),
         crate::incident_evidence::run_retention(&state)
     );
 }
