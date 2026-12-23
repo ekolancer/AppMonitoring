@@ -450,7 +450,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 
 ### Fase 5 · P1
 
-- [ ] **APP-59** Tampilkan latency P50, P95 dan P99 per domain dan periode beserta jumlah sampel.
+- [x] **APP-59** Tampilkan latency P50, P95 dan P99 per domain dan periode beserta jumlah sampel.
 - [ ] **APP-60** Tampilkan tren durasi DNS dan jumlah resolusi gagal.
 - [ ] **APP-61** Tampilkan tren waktu koneksi TCP dan kegagalan koneksi.
 - [ ] **APP-62** Tampilkan tren TLS handshake dan kegagalan TLS untuk HTTPS.
@@ -481,6 +481,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 - [ ] **APP-96** Tampilkan distribusi respons 2xx, 3xx, 4xx, 5xx dan timeout terhadap sampel pemeriksaan. Pisahkan kegagalan tanpa respons HTTP.
 - [ ] **APP-97** Buat heatmap incident dan latency menurut hari dan jam. Bedakan sel tanpa data dari nol gangguan.
 - [ ] **APP-98** Bandingkan beberapa domain pada periode yang sama berdasarkan availability, latency, P95, incident, MTTR dan cakupan.
+
+**APP-59** Halaman **SLA & time-series** menampilkan P50, P95, P99, dan jumlah sampel latency untuk setiap domain pada bulan laporan WIB. Ringkasan domain 24 jam juga menampilkan keempat metrik dan rentang waktunya dalam WIB. Persentil memakai interpolasi linear atas pengukuran HTTP mentah yang valid dari status online atau offline yang diketahui, dalam interval awal inklusif hingga akhir eksklusif. Laporan bulanan mengikuti pengecualian maintenance SLA. Sampel kosong menghasilkan jumlah nol dan persentil tanpa nilai. Fixture API memverifikasi bahwa empat sampel 0, 10, 30, dan 100 ms menghasilkan P50 20 ms, P95 89,5 ms, dan P99 97,9 ms. Fixture juga memeriksa batas periode, data impor, pemisahan domain, dan sampel tidak valid.
 
 ### Verifikasi fase 5
 

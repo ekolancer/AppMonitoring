@@ -261,7 +261,7 @@ fn summarize_adjusted(
     if conflicting > 0 {
         quality_reasons.push("conflicting_observation_timestamps");
     }
-    json!({"sample_identity_complete":duplicate==0,"duplicate_timestamp_count":duplicate,"conflicting_timestamp_count":conflicting,"quality_reasons":quality_reasons,"total_checks":ups+downs,"online_checks":ups,"offline_checks":downs,"unknown_checks":unknowns,"raw_checks":samples.iter().filter(|s|s.at>=start&&s.at<end).count(),"uptime_pct":ratio(ups as f64,(ups+downs) as f64),"availability_time_pct":ratio(up,up+down),"coverage_pct":ratio(up+down,eligible),"known_up_secs":rounded(up),"known_down_secs":rounded(down),"downtime_secs":rounded(down),"eligible_secs":rounded(eligible),"maintenance_excluded_secs":rounded(excluded_eligible),"unknown_secs":rounded((eligible-up-down).max(0.0)),"avg_latency_ms":avg.map(rounded),"p95_latency_ms":percentile(&latencies,0.95).map(rounded),"p50_latency_ms":percentile(&latencies,0.5).map(rounded),"p99_latency_ms":percentile(&latencies,0.99).map(rounded)})
+    json!({"sample_identity_complete":duplicate==0,"duplicate_timestamp_count":duplicate,"conflicting_timestamp_count":conflicting,"quality_reasons":quality_reasons,"total_checks":ups+downs,"online_checks":ups,"offline_checks":downs,"unknown_checks":unknowns,"raw_checks":samples.iter().filter(|s|s.at>=start&&s.at<end).count(),"uptime_pct":ratio(ups as f64,(ups+downs) as f64),"availability_time_pct":ratio(up,up+down),"coverage_pct":ratio(up+down,eligible),"known_up_secs":rounded(up),"known_down_secs":rounded(down),"downtime_secs":rounded(down),"eligible_secs":rounded(eligible),"maintenance_excluded_secs":rounded(excluded_eligible),"unknown_secs":rounded((eligible-up-down).max(0.0)),"latency_sample_count":n,"avg_latency_ms":avg.map(rounded),"p95_latency_ms":percentile(&latencies,0.95).map(rounded),"p50_latency_ms":percentile(&latencies,0.5).map(rounded),"p99_latency_ms":percentile(&latencies,0.99).map(rounded)})
 }
 fn percentile(v: &[f64], p: f64) -> Option<f64> {
     if v.is_empty() {
@@ -673,7 +673,7 @@ async fn latency(
         points.push(json!({"ts":chunk[0].at,"latency_ms":(!lat.is_empty()).then(||rounded(lat.iter().sum::<f64>()/lat.len() as f64)),"online":if known.is_empty(){None}else{Some(known.iter().filter(|x|**x).count()*2>=known.len())},"samples":chunk.len()}));
     }
     Ok(Json(
-        json!({"domain":domain,"window":format!("{}h",q.hours.unwrap_or(24)),"sample_identity_complete":stats["sample_identity_complete"],"duplicate_timestamp_count":stats["duplicate_timestamp_count"],"conflicting_timestamp_count":stats["conflicting_timestamp_count"],"quality_reasons":stats["quality_reasons"],"points":points,"avg_ms":stats["avg_latency_ms"],"p50_ms":stats["p50_latency_ms"],"p95_ms":stats["p95_latency_ms"],"p99_ms":stats["p99_latency_ms"],"spike_count":spikes,"baseline_ms":baseline_ms,"anomalies":anomalies,"anomalies_truncated":spikes>50,"anomaly_method":config.settings.get("latency_anomaly_method").cloned().unwrap_or(json!("mad")),"anomaly_semantics":"preceding eligible online samples within generation; F5 median/MAD or multiplier; display only, no sustained/grace delivery claim","point_resolution":if group>1{"grouped mean; no exact percentile from points"}else{"raw"}}),
+        json!({"domain":domain,"window":format!("{}h",q.hours.unwrap_or(24)),"period_start":start,"period_end":end,"timezone":"Asia/Jakarta","latency_sample_count":stats["latency_sample_count"],"sample_identity_complete":stats["sample_identity_complete"],"duplicate_timestamp_count":stats["duplicate_timestamp_count"],"conflicting_timestamp_count":stats["conflicting_timestamp_count"],"quality_reasons":stats["quality_reasons"],"points":points,"avg_ms":stats["avg_latency_ms"],"p50_ms":stats["p50_latency_ms"],"p95_ms":stats["p95_latency_ms"],"p99_ms":stats["p99_latency_ms"],"spike_count":spikes,"baseline_ms":baseline_ms,"anomalies":anomalies,"anomalies_truncated":spikes>50,"anomaly_method":config.settings.get("latency_anomaly_method").cloned().unwrap_or(json!("mad")),"anomaly_semantics":"preceding eligible online samples within generation; F5 median/MAD or multiplier; display only, no sustained/grace delivery claim","point_resolution":if group>1{"grouped mean; no exact percentile from points"}else{"raw"}}),
     ))
 }
 fn display_anomaly(
@@ -1066,8 +1066,11 @@ mod tests {
             ("unknown_secs", 90.0),
             ("coverage_pct", 81.25),
             ("availability_time_pct", 61.5385),
+            ("latency_sample_count", 2.0),
             ("avg_latency_ms", 100.0),
+            ("p50_latency_ms", 100.0),
             ("p95_latency_ms", 118.0),
+            ("p99_latency_ms", 119.6),
             ("mttr_secs", 105.0),
             ("mtbf_secs", 120.0),
             ("incident_count", 3.0),

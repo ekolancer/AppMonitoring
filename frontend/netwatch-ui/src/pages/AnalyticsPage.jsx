@@ -6,6 +6,10 @@ import { AnalyticsMonthPicker, AnalyticsSelect } from "../components/AnalyticsFi
 import "../analytics.css";
 
 const number = (value, suffix = "") => value == null ? "Tidak ada data" : `${Number(value).toLocaleString("id-ID", { maximumFractionDigits: 4 })}${suffix}`;
+const latencyPercentiles = ["P50", "P95", "P99"];
+const wibDateTime = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta",
+});
 const cell = "px-3 py-3 text-left border-b border-nw-border whitespace-nowrap";
 
 const sourceOptions = [
@@ -42,7 +46,8 @@ function MonthlySla({ records, domain, onDomainChange }) {
       {records.length === 0 ? <p className="sla-muted">Belum ada domain terkelola.</p> : (
         <div className="sla-table-scroll" role="region" aria-label="Tabel perbandingan SLA" tabIndex={0}>
           <table className="sla-monthly-table">
-            <thead><tr>{["Domain", "Availability", "Coverage", "Uptime sampel", "Downtime", "MTTR", "MTBF"].map(label =>
+            <thead><tr>{["Domain", "Availability", "Coverage", "Uptime sampel", "Downtime", "MTTR", "MTBF",
+              ...latencyPercentiles.map(label => `${label} (ms)`), "Sampel latency"].map(label =>
               <th scope="col" key={label}>{label}</th>,
             )}</tr></thead>
             <tbody>{records.map(row => (
@@ -65,6 +70,8 @@ function MonthlySla({ records, domain, onDomainChange }) {
                 <td className={row.downtime_secs > 0 ? "sla-downtime" : undefined}>{number(row.downtime_secs, " s")}</td>
                 <td>{number(row.mttr_secs, " s")}</td>
                 <td>{number(row.mtbf_secs, " s")}</td>
+                {latencyPercentiles.map(label => <td key={label}>{number(row[`${label.toLowerCase()}_latency_ms`])}</td>)}
+                <td>{number(row.latency_sample_count)}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -80,9 +87,15 @@ function SeriesSummary({ domain, latency, windows }) {
       <div className="sla-series-latency">
         <h2 id="sla-series-title"><Activity size={17} aria-hidden="true" /> Time-series · 24 jam</h2>
         <p className="sla-muted break-all">{domain}</p>
+        {latency.period_start && latency.period_end && <p className="sla-muted">
+          {wibDateTime.formatRange(new Date(latency.period_start), new Date(latency.period_end))} WIB
+        </p>}
         <dl className="sla-latency-metrics">
           <div><dt>Latency rata-rata</dt><dd>{number(latency.avg_ms, " ms")}</dd></div>
-          <div><dt>Latency P95</dt><dd>{number(latency.p95_ms, " ms")}</dd></div>
+          <div><dt>Sampel latency</dt><dd>{number(latency.latency_sample_count)}</dd></div>
+          {latencyPercentiles.map(label => <div key={label}>
+            <dt>Latency {label}</dt><dd>{number(latency[`${label.toLowerCase()}_ms`], " ms")}</dd>
+          </div>)}
         </dl>
         <span className={`sla-tag${latency.spike_count > 0 ? " is-warning" : ""}`}>
           {latency.spike_count > 0 && <AlertCircle size={13} aria-hidden="true" />}
@@ -182,6 +195,7 @@ export function AnalyticsPage({ domains = [] }) {
         <li>Uptime adalah persentase sampel online di antara sampel yang statusnya diketahui. Sampel <i>unknown</i> dan waktu <i>paused</i> tidak dihitung sebagai uptime.</li>
         <li>Availability adalah persentase waktu online dari waktu terpantau. Coverage adalah persentase waktu terpantau dari waktu yang memenuhi syarat.</li>
         <li>MTTR memakai insiden yang sudah selesai dengan durasi dibatasi pada periode laporan. MTBF membagi waktu terpantau online dengan jumlah insiden yang dimulai dalam periode laporan.</li>
+        <li>P50, P95, dan P99 dihitung dari sampel latency HTTP mentah yang memenuhi syarat, dengan interpolasi linear. Sampel harus memiliki status online atau offline yang diketahui dan durasi terukur yang valid. Ringkasan bulanan mengikuti pengecualian maintenance SLA.</li>
         <li>Anomali tampilan memakai baseline sampel online sebelumnya dengan median/MAD, multiplier, dan floor. Status alert memakai evaluator tersendiri.</li>
       </ul>
     </details>

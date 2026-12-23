@@ -4196,3 +4196,94 @@ async fn incident_change_markers_order_by_event_time_and_keep_server_attribution
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn latency_percentiles_count_only_eligible_measured_samples_in_period() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES
+            ('latency.example','2026-10-01T00:00:00Z'),('other.example','2026-10-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_lifecycle_events
+            (domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+         SELECT domain_id,1,v.at::timestamptz,true,v.in_use,false,60,'fixture'
+         FROM monitored_domains CROSS JOIN (VALUES
+             ('2026-10-01T00:00:00Z',true),('2026-11-10T00:10:00Z',false),('2026-11-10T00:20:00Z',true)
+         ) v(at,in_use)",
+    ).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms)
+         SELECT d.domain,CASE WHEN v.generation IS NOT NULL THEN d.domain_id END,v.generation,
+                v.at::timestamptz,v.online,v.latency::float8
+         FROM (VALUES
+             ('latency.example',1,'2026-10-31T16:59:59Z',true, '800'),
+             ('latency.example',1,'2026-10-31T17:00:00Z',true, '0'),
+             ('latency.example',NULL,'2026-11-10T00:01:00Z',true, '10'),
+             ('latency.example',1,'2026-11-10T00:02:00Z',false,'30'),
+             ('latency.example',1,'2026-11-10T00:03:00Z',true, '100'),
+             ('latency.example',1,'2026-11-10T00:04:00Z',NULL, '600'),
+             ('latency.example',1,'2026-11-10T00:05:00Z',true, NULL),
+             ('latency.example',1,'2026-11-10T00:06:00Z',true, '-1'),
+             ('latency.example',1,'2026-11-10T00:07:00Z',true, 'NaN'),
+             ('latency.example',1,'2026-11-10T00:08:00Z',true, 'Infinity'),
+             ('latency.example',2,'2026-11-10T00:09:00Z',true, '700'),
+             ('latency.example',1,'2026-11-10T00:11:00Z',true, '900'),
+             ('latency.example',1,'2026-11-30T17:00:00Z',true, '1000'),
+             ('other.example',1,'2026-11-10T00:03:00Z',true, '500')
+         ) v(domain,generation,at,online,latency) JOIN monitored_domains d USING(domain)",
+    ).execute(&pool).await.unwrap();
+    let (status, monthly) =
+        request(&router, "GET", "/sla?year=2026&month=11", Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    let rows = monthly["domains"].as_array().unwrap();
+    assert_eq!(rows[0]["domain"], "latency.example");
+    assert_eq!(rows[0]["period_start"], "2026-10-31T17:00:00Z");
+    assert_eq!(rows[0]["period_end"], "2026-11-30T17:00:00Z");
+    assert_eq!(rows[0]["latency_sample_count"], 4);
+    assert_eq!(rows[0]["p50_latency_ms"], 20.0);
+    assert_eq!(rows[0]["p95_latency_ms"], 89.5);
+    assert_eq!(rows[0]["p99_latency_ms"], 97.9);
+    assert_eq!(rows[1]["latency_sample_count"], 1);
+    for field in ["p50_latency_ms", "p95_latency_ms", "p99_latency_ms"] {
+        assert_eq!(rows[1][field], 500.0);
+    }
+
+    let series = |start: &str, end: &str| {
+        let query = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("start", start)
+            .append_pair("end", end)
+            .finish();
+        format!("/timeseries/latency.example/latency?{query}")
+    };
+    let end = "2026-11-10T00:03:00Z";
+    let path = series("2026-11-10T00:01:00Z", end);
+    let (status, trend) = request(&router, "GET", &path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(trend["period_start"], "2026-11-10T00:01:00Z");
+    assert_eq!(trend["period_end"], end);
+    assert_eq!(trend["timezone"], "Asia/Jakarta");
+    assert_eq!(trend["latency_sample_count"], 2);
+    assert_eq!(trend["p50_ms"], 20.0);
+    assert_eq!(trend["p95_ms"], 29.0);
+    assert_eq!(trend["p99_ms"], 29.8);
+
+    let empty_path = series("2026-11-10T00:04:00Z", "2026-11-10T00:20:00Z");
+    let (status, empty) = request(&router, "GET", &empty_path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(empty["latency_sample_count"], 0);
+    for field in ["p50_ms", "p95_ms", "p99_ms"] {
+        assert!(empty[field].is_null());
+    }
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
