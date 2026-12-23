@@ -217,3 +217,9 @@
 .inc-timeline-trigger { margin-top: 6px; }
 .inc-timeline { margin-top: 14px; }
 .inc-timeline > li { display: grid; gap: 4px; }
+
+.inc-note-form { display: grid; gap: 6px; margin-top: 16px; }
+.inc-note-form label { font-weight: 650; }
+.inc-note-form textarea { resize: vertical; width: 100%; padding: 8px; border: 1px solid var(--inc-line); border-radius: 6px; }
+.inc-note-form .inc-button { justify-self: start; }
+.inc-note-body { white-space: pre-wrap; overflow-wrap: anywhere; }

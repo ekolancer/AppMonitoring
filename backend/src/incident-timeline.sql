@@ -40,6 +40,12 @@ WITH incident AS (
       ))
       AND ($2::timestamptz IS NULL OR (a.created_at,4,a.id::bigint)>($2,$3,$4))
     ORDER BY a.created_at,a.id LIMIT $5
+), notes AS (
+    SELECT created_at AS at, 5::integer AS rank, id AS position, 'note'::text AS kind,
+           jsonb_build_object('author',author,'author_user_id',author_user_id,'body',body) AS details
+    FROM monitor_incident_notes WHERE incident_id=$1
+      AND ($2::timestamptz IS NULL OR (created_at,5,id)>($2,$3,$4))
+    ORDER BY created_at,id LIMIT $5
 ), milestones AS (
     SELECT opened_at AS at, 1 AS rank, 0::bigint AS position, 'confirmed' AS kind,
            jsonb_build_object('generation',opening_generation,'observation_seq',opening_seq) AS details
@@ -57,6 +63,7 @@ SELECT at,rank,position,kind,details
 FROM (
     SELECT * FROM observations
     UNION ALL SELECT * FROM alerts
+    UNION ALL SELECT * FROM notes
     UNION ALL SELECT * FROM milestones
 ) events
 WHERE $2::timestamptz IS NULL OR (at,rank,position)>($2,$3,$4)

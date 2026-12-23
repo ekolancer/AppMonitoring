@@ -158,7 +158,7 @@ Autentikasi ulang berlaku selama lima menit pada sesi yang memintanya. Masa berl
 | Fitur | Administrator (`admin`) | Operator (`user`) |
 | --- | --- | --- |
 | Dashboard, domain, histori, laporan, insiden, dan status keamanan | Lihat | Lihat |
-| Acknowledge insiden terbuka | Jalankan | Jalankan |
+| Acknowledge insiden terbuka dan tambah catatan investigasi | Jalankan | Jalankan |
 | Status notifikasi dan antrean alert | Lihat dan kelola | Lihat |
 | Sesi dan riwayat login akun sendiri | Lihat dan cabut | Lihat dan cabut |
 | Perubahan domain, pemeriksaan manual, dan pemindaian keamanan | Jalankan | Ditolak |

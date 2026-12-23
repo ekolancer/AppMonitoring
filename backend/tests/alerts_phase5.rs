@@ -2273,3 +2273,184 @@ async fn incident_timeline_merges_episode_events_in_stable_pages() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn investigation_notes_keep_server_attribution_and_incident_scope() {
+    let (admin, pool, schema, router, admin_token, operator) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('timeline.example',clock_timestamp(),'critical') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 1, 1, false, 0.0).await;
+    let first_id: Uuid =
+        sqlx::query_scalar("SELECT incident_id FROM monitor_incidents WHERE domain_id=$1")
+            .bind(did)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let notes_path = format!("/incidents/{first_id}/notes");
+    assert_eq!(
+        command_request(
+            &router,
+            &notes_path,
+            None,
+            None,
+            None,
+            json!({"body":"Private note"})
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED,
+    );
+    for body in [
+        json!({"body":"   "}),
+        json!({"body":"é".repeat(2001)}),
+        json!({"body":"line\u{0000}followup"}),
+        json!({"body":"Pemeriksaan","author":"someone else"}),
+    ] {
+        assert_eq!(
+            command_request(&router, &notes_path, Some(&operator), None, None, body)
+                .await
+                .0,
+            StatusCode::UNPROCESSABLE_ENTITY,
+        );
+    }
+    let missing = format!("/incidents/{}/notes", Uuid::new_v4());
+    assert_eq!(
+        command_request(
+            &router,
+            &missing,
+            Some(&operator),
+            None,
+            None,
+            json!({"body":"Missing incident"})
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND,
+    );
+
+    let (status, first) = command_request(
+        &router,
+        &notes_path,
+        Some(&operator),
+        None,
+        None,
+        json!({"body":"  Temuan rahasia fixture <tag>\r\nBaris kedua  "}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(first["author"], "reader");
+    assert_eq!(first["incident_id"], json!(first_id));
+    assert_eq!(first["body"], "Temuan rahasia fixture <tag>\nBaris kedua");
+    let author_id: Uuid = sqlx::query_scalar("SELECT user_id FROM users WHERE username='reader'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(first["author_user_id"], json!(author_id));
+    assert!(chrono::DateTime::parse_from_rfc3339(first["created_at"].as_str().unwrap()).is_ok());
+
+    observed(&pool, did, 2, 2, true, 50.0).await;
+    assert_eq!(
+        sqlx::query_scalar::<_, bool>(
+            "SELECT resolved FROM monitor_incidents WHERE incident_id=$1"
+        )
+        .bind(first_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        true,
+    );
+    let (status, second) = command_request(
+        &router,
+        &notes_path,
+        Some(&admin_token),
+        None,
+        None,
+        json!({"body":"Tindak lanjut setelah pemulihan"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(second["author"], "owner");
+    assert_ne!(second["note_id"], first["note_id"]);
+
+    observed(&pool, did, 3, 3, false, 0.0).await;
+    let second_id: Uuid = sqlx::query_scalar(
+        "SELECT incident_id FROM monitor_incidents WHERE domain_id=$1 AND NOT resolved",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let timeline_path = format!("/incidents/{first_id}/timeline");
+    let (status, timeline) = request(&router, "GET", &timeline_path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    let notes: Vec<_> = timeline["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["kind"] == "note")
+        .collect();
+    assert_eq!(notes.len(), 2);
+    assert_eq!(notes[0]["details"]["body"], first["body"]);
+    assert_eq!(
+        notes[0]["details"]["author_user_id"],
+        first["author_user_id"]
+    );
+    assert_eq!(notes[0]["at"], first["created_at"]);
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("after", notes[0]["id"].as_str().unwrap())
+        .finish();
+    let (status, next) = request(
+        &router,
+        "GET",
+        &format!("{timeline_path}?{query}"),
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let events = timeline["events"].as_array().unwrap();
+    let first_note_index = events.iter().position(|event| event == notes[0]).unwrap();
+    assert_eq!(
+        next["events"].as_array().unwrap(),
+        &events[first_note_index + 1..]
+    );
+    let (_, other) = request(
+        &router,
+        "GET",
+        &format!("/incidents/{second_id}/timeline"),
+        Some(&operator),
+    )
+    .await;
+    assert!(
+        !other["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|event| event["kind"] == "note")
+    );
+
+    let audit: Vec<Value> = sqlx::query_scalar(
+        "SELECT details FROM audit_events WHERE action='incident.note.add' AND object_id=$1 ORDER BY id",
+    ).bind(first_id.to_string()).fetch_all(&pool).await.unwrap();
+    assert_eq!(audit.len(), 2);
+    assert_eq!(
+        audit[0],
+        json!({"note_id":first["note_id"],"user_id":first["author_user_id"]})
+    );
+    assert_eq!(
+        audit[1],
+        json!({"note_id":second["note_id"],"user_id":second["author_user_id"]})
+    );
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

@@ -454,3 +454,16 @@ test('incident timeline passes the chronological cursor and page limit', async (
   };
   assert.deepEqual(await api.getIncidentTimeline(id, { after, limit: 2 }), { events: [], next_cursor: null });
 });
+
+test('investigation notes send only text and use the server attribution', async () => {
+  const id = '5e26c07b-2b3e-4224-b2a5-c5f7825261bb';
+  const body = 'Temuan\nPemeriksaan berikutnya';
+  const result = { note_id: 1, body, author: 'operator', created_at: '2026-11-27T00:03:00Z' };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, `/api/incidents/${id}/notes`);
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), { body });
+    return json(result, 201);
+  };
+  assert.deepEqual(await api.addIncidentNote(id, body), result);
+});

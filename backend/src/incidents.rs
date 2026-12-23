@@ -2,7 +2,7 @@ use crate::{app::AppState, auth::Principal, error::ApiError};
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
-    http::header,
+    http::{StatusCode, header},
     routing::{get, post},
 };
 use chrono::{DateTime, Utc};
@@ -162,6 +162,70 @@ async fn acknowledge(
     })))
 }
 
+const MAX_NOTE_BYTES: usize = 4000;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AddNote {
+    body: String,
+}
+
+async fn add_note(
+    State(state): State<AppState>,
+    principal: Principal,
+    Path(incident_id): Path<uuid::Uuid>,
+    Json(input): Json<AddNote>,
+) -> Result<
+    (
+        StatusCode,
+        [(header::HeaderName, &'static str); 1],
+        Json<Value>,
+    ),
+    ApiError,
+> {
+    let normalized = input.body.replace("\r\n", "\n");
+    let body = normalized.trim();
+    if body.is_empty()
+        || body.len() > MAX_NOTE_BYTES
+        || body
+            .chars()
+            .any(|c| c.is_control() && !matches!(c, '\n' | '\t'))
+    {
+        return Err(ApiError::validation());
+    }
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    let (note_id, created_at): (i64, DateTime<Utc>) = sqlx::query_as(
+        "INSERT INTO monitor_incident_notes(incident_id,author_user_id,author,body)
+         SELECT incident_id,$2,$3,$4 FROM monitor_incidents WHERE incident_id=$1
+         RETURNING id,created_at",
+    )
+    .bind(incident_id)
+    .bind(principal.user_id)
+    .bind(&principal.username)
+    .bind(body)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::not_found)?;
+    crate::audit::record(
+        &mut tx,
+        &principal.username,
+        "incident.note.add",
+        &incident_id.to_string(),
+        &json!({"note_id":note_id,"user_id":principal.user_id}),
+    )
+    .await?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok((
+        StatusCode::CREATED,
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(json!({
+            "note_id":note_id,"incident_id":incident_id,"body":body,
+            "author":principal.username,"author_user_id":principal.user_id,"created_at":created_at,
+        })),
+    ))
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TimelineQuery {
@@ -182,7 +246,7 @@ async fn timeline(
     _principal: Principal,
     Path(incident_id): Path<uuid::Uuid>,
     Query(query): Query<TimelineQuery>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<([(header::HeaderName, &'static str); 1], Json<Value>), ApiError> {
     let limit = query.limit.unwrap_or(50);
     if !(1..=100).contains(&limit) {
         return Err(ApiError::validation());
@@ -197,7 +261,7 @@ async fn timeline(
             let cursor: TimelineCursor =
                 serde_json::from_str(after).map_err(|_| ApiError::validation())?;
             match (cursor.rank, cursor.position) {
-                (0 | 4, 1..) | (1..=3, 0) => Ok(cursor),
+                (0 | 4 | 5, 1..) | (1..=3, 0) => Ok(cursor),
                 _ => Err(ApiError::validation()),
             }
         })
@@ -245,10 +309,13 @@ async fn timeline(
             event
         })
         .collect();
-    Ok(Json(json!({
-        "incident_id":incident_id,"domain":domain,"events":events,
-        "next_cursor":last.filter(|_| rows.len() > limit as usize),
-    })))
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(json!({
+            "incident_id":incident_id,"domain":domain,"events":events,
+            "next_cursor":last.filter(|_| rows.len() > limit as usize),
+        })),
+    ))
 }
 
 pub fn router() -> Router<AppState> {
@@ -260,6 +327,7 @@ pub fn router() -> Router<AppState> {
         )
         .route("/incidents/{incident_id}/acknowledge", post(acknowledge))
         .route("/incidents/{incident_id}/timeline", get(timeline))
+        .route("/incidents/{incident_id}/notes", post(add_note))
 }
 
 #[cfg(test)]

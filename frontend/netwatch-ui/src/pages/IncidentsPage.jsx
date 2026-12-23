@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertTriangle, Check, Clock3, Mail, RefreshCw, Search } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -78,6 +78,7 @@ const timelineLabels = {
   acknowledged: "Insiden diakui",
   recovered: "Insiden pulih",
   alert: "Alert",
+  note: "Catatan investigasi",
 };
 
 function timelineDetail({ kind, details }) {
@@ -86,12 +87,60 @@ function timelineDetail({ kind, details }) {
     return details.status_code == null ? outcome : `${outcome} · HTTP ${details.status_code}`;
   }
   if (kind === "acknowledged") return details.actor;
+  if (kind === "note") return details.author;
   if (kind === "alert") {
     const types = { offline: "Gangguan HTTP", recovery: "Pemulihan", latency: "Latensi", flapping: "Flapping" };
     const status = deliveryStatuses[details.status]?.label ?? (details.status === "sending" ? "Sedang dikirim" : null);
     return [types[details.type], status].filter(Boolean).join(" · ");
   }
   return null;
+}
+
+const MAX_NOTE_BYTES = 4000;
+
+function InvestigationNoteForm({ incidentId, onSaved, timelineLoading }) {
+  const [body, setBody] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const inFlight = useRef(false);
+  const inputId = useId();
+  const bytes = new TextEncoder().encode(body.trim()).length;
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!bytes || bytes > MAX_NOTE_BYTES || timelineLoading || inFlight.current) return;
+    inFlight.current = true;
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const note = await api.addIncidentNote(incidentId, body);
+      setBody("");
+      setFeedback({ text: `Catatan disimpan oleh ${note.author} · ${fmtDt(note.created_at)} WIB` });
+      onSaved();
+    } catch (error) {
+      setFeedback({ text: error.message, failed: true });
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="inc-note-form" onSubmit={submit}>
+      <label htmlFor={inputId}>Catatan investigasi</label>
+      <textarea id={inputId} value={body} maxLength={MAX_NOTE_BYTES} rows={3} required
+        aria-describedby={`${inputId}-limit`} disabled={saving} onChange={event => setBody(event.target.value)} />
+      <small id={`${inputId}-limit`} className={bytes > MAX_NOTE_BYTES ? "inc-error" : "inc-muted"}>
+        {bytes} / {MAX_NOTE_BYTES} byte
+      </small>
+      <button type="submit" className="inc-button" disabled={saving || timelineLoading || !bytes || bytes > MAX_NOTE_BYTES}>
+        {saving ? "Menyimpan…" : "Tambah catatan"}
+      </button>
+      {feedback && <p role={feedback.failed ? "alert" : "status"} className={feedback.failed ? "inc-error" : "inc-success"}>
+        {feedback.text}
+      </p>}
+    </form>
+  );
 }
 
 function IncidentTimeline({ incidentId, domain }) {
@@ -126,6 +175,8 @@ function IncidentTimeline({ incidentId, domain }) {
     <>
       <Dialog.Title>Timeline insiden</Dialog.Title>
       <Dialog.Description className="inc-dialog-target">{domain}</Dialog.Description>
+      <InvestigationNoteForm incidentId={incidentId} timelineLoading={loading}
+        onSaved={() => { if (!page.next_cursor) load(page.events.at(-1)?.id ?? null); }} />
       <ol className="inc-list inc-timeline">
         {page.events.map(event => {
           const detail = timelineDetail(event);
@@ -133,6 +184,7 @@ function IncidentTimeline({ incidentId, domain }) {
             <time className="inc-muted" dateTime={event.at}>{fmtDt(event.at)} WIB</time>
             <strong>{timelineLabels[event.kind]}</strong>
             {detail && <span>{detail}</span>}
+            {event.kind === "note" && <span className="inc-note-body">{event.details.body}</span>}
           </li>;
         })}
       </ol>
