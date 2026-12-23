@@ -147,6 +147,12 @@ fn safe_config_value(field: &str, value: &Value) -> bool {
         | "auto_backup_on_startup"
         | "telegram_alerts_enabled"
         | "flap_alert_enabled" => value.is_boolean(),
+        "min_response_size_bytes" | "max_response_size_bytes" => {
+            value.is_null()
+                || value
+                    .as_u64()
+                    .is_some_and(|size| size <= crate::network::BODY_CAP as u64)
+        }
         "scan_interval_override"
         | "check_timeout_override"
         | "ssl_warn_days_override"

@@ -96,6 +96,34 @@ function EndpointResults({ endpoints }) {
   );
 }
 
+function responseSizeRows(http) {
+  if (!http) return [];
+  const rows = [];
+  const bytes = value => `${displayNumber(value)} byte`;
+  if (Number.isFinite(http.response_size_actual_bytes)) {
+    rows.push({ label: "Ukuran aktual respons", value: bytes(http.response_size_actual_bytes) });
+  } else if (Number.isFinite(http.response_size_read_bytes)) {
+    rows.push({ label: "Respons terpotong", value: `${bytes(http.response_size_read_bytes)} terbaca` });
+  } else if (http.response_size_bytes > 0) {
+    rows.push({ label: "Ukuran tercatat", value: `${bytes(http.response_size_bytes)} · kelengkapan tidak diketahui` });
+  }
+  if (http.response_size_validation) {
+    rows.push({ label: "Validasi ukuran", value: {
+      matched: "Sesuai batas",
+      below_minimum: "Di bawah minimum",
+      above_maximum: "Di atas maksimum",
+      incomplete: "Ukuran lengkap belum diketahui",
+    }[http.response_size_validation] });
+    if (Number.isFinite(http.min_response_size_bytes)) rows.push({
+      label: "Minimum respons", value: bytes(http.min_response_size_bytes),
+    });
+    if (Number.isFinite(http.max_response_size_bytes)) rows.push({
+      label: "Maksimum respons", value: bytes(http.max_response_size_bytes),
+    });
+  }
+  return rows;
+}
+
 const NETWORK_STAGES = [
   ["dns_ms", "DNS"],
   ["tcp_ms", "TCP"],
@@ -585,6 +613,7 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                 <MonitoringFields rows={[
                   { label: "Waktu pemeriksaan", value: `${fmtDt(diagnostic.result.checked_at)} WIB` },
                   { label: "Status HTTP", value: diagnostic.result.http?.status_code },
+                  ...responseSizeRows(diagnostic.result.http),
                   { label: "Hasil aplikasi", value: domainHealthLabels[domainHealth(diagnostic.result)] },
                   { label: "Origin respons terakhir", value: diagnostic.result.http?.final_url },
                   { label: "Rantai redirect", value: diagnostic.result.http?.redirect_chain?.join(" → ") },
@@ -864,12 +893,7 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                         value: dHttp.content_type,
                         spacious: true,
                       },
-                      {
-                        label: "Ukuran payload",
-                        value: dHttp.response_size_bytes
-                          ? `${(dHttp.response_size_bytes / 1024).toFixed(1)} KB`
-                          : null,
-                      },
+                      ...responseSizeRows(dHttp),
                       {
                         label: "Jumlah pengalihan",
                         value:

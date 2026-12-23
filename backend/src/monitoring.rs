@@ -1422,7 +1422,7 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<Value,
     let lease_token = job["_lease_token"].as_i64().ok_or_else(ApiError::storage)?;
     let snapshot = state.configuration.snapshot().await;
     let revision = snapshot.revision;
-    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,accepted_http_status_codes,required_http_keyword,forbidden_http_keyword,expected_http_title,expected_http_final_url,monitoring_endpoints,p.ssl_warn_days_override,p.ssl_critical_days_override,retired_at IS NOT NULL AS retired FROM monitored_domains JOIN monitor_domain_profile_settings p USING(domain_id) WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,accepted_http_status_codes,required_http_keyword,forbidden_http_keyword,expected_http_title,expected_http_final_url,monitoring_endpoints,min_response_size_bytes,max_response_size_bytes,p.ssl_warn_days_override,p.ssl_critical_days_override,retired_at IS NOT NULL AS retired FROM monitored_domains JOIN monitor_domain_profile_settings p USING(domain_id) WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
     if current.get::<i64, _>("generation") != generation
         || !current.get::<bool, _>("is_active")
         || current.get::<bool, _>("retired")
@@ -1458,6 +1458,9 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<Value,
     policy["expected_http_final_url"] =
         json!(current.get::<Option<String>, _>("expected_http_final_url"));
     policy["monitoring_endpoints"] = current.get::<Value, _>("monitoring_endpoints");
+    for key in ["min_response_size_bytes", "max_response_size_bytes"] {
+        policy[key] = json!(current.get::<Option<i32>, _>(key));
+    }
     policy["settings"] = json!(snapshot.settings);
     let remaining:f64=sqlx::query_scalar("SELECT GREATEST(0,EXTRACT(EPOCH FROM network_not_after-clock_timestamp()))::float8 FROM jobs WHERE job_id=$1 AND status='running'").bind(id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
     if remaining <= 0.0 {
@@ -1872,7 +1875,7 @@ mod pipeline {
                 "/monitor/domains/fixture.example",
                 Some(token),
                 json!({"monitoring_profile":"api","scan_interval_override":120,"check_timeout_override":7,"accepted_http_status_codes":[200],
-                       "ssl_warn_days_override":45,"ssl_critical_days_override":10,
+                       "ssl_warn_days_override":45,"ssl_critical_days_override":10,"min_response_size_bytes":2,"max_response_size_bytes":2,
                        "monitoring_endpoints":[{"path":"/api/health","required":true},{"path":"/login","required":false,"json_validation":{"pointer":"/status","expected":"ok"}}]}),
             )
             .await;
@@ -2000,6 +2003,8 @@ mod pipeline {
             assert_eq!(result["endpoints"][1]["path"], "/login");
             assert_eq!(result["endpoints"][1]["error"], "JSON_CONTENT_TYPE");
             assert_eq!(result["http"]["required_endpoint_failed"], false);
+            assert_eq!(result["http"]["response_size_actual_bytes"], 2);
+            assert_eq!(result["http"]["response_size_validation"], "matched");
             assert_eq!(result["evidence"]["timeout_seconds"], 2);
             assert_eq!(result["http"]["latency_threshold_ms"], 800);
             assert_eq!(result["ssl"]["warn_days"], 45);
@@ -2166,6 +2171,8 @@ mod pipeline {
             assert!(view["result"].get("_redirect_destination").is_none());
             assert!(view["result"].get("redirect_change").is_none());
             assert_eq!(view["result"]["endpoints"][0]["status"], "passed");
+            assert_eq!(view["result"]["http"]["response_size_read_bytes"], 2);
+            assert_eq!(view["result"]["http"]["response_size_actual_bytes"], 2);
             assert_eq!(view["result"]["endpoints"][1]["error"], "JSON_CONTENT_TYPE");
             assert_eq!(read_routine_state().await.unwrap(), before);
             assert_eq!(state.monitoring.observation_health()["committed_total"], 2);

@@ -395,6 +395,11 @@ const CRITICALITY_LABELS = {
   low: "Low",
 };
 
+const RESPONSE_SIZE_FIELDS = [
+  ["min_response_size_bytes", "Ukuran minimum respons (byte)"],
+  ["max_response_size_bytes", "Ukuran maksimum respons (byte)"],
+];
+
 function DomainDetailPanel({
   domain,
   entry,
@@ -430,6 +435,8 @@ function DomainDetailPanel({
   );
   const [form, setForm] = useState({
     ...configuredOverrides,
+    min_response_size_bytes: domain.min_response_size_bytes ?? null,
+    max_response_size_bytes: domain.max_response_size_bytes ?? null,
     criticality: domain.criticality ?? "",
     monitoring_profile: domain.monitoring_profile ?? "standard",
     required_http_keyword: domain.required_http_keyword ?? "",
@@ -511,6 +518,16 @@ function DomainDetailPanel({
           throw new Error("Masukkan kode HTTP 100–599 yang dipisahkan koma.");
         body.accepted_http_status_codes = codes.length ? codes.map(Number) : null;
       }
+      for (const [key, label] of RESPONSE_SIZE_FIELDS) {
+        const value = form[key];
+        if (value != null && (!Number.isInteger(value) || value < 0 || value > 1048576)) {
+          throw new Error(`${label} harus berupa bilangan bulat 0–1.048.576.`);
+        }
+      }
+      if (form.min_response_size_bytes != null && form.max_response_size_bytes != null
+        && form.min_response_size_bytes > form.max_response_size_bytes) {
+        throw new Error("Ukuran minimum respons harus lebih kecil dari atau sama dengan ukuran maksimum.");
+      }
       for (const { key, label, min, max } of MONITORING_OVERRIDES) {
         const value = form[key];
         if (value != null && (!Number.isInteger(value) || value < min || value > max))
@@ -583,6 +600,8 @@ function DomainDetailPanel({
     setEditing(false);
     setForm({
       ...configuredOverrides,
+      min_response_size_bytes: domain.min_response_size_bytes ?? null,
+      max_response_size_bytes: domain.max_response_size_bytes ?? null,
       criticality: domain.criticality ?? "",
       monitoring_profile: domain.monitoring_profile ?? "standard",
       required_http_keyword: domain.required_http_keyword ?? "",
@@ -862,6 +881,18 @@ function DomainDetailPanel({
               <span>{domain.expected_http_final_url || <Muted>—</Muted>}</span>
             )}
           </FieldRow>
+          {RESPONSE_SIZE_FIELDS.map(([key, label]) => (
+            <FieldRow key={key} icon={Globe} label={label}>
+              {editing ? (
+                <input className="dm-input" aria-label={label} type="number" min={0} max={1048576}
+                  value={form[key] ?? ""}
+                  onChange={event => set(key, event.target.value === "" ? null : Number(event.target.value))}
+                  placeholder="Tanpa batas konfigurasi" />
+              ) : (
+                <span>{domain[key] == null ? <Muted>—</Muted> : `${domain[key].toLocaleString("id-ID")} byte`}</span>
+              )}
+            </FieldRow>
+          ))}
           <FieldRow icon={Globe} label="Endpoint tambahan">
             {editing ? (
               <div>

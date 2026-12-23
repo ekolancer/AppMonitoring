@@ -27,7 +27,7 @@ use tokio_util::{io::StreamReader, sync::CancellationToken};
 use url::Url;
 
 const MAX_REDIRECTS: usize = 3;
-const BODY_CAP: usize = 1024 * 1024;
+pub(crate) const BODY_CAP: usize = 1024 * 1024;
 const STEP: Duration = Duration::from_secs(5);
 const COMPRESSED_ENCODINGS: &str = "gzip, deflate, br, zstd";
 const JSON_ENDPOINT_CAP: u64 = 64 * 1024;
@@ -230,6 +230,7 @@ impl NetworkChecker {
             result["evidence"]["error_code"] = json!(code);
             if matches!(code, "CANCELLED" | "DEADLINE_EXCEEDED")
                 && result["http"]["status_code"].is_number()
+                && result["http"]["response_size_actual_bytes"].is_null()
             {
                 result["evidence"]["body_truncated"] = json!(true);
             }
@@ -789,6 +790,16 @@ impl NetworkChecker {
                     result["http"]["online"] = json!(false);
                 }
             }
+            let min_size = policy["min_response_size_bytes"].as_u64();
+            let max_size = policy["max_response_size_bytes"].as_u64();
+            let size_policy = min_size.is_some() || max_size.is_some();
+            result["http"]["response_size_actual_bytes"] = Value::Null;
+            result["http"]["response_size_read_bytes"] = json!(0);
+            if size_policy {
+                result["http"]["min_response_size_bytes"] = json!(min_size);
+                result["http"]["max_response_size_bytes"] = json!(max_size);
+                result["http"]["response_size_validation"] = json!("incomplete");
+            }
             let required = policy["required_http_keyword"].as_str();
             let forbidden = policy["forbidden_http_keyword"].as_str();
             let mut title_check = policy["expected_http_title"].as_str().map(|expected| {
@@ -827,6 +838,7 @@ impl NetworkChecker {
                 .unwrap_or("identity")
                 .to_ascii_lowercase();
             let has_body = !response.body().is_end_stream();
+            let identity = matches!(encoding.as_str(), "identity" | "");
             let count = Arc::new(AtomicUsize::new(0));
             let counter = count.clone();
             let body = response
@@ -839,7 +851,7 @@ impl NetworkChecker {
                         .saturating_add(chunk.len())
                         > BODY_CAP;
                     async move {
-                        if over {
+                        if over && !identity {
                             Err(io::Error::other("encoded body cap"))
                         } else {
                             Ok(chunk)
@@ -873,7 +885,8 @@ impl NetworkChecker {
             let mut size = 0usize;
             let mut buffer = [0u8; 8192];
             loop {
-                let next = tokio::time::timeout(STEP, reader.read(&mut buffer)).await;
+                let read_limit = buffer.len().min(BODY_CAP + 1 - size);
+                let next = tokio::time::timeout(STEP, reader.read(&mut buffer[..read_limit])).await;
                 let length = match next {
                     Err(_) => {
                         result["evidence"]["body_truncated"] = json!(true);
@@ -890,7 +903,12 @@ impl NetworkChecker {
                 }
                 let searchable = length.min(BODY_CAP - size);
                 size += length;
+                result["http"]["response_size_read_bytes"] = json!(size);
                 result["http"]["response_size_bytes"] = json!(size.min(BODY_CAP));
+                if max_size.is_some_and(|max| (size as u64) > max) {
+                    result["http"]["response_size_validation"] = json!("above_maximum");
+                    result["http"]["online"] = json!(false);
+                }
                 result["evidence"]["encoded_bytes"] =
                     json!(count.load(Ordering::Relaxed).min(BODY_CAP));
                 if let Some((_, _, body)) = &mut title_check {
@@ -917,10 +935,26 @@ impl NetworkChecker {
                 }
                 if size > BODY_CAP {
                     result["evidence"]["body_truncated"] = json!(true);
-                    return Err("BODY_TOO_LARGE");
+                    // Keep the encoded-cap error for identity bodies while recording the extra byte.
+                    return Err(if identity {
+                        "BODY_LIMIT_OR_ENCODING"
+                    } else {
+                        "BODY_TOO_LARGE"
+                    });
                 }
             }
             drop(download);
+            result["http"]["response_size_actual_bytes"] = json!(size);
+            let size_validation = if max_size.is_some_and(|max| (size as u64) > max) {
+                "above_maximum"
+            } else if min_size.is_some_and(|min| (size as u64) < min) {
+                "below_minimum"
+            } else {
+                "matched"
+            };
+            if size_policy {
+                result["http"]["response_size_validation"] = json!(size_validation);
+            }
             if required.is_some() {
                 result["http"]["keyword_validation"] =
                     json!(if required_found { "matched" } else { "missing" });
@@ -939,6 +973,7 @@ impl NetworkChecker {
                     && (required.is_none() || required_found)
                     && !forbidden_found
                     && title_matches
+                    && size_validation == "matched"
             );
             drop(guard);
             return Ok(());
@@ -2653,6 +2688,41 @@ mod tests {
         task.abort();
     }
     #[tokio::test]
+    async fn response_size_limits_distinguish_complete_and_partial_bodies() {
+        for (expected_length, payload, minimum, maximum, status, actual, online) in [
+            (0, "", Some(0), Some(0), "matched", Some(0), true),
+            (3, "abc", Some(3), Some(3), "matched", Some(3), true),
+            (3, "abc", Some(4), None, "below_minimum", Some(3), false),
+            (3, "abc", None, Some(2), "above_maximum", Some(3), false),
+            (15, "abc", Some(4), Some(4), "incomplete", None, true),
+            (15, "abc", None, Some(2), "above_maximum", None, false),
+        ] {
+            let raw =
+                format!("HTTP/1.1 200 OK\r\nContent-Length: {expected_length}\r\n\r\n{payload}");
+            let (checker, _, task) = fixture(raw.into_bytes(), true, false).await;
+            let mut policy = policy();
+            policy["min_response_size_bytes"] = json!(minimum);
+            policy["max_response_size_bytes"] = json!(maximum);
+            let result = checker
+                .check(
+                    "fixture.example",
+                    &policy,
+                    Duration::from_secs(3),
+                    443,
+                    CancellationToken::new(),
+                )
+                .await;
+            assert_eq!(result["http"]["status_code"], 200);
+            assert_eq!(result["http"]["response_size_validation"], status);
+            assert_eq!(result["http"]["response_size_actual_bytes"], json!(actual));
+            assert_eq!(result["http"]["response_size_read_bytes"], payload.len());
+            assert_eq!(result["evidence"]["body_truncated"], actual.is_none());
+            assert_eq!(result["http"]["online"], online);
+            task.abort();
+        }
+    }
+
+    #[tokio::test]
     async fn required_http_keyword_checks_complete_decoded_body() {
         let keyword = "Siap ✓";
         let mut crossing = vec![b'x'; 8191];
@@ -2846,6 +2916,8 @@ mod tests {
         assert_eq!(result["evidence"]["error_code"], "BODY_TOO_LARGE");
         assert_eq!(result["evidence"]["body_truncated"], true);
         assert_eq!(result["http"]["response_size_bytes"], BODY_CAP);
+        assert!(result["http"]["response_size_actual_bytes"].is_null());
+        assert_eq!(result["http"]["response_size_read_bytes"], BODY_CAP + 1);
         assert_eq!(result["http"]["keyword_validation"], "incomplete");
         assert_eq!(result["http"]["forbidden_keyword_validation"], "detected");
         assert_eq!(result["http"]["online"], false);

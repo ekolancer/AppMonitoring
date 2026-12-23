@@ -17,6 +17,7 @@ export interface Domain {
   forbidden_http_keyword:string|null;
   expected_http_title:string|null;
   expected_http_final_url:string|null;
+  min_response_size_bytes?:number|null; max_response_size_bytes?:number|null;
   monitoring_endpoints?:{path:string; required:boolean; json_validation?:{pointer:string; expected:string|number|boolean|null}|null}[];
   criticality?:"critical"|"high"|"normal"|"low"|null;
   priority_boost_seconds?:number; default_incident_severity?:string;
@@ -47,7 +48,7 @@ export interface MonitoringResult {
   ssl_certificate_change?:{observed_at:string; identity:boolean; issuer:boolean; validity:boolean}|null;
   dns_comparison?:{a:DnsRecordComparison; aaaa:DnsRecordComparison};
   evidence?:{timings_ms?:NetworkTimings; [key:string]:unknown};
-  http:null|{online:boolean; status_code:number|null; status_mismatch?:boolean|null; required_endpoint_failed?:boolean|null; keyword_validation?:"matched"|"missing"|"incomplete"; forbidden_keyword_validation?:"detected"|"clear"|"incomplete"; title_validation?:"matched"|"mismatch"|"missing"|"not_html"|"invalid_encoding"|"incomplete"; final_url_validation?:"matched"|"mismatch"|"incomplete"; redirect_chain?:string[]; accepted_status_codes?:number[]; latency_ms:number|null; latency_threshold_exceeded?:boolean|null; error?:string|null; [key:string]:unknown};
+  http:null|{online:boolean; status_code:number|null; status_mismatch?:boolean|null; response_size_actual_bytes?:number|null; response_size_read_bytes?:number|null; response_size_validation?:"matched"|"below_minimum"|"above_maximum"|"incomplete"|null; required_endpoint_failed?:boolean|null; keyword_validation?:"matched"|"missing"|"incomplete"; forbidden_keyword_validation?:"detected"|"clear"|"incomplete"; title_validation?:"matched"|"mismatch"|"missing"|"not_html"|"invalid_encoding"|"incomplete"; final_url_validation?:"matched"|"mismatch"|"incomplete"; redirect_chain?:string[]; accepted_status_codes?:number[]; latency_ms:number|null; latency_threshold_exceeded?:boolean|null; error?:string|null; [key:string]:unknown};
   ssl:null|{valid:boolean; days_remaining:number|null; grade:string|null; [key:string]:unknown};
   error:string|null;
 }

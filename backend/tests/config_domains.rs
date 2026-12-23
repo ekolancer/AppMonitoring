@@ -708,6 +708,76 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
     assert_eq!(reset["monitoring_endpoints"], json!([]));
 
     for invalid in [
+        json!({"min_response_size_bytes":-1}),
+        json!({"max_response_size_bytes":1048577}),
+        json!({"min_response_size_bytes":3,"max_response_size_bytes":2}),
+        json!({"max_response_size_bytes":0.5}),
+    ] {
+        let (status, _) = request(
+            &router,
+            "PUT",
+            "/monitor/domains/example.com",
+            Some(&admin_token),
+            Some(invalid),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let (status, limits) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"min_response_size_bytes":0,"max_response_size_bytes":2})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{limits}");
+    assert_eq!(limits["min_response_size_bytes"], 0);
+    assert_eq!(limits["max_response_size_bytes"], 2);
+    assert_eq!(
+        limits["generation"].as_i64(),
+        reset["generation"]
+            .as_i64()
+            .map(|generation| generation + 1)
+    );
+    let (status, rejected) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"min_response_size_bytes":3})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{rejected}");
+    let (status, limits) = request(
+        &router,
+        "GET",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{limits}");
+    assert_eq!(limits["min_response_size_bytes"], 0);
+    assert_eq!(limits["max_response_size_bytes"], 2);
+    let (status, reset) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"min_response_size_bytes":null,"max_response_size_bytes":null})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{reset}");
+    assert!(reset["min_response_size_bytes"].is_null());
+    assert!(reset["max_response_size_bytes"].is_null());
+
+    for invalid in [
         json!({"check_timeout_override":21}),
         json!({"latency_threshold_ms":0}),
         json!({"ssl_warn_days_override":3,"ssl_critical_days_override":4}),

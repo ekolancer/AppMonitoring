@@ -66,6 +66,7 @@ export function domainHealth(entry) {
 
   const http = entry.http;
   if (
+    ["below_minimum", "above_maximum"].includes(http.response_size_validation) ||
     http.required_endpoint_failed === true ||
     http.status_mismatch === true ||
     http.keyword_validation === "missing" ||
@@ -75,6 +76,7 @@ export function domainHealth(entry) {
   ) return "application_error";
 
   if (http.status_code != null && (
+    (http.online && http.response_size_validation === "incomplete") ||
     http.keyword_validation === "incomplete" ||
     http.forbidden_keyword_validation === "incomplete" ||
     http.title_validation === "incomplete"
