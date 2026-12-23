@@ -213,3 +213,7 @@
 @media (max-width: 760px) {
   .inc-summary { grid-template-columns: 1fr; gap: 10px; }
 }
+
+.inc-timeline-trigger { margin-top: 6px; }
+.inc-timeline { margin-top: 14px; }
+.inc-timeline > li { display: grid; gap: 4px; }

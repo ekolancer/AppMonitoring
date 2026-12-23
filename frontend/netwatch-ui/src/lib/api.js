@@ -247,6 +247,7 @@ export const api = {
     apiRequest(`/history/latency-trend${query({ domain, start, end })}`, options),
   getDailySummary: (domain, year, options) => apiRequest(`/history/daily-summary${query({ domain, year })}`, options),
   getIncidents: (domain, options = {}) => apiRequest(`/incidents${query({ domain, limit: options.limit ?? 100, offset: options.offset ?? 0, resolved: options.resolved, status: options.status })}`, options),
+  getIncidentTimeline: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/timeline${query({ after: options.after, limit: options.limit })}`, options),
   acknowledgeIncident: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/acknowledge`, { ...options, method: "POST" }),
   getAlertState: async (domain, options) => {
     const response = await apiRequest(`/alerts/state${query({ domain })}`, options);

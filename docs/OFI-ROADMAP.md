@@ -357,7 +357,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [x] **APP-24** Buat satu incident saat kegagalan terkonfirmasi. Simpan waktu kegagalan pertama dan waktu konfirmasi.
 - [x] **APP-25** Pulihkan incident otomatis setelah konfirmasi sukses meskipun belum diakui operator.
 - [x] **APP-26** Tambahkan acknowledge opsional dengan identitas pengguna dan waktu. Cegah perubahan ganda saat dua operator bertindak bersamaan.
-- [ ] **APP-27** Gabungkan observasi, konfirmasi, alert, tindakan operator dan recovery dalam timeline berurutan.
+- [x] **APP-27** Gabungkan observasi, konfirmasi, alert, tindakan operator dan recovery dalam timeline berurutan.
 - [ ] **APP-28** Simpan catatan investigasi dengan waktu dan penulis.
 - [ ] **APP-29** Sediakan kolom RCA opsional. Bedakan dugaan awal dari penyebab yang sudah diverifikasi.
 - [ ] **APP-31** Tentukan severity berdasarkan kritikalitas dan jenis kegagalan. Catat perubahan severity.
@@ -394,6 +394,8 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 **APP-37** Administrator dapat mengatur jumlah sukses beruntun sebelum pulih melalui Pengaturan Alert. Nilai bawaan satu mempertahankan pemulihan APP-25. Penghitung disimpan per insiden dan generasi domain, lalu kembali ke nol jika pemeriksaan rutin gagal. Waktu pulih dan notifikasi mengikuti pemeriksaan yang memenuhi ambang. Fixture dengan ambang dua memverifikasi urutan sukses, gagal, sukses, sukses, termasuk status insiden yang tetap terbuka hingga sukses terakhir dan satu notifikasi pemulihan.
 
 **APP-26** Operator dan Administrator dapat memilih **Akui insiden** pada insiden terbuka. Identitas akun dan waktu server disimpan bersama satu audit dalam transaksi yang sama. Daftar insiden menampilkan pengakuan dalam WIB, termasuk setelah pulih. Fixture menahan baris insiden sampai dua permintaan Operator menunggu, lalu memverifikasi satu keberhasilan, satu konflik HTTP 409, dan satu catatan audit. Pemulihan otomatis tetap berjalan dengan atau tanpa pengakuan.
+
+**APP-27** **Lihat timeline** menampilkan observasi rutin dalam episode, konfirmasi, alert yang tertaut ke observasi, pengakuan operator, dan pemulihan secara kronologis dalam WIB. API `GET /incidents/{incident_id}/timeline` memakai cursor dengan urutan tetap saat waktu kejadian sama. Timeline membaca data yang masih tersedia sesuai retensi sumber. Respons memuat ringkasan observasi serta jenis dan status alert. Isi respons HTTP, payload notifikasi, dan tujuan pengiriman dikecualikan. Fixture memverifikasi urutan lintas halaman, akses Operator, pemisahan Quick Diagnostics dan episode berikutnya, serta proyeksi data aman.
 
 ### Verifikasi fase 4
 

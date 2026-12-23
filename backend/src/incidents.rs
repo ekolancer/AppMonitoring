@@ -6,7 +6,7 @@ use axum::{
     routing::{get, post},
 };
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
 
@@ -162,6 +162,95 @@ async fn acknowledge(
     })))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TimelineQuery {
+    after: Option<String>,
+    limit: Option<i64>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct TimelineCursor {
+    at: DateTime<Utc>,
+    rank: i32,
+    position: i64,
+}
+
+async fn timeline(
+    State(state): State<AppState>,
+    _principal: Principal,
+    Path(incident_id): Path<uuid::Uuid>,
+    Query(query): Query<TimelineQuery>,
+) -> Result<Json<Value>, ApiError> {
+    let limit = query.limit.unwrap_or(50);
+    if !(1..=100).contains(&limit) {
+        return Err(ApiError::validation());
+    }
+    let cursor = query
+        .after
+        .as_deref()
+        .map(|after| {
+            if after.len() > 160 {
+                return Err(ApiError::validation());
+            }
+            let cursor: TimelineCursor =
+                serde_json::from_str(after).map_err(|_| ApiError::validation())?;
+            match (cursor.rank, cursor.position) {
+                (0 | 4, 1..) | (1..=3, 0) => Ok(cursor),
+                _ => Err(ApiError::validation()),
+            }
+        })
+        .transpose()?;
+
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    let domain = sqlx::query_scalar::<_, String>(
+        "SELECT domain FROM monitor_incidents WHERE incident_id=$1",
+    )
+    .bind(incident_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::not_found)?;
+    let rows = sqlx::query(include_str!("incident-timeline.sql"))
+        .bind(incident_id)
+        .bind(cursor.as_ref().map(|cursor| cursor.at))
+        .bind(cursor.as_ref().map(|cursor| cursor.rank))
+        .bind(cursor.as_ref().map(|cursor| cursor.position))
+        .bind(limit + 1)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    let mut last = None;
+    let events: Vec<_> = rows
+        .iter()
+        .take(limit as usize)
+        .map(|row| {
+            let cursor = TimelineCursor {
+                at: row.get("at"),
+                rank: row.get("rank"),
+                position: row.get("position"),
+            };
+            let id = serde_json::to_string(&cursor).expect("serializable incident timeline cursor");
+            let event = json!({
+                "id":id,"at":cursor.at,"kind":row.get::<String,_>("kind"),
+                "details":row.get::<Value,_>("details"),
+            });
+            last = Some(id);
+            event
+        })
+        .collect();
+    Ok(Json(json!({
+        "incident_id":incident_id,"domain":domain,"events":events,
+        "next_cursor":last.filter(|_| rows.len() > limit as usize),
+    })))
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/incidents", get(list))
@@ -170,6 +259,7 @@ pub fn router() -> Router<AppState> {
             get(first_failure_evidence),
         )
         .route("/incidents/{incident_id}/acknowledge", post(acknowledge))
+        .route("/incidents/{incident_id}/timeline", get(timeline))
 }
 
 #[cfg(test)]

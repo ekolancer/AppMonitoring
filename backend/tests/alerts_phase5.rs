@@ -2104,3 +2104,172 @@ async fn simultaneous_incident_acknowledgements_keep_one_operator_and_audit() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn incident_timeline_merges_episode_events_in_stable_pages() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('timeline.example',clock_timestamp(),'api') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 1, 1, true, 10.0).await;
+    observed(&pool, did, 2, 2, false, 0.0).await;
+    observed(&pool, did, 3, 3, false, 0.0).await;
+    let id: Uuid =
+        sqlx::query_scalar("SELECT incident_id FROM monitor_incidents WHERE domain_id=$1")
+            .bind(did)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            &format!("/incidents/{id}/acknowledge"),
+            Some(&operator)
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    sqlx::query(
+        "UPDATE monitor_incidents SET acknowledged_at='2026-11-27T00:03:30Z' WHERE incident_id=$1",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let (fence, result, revision) = staged_job(&pool, did, 4, 4, true, 10.0).await;
+    sqlx::query("UPDATE jobs SET diagnostic_only=true WHERE job_id=$1")
+        .bind(fence.job_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    app_mon_backend::history::commit_job(
+        &pool,
+        "timeline.example",
+        did,
+        1,
+        revision,
+        result,
+        fence,
+    )
+    .await
+    .unwrap();
+    observed(&pool, did, 5, 5, true, 10.0).await;
+    observed(&pool, did, 6, 6, false, 0.0).await;
+    observed(&pool, did, 7, 7, false, 0.0).await;
+    sqlx::query(
+        "UPDATE alert_outbox SET created_at='2026-11-27T00:00:00Z'::timestamptz
+             +source_seq*interval '1 minute',
+         payload='private-payload',destination_chat_id='private-chat' WHERE domain_id=$1",
+    )
+    .bind(did)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE check_history SET http_error='private-observation' WHERE domain_id=$1")
+        .bind(did)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let path = format!("/incidents/{id}/timeline");
+    assert_eq!(
+        request(&router, "GET", &path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            &format!("{path}?after=invalid"),
+            Some(&operator)
+        )
+        .await
+        .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            &format!("{path}?limit=101"),
+            Some(&operator)
+        )
+        .await
+        .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            &format!("/incidents/{}/timeline", Uuid::new_v4()),
+            Some(&operator)
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    let (status, full) = request(&router, "GET", &path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    let events = full["events"].as_array().unwrap();
+    assert_eq!(
+        events
+            .iter()
+            .map(|event| event["kind"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        [
+            "observation",
+            "observation",
+            "confirmed",
+            "alert",
+            "acknowledged",
+            "observation",
+            "recovered",
+            "alert"
+        ],
+    );
+    assert_eq!(events[0]["details"]["observation_seq"], 2);
+    assert_eq!(events[1]["details"]["status_code"], 503);
+    assert_eq!(events[3]["details"]["type"], "offline");
+    assert_eq!(events[4]["details"]["actor"], "reader");
+    assert_eq!(events[5]["details"]["observation_seq"], 5);
+    assert_eq!(events[7]["details"]["type"], "recovery");
+    assert!(!full.to_string().contains("private-"));
+
+    let mut pages = Vec::new();
+    let mut cursor: Option<String> = None;
+    for _ in 0..4 {
+        let mut query = url::form_urlencoded::Serializer::new(String::new());
+        query.append_pair("limit", "2");
+        if let Some(after) = cursor.as_deref() {
+            query.append_pair("after", after);
+        }
+        let (status, page) = request(
+            &router,
+            "GET",
+            &format!("{path}?{}", query.finish()),
+            Some(&operator),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        pages.extend(page["events"].as_array().unwrap().iter().cloned());
+        cursor = page["next_cursor"].as_str().map(str::to_owned);
+    }
+    assert!(cursor.is_none());
+    assert_eq!(pages, *events);
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

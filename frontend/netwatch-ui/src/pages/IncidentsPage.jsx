@@ -72,6 +72,82 @@ function OperationsSummary({ data, outbox, errors }) {
   );
 }
 
+const timelineLabels = {
+  observation: "Observasi rutin",
+  confirmed: "Insiden terkonfirmasi",
+  acknowledged: "Insiden diakui",
+  recovered: "Insiden pulih",
+  alert: "Alert",
+};
+
+function timelineDetail({ kind, details }) {
+  if (kind === "observation") {
+    const outcome = details.online === true ? "Sukses" : details.online === false ? "Gagal" : "Tidak diketahui";
+    return details.status_code == null ? outcome : `${outcome} · HTTP ${details.status_code}`;
+  }
+  if (kind === "acknowledged") return details.actor;
+  if (kind === "alert") {
+    const types = { offline: "Gangguan HTTP", recovery: "Pemulihan", latency: "Latensi", flapping: "Flapping" };
+    const status = deliveryStatuses[details.status]?.label ?? (details.status === "sending" ? "Sedang dikirim" : null);
+    return [types[details.type], status].filter(Boolean).join(" · ");
+  }
+  return null;
+}
+
+function IncidentTimeline({ incidentId, domain }) {
+  const [page, setPage] = useState({ events: [], next_cursor: null });
+  const [request, setRequest] = useState({ after: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.getIncidentTimeline(incidentId, { after: request.after, signal: controller.signal })
+      .then(result => {
+        if (!controller.signal.aborted) {
+          setPage(previous => ({
+            ...result,
+            events: request.after ? [...previous.events, ...result.events] : result.events,
+          }));
+        }
+      })
+      .catch(failure => { if (!controller.signal.aborted) setError(failure.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [incidentId, request]);
+
+  function load(after) {
+    setError(null);
+    setLoading(true);
+    setRequest({ after });
+  }
+
+  return (
+    <>
+      <Dialog.Title>Timeline insiden</Dialog.Title>
+      <Dialog.Description className="inc-dialog-target">{domain}</Dialog.Description>
+      <ol className="inc-list inc-timeline">
+        {page.events.map(event => {
+          const detail = timelineDetail(event);
+          return <li key={event.id}>
+            <time className="inc-muted" dateTime={event.at}>{fmtDt(event.at)} WIB</time>
+            <strong>{timelineLabels[event.kind]}</strong>
+            {detail && <span>{detail}</span>}
+          </li>;
+        })}
+      </ol>
+      {loading && <p role="status">Memuat timeline…</p>}
+      {error && <p className="inc-error" role="alert">{error}</p>}
+      <div className="inc-dialog-actions">
+        {error ? <button type="button" className="inc-button" onClick={() => load(request.after)}>Coba lagi</button>
+          : page.next_cursor && <button type="button" className="inc-button" disabled={loading}
+            onClick={() => load(page.next_cursor)}>Muat berikutnya</button>}
+        <Dialog.Close className="inc-button">Tutup</Dialog.Close>
+      </div>
+    </>
+  );
+}
+
 function IncidentTable({ incidents, onSelect, busy, onAcknowledge }) {
   const maxDuration = Math.max(0, ...incidents.map(item => item.duration_seconds ?? 0));
   const scaleSeconds = Math.max(1800, Math.ceil(maxDuration / 1800) * 1800);
@@ -88,6 +164,15 @@ function IncidentTable({ incidents, onSelect, busy, onAcknowledge }) {
             <th scope="row">
               {onSelect ? <button type="button" className="inc-domain-link" onClick={() => onSelect(item.domain)}>{item.domain}</button> : item.domain}
               <small className="inc-secondary">{item.trigger_reason === "HTTP unavailable" ? "HTTP tidak tersedia" : item.trigger_reason}</small>
+              <Dialog.Root>
+                <Dialog.Trigger className="inc-button inc-timeline-trigger">Lihat timeline<span className="sr-only"> {item.domain}</span></Dialog.Trigger>
+                <Dialog.Portal>
+                  <Dialog.Overlay className="inc-dialog-scrim" />
+                  <Dialog.Content className="inc-dialog">
+                    <IncidentTimeline incidentId={item.incident_id} domain={item.domain} />
+                  </Dialog.Content>
+                </Dialog.Portal>
+              </Dialog.Root>
             </th>
             <td>
               <Badge tone={item.resolved ? "success" : item.acknowledged_at ? "warning" : "danger"}>

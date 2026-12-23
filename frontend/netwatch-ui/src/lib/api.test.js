@@ -440,3 +440,17 @@ test('incident acknowledgement uses the current session and preserves concurrenc
   await assert.rejects(api.acknowledgeIncident(incidentId),
     error => error.status === 409 && error.code === 'INCIDENT_ALREADY_ACKNOWLEDGED');
 });
+
+test('incident timeline passes the chronological cursor and page limit', async () => {
+  const id = '5e26c07b-2b3e-4224-b2a5-c5f7825261bb';
+  const after = '{"at":"2026-11-27T00:03:00Z","rank":1,"position":0}';
+  globalThis.fetch = async (url, options) => {
+    const request = new URL(url, 'http://fixture.test');
+    assert.equal(request.pathname, `/api/incidents/${id}/timeline`);
+    assert.equal(request.searchParams.get('after'), after);
+    assert.equal(request.searchParams.get('limit'), '2');
+    assert.ok(!options.method || options.method === 'GET');
+    return json({ events: [], next_cursor: null });
+  };
+  assert.deepEqual(await api.getIncidentTimeline(id, { after, limit: 2 }), { events: [], next_cursor: null });
+});
