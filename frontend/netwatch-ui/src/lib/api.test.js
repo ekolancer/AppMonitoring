@@ -427,3 +427,16 @@ test('monitoring SSE sends its session and resume cursor only in headers', async
   await api.openResultEvents({});
   assert.equal(unauthorized, 1);
 });
+
+test('incident acknowledgement uses the current session and preserves concurrency conflicts', async () => {
+  const incidentId = '5e26c07b-2b3e-4224-b2a5-c5f7825261bb';
+  setApiToken('operator-session');
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, `/api/incidents/${incidentId}/acknowledge`);
+    assert.equal(options.method, 'POST');
+    assert.equal(options.headers.Authorization, 'Bearer operator-session');
+    return json({ code: 'INCIDENT_ALREADY_ACKNOWLEDGED' }, 409);
+  };
+  await assert.rejects(api.acknowledgeIncident(incidentId),
+    error => error.status === 409 && error.code === 'INCIDENT_ALREADY_ACKNOWLEDGED');
+});

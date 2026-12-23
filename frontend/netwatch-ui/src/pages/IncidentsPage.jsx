@@ -72,7 +72,7 @@ function OperationsSummary({ data, outbox, errors }) {
   );
 }
 
-function IncidentTable({ incidents, onSelect }) {
+function IncidentTable({ incidents, onSelect, busy, onAcknowledge }) {
   const maxDuration = Math.max(0, ...incidents.map(item => item.duration_seconds ?? 0));
   const scaleSeconds = Math.max(1800, Math.ceil(maxDuration / 1800) * 1800);
   return (
@@ -89,7 +89,20 @@ function IncidentTable({ incidents, onSelect }) {
               {onSelect ? <button type="button" className="inc-domain-link" onClick={() => onSelect(item.domain)}>{item.domain}</button> : item.domain}
               <small className="inc-secondary">{item.trigger_reason === "HTTP unavailable" ? "HTTP tidak tersedia" : item.trigger_reason}</small>
             </th>
-            <td><Badge tone={item.resolved ? "success" : "danger"}>{item.resolved ? "Pulih" : "Terbuka"}</Badge></td>
+            <td>
+              <Badge tone={item.resolved ? "success" : item.acknowledged_at ? "warning" : "danger"}>
+                {item.resolved ? "Pulih" : item.acknowledged_at ? "Diakui" : "Terbuka"}
+              </Badge>
+              {item.acknowledged_at && <>
+                <small className="inc-secondary">Diakui oleh {item.acknowledged_by}</small>
+                <small className="inc-secondary">{fmtDt(item.acknowledged_at)} WIB</small>
+              </>}
+              {!item.resolved && !item.acknowledged_at && <ConfirmAction
+                label="Akui insiden" title="Akui insiden" target={item.domain}
+                description="Nama akun dan waktu pengakuan akan dicatat."
+                busy={busy !== null} pending={busy === `ack:${item.incident_id}`}
+                onConfirm={() => onAcknowledge(item.incident_id)} />}
+            </td>
             <td>{fmtDt(item.first_failed_at)}</td>
             <td>{fmtDt(item.confirmed_at ?? item.opened_at)}</td>
             <td>{fmtDt(item.resolved_at)}</td>
@@ -249,12 +262,19 @@ export function IncidentsPage({ onSelect }) {
     observe("outbox", api.getOutbox(options), setOutbox);
     return () => controller.abort();
   }, [domain, status, offset, revision]);
-  async function action(key, operation) {
-    if (!isAdmin || actionInFlight.current) return;
+  async function action(key, operation, { allowOperator = false } = {}) {
+    if ((!isAdmin && !allowOperator) || actionInFlight.current) return;
     actionInFlight.current = true;
     setBusy(key); setActionError(null); setNotice(null);
     try { await operation(); setNotice("Perubahan tersimpan. Status dimuat ulang."); refresh(); }
-    catch (error) { setActionError(error.message); }
+    catch (error) {
+      if (error.code === "INCIDENT_ALREADY_ACKNOWLEDGED" || error.code === "INCIDENT_ALREADY_RECOVERED") {
+        setNotice(error.code === "INCIDENT_ALREADY_ACKNOWLEDGED" ? "Insiden sudah diakui." : "Insiden sudah pulih.");
+        refresh();
+      } else {
+        setActionError(error.message);
+      }
+    }
     finally { actionInFlight.current = false; setBusy(null); }
   }
   const incidents = data?.incidents ?? [];
@@ -296,7 +316,8 @@ export function IncidentsPage({ onSelect }) {
           {errors.incidents ? <p role="alert" className="inc-error">Insiden gagal dimuat: {errors.incidents}</p>
             : data === null ? <p role="status" className="inc-muted">Memuat insiden…</p>
             : incidents.length === 0 ? <p className="inc-muted">Tidak ada insiden pada filter dan halaman ini.</p>
-            : <IncidentTable incidents={incidents} onSelect={onSelect} />}
+            : <IncidentTable incidents={incidents} onSelect={onSelect} busy={busy}
+              onAcknowledge={id => action(`ack:${id}`, () => api.acknowledgeIncident(id), { allowOperator: true })} />}
 
           <footer className="inc-pagination">
             <span>Halaman {Math.floor(offset / PAGE_SIZE) + 1}{data ? ` · ${data.total} insiden` : ""}</span>

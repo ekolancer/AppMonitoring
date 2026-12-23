@@ -356,7 +356,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 
 - [x] **APP-24** Buat satu incident saat kegagalan terkonfirmasi. Simpan waktu kegagalan pertama dan waktu konfirmasi.
 - [x] **APP-25** Pulihkan incident otomatis setelah konfirmasi sukses meskipun belum diakui operator.
-- [ ] **APP-26** Tambahkan acknowledge opsional dengan identitas pengguna dan waktu. Cegah perubahan ganda saat dua operator bertindak bersamaan.
+- [x] **APP-26** Tambahkan acknowledge opsional dengan identitas pengguna dan waktu. Cegah perubahan ganda saat dua operator bertindak bersamaan.
 - [ ] **APP-27** Gabungkan observasi, konfirmasi, alert, tindakan operator dan recovery dalam timeline berurutan.
 - [ ] **APP-28** Simpan catatan investigasi dengan waktu dan penulis.
 - [ ] **APP-29** Sediakan kolom RCA opsional. Bedakan dugaan awal dari penyebab yang sudah diverifikasi.
@@ -392,6 +392,8 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 **APP-25** Dengan ambang pemulihan bawaan, pemeriksaan rutin pertama yang sukses dan tercatat memulihkan insiden terbuka tanpa tindakan operator, termasuk saat status alert tertinggal. Quick Diagnostics berada di luar alur pemulihan. Waktu pulih dan referensi observasi dicatat sekali. Fixture memverifikasi waktu dan durasi pada API, bukti awal yang tetap tersedia, serta satu notifikasi pemulihan meski pemeriksaan sukses berlanjut.
 
 **APP-37** Administrator dapat mengatur jumlah sukses beruntun sebelum pulih melalui Pengaturan Alert. Nilai bawaan satu mempertahankan pemulihan APP-25. Penghitung disimpan per insiden dan generasi domain, lalu kembali ke nol jika pemeriksaan rutin gagal. Waktu pulih dan notifikasi mengikuti pemeriksaan yang memenuhi ambang. Fixture dengan ambang dua memverifikasi urutan sukses, gagal, sukses, sukses, termasuk status insiden yang tetap terbuka hingga sukses terakhir dan satu notifikasi pemulihan.
+
+**APP-26** Operator dan Administrator dapat memilih **Akui insiden** pada insiden terbuka. Identitas akun dan waktu server disimpan bersama satu audit dalam transaksi yang sama. Daftar insiden menampilkan pengakuan dalam WIB, termasuk setelah pulih. Fixture menahan baris insiden sampai dua permintaan Operator menunggu, lalu memverifikasi satu keberhasilan, satu konflik HTTP 409, dan satu catatan audit. Pemulihan otomatis tetap berjalan dengan atau tanpa pengakuan.
 
 ### Verifikasi fase 4
 

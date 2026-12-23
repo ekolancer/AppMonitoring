@@ -1963,3 +1963,144 @@ async fn failed_routine_check_resets_incident_recovery_confirmation() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn simultaneous_incident_acknowledgements_keep_one_operator_and_audit() {
+    let (admin, pool, schema, router, _, first_token) = isolated().await;
+    sqlx::query(
+        "INSERT INTO users(username,password_hash,role,is_active,created_at)
+         SELECT 'second-operator',password_hash,'user',true,now() FROM users WHERE username='reader'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (status, login) = command_request(
+        &router,
+        "/auth/login",
+        None,
+        None,
+        None,
+        json!({"username":"second-operator","password":"fixture-password-admin"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(login["role"], "user");
+    let second_token = login["access_token"].as_str().unwrap();
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('timeline.example',clock_timestamp(),'critical') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 1, 1, false, 0.0).await;
+    let id: Uuid =
+        sqlx::query_scalar("SELECT incident_id FROM monitor_incidents WHERE domain_id=$1")
+            .bind(did)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let path = format!("/incidents/{id}/acknowledge");
+    assert_eq!(
+        request(&router, "POST", &path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+
+    // Hold the row until both authenticated requests are waiting on the same incident.
+    let mut held = pool.begin().await.unwrap();
+    sqlx::query("SELECT incident_id FROM monitor_incidents WHERE incident_id=$1 FOR UPDATE")
+        .bind(id)
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let release = async {
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            loop {
+                let waiting: i64 = sqlx::query_scalar(
+                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock'
+                     AND query LIKE 'SELECT resolved,acknowledged_at IS NOT NULL FROM monitor_incidents%'",
+                )
+                .fetch_one(&admin)
+                .await
+                .unwrap();
+                if waiting == 2 {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+        }).await.unwrap();
+        held.commit().await.unwrap();
+    };
+    let (first, second, ()) = tokio::join!(
+        request(&router, "POST", &path, Some(&first_token)),
+        request(&router, "POST", &path, Some(second_token)),
+        release,
+    );
+    let ((winner, username), loser) = if first.0 == StatusCode::OK {
+        ((first, "reader"), second)
+    } else {
+        ((second, "second-operator"), first)
+    };
+    assert_eq!(winner.0, StatusCode::OK);
+    assert_eq!(winner.1["acknowledged_by"], username);
+    assert_eq!(loser.0, StatusCode::CONFLICT);
+    assert_eq!(loser.1["code"], "INCIDENT_ALREADY_ACKNOWLEDGED");
+    let (_, open) = request(&router, "GET", "/incidents?status=open", Some(&first_token)).await;
+    assert_eq!(open["total"], 1);
+    let incident = &open["incidents"][0];
+    let user_id: Uuid = sqlx::query_scalar("SELECT user_id FROM users WHERE username=$1")
+        .bind(username)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(incident["acknowledged_by_user_id"], json!(user_id));
+    assert_eq!(incident["acknowledged_by"], username);
+    assert_eq!(incident["acknowledged_at"], winner.1["acknowledged_at"]);
+    let audits: Vec<String> = sqlx::query_scalar(
+        "SELECT actor FROM audit_events WHERE action='incident.acknowledge' AND object_id=$1",
+    )
+    .bind(id.to_string())
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(audits, vec![username]);
+
+    observed(&pool, did, 2, 2, true, 100.0).await;
+    let (_, recovered) = request(
+        &router,
+        "GET",
+        "/incidents?status=resolved",
+        Some(second_token),
+    )
+    .await;
+    assert_eq!(
+        recovered["incidents"][0]["acknowledged_at"],
+        winner.1["acknowledged_at"]
+    );
+    observed(&pool, did, 3, 3, false, 0.0).await;
+    let second_incident: Uuid = sqlx::query_scalar(
+        "SELECT incident_id FROM monitor_incidents WHERE domain_id=$1 AND NOT resolved",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 4, 4, true, 100.0).await;
+    let (status, late) = request(
+        &router,
+        "POST",
+        &format!("/incidents/{second_incident}/acknowledge"),
+        Some(second_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(late["code"], "INCIDENT_ALREADY_RECOVERED");
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

@@ -153,6 +153,7 @@
 .inc-table :is(th, td):first-child { padding-left: 8px; width: 26%; overflow-wrap: anywhere; }
 .inc-table th { font-weight: 650; }
 .inc-table thead th { color: var(--inc-muted); font-size: .75rem; }
+.inc-table td > .inc-button { display: flex; margin-top: 6px; white-space: nowrap; }
 .inc-table td:nth-child(n+3):nth-child(-n+5) { white-space: nowrap; }
 .inc-table tbody tr[data-open="true"] > * { background: color-mix(in srgb, var(--inc-blue) 8%, var(--inc-surface)); }
 .inc-table tbody tr[data-open="true"] > :first-child { border-radius: 6px 0 0 6px; }

@@ -3,8 +3,9 @@ use axum::{
     Json, Router,
     extract::{Path, Query, State},
     http::header,
-    routing::get,
+    routing::{get, post},
 };
+use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
@@ -62,8 +63,31 @@ async fn load(pool: &PgPool, filters: Filters) -> Result<Value, ApiError> {
         .await
         .map_err(|_| ApiError::storage())?;
     let total:i64=sqlx::query_scalar("SELECT count(*) FROM monitor_incidents WHERE ($1::text IS NULL OR domain=$1) AND ($2::bool IS NULL OR resolved=$2)").bind(&domain).bind(resolved).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    let rows=sqlx::query("SELECT incident_id,domain,opened_at,first_failed_at,resolved_at,resolved,trigger_reason,severity,CASE WHEN resolved AND resolved_at>=opened_at THEN EXTRACT(EPOCH FROM resolved_at-opened_at)::float8 ELSE NULL END AS duration_seconds FROM monitor_incidents WHERE ($1::text IS NULL OR domain=$1) AND ($2::bool IS NULL OR resolved=$2) ORDER BY opened_at DESC,incident_id DESC LIMIT $3 OFFSET $4").bind(domain).bind(resolved).bind(limit).bind(offset).fetch_all(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    let incidents:Vec<Value>=rows.into_iter().map(|r|json!({"incident_id":r.get::<uuid::Uuid,_>("incident_id"),"domain":r.get::<String,_>("domain"),"opened_at":r.get::<chrono::DateTime<chrono::Utc>,_>("opened_at"),"confirmed_at":r.get::<chrono::DateTime<chrono::Utc>,_>("opened_at"),"first_failed_at":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("first_failed_at"),"resolved_at":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("resolved_at"),"resolved":r.get::<bool,_>("resolved"),"trigger_reason":crate::redaction::text(&r.get::<String,_>("trigger_reason")),"severity":r.get::<String,_>("severity"),"duration_seconds":r.get::<Option<f64>,_>("duration_seconds")})).collect();
+    let rows = sqlx::query(
+        "SELECT incident_id,domain,opened_at,first_failed_at,resolved_at,resolved,trigger_reason,severity,
+            acknowledged_by_user_id,acknowledged_by,acknowledged_at,
+            CASE WHEN resolved AND resolved_at>=opened_at
+                THEN EXTRACT(EPOCH FROM resolved_at-opened_at)::float8 END AS duration_seconds
+         FROM monitor_incidents WHERE ($1::text IS NULL OR domain=$1) AND ($2::bool IS NULL OR resolved=$2)
+         ORDER BY opened_at DESC,incident_id DESC LIMIT $3 OFFSET $4",
+    )
+    .bind(domain).bind(resolved).bind(limit).bind(offset)
+    .fetch_all(&mut *tx).await.map_err(ApiError::storage_from)?;
+    let incidents: Vec<Value> = rows.into_iter().map(|row| json!({
+        "incident_id":row.get::<uuid::Uuid,_>("incident_id"),
+        "domain":row.get::<String,_>("domain"),
+        "opened_at":row.get::<DateTime<Utc>,_>("opened_at"),
+        "confirmed_at":row.get::<DateTime<Utc>,_>("opened_at"),
+        "first_failed_at":row.get::<Option<DateTime<Utc>>,_>("first_failed_at"),
+        "resolved_at":row.get::<Option<DateTime<Utc>>,_>("resolved_at"),
+        "resolved":row.get::<bool,_>("resolved"),
+        "trigger_reason":crate::redaction::text(&row.get::<String,_>("trigger_reason")),
+        "severity":row.get::<String,_>("severity"),
+        "acknowledged_by_user_id":row.get::<Option<uuid::Uuid>,_>("acknowledged_by_user_id"),
+        "acknowledged_by":row.get::<Option<String>,_>("acknowledged_by"),
+        "acknowledged_at":row.get::<Option<DateTime<Utc>>,_>("acknowledged_at"),
+        "duration_seconds":row.get::<Option<f64>,_>("duration_seconds"),
+    })).collect();
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(json!({"incidents":incidents,"total":total,"limit":limit,"offset":offset}))
 }
@@ -87,11 +111,65 @@ async fn first_failure_evidence(
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(evidence)))
 }
 
-pub fn router() -> Router<AppState> {
-    Router::new().route("/incidents", get(list)).route(
-        "/incidents/{incident_id}/evidence",
-        get(first_failure_evidence),
+async fn acknowledge(
+    State(state): State<AppState>,
+    principal: Principal,
+    Path(incident_id): Path<uuid::Uuid>,
+) -> Result<Json<Value>, ApiError> {
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    let (resolved, acknowledged): (bool, bool) = sqlx::query_as(
+        "SELECT resolved,acknowledged_at IS NOT NULL FROM monitor_incidents WHERE incident_id=$1 FOR UPDATE",
     )
+    .bind(incident_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::not_found)?;
+    if acknowledged {
+        return Err(ApiError::conflict(
+            "INCIDENT_ALREADY_ACKNOWLEDGED",
+            "Incident already acknowledged",
+        ));
+    }
+    if resolved {
+        return Err(ApiError::conflict(
+            "INCIDENT_ALREADY_RECOVERED",
+            "Incident already recovered",
+        ));
+    }
+    let acknowledged_at = sqlx::query_scalar::<_, DateTime<Utc>>(
+        "UPDATE monitor_incidents SET acknowledged_by_user_id=$2,acknowledged_by=$3,
+            acknowledged_at=clock_timestamp() WHERE incident_id=$1 RETURNING acknowledged_at",
+    )
+    .bind(incident_id)
+    .bind(principal.user_id)
+    .bind(&principal.username)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?;
+    crate::audit::record(
+        &mut tx,
+        &principal.username,
+        "incident.acknowledge",
+        &incident_id.to_string(),
+        &json!({"user_id":principal.user_id,"acknowledged_at":acknowledged_at}),
+    )
+    .await?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok(Json(json!({
+        "incident_id":incident_id,"acknowledged_by_user_id":principal.user_id,
+        "acknowledged_by":principal.username,"acknowledged_at":acknowledged_at,
+    })))
+}
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/incidents", get(list))
+        .route(
+            "/incidents/{incident_id}/evidence",
+            get(first_failure_evidence),
+        )
+        .route("/incidents/{incident_id}/acknowledge", post(acknowledge))
 }
 
 #[cfg(test)]
