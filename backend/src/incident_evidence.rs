@@ -10,7 +10,7 @@ fn allowed<'a>(value: &'a Value, values: &[&str]) -> Option<&'a str> {
     value.as_str().filter(|value| values.contains(value))
 }
 
-fn error_code(value: &Value) -> Option<&str> {
+pub(crate) fn error_code(value: &Value) -> Option<&str> {
     allowed(
         value,
         &[
@@ -124,6 +124,7 @@ pub(crate) fn capture(
             "required_endpoint_failed": http["required_endpoint_failed"].as_bool(),
             "endpoints": endpoints,
         },
+        "failure_kind": crate::incident_severity::failure_kind(result),
         "failure_stage": allowed(&evidence["failure_stage"], &["dns", "connect", "tls", "body", "policy", "deadline", "http"]),
         "error_code": error_code(&evidence["error_code"]).or_else(|| error_code(&http["error"])),
     })

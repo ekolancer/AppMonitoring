@@ -368,7 +368,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [x] **APP-39** Deduplikasi notifikasi berdasarkan kejadian dan transisi, termasuk setelah retry atau restart.
 - [x] **APP-40** Terapkan cooldown per domain dan jenis alert tanpa menahan pemberitahuan recovery penting.
 - [x] **APP-41** Kirim pengingat berkala selama downtime panjang dan hentikan setelah pulih.
-- [ ] **APP-42** Korelasikan waktu, tipe error, status HTTP, IP teramati dan kategori. Tampilkan alasan korelasi sebagai indikasi.
+- [x] **APP-42** Korelasikan waktu, tipe error, status HTTP, IP teramati dan kategori. Tampilkan alasan korelasi sebagai indikasi.
 - [ ] **APP-43** Kelompokkan notifikasi gangguan berkorelasi dengan daftar domain dan tautan ke setiap incident.
 - [ ] **APP-44** Buat pusat notifikasi dengan status dibaca per pengguna dan filter severity, domain, waktu serta status gangguan.
 - [ ] **APP-45** Tampilkan riwayat pengiriman per kanal, jumlah percobaan, waktu, status dan alasan kegagalan yang aman.
@@ -412,6 +412,8 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 **APP-40** Cooldown alert rutin dihitung terpisah untuk setiap domain dan jenis alert dari waktu observasi alert terakhir yang berhasil masuk antrean. Nilai bawaan adalah 5 menit untuk gangguan, 15 menit untuk latensi, dan 30 menit untuk flapping. Administrator dapat mengatur durasi per jenis. Cooldown tidak menunda pemulihan insiden atau penulisan observasi. Recovery melewati cooldown, termasuk saat flapping apabila alert pembuka insiden sudah masuk antrean. Aturan mute dan maintenance tetap berlaku. Fixture memverifikasi ambang waktu, domain dan jenis yang independen, insiden yang tetap tercatat saat alert ditahan, serta recovery berpasangan saat flapping.
 
 **APP-41** Worker pengingat memeriksa insiden terbuka setiap 30 detik. Pengingat pertama jatuh tempo setelah 60 menit sejak konfirmasi secara bawaan. Administrator dapat mengatur interval atau memakai nol untuk menonaktifkan penjadwalan. Pengingat berkala memakai satu antrean aktif per insiden, tanpa mengejar interval yang terlewat. Penjadwalan menghormati mute dan maintenance. Pemulihan membatalkan pengingat yang masih menunggu atau baru diklaim sebelum pengiriman dimulai. Percobaan manual untuk pengingat insiden yang sudah pulih ditolak. Pengiriman yang sudah dimulai mengikuti aturan konfirmasi APP-39. Fixture memverifikasi batas waktu, scheduler serentak, pengiriman uji, pembatalan antrean, dan timeline.
+
+**APP-42** Panel **Indikasi insiden terkait** membandingkan insiden lintas domain dengan selisih waktu gagal pertama hingga 15 menit. Waktu konfirmasi dipakai jika waktu gagal pertama tidak tercatat. Kandidat memerlukan sedikitnya dua kecocokan dari tipe atau kode error, status HTTP, IP teramati, dan kategori layanan saat insiden dibuka. Hasil diutamakan menurut jumlah kecocokan dan kedekatan waktu. Pemilihan dibatasi pada 1.000 kandidat terdekat dan 20 hasil. Endpoint berbagi alasan kecocokan secara terpisah dari RCA. Alamat IP dan isi snapshot tetap dijaga oleh akses bukti yang sudah ada, dan sinyal dari snapshot kedaluwarsa dikecualikan. Fixture memverifikasi seluruh sinyal, normalisasi IP, kategori historis, urutan kandidat, penolakan kecocokan lemah, batas waktu, serta sanitasi respons.
 
 ### Verifikasi fase 4
 

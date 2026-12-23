@@ -14,6 +14,7 @@ pub mod importer;
 
 pub mod heartbeat;
 pub mod history;
+mod incident_correlation;
 mod incident_evidence;
 mod incident_reminders;
 mod incident_severity;

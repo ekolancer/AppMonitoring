@@ -3218,3 +3218,155 @@ async fn incident_recovery_cancels_queued_reminders_and_prevents_manual_requeue(
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn incident_correlations_explain_cross_domain_matches_without_exposing_evidence() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile,service_type)
+         VALUES('timeline.example',clock_timestamp(),'critical','Payments') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let (fence, mut result, revision) = staged_job(&pool, did, 1, 30, false, 0.0).await;
+    result["http"]["resolved_ip"] = json!("::ffff:192.0.2.31");
+    result["evidence"]["error_code"] = json!("HTTP_STATUS_UNEXPECTED");
+    app_mon_backend::history::commit_job(
+        &pool,
+        "timeline.example",
+        did,
+        1,
+        revision,
+        result,
+        fence,
+    )
+    .await
+    .unwrap();
+    let id: Uuid = sqlx::query_scalar(
+        "SELECT incident_id FROM monitor_incidents WHERE domain_id=$1 AND NOT resolved",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE monitored_domains SET service_type='Changed category' WHERE domain_id=$1")
+        .bind(did)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    for (domain, minute, status, ip, error, expires) in [
+        (
+            "strong.example",
+            34,
+            503,
+            "192.0.2.31",
+            "HTTP_STATUS_UNEXPECTED",
+            true,
+        ),
+        (
+            "mixed.example",
+            32,
+            503,
+            "192.0.2.32",
+            "CONNECT_FAILED",
+            true,
+        ),
+        (
+            "category-only.example",
+            33,
+            404,
+            "192.0.2.32",
+            "CONNECT_FAILED",
+            true,
+        ),
+        (
+            "expired.example",
+            35,
+            503,
+            "192.0.2.31",
+            "HTTP_STATUS_UNEXPECTED",
+            false,
+        ),
+        (
+            "outside.example",
+            46,
+            503,
+            "192.0.2.31",
+            "HTTP_STATUS_UNEXPECTED",
+            true,
+        ),
+        (
+            "timeline.example",
+            29,
+            503,
+            "192.0.2.31",
+            "HTTP_STATUS_UNEXPECTED",
+            true,
+        ),
+    ] {
+        let peer: Uuid = if domain == "timeline.example" {
+            did
+        } else {
+            sqlx::query_scalar("INSERT INTO monitored_domains(domain,added_at) VALUES($1,now()) RETURNING domain_id")
+                .bind(domain).fetch_one(&pool).await.unwrap()
+        };
+        let at = chrono::DateTime::parse_from_rfc3339("2026-11-27T00:00:00Z").unwrap()
+            + chrono::TimeDelta::minutes(minute);
+        sqlx::query(
+            "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,
+                first_failed_at,trigger_reason,resolved,resolved_at,first_failure_evidence,first_failure_evidence_expires_at,opening_service_type)
+             VALUES(gen_random_uuid(),$1,$2,1,2,$3::timestamptz+interval '10 minutes',$3,'HTTP unavailable',true,
+                $3::timestamptz+interval '11 minutes',$4,now()+CASE WHEN $5 THEN interval '1 day' ELSE interval '-1 day' END,'payments')",
+        ).bind(peer).bind(domain).bind(at)
+            .bind(json!({"http_status_code":status,"resolved_ip":ip,"error_code":error,"secret":"hidden-fixture"}))
+            .bind(expires).execute(&pool).await.unwrap();
+    }
+    let path = format!("/incidents/{id}/correlations");
+    assert_eq!(
+        request(&router, "GET", &path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            &format!("/incidents/{}/correlations", Uuid::new_v4()),
+            Some(&operator)
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    let (status, response) = request(&router, "GET", &path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(response["window_minutes"], 15);
+    assert_eq!(response["truncated"], false);
+    let candidates = response["candidates"].as_array().unwrap();
+    assert_eq!(candidates.len(), 2);
+    assert_eq!(candidates[0]["domain"], "strong.example");
+    let reasons = &candidates[0]["reasons"];
+    assert_eq!(
+        reasons,
+        &json!([
+            {"kind":"time","seconds":240.0},
+            {"kind":"error_code","value":"HTTP_STATUS_UNEXPECTED"},
+            {"kind":"http_status","value":503},
+            {"kind":"observed_ip"},
+            {"kind":"category","value":"Payments"},
+        ])
+    );
+    assert_eq!(candidates[1]["domain"], "mixed.example");
+    assert_eq!(candidates[1]["reasons"].as_array().unwrap().len(), 3);
+    assert!(!response.to_string().contains("192.0.2."));
+    assert!(!response.to_string().contains("hidden-fixture"));
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

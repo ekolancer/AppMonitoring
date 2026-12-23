@@ -250,6 +250,60 @@ function IncidentRca({ incidentId, rca, revision, onSaved, onConflict }) {
   );
 }
 
+function correlationReason(reason) {
+  switch (reason.kind) {
+    case "time": return reason.seconds === 0 ? "Waktu gagal pertama sama" : `Selisih waktu kejadian ${fmtSecs(reason.seconds)}`;
+    case "error_code": return `Kode error sama · ${reason.value}`;
+    case "failure_kind": return `Jenis kegagalan sama · ${failureLabels[reason.value]}`;
+    case "http_status": return `Status HTTP sama · ${reason.value}`;
+    case "observed_ip": return "IP yang diamati sama";
+    case "category": return `Kategori layanan sama · ${reason.value}`;
+    default: return null;
+  }
+}
+
+function IncidentCorrelations({ incidentId }) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    if (!attempt) return;
+    const controller = new AbortController();
+    setError(null);
+    api.getIncidentCorrelations(incidentId, { signal: controller.signal }).then(value => {
+      if (!controller.signal.aborted) setResult(value);
+    }).catch(failure => {
+      if (!controller.signal.aborted) setError(failure.message);
+    });
+    return () => controller.abort();
+  }, [attempt, incidentId]);
+
+  return (
+    <details className="inc-correlations" onToggle={event => {
+      if (event.currentTarget.open && !attempt) setAttempt(1);
+    }}>
+      <summary>Indikasi insiden terkait</summary>
+      {error ? <p role="alert" className="inc-error">{error} <button type="button" className="inc-button"
+        onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
+        : !result ? <p role="status">Memuat indikasi…</p>
+          : result.candidates.length === 0 ? <p className="inc-muted">Belum ada indikasi dari bukti yang tersedia.</p>
+            : <>
+              <p className="inc-muted">Kesamaan pada insiden lintas domain dalam ±{result.window_minutes} menit.</p>
+              <ul className="inc-list inc-timeline">
+                {result.candidates.map(candidate => <li key={candidate.incident_id}>
+                  <strong>{candidate.domain}</strong>
+                  <time className="inc-muted" dateTime={candidate.started_at}>{fmtDt(candidate.started_at)} WIB</time>
+                  <ul className="inc-correlation-reasons">
+                    {candidate.reasons.map(reason => <li key={reason.kind}>{correlationReason(reason)}</li>)}
+                  </ul>
+                </li>)}
+              </ul>
+            </>}
+      {result?.truncated && <p className="inc-muted">Hasil dibatasi pada kandidat teratas.</p>}
+    </details>
+  );
+}
+
 function IncidentTimeline({ incidentId, domain }) {
   const [page, setPage] = useState({ events: [], next_cursor: null });
   const [request, setRequest] = useState({ after: null });
@@ -283,6 +337,7 @@ function IncidentTimeline({ incidentId, domain }) {
     <>
       <Dialog.Title>Timeline insiden</Dialog.Title>
       <Dialog.Description className="inc-dialog-target">{domain}</Dialog.Description>
+      <IncidentCorrelations incidentId={incidentId} />
       {Number.isInteger(page.rca_revision) && <IncidentRca incidentId={incidentId} rca={page.rca}
         revision={page.rca_revision} onSaved={rca => setPage(previous =>
           previous.rca_revision > rca.rca_revision ? previous : { ...previous, ...rca })}

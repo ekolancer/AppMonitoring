@@ -534,6 +534,10 @@ pub fn router() -> Router<AppState> {
         .route("/incidents/{incident_id}/timeline", get(timeline))
         .route("/incidents/{incident_id}/notes", post(add_note))
         .route("/incidents/{incident_id}/rca", put(update_rca))
+        .route(
+            "/incidents/{incident_id}/correlations",
+            get(crate::incident_correlation::list),
+        )
 }
 
 #[cfg(test)]

@@ -250,6 +250,7 @@ export const api = {
     domain, limit: options.limit ?? 100, offset: options.offset ?? 0, resolved: options.resolved, status: options.status,
     from: options.from, to: options.to, severity: options.severity, failure_kind: options.failureKind,
   })}`, options),
+  getIncidentCorrelations: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/correlations`, options),
   getIncidentTimeline: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/timeline${query({ after: options.after, limit: options.limit })}`, options),
   addIncidentNote: (id, body, options = {}) => apiRequest(`/incidents/${enc(id)}/notes`, { ...options, method: "POST", body: { body } }),
   updateIncidentRca: (id, update, options = {}) => apiRequest(`/incidents/${enc(id)}/rca`, { ...options, method: "PUT", body: update }),

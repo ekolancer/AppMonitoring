@@ -232,3 +232,7 @@
 .inc-time-filter :is(legend, label), .inc-select-filter { color: var(--inc-muted); font-weight: 650; font-size: .75rem; }
 .inc-time-filter label, .inc-select-filter { display: grid; gap: 4px; }
 .inc-time-filter input, .inc-select-filter select { min-height: 36px; max-width: 100%; border: 1px solid var(--inc-line); border-radius: 8px; padding: 0 8px; background: var(--inc-inset); color: inherit; font-size: .8125rem; }
+
+.inc-correlations { margin-top: 16px; }
+.inc-correlations summary { font-weight: 650; cursor: pointer; }
+.inc-correlation-reasons { list-style: disc; padding-left: 1.25rem; }

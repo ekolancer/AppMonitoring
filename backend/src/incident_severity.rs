@@ -20,10 +20,10 @@ pub(crate) struct Classification {
     pub kind: &'static str,
 }
 
-pub(crate) fn classify(result: &Value, baseline: &str) -> Classification {
+fn failure(result: &Value) -> (&'static str, i32) {
     let http = &result["http"];
     let status = http["status_code"].as_u64();
-    let (kind, adjustment) = if http["forbidden_keyword_validation"] == "detected" {
+    if http["forbidden_keyword_validation"] == "detected" {
         ("forbidden_content", 1)
     } else {
         match result["evidence"]["failure_stage"].as_str() {
@@ -64,7 +64,15 @@ pub(crate) fn classify(result: &Value, baseline: &str) -> Classification {
             }
             _ => ("unavailable", 0),
         }
-    };
+    }
+}
+
+pub(crate) fn failure_kind(result: &Value) -> &'static str {
+    failure(result).0
+}
+
+pub(crate) fn classify(result: &Value, baseline: &str) -> Classification {
+    let (kind, adjustment) = failure(result);
     let base = match baseline {
         "low" => 0,
         "medium" => 1,

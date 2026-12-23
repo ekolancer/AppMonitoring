@@ -150,7 +150,7 @@ async fn commit_inner(
             .fetch_one(&mut *tx)
             .await
             .map_err(ApiError::storage_from)?;
-    let domain_settings = sqlx::query("SELECT domain_id=$2 AND generation=$3 AND is_active AND retired_at IS NULL AS eligible, p.latency_threshold_ms, p.failure_confirmations_override, c.criticality, c.default_incident_severity FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id) JOIN monitor_domain_criticality c USING(domain_id) WHERE domain=$1 FOR UPDATE OF d").bind(domain).bind(domain_id).bind(generation).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
+    let domain_settings = sqlx::query("SELECT domain_id=$2 AND generation=$3 AND is_active AND retired_at IS NULL AS eligible, p.latency_threshold_ms, p.failure_confirmations_override, d.service_type, c.criticality, c.default_incident_severity FROM monitored_domains d JOIN monitor_domain_profile_settings p USING(domain_id) JOIN monitor_domain_criticality c USING(domain_id) WHERE domain=$1 FOR UPDATE OF d").bind(domain).bind(domain_id).bind(generation).fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
     let locked = std::time::Instant::now();
     let Some(domain_settings) =
         domain_settings.filter(|row| row.get::<bool, _>("eligible") && revision == config_revision)
@@ -396,6 +396,7 @@ async fn commit_inner(
             domain_settings.get("failure_confirmations_override"),
             domain_settings.get("default_incident_severity"),
             domain_settings.get("criticality"),
+            domain_settings.get("service_type"),
         )
         .await?;
         let released=sqlx::query("UPDATE monitor_domain_state SET last_applied_seq=$2,latest_result=$3,dns_comparison_state=COALESCE($7,dns_comparison_state),ssl_certificate_state=COALESCE($8,ssl_certificate_state),redirect_destination_state=COALESCE($9,redirect_destination_state),title_comparison_state=COALESCE($10,title_comparison_state),response_size_baseline=COALESCE($11,response_size_baseline),html_element_state=COALESCE($12,html_element_state),http_header_state=COALESCE($13,http_header_state),active_job_id=NULL,active_lease_owner=NULL,active_lease_token=NULL,active_lease_until=NULL,updated_at=clock_timestamp() WHERE domain_id=$1 AND active_job_id=$4 AND active_lease_owner=$5 AND active_lease_token=$6 AND active_lease_until>clock_timestamp() AND last_applied_seq<$2").bind(domain_id).bind(seq).bind(&result).bind(job_id).bind(lease_owner).bind(lease_token).bind(dns_state).bind(ssl_state).bind(redirect_state).bind(title_state).bind(size_baseline).bind(element_state).bind(header_state).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
@@ -475,6 +476,7 @@ async fn apply_incident_transition(
     failure_confirmations: Option<i32>,
     default_severity: &str,
     domain_criticality: Option<&str>,
+    service_type: Option<&str>,
 ) -> Result<Vec<(Uuid, bool)>, ApiError> {
     let checked_at = result["checked_at"]
         .as_str()
@@ -632,12 +634,13 @@ async fn apply_incident_transition(
         sqlx::query(
             "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
                 opened_at,trigger_reason,severity,first_failed_at,first_failure_evidence,first_failure_evidence_expires_at,
-                failure_kind)
-             VALUES($1,$2,$3,$4,$5,$6,'HTTP unavailable',$7,$8,$9,$10,$11)",
+                failure_kind,opening_service_type)
+             VALUES($1,$2,$3,$4,$5,$6,'HTTP unavailable',$7,$8,$9,$10,$11,$12)",
         )
         .bind(incident_id).bind(domain_id).bind(domain).bind(generation).bind(seq).bind(checked_at)
         .bind(classification.severity).bind(first_failed_at).bind(&snapshot).bind(snapshot_expiry)
         .bind(classification.kind)
+        .bind(service_type)
         .execute(&mut **tx).await.map_err(ApiError::storage_from)?;
         incidents.push((incident_id, true));
         transition = Some(("offline", classification.severity, incident_id));

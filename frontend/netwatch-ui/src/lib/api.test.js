@@ -497,3 +497,15 @@ test('incident history encodes combined filters and preserves the page offset', 
   };
   assert.equal((await api.getIncidents('timeline.example', filters)).total, 27);
 });
+
+test('incident correlations have a dedicated authenticated read endpoint', async () => {
+  const id = '5e26c07b-2b3e-4224-b2a5-c5f7825261bb';
+  setApiToken('operator-session');
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, `/api/incidents/${id}/correlations`);
+    assert.equal(options.method ?? 'GET', 'GET');
+    assert.equal(options.headers.Authorization, 'Bearer operator-session');
+    return json({ candidates: [], window_minutes: 15, truncated: false });
+  };
+  assert.deepEqual(await api.getIncidentCorrelations(id), { candidates: [], window_minutes: 15, truncated: false });
+});
