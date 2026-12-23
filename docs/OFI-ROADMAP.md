@@ -377,7 +377,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 
 ### Fase 4 · P2
 
-- [ ] **APP-30** Catat tindakan korektif dan hasilnya tanpa proses persetujuan.
+- [x] **APP-30** Catat tindakan korektif dan hasilnya tanpa proses persetujuan.
 - [ ] **APP-33** Tandai gangguan berulang berdasarkan domain, jenis kegagalan dan jendela waktu. Tautkan kejadian terkait.
 - [ ] **APP-46** Jadwalkan ringkasan harian Telegram berisi kondisi domain, incident, SSL dan kesehatan AppMon.
 - [ ] **APP-47** Tambahkan ringkasan mingguan dan bulanan dengan zona waktu dan periode yang jelas.
@@ -400,6 +400,8 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 **APP-28** Operator dan Administrator dapat menambahkan catatan teks hingga 4.000 byte dari **Lihat timeline**, termasuk setelah insiden pulih. Catatan tersimpan per insiden dengan identitas akun dari sesi dan waktu database. Timeline menampilkan penulis, waktu dalam WIB, dan isi catatan teks. Audit menyimpan identitas dan ID catatan. Fixture memverifikasi atribusi, batas input, akses tanpa sesi yang ditolak, pemisahan antarinsiden, dan urutan lintas halaman bersama alert pemulihan.
 
 **APP-29** Operator dan Administrator dapat menambah, memperbarui, atau mengosongkan RCA dari **Lihat timeline**, termasuk setelah insiden pulih. Status **Dugaan awal** dan **Terverifikasi** dipilih secara eksplisit. Panel RCA menampilkan uraian, pengguna yang terakhir mengubahnya, dan waktu dalam WIB. Versi tertinggal menghasilkan konflik agar draf lama tidak menimpa perubahan yang sudah tersimpan. Audit mencatat aktor, revisi, dan perubahan status tanpa uraian RCA. Fixture memverifikasi RCA kosong, perubahan dugaan menjadi terverifikasi, atribusi, konflik revisi, penyimpanan tanpa perubahan, pengosongan, dan validasi input.
+
+**APP-30** Operator dan Administrator dapat memilih **Catat tindakan korektif** dari **Lihat timeline**, termasuk setelah insiden pulih. Tindakan dan hasil wajib diisi, masing-masing hingga 4.000 byte. Entri langsung tersimpan dan timeline menampilkan penulis serta waktu dalam WIB. Audit mencatat identitas pencatat dan ID entri. Fixture memverifikasi akses, validasi input, atribusi, pemisahan antarinsiden, dan paginasi timeline.
 
 **APP-31** Severity dimulai dari nilai bawaan kritikalitas domain. Kegagalan DNS, koneksi, TLS, dan deteksi konten terlarang menaikkan satu tingkat. Kegagalan validasi aplikasi, kegagalan endpoint wajib saat respons utama diterima, dan penolakan status HTTP di luar 5xx menurunkan satu tingkat. HTTP 5xx dan jenis lain mempertahankan nilai dasar. Rentang hasilnya Rendah hingga Kritis. Pemeriksaan rutin yang kembali gagal menilai ulang insiden terbuka. Timeline mencatat perubahan aktual beserta nilai sebelum dan sesudah, waktu, jenis kegagalan, kritikalitas domain, dan referensi observasi. Alert pembuka memakai severity awal dan riwayat perubahan tidak menambah notifikasi. Fixture memverifikasi perubahan kritikalitas serta jenis kegagalan, deduplikasi, paginasi timeline, dan pemulihan.
 

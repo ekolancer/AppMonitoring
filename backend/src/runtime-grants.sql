@@ -3,7 +3,7 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO appmon_runtime;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO appmon_runtime;
 GRANT INSERT ON audit_events, alert_delivery_attempts, alert_jobs, alert_outbox, alert_state, alerts_webshield, agents,
     admin_mfa, admin_mfa_recovery_codes, app_config, auth_sessions, backup_artifacts,
-    check_commit_ledger, check_history, incidents, jobs, monitor_dns_history, monitor_domain_state, monitor_incidents, monitor_incident_notes, monitor_maintenance_schedules, monitor_maintenance_targets, monitor_maintenance_windows, monitor_incident_severity_changes, monitor_notification_reads,
+    check_commit_ledger, check_history, incidents, jobs, monitor_dns_history, monitor_domain_state, monitor_incidents, monitor_incident_notes, monitor_incident_corrective_actions, monitor_maintenance_schedules, monitor_maintenance_targets, monitor_maintenance_windows, monitor_incident_severity_changes, monitor_notification_reads,
     monitor_job_attempts, monitor_latest_results, monitor_lifecycle_events, monitor_result_changes, monitor_schedules, monitor_ssl_renewals,
     monitored_domains, scan_results, security_batch_views, security_job_items, security_scans,
     storage_capacity_samples, users, webshield_rate_limits, yara_rules TO appmon_runtime;

@@ -312,6 +312,56 @@ async fn add_note(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CorrectiveActionInput {
+    action: String,
+    outcome: String,
+}
+
+async fn add_corrective_action(
+    State(state): State<AppState>,
+    principal: Principal,
+    Path(incident_id): Path<uuid::Uuid>,
+    Json(input): Json<CorrectiveActionInput>,
+) -> Result<
+    (
+        StatusCode,
+        [(header::HeaderName, &'static str); 1],
+        Json<Value>,
+    ),
+    ApiError,
+> {
+    let action = normalize_investigation_text(&input.action)?;
+    let outcome = normalize_investigation_text(&input.outcome)?;
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    let (id, created_at): (i64, DateTime<Utc>) = sqlx::query_as(
+        "INSERT INTO monitor_incident_corrective_actions(incident_id,author_user_id,author,action,outcome)
+         SELECT incident_id,$2,$3,$4,$5 FROM monitor_incidents WHERE incident_id=$1
+         RETURNING id,created_at",
+    )
+    .bind(incident_id).bind(principal.user_id).bind(&principal.username).bind(&action).bind(&outcome)
+    .fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::not_found)?;
+    crate::audit::record(
+        &mut tx,
+        &principal.username,
+        "incident.corrective_action.add",
+        &incident_id.to_string(),
+        &json!({"action_id":id,"user_id":principal.user_id}),
+    )
+    .await?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok((
+        StatusCode::CREATED,
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(json!({
+            "action_id":id,"incident_id":incident_id,"action":action,"outcome":outcome,
+            "author":principal.username,"author_user_id":principal.user_id,"created_at":created_at,
+        })),
+    ))
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum RcaStatus {
     Suspected,
@@ -462,7 +512,7 @@ async fn timeline(
             let cursor: TimelineCursor =
                 serde_json::from_str(after).map_err(|_| ApiError::validation())?;
             match (cursor.rank, cursor.position) {
-                (0 | 4 | 5 | 6, 1..) | (1..=3, 0) => Ok(cursor),
+                (0 | 4 | 5 | 6 | 7, 1..) | (1..=3, 0) => Ok(cursor),
                 _ => Err(ApiError::validation()),
             }
         })
@@ -533,6 +583,10 @@ pub fn router() -> Router<AppState> {
         .route("/incidents/{incident_id}/acknowledge", post(acknowledge))
         .route("/incidents/{incident_id}/timeline", get(timeline))
         .route("/incidents/{incident_id}/notes", post(add_note))
+        .route(
+            "/incidents/{incident_id}/corrective-actions",
+            post(add_corrective_action),
+        )
         .route("/incidents/{incident_id}/rca", put(update_rca))
         .route(
             "/incidents/{incident_id}/correlations",

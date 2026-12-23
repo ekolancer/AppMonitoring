@@ -102,6 +102,7 @@ const timelineLabels = {
   recovered: "Insiden pulih",
   alert: "Alert",
   note: "Catatan investigasi",
+  corrective_action: "Tindakan korektif",
   severity_changed: "Severity berubah",
 };
 
@@ -111,7 +112,7 @@ function timelineDetail({ kind, details }) {
     return details.status_code == null ? outcome : `${outcome} · HTTP ${details.status_code}`;
   }
   if (kind === "acknowledged") return details.actor;
-  if (kind === "note") return details.author;
+  if (kind === "note" || kind === "corrective_action") return details.author;
   if (kind === "severity_changed") {
     const change = `${severityLabels[details.previous_severity]} → ${severityLabels[details.severity]}`;
     const criticality = details.domain_criticality
@@ -170,6 +171,61 @@ function InvestigationNoteForm({ incidentId, onSaved, timelineLoading }) {
       </p>}
     </form>
   );
+}
+
+function CorrectiveActionForm({ incidentId, onSaved, timelineLoading }) {
+  const [details, setDetails] = useState({ action: "", outcome: "" });
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const inFlight = useRef(false);
+  const inputId = useId();
+  const fields = [["action", "Tindakan"], ["outcome", "Hasil"]];
+  const lengths = Object.fromEntries(fields.map(([key]) =>
+    [key, new TextEncoder().encode(details[key].trim()).length]));
+  const valid = fields.every(([key]) => lengths[key] > 0 && lengths[key] <= MAX_INVESTIGATION_BYTES);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (inFlight.current || timelineLoading || !valid) return;
+    inFlight.current = true;
+    setSaving(true);
+    setFeedback(null);
+    try {
+      await api.addIncidentCorrectiveAction(incidentId, details);
+      setDetails({ action: "", outcome: "" });
+      setFeedback({ text: "Tindakan korektif dan hasilnya tersimpan." });
+      onSaved();
+    } catch (error) {
+      setFeedback({ text: error.message, failed: true });
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+
+  return <details className="inc-maintenance">
+    <summary>Catat tindakan korektif</summary>
+    <form className="inc-note-form" onSubmit={submit}>
+      {fields.map(([key, label]) => (
+        <div className="inc-note-form-field" key={key}>
+          <label htmlFor={`${inputId}-${key}`}>{label}</label>
+          <textarea id={`${inputId}-${key}`} value={details[key]} rows={3} required
+            maxLength={MAX_INVESTIGATION_BYTES} disabled={saving}
+            aria-describedby={`${inputId}-${key}-limit`}
+            onChange={event => setDetails({ ...details, [key]: event.target.value })} />
+          <small id={`${inputId}-${key}-limit`} className={lengths[key] > MAX_INVESTIGATION_BYTES ? "inc-error" : "inc-muted"}>
+            {lengths[key]} / {MAX_INVESTIGATION_BYTES} byte
+          </small>
+        </div>
+      ))}
+      <button className="inc-button" type="submit" disabled={saving || timelineLoading || !valid}>
+        {saving ? "Menyimpan…" : "Simpan tindakan dan hasil"}
+      </button>
+      {feedback && <p role={feedback.failed ? "alert" : "status"} className={feedback.failed ? "inc-error" : "inc-success"}>
+        {feedback.text}
+      </p>}
+    </form>
+  </details>;
 }
 
 const rcaLabels = { suspected: "Dugaan awal", verified: "Terverifikasi" };
@@ -337,6 +393,10 @@ function IncidentTimeline({ incidentId, domain }) {
     setRequest({ after });
   }
 
+  function reloadTail() {
+    if (!page.next_cursor) load(page.events.at(-1)?.id ?? null);
+  }
+
   return (
     <>
       <Dialog.Title>Timeline insiden</Dialog.Title>
@@ -346,8 +406,8 @@ function IncidentTimeline({ incidentId, domain }) {
         revision={page.rca_revision} onSaved={rca => setPage(previous =>
           previous.rca_revision > rca.rca_revision ? previous : { ...previous, ...rca })}
         onConflict={() => load(null)} />}
-      <InvestigationNoteForm incidentId={incidentId} timelineLoading={loading}
-        onSaved={() => { if (!page.next_cursor) load(page.events.at(-1)?.id ?? null); }} />
+      <InvestigationNoteForm incidentId={incidentId} timelineLoading={loading} onSaved={reloadTail} />
+      <CorrectiveActionForm incidentId={incidentId} timelineLoading={loading} onSaved={reloadTail} />
       <ol className="inc-list inc-timeline">
         {page.events.map(event => {
           const detail = timelineDetail(event);
@@ -356,6 +416,10 @@ function IncidentTimeline({ incidentId, domain }) {
             <strong>{timelineLabels[event.kind]}</strong>
             {detail && <span>{detail}</span>}
             {event.kind === "note" && <span className="inc-note-body">{event.details.body}</span>}
+            {event.kind === "corrective_action" && <dl className="inc-corrective-details">
+              <dt>Tindakan</dt><dd className="inc-note-body">{event.details.action}</dd>
+              <dt>Hasil</dt><dd className="inc-note-body">{event.details.outcome}</dd>
+            </dl>}
           </li>;
         })}
       </ol>

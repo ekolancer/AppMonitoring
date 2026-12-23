@@ -56,6 +56,12 @@ WITH incident AS (
     FROM monitor_incident_severity_changes WHERE incident_id=$1
       AND ($2::timestamptz IS NULL OR (observed_at,6,id)>($2,$3,$4))
     ORDER BY observed_at,id LIMIT $5
+), corrective_actions AS (
+    SELECT created_at AS at, 7::integer AS rank, id AS position, 'corrective_action'::text AS kind,
+           jsonb_build_object('author',author,'author_user_id',author_user_id,'action',action,'outcome',outcome) AS details
+    FROM monitor_incident_corrective_actions WHERE incident_id=$1
+      AND ($2::timestamptz IS NULL OR (created_at,7,id)>($2,$3,$4))
+    ORDER BY created_at,id LIMIT $5
 ), milestones AS (
     SELECT opened_at AS at, 1 AS rank, 0::bigint AS position, 'confirmed' AS kind,
            jsonb_build_object('generation',opening_generation,'observation_seq',opening_seq) AS details
@@ -75,6 +81,7 @@ FROM (
     UNION ALL SELECT * FROM alerts
     UNION ALL SELECT * FROM notes
     UNION ALL SELECT * FROM severity_changes
+    UNION ALL SELECT * FROM corrective_actions
     UNION ALL SELECT * FROM milestones
 ) events
 WHERE $2::timestamptz IS NULL OR (at,rank,position)>($2,$3,$4)

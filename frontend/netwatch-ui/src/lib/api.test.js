@@ -564,3 +564,16 @@ test('maintenance schedules send recurrence, mute, and SLA options together', as
   };
   assert.equal((await api.scheduleMaintenance(schedule)).occurrences, 4);
 });
+
+test('corrective action sends separate action and outcome to the incident endpoint', async () => {
+  const id = '5e26c07b-2b3e-4224-b2a5-c5f7825261bb';
+  const input = { action: 'Perbaikan konfigurasi', outcome: 'Layanan pulih' };
+  const result = { action_id: 4, ...input, author: 'operator' };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, `/api/incidents/${id}/corrective-actions`);
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), input);
+    return json(result, 201);
+  };
+  assert.deepEqual(await api.addIncidentCorrectiveAction(id, input), result);
+});

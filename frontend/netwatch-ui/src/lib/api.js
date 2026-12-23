@@ -252,6 +252,9 @@ export const api = {
   })}`, options),
   getIncidentCorrelations: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/correlations`, options),
   getIncidentTimeline: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/timeline${query({ after: options.after, limit: options.limit })}`, options),
+  addIncidentCorrectiveAction: (id, details, options = {}) => apiRequest(`/incidents/${enc(id)}/corrective-actions`, {
+    ...options, method: "POST", body: details,
+  }),
   addIncidentNote: (id, body, options = {}) => apiRequest(`/incidents/${enc(id)}/notes`, { ...options, method: "POST", body: { body } }),
   updateIncidentRca: (id, update, options = {}) => apiRequest(`/incidents/${enc(id)}/rca`, { ...options, method: "PUT", body: update }),
   acknowledgeIncident: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/acknowledge`, { ...options, method: "POST" }),

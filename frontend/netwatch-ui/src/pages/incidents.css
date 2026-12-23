@@ -244,3 +244,7 @@
 .inc-notification-links { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0; }
 .inc-maintenance { margin-top: 12px; }
 .inc-maintenance summary { cursor: pointer; font-weight: 650; }
+
+.inc-note-form-field { display: grid; gap: 4px; }
+.inc-corrective-details { display: grid; gap: 4px; }
+.inc-corrective-details dt { font-weight: 600; }

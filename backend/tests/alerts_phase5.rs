@@ -3772,3 +3772,158 @@ async fn maintenance_schedules_groups_mutes_and_excludes_marked_sla_windows() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn corrective_actions_record_results_and_author_without_approval() {
+    let (admin, pool, schema, router, admin_token, operator) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('timeline.example',clock_timestamp(),'critical') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 1, 1, false, 0.0).await;
+    let id: Uuid = sqlx::query_scalar(
+        "SELECT incident_id FROM monitor_incidents WHERE domain_id=$1 AND NOT resolved",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let path = format!("/incidents/{id}/corrective-actions");
+    let action = json!({"action":"  Aksi privat fixture\r\nTahap kedua  ","outcome":"  Hasil privat fixture  "});
+    assert_eq!(
+        command_request(&router, &path, None, None, None, action.clone())
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    for invalid in [
+        json!({"action":"Perbaikan","outcome":""}),
+        json!({"action":"  ","outcome":"Selesai"}),
+        json!({"action":"Perbaikan","outcome":"é".repeat(2001)}),
+        json!({"action":"Perbaikan","outcome":"Selesai","author":"forged"}),
+    ] {
+        assert_eq!(
+            command_request(&router, &path, Some(&operator), None, None, invalid)
+                .await
+                .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    let (status, first) =
+        command_request(&router, &path, Some(&operator), None, None, action).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(first["incident_id"], json!(id));
+    assert_eq!(first["author"], "reader");
+    let author: Uuid = sqlx::query_scalar("SELECT user_id FROM users WHERE username='reader'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(first["author_user_id"], json!(author));
+    assert_eq!(first["action"], "Aksi privat fixture\nTahap kedua");
+    assert_eq!(first["outcome"], "Hasil privat fixture");
+    assert!(
+        !sqlx::query_scalar::<_, bool>(
+            "SELECT resolved FROM monitor_incidents WHERE incident_id=$1"
+        )
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    );
+
+    observed(&pool, did, 2, 2, true, 10.0).await;
+    let (status, second) = command_request(
+        &router,
+        &path,
+        Some(&admin_token),
+        None,
+        None,
+        json!({"action":"Tinjau perubahan","outcome":"Stabil setelah pemulihan"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(second["author"], "owner");
+    assert_ne!(first["action_id"], second["action_id"]);
+
+    let timeline = format!("/incidents/{id}/timeline");
+    let (_, result) = request(&router, "GET", &timeline, Some(&operator)).await;
+    let events = result["events"].as_array().unwrap();
+    let actions: Vec<_> = events
+        .iter()
+        .filter(|event| event["kind"] == "corrective_action")
+        .collect();
+    assert_eq!(actions.len(), 2);
+    assert_eq!(actions[0]["at"], first["created_at"]);
+    assert_eq!(actions[0]["details"]["outcome"], first["outcome"]);
+    assert_eq!(actions[1]["details"]["author"], "owner");
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("after", actions[0]["id"].as_str().unwrap())
+        .finish();
+    let (status, later) = request(
+        &router,
+        "GET",
+        &format!("{timeline}?{query}"),
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(later["events"].as_array().unwrap().contains(actions[1]));
+    assert!(!later["events"].as_array().unwrap().contains(actions[0]));
+    let audited: Vec<Value> = sqlx::query_scalar(
+        "SELECT details FROM audit_events WHERE action='incident.corrective_action.add' AND object_id=$1 ORDER BY id",
+    ).bind(id.to_string()).fetch_all(&pool).await.unwrap();
+    assert_eq!(
+        audited,
+        vec![
+            json!({"action_id":first["action_id"],"user_id":first["author_user_id"]}),
+            json!({"action_id":second["action_id"],"user_id":second["author_user_id"]}),
+        ]
+    );
+    observed(&pool, did, 3, 3, false, 0.0).await;
+    let next_id: Uuid = sqlx::query_scalar(
+        "SELECT incident_id FROM monitor_incidents WHERE domain_id=$1 AND NOT resolved",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let (_, next) = request(
+        &router,
+        "GET",
+        &format!("/incidents/{next_id}/timeline"),
+        Some(&operator),
+    )
+    .await;
+    assert!(
+        !next["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|event| event["kind"] == "corrective_action")
+    );
+    let missing = format!("/incidents/{}/corrective-actions", Uuid::new_v4());
+    assert_eq!(
+        command_request(
+            &router,
+            &missing,
+            Some(&operator),
+            None,
+            None,
+            json!({"action":"Tindakan","outcome":"Hasil"})
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
