@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { jakartaMonth } from "../lib/period";
 import { api } from "../lib/api";
 import { Activity, AlertCircle } from "lucide-react";
+import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnalyticsMonthPicker, AnalyticsSelect } from "../components/AnalyticsFilters";
 import "../analytics.css";
 
@@ -122,6 +123,72 @@ function SeriesSummary({ domain, latency, windows }) {
   );
 }
 
+function DnsTrend({ domain, period }) {
+  const [snapshot, setSnapshot] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const [year, month] = period.split("-").map(Number);
+    api.getDnsTrend(domain, year, month, { signal: controller.signal }).then(data => {
+      if (!controller.signal.aborted) setSnapshot({ domain, period, attempt, data });
+    }).catch(error => {
+      if (!controller.signal.aborted) setSnapshot({ domain, period, attempt, error: error.message });
+    });
+    return () => controller.abort();
+  }, [domain, period, attempt]);
+  const current = snapshot?.domain === domain && snapshot?.period === period && snapshot?.attempt === attempt
+    ? snapshot : null;
+  const data = current?.data;
+  return (
+    <section className="sla-panel" aria-labelledby="dns-trend-title">
+      <h2 id="dns-trend-title">Tren resolusi DNS</h2>
+      <p className="sla-muted break-all">{domain} · {period} WIB</p>
+      {current?.error ? <p role="alert">{current.error} <button type="button" className="underline"
+        onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
+        : !data ? <p role="status">Memuat tren DNS…</p>
+        : <>
+          <p>Kegagalan tercatat <strong>{number(data.failure_count)}</strong> · Sampel durasi <strong>{number(data.duration_count)}</strong></p>
+          {data.raw_retention_partial && <p className="sla-muted">Riwayat mentah periode ini dapat terpotong oleh retensi.</p>}
+          {data.evidence_count < data.observations && <p className="sla-muted">
+            {number(data.observations - data.evidence_count)} observasi tanpa data DNS.
+          </p>}
+          {data.evidence_count === 0 ? <p className="sla-muted">Tidak ada data DNS pada periode ini.</p> : <>
+            <div className="sla-dns-chart" aria-hidden="true">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={data.days}>
+                  <CartesianGrid vertical={false} stroke="var(--nw-border)" />
+                  <XAxis dataKey="day" minTickGap={22} tickFormatter={day => day.slice(8)} />
+                  <YAxis yAxisId="duration" width={55} unit=" ms" />
+                  <YAxis yAxisId="failures" orientation="right" width={38} allowDecimals={false} />
+                  <Tooltip formatter={(value, label) => [number(value, label === "Rata-rata DNS" ? " ms" : ""), label]} />
+                  <Bar yAxisId="failures" dataKey="failure_count" name="Kegagalan resolusi" fill="var(--sla-rose)" isAnimationActive={false} />
+                  <Line yAxisId="duration" dataKey="avg_ms" name="Rata-rata DNS" stroke="var(--sla-blue)"
+                    connectNulls={false} dot={{ r: 2 }} isAnimationActive={false} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+            <details>
+              <summary>Data DNS per hari</summary>
+              <div className="sla-table-scroll" role="region" aria-label="Tabel tren DNS" tabIndex={0}>
+                <table className="w-full text-sm">
+                  <thead><tr>{["Tanggal WIB", "Rata-rata (ms)", "Sampel durasi", "Kegagalan resolusi"].map(label =>
+                    <th scope="col" className={cell} key={label}>{label}</th>,
+                  )}</tr></thead>
+                  <tbody>{data.days.map(day => <tr key={day.day}>
+                    <th scope="row" className={cell}>{day.day}</th>
+                    <td className={cell}>{number(day.avg_ms)}</td>
+                    <td className={cell}>{number(day.duration_count)}</td>
+                    <td className={cell}>{number(day.failure_count)}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>
+            </details>
+          </>}
+        </>}
+    </section>
+  );
+}
+
 export function AnalyticsPage({ domains = [] }) {
   const [period, setPeriod] = useState(jakartaMonth);
   const [domain, setDomain] = useState("");
@@ -189,6 +256,8 @@ export function AnalyticsPage({ domains = [] }) {
         </>}
     </section>
 
+    {domain && <DnsTrend domain={domain} period={period} />}
+
     <details className="sla-method">
       <summary>Cara metrik dihitung</summary>
       <ul>
@@ -196,6 +265,7 @@ export function AnalyticsPage({ domains = [] }) {
         <li>Availability adalah persentase waktu online dari waktu terpantau. Coverage adalah persentase waktu terpantau dari waktu yang memenuhi syarat.</li>
         <li>MTTR memakai insiden yang sudah selesai dengan durasi dibatasi pada periode laporan. MTBF membagi waktu terpantau online dengan jumlah insiden yang dimulai dalam periode laporan.</li>
         <li>P50, P95, dan P99 dihitung dari sampel latency HTTP mentah yang memenuhi syarat, dengan interpolasi linear. Sampel harus memiliki status online atau offline yang diketahui dan durasi terukur yang valid. Ringkasan bulanan mengikuti pengecualian maintenance SLA.</li>
+        <li>Tren DNS memakai durasi tahap DNS yang tercatat pada pemeriksaan HTTP, termasuk waktu yang terukur pada pemeriksaan gagal. Jumlah kegagalan menghitung satu kegagalan resolusi HTTP per observasi, termasuk timeout DNS.</li>
         <li>Anomali tampilan memakai baseline sampel online sebelumnya dengan median/MAD, multiplier, dan floor. Status alert memakai evaluator tersendiri.</li>
       </ul>
     </details>

@@ -601,3 +601,13 @@ test('incident change markers send type, version, notes and event time', async (
   };
   assert.deepEqual(await api.addIncidentChangeMarker(id, marker), result);
 });
+
+test('DNS trend sends the selected domain and report month', async () => {
+  const result = { domain: 'dns.example', failure_count: 1, duration_count: 2, days: [] };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/timeseries/dns.example/dns?year=2026&month=11');
+    assert.equal(options.method, 'GET');
+    return json(result);
+  };
+  assert.deepEqual(await api.getDnsTrend('dns.example', 2026, 11), result);
+});

@@ -728,6 +728,53 @@ fn display_anomaly(
     };
     (value > threshold).then_some(threshold)
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DnsMonth {
+    year: Option<i32>,
+    month: Option<u32>,
+}
+
+async fn dns_trend(
+    State(state): State<AppState>,
+    _: Principal,
+    Path(domain): Path<String>,
+    Query(query): Query<DnsMonth>,
+) -> Result<Json<Value>, ApiError> {
+    let domain = canonicalize(&domain)?;
+    let (start, end) = month_period(query.year, query.month, Utc::now())?;
+    let (domain_id, raw_removed_before): (uuid::Uuid, Option<DateTime<Utc>>) = sqlx::query_as(
+        "SELECT domain_id, (
+            SELECT CASE WHEN raw_retention_days IS NULL THEN raw_removed_before
+                ELSE GREATEST(raw_removed_before,clock_timestamp()-make_interval(days=>raw_retention_days)) END
+            FROM analytics_storage_state WHERE singleton
+        ) FROM monitored_domains WHERE domain=$1 AND managed",
+    )
+    .bind(&domain)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::not_found)?;
+    let days = sqlx::query_scalar::<_, Value>(include_str!("dns-trend.sql"))
+        .bind(&domain)
+        .bind(domain_id)
+        .bind(start)
+        .bind(end)
+        .fetch_all(&state.pool)
+        .await
+        .map_err(ApiError::storage_from)?;
+    let count = |key: &str| days.iter().filter_map(|day| day[key].as_u64()).sum::<u64>();
+    let evidence_count = count("evidence_count");
+    let failures = (evidence_count > 0).then(|| count("failure_count"));
+    Ok(Json(json!({
+        "domain":domain,"period_start":start,"period_end":end,"timezone":"Asia/Jakarta",
+        "observations":count("observations"),"evidence_count":evidence_count,
+        "duration_count":count("duration_count"),"failure_count":failures,
+        "raw_retention_partial":raw_removed_before.is_some_and(|cutoff| start < cutoff),
+        "days":days,
+    })))
+}
+
 async fn aggregated(
     State(s): State<AppState>,
     _: Principal,
@@ -904,6 +951,7 @@ pub fn router() -> Router<AppState> {
         .route("/sla/{domain}", get(one))
         .route("/sla/{domain}/incidents", get(incident_list))
         .route("/timeseries/{domain}/latency", get(latency))
+        .route("/timeseries/{domain}/dns", get(dns_trend))
         .route("/timeseries/{domain}/uptime", get(uptime))
         .route("/timeseries/{domain}/aggregated", get(aggregated))
         .route_layer(axum::middleware::from_fn(analytics_limit))

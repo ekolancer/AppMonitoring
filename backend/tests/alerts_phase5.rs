@@ -4287,3 +4287,89 @@ async fn latency_percentiles_count_only_eligible_measured_samples_in_period() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn dns_trend_groups_wib_days_and_counts_primary_resolution_failures() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES
+            ('dns-trend.example','2026-10-01T00:00:00Z'),('other.example','2026-10-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,checked_at,failure_stage,evidence,result_json)
+         SELECT d.domain,d.domain_id,v.at::timestamptz,v.stage,v.evidence::jsonb,v.result::jsonb
+         FROM (VALUES
+             ('dns-trend.example','2026-10-31T16:59:59Z','dns',NULL,NULL),
+             ('dns-trend.example','2026-10-31T17:00:00Z',NULL,'{\"timings_ms\":{\"dns_ms\":0}}',NULL),
+             ('dns-trend.example','2026-11-01T16:59:59Z','dns','{\"timings_ms\":{\"dns_ms\":60},\"error_code\":\"DNS_TIMEOUT\"}',NULL),
+             ('dns-trend.example','2026-11-01T17:00:00Z',NULL,NULL,'{\"evidence\":{\"error_code\":\"DNS_FAILED\"}}'),
+             ('dns-trend.example','2026-11-02T01:00:00Z','policy','{\"timings_ms\":{\"dns_ms\":12},\"error_code\":\"TARGET_NOT_ALLOWED\"}',NULL),
+             ('dns-trend.example','2026-11-02T02:00:00Z','tls','{\"timings_ms\":{\"dns_ms\":null},\"ssl_error_code\":\"DNS_FAILED\"}',NULL),
+             ('dns-trend.example','2026-11-02T03:00:00Z',NULL,'{\"timings_ms\":{\"dns_ms\":-5}}',NULL),
+             ('dns-trend.example','2026-11-02T04:00:00Z',NULL,'{\"timings_ms\":{\"dns_ms\":\"unmeasured\"}}',NULL),
+             ('dns-trend.example','2026-11-03T01:00:00Z',NULL,NULL,NULL),
+             ('dns-trend.example','2026-11-04T01:00:00Z',NULL,'{\"timings_ms\":{\"dns_ms\":null}}',NULL),
+             ('dns-trend.example','2026-11-30T17:00:00Z','dns',NULL,NULL),
+             ('other.example','2026-11-02T01:00:00Z','dns',NULL,NULL)
+         ) v(domain,at,stage,evidence,result) JOIN monitored_domains d USING(domain)",
+    ).execute(&pool).await.unwrap();
+    let path = "/timeseries/DNS-TREND.EXAMPLE./dns?year=2026&month=11";
+    assert_eq!(
+        request(&router, "GET", path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, body) = request(&router, "GET", path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["domain"], "dns-trend.example");
+    assert_eq!(body["timezone"], "Asia/Jakarta");
+    assert_eq!(body["period_start"], "2026-10-31T17:00:00Z");
+    assert_eq!(body["period_end"], "2026-11-30T17:00:00Z");
+    assert_eq!(body["observations"], 9);
+    assert_eq!(body["evidence_count"], 8);
+    assert_eq!(body["failure_count"], 2);
+    assert_eq!(body["duration_count"], 3);
+    let days = body["days"].as_array().unwrap();
+    assert_eq!(days.len(), 30);
+    assert_eq!(days[0]["day"], "2026-11-01");
+    assert_eq!(days[0]["avg_ms"], 30.0);
+    assert_eq!(days[0]["duration_count"], 2);
+    assert_eq!(days[0]["failure_count"], 1);
+    assert_eq!(days[1]["avg_ms"], 12.0);
+    assert_eq!(days[1]["failure_count"], 1);
+    assert!(days[2]["avg_ms"].is_null() && days[2]["failure_count"].is_null());
+    assert!(days[3]["avg_ms"].is_null());
+    assert_eq!(days[3]["failure_count"], 0);
+    assert!(days[4]["avg_ms"].is_null() && days[4]["failure_count"].is_null());
+    assert_eq!(days[4]["observations"], 0);
+    let (_, empty) = request(
+        &router,
+        "GET",
+        "/timeseries/dns-trend.example/dns?year=2026&month=9",
+        Some(&operator),
+    )
+    .await;
+    assert!(empty["failure_count"].is_null());
+    assert_eq!(empty["duration_count"], 0);
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            "/timeseries/missing.example/dns?year=2026&month=11",
+            Some(&operator)
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
