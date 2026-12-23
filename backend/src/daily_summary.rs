@@ -1,6 +1,61 @@
 use crate::{app::AppState, error::ApiError};
-use chrono::{DateTime, Duration, Timelike, Utc};
+use chrono::{DateTime, Datelike, Days, FixedOffset, Months, NaiveDate, TimeZone, Utc};
 use sqlx::Row;
+
+const WIB: FixedOffset = match FixedOffset::east_opt(7 * 3600) {
+    Some(offset) => offset,
+    None => unreachable!(),
+};
+
+struct Period {
+    event_type: &'static str,
+    label: &'static str,
+    start: NaiveDate,
+    end: NaiveDate,
+}
+
+impl Period {
+    fn due(now: DateTime<FixedOffset>) -> impl Iterator<Item = Self> {
+        let day = now.date_naive();
+        let monday = day - Days::new(day.weekday().num_days_from_monday().into());
+        let month = day.with_day(1).expect("valid month");
+        [
+            Self {
+                event_type: "daily_summary",
+                label: "harian",
+                start: day - Days::new(1),
+                end: day,
+            },
+            Self {
+                event_type: "weekly_summary",
+                label: "mingguan",
+                start: monday - Days::new(7),
+                end: monday,
+            },
+            Self {
+                event_type: "monthly_summary",
+                label: "bulanan",
+                start: month - Months::new(1),
+                end: month,
+            },
+        ]
+        .into_iter()
+        .filter(move |period| {
+            now.naive_local() >= period.end.and_hms_opt(7, 0, 0).expect("valid schedule")
+        })
+    }
+
+    fn event_key(&self) -> String {
+        format!("appmon:{}:{}", self.event_type, self.end)
+    }
+
+    fn utc_midnight(day: NaiveDate) -> DateTime<Utc> {
+        WIB.from_local_datetime(&day.and_hms_opt(0, 0, 0).expect("valid midnight"))
+            .single()
+            .expect("fixed time zone")
+            .with_timezone(&Utc)
+    }
+}
 
 fn worker_status(health: &serde_json::Value) -> &'static str {
     if health["responsive"] == true && health["error_code"].is_null() {
@@ -11,15 +66,11 @@ fn worker_status(health: &serde_json::Value) -> &'static str {
 }
 
 pub(crate) async fn enqueue(state: &AppState, now: DateTime<Utc>) -> Result<bool, ApiError> {
-    let wib = now + Duration::hours(7);
-    if wib.hour() < 7 {
-        return Ok(false);
-    }
+    let wib = now.with_timezone(&WIB);
     state.configuration.initialize(&state.pool).await?;
     let snapshot = state.configuration.snapshot().await;
     let settings = serde_json::Value::Object(snapshot.settings);
-    if settings["telegram_daily_summary_enabled"] != true
-        || settings["telegram_alerts_enabled"] != true
+    if settings["telegram_alerts_enabled"] != true
         || ["telegram_bot_token", "telegram_chat_id"]
             .iter()
             .any(|key| snapshot.secret_status.get(*key) != Some(&true))
@@ -31,7 +82,14 @@ pub(crate) async fn enqueue(state: &AppState, now: DateTime<Utc>) -> Result<bool
         return Ok(false);
     }
     let day = wib.date_naive();
-    let event_key = format!("appmon:daily_summary:{day}");
+    let periods: Vec<_> = Period::due(wib)
+        .filter(|period| settings[format!("telegram_{}_enabled", period.event_type)] == true)
+        .map(|period| (period.event_key(), period))
+        .collect();
+    if periods.is_empty() {
+        return Ok(false);
+    }
+    let keys: Vec<_> = periods.iter().map(|(key, _)| key.as_str()).collect();
     let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
     let acquired: bool = sqlx::query_scalar("SELECT pg_try_advisory_xact_lock(746521906)")
         .fetch_one(&mut *tx)
@@ -40,13 +98,17 @@ pub(crate) async fn enqueue(state: &AppState, now: DateTime<Utc>) -> Result<bool
     if !acquired {
         return Ok(false);
     }
-    let exists: bool =
-        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM alert_outbox WHERE event_key=$1)")
-            .bind(&event_key)
-            .fetch_one(&mut *tx)
+    let queued: Vec<String> =
+        sqlx::query_scalar("SELECT event_key FROM alert_outbox WHERE event_key=ANY($1)")
+            .bind(&keys)
+            .fetch_all(&mut *tx)
             .await
             .map_err(ApiError::storage_from)?;
-    if exists {
+    let pending_periods: Vec<_> = periods
+        .into_iter()
+        .filter(|(key, _)| !queued.contains(key))
+        .collect();
+    if pending_periods.is_empty() {
         return Ok(false);
     }
 
@@ -100,57 +162,82 @@ pub(crate) async fn enqueue(state: &AppState, now: DateTime<Utc>) -> Result<bool
         }
     }
 
-    let midnight = day.and_hms_opt(0, 0, 0).expect("valid midnight").and_utc() - Duration::hours(7);
-    let previous_day = day - Duration::days(1);
-    let incidents = sqlx::query(
+    let health = sqlx::query(
         "SELECT
             (SELECT count(*) FROM monitor_incidents WHERE NOT resolved) AS open,
-            (SELECT count(*) FROM monitor_incidents WHERE opened_at >= $1 AND opened_at < $2) AS opened,
-            (SELECT count(*) FROM monitor_incidents WHERE resolved AND resolved_at >= $1 AND resolved_at < $2) AS recovered,
             (SELECT count(*) FROM jobs WHERE job_type='monitoring' AND status='pending') AS pending,
             (SELECT count(*) FROM jobs WHERE job_type='monitoring' AND status='running') AS running",
     )
-    .bind(midnight - Duration::days(1))
-    .bind(midnight)
     .fetch_one(&mut *tx)
     .await
     .map_err(ApiError::storage_from)?;
-
-    let open: i64 = incidents.get("open");
-    let opened: i64 = incidents.get("opened");
-    let recovered: i64 = incidents.get("recovered");
-    let pending: i64 = incidents.get("pending");
-    let running: i64 = incidents.get("running");
+    let open: i64 = health.get("open");
+    let pending: i64 = health.get("pending");
+    let running: i64 = health.get("running");
     let scheduler = worker_status(&state.monitoring.worker_health());
     let ssl_worker = worker_status(&state.monitoring.ssl_digest_health());
-    let payload = format!(
-        "Ringkasan harian AppMon · {day} WIB\n\n\
-         Domain: {} online, {} offline, {} tanpa observasi terkini, {} dijeda/nonaktif.\n\
-         Insiden: {open} terbuka saat ini. Pada {previous_day} WIB: {opened} baru, {recovered} pulih.\n\
-         SSL: {} kedaluwarsa, {} kritis, {} peringatan, {} di luar ambang, {} belum diketahui.\n\
-         Kesehatan AppMon: basis data merespons, scheduler {scheduler}, digest SSL {ssl_worker}. Pemeriksaan: {pending} menunggu, {running} berjalan.",
-        domains.online,
-        domains.offline,
-        domains.unknown,
-        domains.paused,
-        domains.expired,
-        domains.critical,
-        domains.warning,
-        domains.validity_remaining,
-        domains.ssl_unknown,
-    );
-    let inserted = sqlx::query(
-        "INSERT INTO alert_outbox(event_id,event_key,domain,payload,severity,event_type,next_attempt_at)
-         VALUES(gen_random_uuid(),$1,'AppMon',$2,'info','daily_summary',$3)
-         ON CONFLICT(event_key) WHERE event_key IS NOT NULL DO NOTHING",
-    )
-    .bind(event_key)
-    .bind(payload)
-    .bind(now)
-    .execute(&mut *tx)
-    .await
-    .map_err(ApiError::storage_from)?
-    .rows_affected() == 1;
+    let mut inserted = false;
+    for (key, period) in pending_periods {
+        let (opened, recovered): (i64, i64) = sqlx::query_as(
+            "SELECT
+                (SELECT count(*) FROM monitor_incidents WHERE opened_at >= $1 AND opened_at < $2),
+                (SELECT count(*) FROM monitor_incidents WHERE resolved AND resolved_at >= $1 AND resolved_at < $2)",
+        )
+        .bind(Period::utc_midnight(period.start))
+        .bind(Period::utc_midnight(period.end))
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+        let last_day = period.end - Days::new(1);
+        let (header, incidents) = if period.event_type == "daily_summary" {
+            (
+                format!("Ringkasan harian AppMon · {day} WIB"),
+                format!(
+                    "Insiden: {open} terbuka saat ini. Pada {last_day} WIB: {opened} baru, {recovered} pulih."
+                ),
+            )
+        } else {
+            let capture = wib.format("%Y-%m-%d %H:%M");
+            (
+                format!(
+                    "Ringkasan {} AppMon\nPeriode: {} s.d. {last_day} (inklusif)\nZona waktu: Asia/Jakarta (WIB, UTC+07:00)\nKondisi saat dirangkum: {capture} WIB",
+                    period.label, period.start
+                ),
+                format!(
+                    "Insiden: {opened} baru dan {recovered} pulih dalam periode. {open} terbuka saat dirangkum."
+                ),
+            )
+        };
+        let payload = format!(
+            "{header}\n\n\
+             Domain: {} online, {} offline, {} tanpa observasi terkini, {} dijeda/nonaktif.\n\
+             {incidents}\n\
+             SSL: {} kedaluwarsa, {} kritis, {} peringatan, {} di luar ambang, {} belum diketahui.\n\
+             Kesehatan AppMon: basis data merespons, scheduler {scheduler}, digest SSL {ssl_worker}. Pemeriksaan: {pending} menunggu, {running} berjalan.",
+            domains.online,
+            domains.offline,
+            domains.unknown,
+            domains.paused,
+            domains.expired,
+            domains.critical,
+            domains.warning,
+            domains.validity_remaining,
+            domains.ssl_unknown,
+        );
+        inserted |= sqlx::query(
+            "INSERT INTO alert_outbox(event_id,event_key,domain,payload,severity,event_type,next_attempt_at)
+             VALUES(gen_random_uuid(),$1,'AppMon',$2,'info',$3,$4)
+             ON CONFLICT(event_key) WHERE event_key IS NOT NULL DO NOTHING",
+        )
+        .bind(key)
+        .bind(payload)
+        .bind(period.event_type)
+        .bind(now)
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?
+        .rows_affected() == 1;
+    }
     tx.commit().await.map_err(ApiError::storage_from)?;
     Ok(inserted)
 }
@@ -176,11 +263,55 @@ pub(crate) async fn run(state: &AppState) {
             result = enqueue(state, Utc::now()) => result,
         };
         if let Err(error) = result {
-            tracing::warn!(code = error.code, "Daily Telegram summary cycle failed");
+            tracing::warn!(code = error.code, "Telegram summary cycle failed");
         }
         tokio::select! {
             _ = state.cancel.cancelled() => return,
             _ = tokio::time::sleep(std::time::Duration::from_secs(30)) => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn calendar_periods_cover_leap_month_year_change_and_late_start() {
+        for (at, kind, start, end) in [
+            (
+                "2024-03-03T18:00:00Z",
+                "monthly_summary",
+                "2024-02-01",
+                "2024-03-01",
+            ),
+            (
+                "2024-01-01T00:00:00Z",
+                "weekly_summary",
+                "2023-12-25",
+                "2024-01-01",
+            ),
+            (
+                "2024-01-01T00:00:00Z",
+                "monthly_summary",
+                "2023-12-01",
+                "2024-01-01",
+            ),
+            (
+                "2024-01-02T18:00:00Z",
+                "weekly_summary",
+                "2023-12-25",
+                "2024-01-01",
+            ),
+        ] {
+            let now = at.parse::<DateTime<Utc>>().unwrap().with_timezone(&WIB);
+            let period = Period::due(now)
+                .find(|period| period.event_type == kind)
+                .unwrap();
+            assert_eq!(period.start.to_string(), start);
+            assert_eq!(period.end.to_string(), end);
+        }
+        let before = "2023-12-31T23:59:59Z".parse::<DateTime<Utc>>().unwrap();
+        assert_eq!(Period::due(before.with_timezone(&WIB)).count(), 0);
     }
 }

@@ -907,7 +907,7 @@ mod tests {
     }
     #[tokio::test]
     #[ignore = "requires isolated phase3_ PostgreSQL database"]
-    async fn daily_summary_schedules_once_per_wib_day_and_delivers_through_outbox() {
+    async fn telegram_summaries_schedule_by_wib_period_and_deliver_through_outbox() {
         let (pool, admin, schema) = isolated().await;
         let auth = Arc::new(
             crate::auth::AuthService::new(crate::auth::AuthOptions {
@@ -1032,6 +1032,83 @@ mod tests {
                 ("appmon:daily_summary:2026-11-28".into(), "pending".into()),
             ]
         );
+        sqlx::query(
+            "INSERT INTO app_config(key,value) VALUES
+                ('telegram_weekly_summary_enabled','true'),('telegram_monthly_summary_enabled','true')
+             ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
+        ).execute(&pool).await.unwrap();
+        sqlx::query(
+            "UPDATE app_config SET value='false' WHERE key='telegram_daily_summary_enabled'",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
+                opened_at,trigger_reason,resolved,resolved_at)
+             SELECT gen_random_uuid(),domain_id,domain,1,v.seq,v.opened::timestamptz,'fixture',true,v.recovered::timestamptz
+             FROM monitored_domains CROSS JOIN (VALUES
+                (4,'2026-12-31T17:00:00Z','2027-01-01T01:00:00Z'),
+                (5,'2027-01-24T16:59:59Z','2027-01-24T17:00:00Z'),
+                (6,'2027-01-24T17:00:00Z','2027-01-31T16:59:59Z'),
+                (7,'2027-01-31T17:00:00Z','2027-02-01T01:00:00Z')
+             ) v(seq,opened,recovered) WHERE domain='online.example'",
+        ).execute(&pool).await.unwrap();
+        assert!(
+            !crate::daily_summary::enqueue(&restarted, at("2027-01-31T23:59:59Z"))
+                .await
+                .unwrap()
+        );
+        let overlap = at("2027-02-01T00:00:00Z");
+        let (first, concurrent) = tokio::join!(
+            crate::daily_summary::enqueue(&state, overlap),
+            crate::daily_summary::enqueue(&restarted, overlap)
+        );
+        assert_ne!(first.unwrap(), concurrent.unwrap());
+        assert!(
+            !crate::daily_summary::enqueue(&restarted, at("2027-02-02T00:00:00Z"))
+                .await
+                .unwrap()
+        );
+        let summaries: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT event_type,event_key,payload FROM alert_outbox
+             WHERE event_type IN ('weekly_summary','monthly_summary') ORDER BY event_type",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(summaries.len(), 2);
+        for ((kind, key, text), (expected_kind, range, counts)) in summaries.iter().zip([
+            (
+                "monthly_summary",
+                "2027-01-01 s.d. 2027-01-31",
+                "3 baru dan 3 pulih",
+            ),
+            (
+                "weekly_summary",
+                "2027-01-25 s.d. 2027-01-31",
+                "1 baru dan 2 pulih",
+            ),
+        ]) {
+            assert_eq!(kind, expected_kind);
+            assert_eq!(key, &format!("appmon:{kind}:2027-02-01"));
+            assert!(text.contains(range) && text.contains(counts), "{text}");
+            assert!(text.contains("Asia/Jakarta (WIB, UTC+07:00)"));
+            assert!(text.contains("2027-02-01 07:00 WIB"));
+        }
+        for _ in 0..3 {
+            ready(&pool).await;
+            assert!(process_next(&restarted, &receipt).await.unwrap());
+        }
+        assert_eq!(receipt.0.load(std::sync::atomic::Ordering::SeqCst), 4);
+        let sent: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM alert_outbox WHERE status='sent'
+                AND event_type IN ('weekly_summary','monthly_summary')",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(sent, 2);
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
             .execute(&admin)
