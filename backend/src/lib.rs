@@ -2,6 +2,7 @@ pub mod alerts;
 pub mod app;
 pub mod config;
 pub mod database;
+mod daily_summary;
 mod delivery_history;
 
 pub mod admin_mfa;

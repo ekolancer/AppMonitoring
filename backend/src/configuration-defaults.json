@@ -32,6 +32,7 @@
   "grade_b_threshold": 75,
   "grade_c_threshold": 60,
   "telegram_alerts_enabled": false,
+  "telegram_daily_summary_enabled": false,
   "telegram_digest_threshold": 3,
   "alert_failure_threshold": 1,
   "alert_recovery_threshold": 1,

@@ -907,6 +907,141 @@ mod tests {
     }
     #[tokio::test]
     #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn daily_summary_schedules_once_per_wib_day_and_delivers_through_outbox() {
+        let (pool, admin, schema) = isolated().await;
+        let auth = Arc::new(
+            crate::auth::AuthService::new(crate::auth::AuthOptions {
+                signing_keys: std::collections::BTreeMap::from([("test".into(), vec![17; 32])]),
+                active_kid: "test".into(),
+                issuer: "test".into(),
+                audience: "test".into(),
+                argon2_enabled: false,
+                ttl_seconds: 3600,
+            })
+            .unwrap(),
+        );
+        let configuration = Arc::new(
+            crate::configuration::ConfigurationService::new([23; 32], "test".into()).unwrap(),
+        );
+        let state = AppState::new(pool.clone(), auth.clone(), configuration.clone());
+        let at = |value: &str| value.parse::<chrono::DateTime<chrono::Utc>>().unwrap();
+        let due = at("2026-11-27T00:00:00Z");
+        assert!(!crate::daily_summary::enqueue(&state, due).await.unwrap());
+        sqlx::query(
+            "INSERT INTO app_config(key,value) VALUES
+                ('telegram_alerts_enabled','true'),('telegram_daily_summary_enabled','true')
+             ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert!(!crate::daily_summary::enqueue(&state, due).await.unwrap());
+        for (key, secret) in [
+            ("telegram_bot_token", "fixture-bot-token"),
+            ("telegram_chat_id", "fixture-chat-id"),
+        ] {
+            sqlx::query("INSERT INTO app_config(key,value) VALUES($1,$2)")
+                .bind(key)
+                .bind(configuration.encrypt_secret(key, secret).unwrap())
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        assert!(
+            !crate::daily_summary::enqueue(&state, at("2026-11-26T23:59:59Z"))
+                .await
+                .unwrap()
+        );
+        sqlx::query(
+            "INSERT INTO monitored_domains(domain,added_at,in_use) VALUES
+                ('online.example',now(),true),('offline.example',now(),true),
+                ('stale.example',now(),true),('paused.example',now(),false)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO monitor_latest_results(domain_id,generation,history_id,checked_at,result_json)
+             SELECT d.domain_id,d.generation,v.history_id,v.checked_at::timestamptz,
+                jsonb_build_object('http', jsonb_build_object('online',v.online,'body','private-body'),
+                    'ssl',jsonb_build_object('expiry_date',v.expiry))
+             FROM (VALUES
+                ('online.example',1,'2026-11-26T23:59:50Z',true,'2026-12-12'),
+                ('offline.example',2,'2026-11-27T00:00:00Z',false,'2026-11-26'),
+                ('stale.example',3,'2026-11-26T22:00:00Z',true,NULL)
+             ) v(domain,history_id,checked_at,online,expiry)
+             JOIN monitored_domains d USING(domain)",
+        ).execute(&pool).await.unwrap();
+        sqlx::query(
+            "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
+                opened_at,trigger_reason,resolved,resolved_at)
+             SELECT gen_random_uuid(),domain_id,domain,1,v.seq,v.opened::timestamptz,'private-reason',
+                v.recovered IS NOT NULL,v.recovered::timestamptz
+             FROM monitored_domains CROSS JOIN (VALUES
+                (1,'2026-11-25T17:00:00Z','2026-11-26T16:59:59Z'),
+                (2,'2026-11-26T17:00:00Z','2026-11-26T18:00:00Z'),
+                (3,'2026-11-26T22:00:00Z',NULL)
+             ) v(seq,opened,recovered) WHERE domain='offline.example'",
+        ).execute(&pool).await.unwrap();
+        let (first, concurrent) = tokio::join!(
+            crate::daily_summary::enqueue(&state, due),
+            crate::daily_summary::enqueue(&state, due)
+        );
+        assert_ne!(first.unwrap(), concurrent.unwrap());
+        let (key, payload): (String, String) = sqlx::query_as(
+            "SELECT event_key,payload FROM alert_outbox WHERE event_type='daily_summary'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(key, "appmon:daily_summary:2026-11-27");
+        for line in [
+            "1 online, 1 offline, 1 tanpa observasi terkini, 1 dijeda/nonaktif",
+            "1 terbuka saat ini. Pada 2026-11-26 WIB: 1 baru, 1 pulih",
+            "1 kedaluwarsa, 0 kritis, 1 peringatan, 0 di luar ambang, 1 belum diketahui",
+            "Kesehatan AppMon: basis data merespons",
+        ] {
+            assert!(payload.contains(line), "{payload}");
+        }
+        assert!(!payload.contains(".example") && !payload.contains("private-"));
+
+        let receipt = ReceiptSink(std::sync::atomic::AtomicUsize::new(0));
+        ready(&pool).await;
+        assert!(process_next(&state, &receipt).await.unwrap());
+        let restarted = AppState::new(pool.clone(), auth, configuration);
+        assert!(
+            !crate::daily_summary::enqueue(&restarted, due)
+                .await
+                .unwrap()
+        );
+        ready(&pool).await;
+        assert!(!process_next(&restarted, &receipt).await.unwrap());
+        assert_eq!(receipt.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(
+            crate::daily_summary::enqueue(&restarted, at("2026-11-28T06:00:00Z"))
+                .await
+                .unwrap()
+        );
+        let events: Vec<(String, String)> = sqlx::query_as(
+            "SELECT event_key,status FROM alert_outbox WHERE event_type='daily_summary' ORDER BY event_key",
+        ).fetch_all(&pool).await.unwrap();
+        assert_eq!(
+            events,
+            [
+                ("appmon:daily_summary:2026-11-27".into(), "sent".into()),
+                ("appmon:daily_summary:2026-11-28".into(), "pending".into()),
+            ]
+        );
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
     async fn sender_restart_retries_only_before_dispatch_and_preserves_sent_receipt() {
         let (pool, admin, schema) = isolated().await;
         let auth = Arc::new(

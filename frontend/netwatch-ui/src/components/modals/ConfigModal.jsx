@@ -238,6 +238,7 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
               <section className="space-y-3" aria-labelledby="telegram-heading">
                 <h3 id="telegram-heading" className="text-sm font-semibold">Telegram</h3>
                 <Checkbox name="telegram_alerts_enabled" title="Aktifkan pengiriman alert Telegram" checked={draft.telegram_alerts_enabled} onChange={set} />
+                <Checkbox name="telegram_daily_summary_enabled" title="Jadwalkan ringkasan harian pukul 07.00 WIB" checked={draft.telegram_daily_summary_enabled} onChange={set} />
                 <label className="block text-sm" htmlFor="incident-link-origin">Alamat AppMon untuk tautan insiden</label>
                 <Input id="incident-link-origin" className={inputFocus} type="url" placeholder="https://monitor.example"
                   value={draft.incident_link_base_url ?? ""} maxLength={255}
