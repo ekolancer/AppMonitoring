@@ -199,6 +199,7 @@ export const api = {
   health: (options = {}) => apiRequest("/health/ready", { ...options, auth: false }),
   getDomains: (options) => apiRequest("/monitor/domains", { ...options, revalidate: true }),
   getDomainDetail: (domain, options) => apiRequest(`/monitor/domains/${enc(domain)}`, { ...options, revalidate: true }),
+  previewDomainCopy: (source, domains, options = {}) => apiRequest("/monitor/domains/bulk/copy-preview", { ...options, method: "POST", body: { source, domains } }),
   previewDomainBulk: (domains, changes, options = {}) => apiRequest("/monitor/domains/bulk/preview", { ...options, method: "POST", body: { domains, changes } }),
   applyDomainBulk: (targets, changes, options = {}) => apiRequest("/monitor/domains/bulk/apply", { ...options, method: "POST", body: { targets, changes }, timeoutMs: 60000 }),
   updateDomainMeta: (domain, body, options = {}) => apiRequest(`/monitor/domains/${enc(domain)}`, { ...options, method: "PUT", body }),

@@ -93,6 +93,19 @@ test('bulk domain preview and apply preserve the patch and reviewed versions', a
   ]);
 });
 
+test("copy preview sends only the source and selected targets", async () => {
+  let call;
+  globalThis.fetch = async (url, options) => {
+    call = [url, options.method, JSON.parse(options.body)];
+    return json({ source: "source.example", changes: { check_timeout_override: 5 }, results: [] });
+  };
+  const preview = await api.previewDomainCopy("source.example", ["target.example"]);
+  assert.deepEqual(call, ["/api/monitor/domains/bulk/copy-preview", "POST", {
+    source: "source.example", domains: ["target.example"],
+  }]);
+  assert.deepEqual(preview.changes, { check_timeout_override: 5 });
+});
+
 test('manual checks submit canonical durable jobs and never pretend 202 is a result', async () => {
   let captured;
   globalThis.fetch = async (url, options) => { captured = { url, options }; return json({ job_id: 'job-1', status: 'pending', status_url: '/api/jobs/job-1' }, 202); };

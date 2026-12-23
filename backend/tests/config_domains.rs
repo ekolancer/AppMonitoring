@@ -1859,3 +1859,177 @@ async fn revision_history_records_safe_global_and_domain_diffs() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn copy_domain_configuration_uses_reviewed_snapshot_without_identity_secrets_or_history() {
+    let (admin, pool, schema, state, admin_token, user_token) = isolated().await;
+    let router = app::router(state);
+    sqlx::raw_sql(
+        "INSERT INTO monitored_domains(
+            domain,added_at,tags,pic_name,is_public,in_use,expected_http_final_url,
+            required_http_keyword,monitoring_endpoints,monitoring_profile,check_timeout_override,
+            accepted_http_status_codes,min_response_size_bytes,max_response_size_bytes
+        ) VALUES
+        ('source.example','2026-01-01T00:00:00Z','source-tag','Source PIC',true,true,
+         'https://source.example/source-only','synthetic-source-secret',
+         '[{\"path\":\"/source-only\",\"json_validation\":{\"pointer\":\"/status\",\"expected\":\"synthetic-source-secret\"}}]',
+         'api',5,ARRAY[200,204]::smallint[],NULL,256),
+        ('target.example','2026-02-01T00:00:00Z','target-tag','Target PIC',false,false,
+         'https://target.example/target-only','synthetic-target-secret',
+         '[{\"path\":\"/target-only\"}]','standard',9,NULL,10,100),
+        ('stale.example','2026-02-01T00:00:00Z','stale-tag',NULL,false,true,
+         NULL,NULL,'[]','standard',9,NULL,NULL,NULL);
+        INSERT INTO check_history(domain,checked_at,http_status_code,domain_id,generation)
+            SELECT domain,'2026-06-01T00:00:00Z',CASE WHEN domain='source.example' THEN 200 ELSE 503 END,domain_id,generation
+            FROM monitored_domains WHERE domain IN ('source.example','target.example');"
+,
+    )
+    .execute(&pool).await.unwrap();
+    let identity = || {
+        sqlx::query_scalar::<_, Value>(
+            "SELECT to_jsonb(s) FROM (
+            SELECT domain_id,domain,added_at,tags,pic_name,is_public,in_use,expected_http_final_url,
+                   required_http_keyword,monitoring_endpoints
+            FROM monitored_domains WHERE domain='target.example'
+        ) s",
+        )
+        .fetch_one(&pool)
+    };
+    let history = || {
+        sqlx::query_scalar::<_, Value>(
+            "SELECT jsonb_agg(to_jsonb(check_history) ORDER BY domain,id) FROM check_history",
+        )
+        .fetch_one(&pool)
+    };
+    let identity_before = identity().await.unwrap();
+    let history_before = history().await.unwrap();
+
+    let preview_path = "/monitor/domains/bulk/copy-preview";
+    let apply_path = "/monitor/domains/bulk/apply";
+    let request_body = json!({
+        "source":"SOURCE.example.","domains":["target.example","stale.example","missing.example"]
+    });
+    let (status, _) = request(
+        &router,
+        "POST",
+        preview_path,
+        Some(&user_token),
+        Some(request_body.clone()),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = request(
+        &router,
+        "POST",
+        preview_path,
+        Some(&admin_token),
+        Some(json!({"source":"source.example","domains":["SOURCE.example."]})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (status, preview) = request(
+        &router,
+        "POST",
+        preview_path,
+        Some(&admin_token),
+        Some(request_body),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(preview["source"], "source.example");
+    assert_eq!(preview["changes"]["monitoring_profile"], "api");
+    assert_eq!(preview["changes"]["check_timeout_override"], 5);
+    assert_eq!(
+        preview["changes"]["accepted_http_status_codes"],
+        json!([200, 204])
+    );
+    assert_eq!(
+        preview["results"][0]["changes"]["min_response_size_bytes"],
+        json!({"before":10,"after":null})
+    );
+    assert_eq!(preview["results"][0]["status"], "ready");
+    assert_eq!(preview["results"][2]["status"], "failed");
+    for key in [
+        "domain_id",
+        "tags",
+        "pic_name",
+        "is_public",
+        "in_use",
+        "required_http_keyword",
+        "expected_http_final_url",
+        "monitoring_endpoints",
+        "generation",
+        "metadata_revision",
+    ] {
+        assert!(preview["changes"].get(key).is_none(), "{key}");
+    }
+    assert!(!preview.to_string().contains("synthetic-"));
+    let timeout = || {
+        sqlx::query_scalar::<_, i32>(
+            "SELECT check_timeout_override FROM monitored_domains WHERE domain='target.example'",
+        )
+        .fetch_one(&pool)
+    };
+    assert_eq!(timeout().await.unwrap(), 9);
+    let targets = json!([
+        {"domain":"target.example","version":preview["results"][0]["version"]},
+        {"domain":"stale.example","version":preview["results"][1]["version"]},
+    ]);
+    let mut tampered = preview["changes"].clone();
+    tampered["tags"] = json!("must-not-copy");
+    let (status, denied) = request(
+        &router,
+        "POST",
+        apply_path,
+        Some(&admin_token),
+        Some(json!({"targets":targets,"changes":tampered})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{denied}");
+    assert_eq!(denied["results"][0]["code"], "STALE_DOMAIN_PREVIEW");
+    assert_eq!(timeout().await.unwrap(), 9);
+
+    sqlx::raw_sql(
+        "UPDATE monitored_domains SET check_timeout_override=6 WHERE domain='source.example';
+         UPDATE monitored_domains SET tags='recent edit' WHERE domain='stale.example';",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (status, applied) = request(
+        &router,
+        "POST",
+        apply_path,
+        Some(&admin_token),
+        Some(json!({"targets":targets,"changes":preview["changes"]})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{applied}");
+    assert_eq!(applied["results"][0]["status"], "applied");
+    assert_eq!(applied["results"][1]["code"], "STALE_DOMAIN_PREVIEW");
+    assert_eq!(timeout().await.unwrap(), 5);
+    assert_eq!(
+        applied["results"][0]["metadata"]["max_response_size_bytes"],
+        256
+    );
+    assert!(applied["results"][0]["metadata"]["min_response_size_bytes"].is_null());
+    assert_eq!(identity().await.unwrap(), identity_before);
+    assert_eq!(history().await.unwrap(), history_before);
+    let audit_count: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit_events WHERE action='domain.update' AND object_id='target.example' AND details ? 'revision'",
+    ).fetch_one(&pool).await.unwrap();
+    assert_eq!(audit_count, 1);
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

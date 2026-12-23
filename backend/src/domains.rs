@@ -614,6 +614,56 @@ async fn bulk_preview(
 ) -> Result<Json<Value>, ApiError> {
     principal.require_admin()?;
     let domains = validate_bulk(&input.domains, &input.changes)?;
+    Ok(Json(
+        preview_metadata(&state, &domains, &input.changes).await?,
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CopyPreview {
+    source: String,
+    domains: Vec<String>,
+}
+
+async fn copy_preview(
+    State(state): State<AppState>,
+    principal: Principal,
+    Json(input): Json<CopyPreview>,
+) -> Result<Json<Value>, ApiError> {
+    principal.require_admin()?;
+    let source = canonicalize(&input.source)?;
+    // Project policy settings only. Free-form content rules can contain credentials.
+    let snapshot: Value = sqlx::query_scalar(
+        "SELECT to_jsonb(settings) FROM (
+            SELECT monitoring_profile,scan_interval_override,check_timeout_override,
+                   latency_threshold_ms,ssl_warn_days_override,ssl_critical_days_override,
+                   failure_confirmations_override,health_policy,accepted_http_status_codes,
+                   min_response_size_bytes,max_response_size_bytes,criticality
+            FROM monitored_domains WHERE domain=$1 AND managed=true AND retired_at IS NULL
+         ) settings",
+    )
+    .bind(&source)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::not_found)?;
+    let changes = snapshot.as_object().ok_or_else(ApiError::storage)?;
+    let domains = validate_bulk(&input.domains, changes)?;
+    if domains.contains(&source) {
+        return Err(ApiError::validation());
+    }
+    let mut response = preview_metadata(&state, &domains, changes).await?;
+    response["source"] = json!(source);
+    response["changes"] = snapshot;
+    Ok(Json(response))
+}
+
+async fn preview_metadata(
+    state: &AppState,
+    domains: &[String],
+    changes: &Map<String, Value>,
+) -> Result<Value, ApiError> {
     let rows = sqlx::query(
         "SELECT d.domain,to_jsonb(d) AS metadata,d.xmin::text AS version,c.revision,
                 m.effective_monitoring,to_jsonb(projected) AS projected,g.settings
@@ -634,18 +684,18 @@ async fn bulk_preview(
              WHERE key IN ('scheduler_interval','ssl_warn_days','ssl_critical_days','alert_failure_threshold')
          ) g
          WHERE d.domain=ANY($1) AND d.retired_at IS NULL AND d.managed AND c.singleton",
-    ).bind(&domains).bind(json!(input.changes)).fetch_all(&state.pool).await.map_err(ApiError::storage_from)?;
-    let profile_change = input.changes.contains_key("monitoring_profile");
+    ).bind(domains).bind(json!(changes)).fetch_all(&state.pool).await.map_err(ApiError::storage_from)?;
+    let profile_change = changes.contains_key("monitoring_profile");
     let results = domains.iter().map(|domain| {
         let Some(row) = rows.iter().find(|row| row.get::<&str, _>("domain") == domain) else {
             return bulk_failure(domain, ApiError::not_found());
         };
         let before: Value = row.get("metadata");
-        match merge_metadata(&before, &input.changes) {
+        match merge_metadata(&before, changes) {
             Ok(after) => {
-                let changes = metadata_changes(&before, &after, &input.changes);
-                let mut result = json!({"domain":domain,"status":if changes.is_empty() {"unchanged"} else {"ready"},
-                    "version":metadata_version(state.instance_epoch, &before, row.get("version"), &input.changes, row.get("revision")),"changes":changes});
+                let diff = metadata_changes(&before, &after, changes);
+                let mut result = json!({"domain":domain,"status":if diff.is_empty() {"unchanged"} else {"ready"},
+                    "version":metadata_version(state.instance_epoch, &before, row.get("version"), changes, row.get("revision")),"changes":diff});
                 if profile_change {
                     let previous: Value = row.get("effective_monitoring");
                     let projected: Value = row.get("projected");
@@ -674,7 +724,7 @@ async fn bulk_preview(
             "overrides_cleared": results.iter().filter_map(|row| row["overrides_cleared"].as_u64()).sum::<u64>(),
         });
     }
-    Ok(Json(response))
+    Ok(response)
 }
 
 const PROFILE_OVERRIDE_KEYS: [&str; 6] = [
@@ -811,6 +861,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/monitor/domains", get(list).post(add))
         .route("/monitor/domains/bulk/preview", post(bulk_preview))
+        .route("/monitor/domains/bulk/copy-preview", post(copy_preview))
         .route("/monitor/domains/bulk/apply", post(bulk_apply))
         .route(
             "/monitor/domains/{domain}",
