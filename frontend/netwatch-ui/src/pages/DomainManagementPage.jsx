@@ -60,6 +60,7 @@ import { ENVIRONMENT_LABELS, environmentLabel } from "../lib/domain-groups";
 import { parseDomainTags, tagKey, tagOptions } from "../lib/domain-tags";
 import { useRole } from "../context/AuthContext";
 import { T } from "../lib/i18n";
+import { fmtDt } from "../lib/helpers";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AddModal } from "../components/modals/AddModal";
 import { ConfigRevisionHistory } from "../components/ConfigRevisionHistory";
@@ -447,6 +448,7 @@ function DomainDetailPanel({
     pic_name: domain.pic_name || "",
     pic_contact: domain.pic_contact || "",
     description: domain.description || "",
+    operational_note: domain.operational_note ?? "",
     environment: domain.environment || "",
     is_public: domain.is_public ?? true,
     public_label: domain.public_label || "",
@@ -470,6 +472,7 @@ function DomainDetailPanel({
         Object.entries({
           ...form,
           environment: form.environment || null,
+          operational_note: form.operational_note.trim() || null,
           criticality: form.criticality || null,
           required_http_keyword: form.required_http_keyword.trim() ? form.required_http_keyword : null,
           expected_http_title: form.expected_http_title.trim() ? form.expected_http_title : null,
@@ -517,6 +520,9 @@ function DomainDetailPanel({
         if (codes.length > 500 || codes.some((code) => !/^[1-5][0-9]{2}$/.test(code)))
           throw new Error("Masukkan kode HTTP 100–599 yang dipisahkan koma.");
         body.accepted_http_status_codes = codes.length ? codes.map(Number) : null;
+      }
+      if (new TextEncoder().encode(form.operational_note).length > 4000) {
+        throw new Error("Catatan operasional maksimal 4.000 byte.");
       }
       for (const [key, label] of RESPONSE_SIZE_FIELDS) {
         const value = form[key];
@@ -612,6 +618,7 @@ function DomainDetailPanel({
       pic_name: domain.pic_name || "",
       pic_contact: domain.pic_contact || "",
       description: domain.description || "",
+      operational_note: domain.operational_note ?? "",
       environment: domain.environment || "",
       is_public: domain.is_public ?? true,
       public_label: domain.public_label || "",
@@ -1060,6 +1067,25 @@ function DomainDetailPanel({
                 <p>
                   {domain.description || <Muted>Belum ada keterangan.</Muted>}
                 </p>
+              )}
+            </FieldRow>
+          </div>
+          <div className="dm-description">
+            <FieldRow icon={FileText} label="Catatan operasional">
+              {editing ? (
+                <textarea className="dm-input" aria-label="Catatan operasional" rows={4}
+                  maxLength={4000} value={form.operational_note}
+                  onChange={(event) => set("operational_note", event.target.value)} />
+              ) : (
+                <p>{domain.operational_note || <Muted>Belum ada catatan.</Muted>}</p>
+              )}
+              {domain.operational_note_updated_at && domain.operational_note_updated_by && (
+                <small className="dm-note-editor">
+                  Terakhir diubah oleh {domain.operational_note_updated_by} ·{" "}
+                  <time dateTime={domain.operational_note_updated_at}>
+                    {fmtDt(domain.operational_note_updated_at)} WIB
+                  </time>
+                </small>
               )}
             </FieldRow>
           </div>

@@ -2033,3 +2033,168 @@ async fn copy_domain_configuration_uses_reviewed_snapshot_without_identity_secre
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn operational_note_keeps_last_editor_only_on_changes_and_redacts_audit_values() {
+    let (admin, pool, schema, state, admin_token, user_token) = isolated().await;
+    let second: Uuid = sqlx::query_scalar(
+        "INSERT INTO users(username,password_hash,role,is_active,created_at)
+         SELECT 'note-editor',password_hash,'admin',true,now() FROM users WHERE username='owner'
+         RETURNING user_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let second_token = state
+        .auth
+        .issue_token("note-editor", second, "admin", 1)
+        .unwrap();
+    let router = app::router(state);
+    sqlx::query("INSERT INTO monitored_domains(domain,added_at,description) VALUES('notes.example',now(),'Existing description')")
+        .execute(&pool).await.unwrap();
+    let path = "/monitor/domains/notes.example";
+
+    let (status, empty) = request(&router, "GET", path, Some(&user_token), None, None).await;
+    assert_eq!(status, StatusCode::OK, "{empty}");
+    assert!(empty["operational_note"].is_null());
+    assert!(empty["operational_note_updated_at"].is_null());
+    assert!(empty["operational_note_updated_by"].is_null());
+    let (status, _) = request(
+        &router,
+        "PUT",
+        path,
+        Some(&user_token),
+        Some(json!({"operational_note":"unauthorized"})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    for invalid in [
+        json!({"operational_note_updated_by":"forged"}),
+        json!({"operational_note_updated_at":"2026-01-01T00:00:00Z"}),
+        json!({"operational_note":"é".repeat(2001)}),
+    ] {
+        let (status, _) = request(
+            &router,
+            "PUT",
+            path,
+            Some(&admin_token),
+            Some(invalid),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    let note = "fixture-note-private\n<em>plain text</em>";
+    let (status, first) = request(
+        &router,
+        "PUT",
+        path,
+        Some(&admin_token),
+        Some(json!({"operational_note":format!("  {note}  ")})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{first}");
+    assert_eq!(first["operational_note"], note);
+    assert_eq!(first["operational_note_updated_by"], "owner");
+    assert_eq!(first["description"], "Existing description");
+    assert_eq!(first["generation"], empty["generation"]);
+    assert_eq!(first["schedule_revision"], empty["schedule_revision"]);
+    let revision = first["metadata_revision"].as_i64().unwrap();
+    assert_eq!(
+        Some(revision),
+        empty["metadata_revision"].as_i64().map(|value| value + 1)
+    );
+    let (status, same) = request(
+        &router,
+        "PUT",
+        path,
+        Some(&second_token),
+        Some(json!({"operational_note":format!("{note}\n")})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{same}");
+    assert_eq!(same["operational_note_updated_by"], "owner");
+    assert_eq!(
+        same["operational_note_updated_at"],
+        first["operational_note_updated_at"]
+    );
+    assert_eq!(same["metadata_revision"], revision);
+
+    let (status, _) = request(
+        &router,
+        "PUT",
+        path,
+        Some(&second_token),
+        Some(json!({"description":"Updated description"})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, saved) = request(&router, "GET", path, Some(&user_token), None, None).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["operational_note_updated_by"], "owner");
+    assert_eq!(
+        saved["operational_note_updated_at"],
+        first["operational_note_updated_at"]
+    );
+    assert_eq!(saved["description"], "Updated description");
+    let (status, cleared) = request(
+        &router,
+        "PUT",
+        path,
+        Some(&second_token),
+        Some(json!({"operational_note":null})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{cleared}");
+    assert!(cleared["operational_note"].is_null());
+    assert_eq!(cleared["operational_note_updated_by"], "note-editor");
+    let time = |value: &Value| {
+        value["operational_note_updated_at"]
+            .as_str()
+            .unwrap()
+            .parse::<chrono::DateTime<chrono::Utc>>()
+            .unwrap()
+    };
+    assert!(time(&cleared) > time(&first));
+    assert_eq!(cleared["generation"], empty["generation"]);
+    let (status, list) = request(
+        &router,
+        "GET",
+        "/monitor/domains",
+        Some(&user_token),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    assert_eq!(list[0]["operational_note_updated_by"], "note-editor");
+
+    let audit: Value = sqlx::query_scalar(
+        "SELECT jsonb_agg(change ORDER BY e.id) FROM audit_events e
+         CROSS JOIN LATERAL jsonb_array_elements(e.details->'config_changes') change
+         WHERE e.object_id='notes.example' AND change->>'field'='operational_note'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        audit,
+        json!([
+            {"field":"operational_note","redacted":true},
+            {"field":"operational_note","redacted":true},
+        ])
+    );
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

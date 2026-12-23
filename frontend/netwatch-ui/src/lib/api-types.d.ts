@@ -17,6 +17,7 @@ export interface Domain {
   forbidden_http_keyword:string|null;
   expected_http_title:string|null;
   expected_http_final_url:string|null;
+  operational_note?:string|null; operational_note_updated_at?:string|null; operational_note_updated_by?:string|null;
   min_response_size_bytes?:number|null; max_response_size_bytes?:number|null;
   monitoring_endpoints?:{path:string; required:boolean; json_validation?:{pointer:string; expected:string|number|boolean|null}|null}[];
   criticality?:"critical"|"high"|"normal"|"low"|null;

@@ -1356,3 +1356,8 @@ textarea.dm-input {
   align-items: center;
   gap: 0.5rem;
 }
+
+.dm-note-editor {
+  display: block;
+  color: var(--nw-text-secondary);
+}
