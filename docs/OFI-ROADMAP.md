@@ -330,8 +330,19 @@ Mulai dari [Domain](../backend/src/domains.rs), [pemeriksaan jaringan](../backen
 
 - **APP-57** Bandingkan sembilan header dari respons HTTP akhir, mencakup Content-Type, HSTS, CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, Cross-Origin-Opener-Policy, dan Cross-Origin-Resource-Policy. Perbandingan memakai sidik jari internal per generasi domain. Cookie, otorisasi, Location dan header di luar daftar tidak masuk perbandingan. Rotasi nilai nonce dan perubahan tujuan pelaporan CSP diabaikan. Header yang tidak dapat dibaca atau melampaui 4 KiB per nama tidak mengubah acuan. Quick Diagnostics dan rantai redirect yang belum selesai tidak memperbarui acuan. Detail Domain dan Timeline Perubahan mencatat penambahan, penghapusan dan perubahan dengan waktu observasi serta nilai aman, seperti max-age HSTS. Nilai mentah CSP dan header bertipe teks bebas tidak dicatat. Fixture memverifikasi daftar aman, rotasi nonce, penambahan, penghapusan, perubahan dan deduplikasi timeline. Sebanyak 108 tes unit backend, 14 tes integrasi TimescaleDB, 50 tes frontend, dan build produksi frontend lulus.
 
-- [ ] Gunakan fixture untuk HTTP 200 dengan konten salah, redirect, TLS gagal, timeout, JSON rusak, rotasi DNS dan endpoint tambahan yang gagal saat halaman utama sehat.
-- [ ] Domain lama tetap berjalan dengan konfigurasi bawaan. Status, alasan dan durasi dapat ditelusuri. Ulangi uji kapasitas dengan beberapa endpoint per domain sebelum menaikkan batas.
+- [x] Gunakan fixture untuk HTTP 200 dengan konten salah, redirect, TLS gagal, timeout, JSON rusak, rotasi DNS dan endpoint tambahan yang gagal saat halaman utama sehat.
+- [x] Domain lama tetap berjalan dengan konfigurasi bawaan. Status, alasan dan durasi dapat ditelusuri. Ulangi uji kapasitas dengan beberapa endpoint per domain sebelum menaikkan batas.
+
+**Verifikasi regresi.** Fixture mencakup HTTP 200 dengan konten salah, redirect, TLS gagal, timeout, JSON rusak, rotasi DNS, dan kegagalan endpoint wajib ketika respons utama diterima. Regresi scheduler, diagnostik, arsip, dan digest SSL terjadwal serta manual juga lulus. Domain yang dibuat pada skema migrasi 0002 mempertahankan identitas, tag, dan observasi lama setelah migrasi penuh. Domain tersebut kembali diperiksa dengan profil Standard dan kebijakan HTTP bawaan. Hasil menyimpan status HTTP aktual dan durasi, sementara fixture negatif memverifikasi alasan kegagalan. Lulus 108 tes unit backend, 28 tes integrasi TimescaleDB, 50 tes frontend, serta build produksi frontend.
+
+**Uji kapasitas lokal.** Dua skenario masing-masing memakai jendela 30 detik, 8 slot scheduler, 100 domain dengan 3 endpoint dan 1 domain lama tanpa endpoint. Worker dan TimescaleDB berjalan di kontainer masing-masing dengan 2 vCPU. Fixture memakai TCP dan TLS loopback pada build debug. Jumlah observasi dan hasil endpoint mencakup pemeriksaan ulang yang selesai dalam jendela.
+
+| Jeda respons fixture | Domain teramati | Observasi | Endpoint lulus | Timeout | P95 durasi probe | Puncak job aktif teramati |
+|---|---:|---:|---:|---:|---:|---:|
+| 10 ms | 101/101 | 141 | 417 | 0 | 90,9 ms | 7 |
+| 150 ms | 101/101 | 142 | 423 | 0 | 1.020,2 ms | 8 |
+
+Fixture dapat dijalankan ulang dengan filter `scheduler_phase3_endpoint_capacity_and_legacy_upgrade` memakai sertifikat TLS dan database disposable seperti pada [Baseline BE-01](OFI-BE-01-BASELINE.md). Batas produksi yang berlaku tetap tiga endpoint per domain. Hasil kapasitas mencakup beban lokal yang diuji.
 
 <a id="fase-4"></a>
 

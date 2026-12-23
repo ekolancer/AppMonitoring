@@ -1,6 +1,6 @@
 //! Isolated scheduler baseline. Run the ignored test with a disposable phase3_ database.
 use super::*;
-use sqlx::postgres::PgPoolOptions;
+use sqlx::{migrate::Migrate, postgres::PgPoolOptions};
 
 struct Scenario {
     domains: i32,
@@ -8,6 +8,7 @@ struct Scenario {
     delay_ms: u64,
     concurrency: Option<i64>,
     manual: bool,
+    multi_endpoint: bool,
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -22,6 +23,7 @@ async fn scheduler_baseline_be01() {
                 delay_ms,
                 concurrency: None,
                 manual: false,
+                multi_endpoint: false,
             });
         }
     }
@@ -40,9 +42,27 @@ async fn scheduler_concurrency_be03() {
                 delay_ms,
                 concurrency: Some(limit),
                 manual,
+                multi_endpoint: false,
             });
         }
     }
+    run_scenarios(scenarios).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires isolated TimescaleDB and wildcard TLS fixture"]
+async fn scheduler_phase3_endpoint_capacity_and_legacy_upgrade() {
+    let scenarios = [("endpoints-normal", 10), ("endpoints-delayed", 150)]
+        .into_iter()
+        .map(|(profile, delay_ms)| Scenario {
+            domains: 100,
+            profile,
+            delay_ms,
+            concurrency: Some(8),
+            manual: false,
+            multi_endpoint: true,
+        })
+        .collect();
     run_scenarios(scenarios).await;
 }
 
@@ -131,6 +151,29 @@ async fn run_scenarios(scenarios: Vec<Scenario>) {
             .connect(&url)
             .await
             .unwrap();
+        let legacy_id = if scenario.multi_endpoint {
+            // Seed data before the monitoring feature migrations so defaults are exercised on upgrade.
+            let mut connection = pool.acquire().await.unwrap();
+            connection.ensure_migrations_table().await.unwrap();
+            for migration in crate::database::MIGRATOR.iter().take(2) {
+                connection.apply(migration).await.unwrap();
+            }
+            let id: Uuid = sqlx::query_scalar(
+                "INSERT INTO monitored_domains(domain,added_at,tags)
+                 VALUES('app-legacy.fixture.example','2025-01-01T00:00:00Z','legacy-fixture')
+                 RETURNING domain_id",
+            )
+            .fetch_one(&mut *connection)
+            .await
+            .unwrap();
+            sqlx::query(
+                "INSERT INTO check_history(domain,checked_at,http_online,http_status_code,http_latency_ms)
+                 VALUES('app-legacy.fixture.example','2025-01-01T00:00:01Z',true,404,123)",
+            ).execute(&mut *connection).await.unwrap();
+            Some(id)
+        } else {
+            None
+        };
         crate::database::MIGRATOR.run(&pool).await.unwrap();
         let auth = crate::auth::AuthService::new(crate::auth::AuthOptions {
             signing_keys: [("baseline".into(), vec![17; 32])].into(),
@@ -150,6 +193,11 @@ async fn run_scenarios(scenarios: Vec<Scenario>) {
                 .execute(&pool)
                 .await
                 .unwrap();
+        if scenario.multi_endpoint {
+            sqlx::query("UPDATE monitored_domains SET monitoring_endpoints=$1 WHERE domain <> 'app-legacy.fixture.example'")
+                .bind(json!([{"path":"/login"},{"path":"/api/health","required":true},{"path":"/ready","required":true}]))
+                .execute(&pool).await.unwrap();
+        }
         let (checker, fixture) = crate::network::NetworkChecker::baseline_fixture(
             Duration::from_millis(scenario.delay_ms),
         )
@@ -270,7 +318,7 @@ async fn run_scenarios(scenarios: Vec<Scenario>) {
         let result: Value = sqlx::query_scalar(
                 "WITH observed AS (
                     SELECT domain_id,http_online,http_error,total_duration_ms FROM check_history
-                    WHERE completed_at < $1 + make_interval(secs=>$2)
+                    WHERE completed_at >= $1 AND completed_at < $1 + make_interval(secs=>$2)
                 ), started AS (
                     SELECT source_kind, EXTRACT(EPOCH FROM started_at-$1)*1000 AS burst_wait_ms
                     FROM jobs WHERE started_at < $1 + make_interval(secs=>$2)
@@ -294,6 +342,67 @@ async fn run_scenarios(scenarios: Vec<Scenario>) {
         println!(
             "BASELINE_RESULT {count} {profile} pending={peak_pending} running={peak_running} {result}"
         );
+        if let Some(legacy_id) = legacy_id {
+            assert_eq!(result["domains_observed"], count + 1, "{result}");
+            assert_eq!(result["timeouts"], 0, "{result}");
+            let coverage: Value = sqlx::query_scalar(
+                "WITH measured AS (
+                     SELECT domain_id,result_json
+                     FROM check_history
+                     WHERE completed_at >= $1 AND completed_at < $1 + make_interval(secs=>$2)
+                       AND domain_id <> $3
+                 )
+                 SELECT jsonb_build_object(
+                   'observations', count(*),
+                   'endpoint_passed', COALESCE(sum(jsonb_array_length(result_json->'endpoints')),0),
+                   'all_valid', bool_and(COALESCE(
+                       jsonb_array_length(result_json->'endpoints')=3
+                       AND result_json#>>'{http,status_code}'='200'
+                       AND result_json#>>'{http,required_endpoint_failed}'='false'
+                       AND NOT EXISTS (
+                           SELECT 1 FROM jsonb_array_elements(result_json->'endpoints') AS e
+                           WHERE e->>'status' IS DISTINCT FROM 'passed'
+                              OR e->>'status_code' IS DISTINCT FROM '200'
+                              OR COALESCE((e->>'duration_ms')::double precision, 1001) > 1000
+                       ),false))
+                 ) FROM measured",
+            )
+            .bind(started)
+            .bind(window as f64)
+            .bind(legacy_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert_eq!(coverage["all_valid"], true, "{coverage}");
+            assert_eq!(
+                coverage["endpoint_passed"].as_u64().unwrap(),
+                coverage["observations"].as_u64().unwrap() * 3
+            );
+            let legacy: Value = sqlx::query_scalar(
+                "SELECT jsonb_build_object(
+                     'domain_id',d.domain_id,'tags',d.tags,'health_policy',d.health_policy,
+                     'accepted_http_status_codes',d.accepted_http_status_codes,
+                     'monitoring_endpoints',d.monitoring_endpoints,'monitoring_profile',d.monitoring_profile,
+                     'latest',l.result_json,
+                     'legacy_history_exists',EXISTS(SELECT 1 FROM check_history h
+                         WHERE h.domain=d.domain AND h.checked_at='2025-01-01T00:00:01Z'
+                           AND h.http_online AND h.http_status_code=404 AND h.http_latency_ms=123)
+                 ) FROM monitored_domains d JOIN monitor_latest_results l USING(domain_id)
+                 WHERE d.domain='app-legacy.fixture.example'",
+            ).fetch_one(&pool).await.unwrap();
+            assert_eq!(legacy["domain_id"], json!(legacy_id));
+            assert_eq!(legacy["tags"], "legacy-fixture");
+            assert_eq!(legacy["health_policy"], "legacy_lt500");
+            assert!(legacy["accepted_http_status_codes"].is_null());
+            assert_eq!(legacy["monitoring_endpoints"], json!([]));
+            assert_eq!(legacy["monitoring_profile"], "standard");
+            assert_eq!(legacy["legacy_history_exists"], true);
+            assert_eq!(legacy["latest"]["http"]["online"], true);
+            assert_eq!(legacy["latest"]["http"]["status_code"], 200);
+            assert!(legacy["latest"]["evidence"]["total_duration_ms"].is_number());
+            assert!(legacy["latest"].get("endpoints").is_none());
+            println!("PHASE3_ENDPOINT_CAPACITY {profile} {coverage}");
+        }
         state.cancel.cancel();
         worker.await.unwrap();
         let lag_count = state
