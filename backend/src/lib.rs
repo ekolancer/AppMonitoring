@@ -9,6 +9,7 @@ pub mod auth;
 pub mod configuration;
 pub mod domains;
 pub mod error;
+mod flapping;
 pub mod importer;
 
 pub mod heartbeat;

@@ -23,7 +23,10 @@ async fn states(
         .as_deref()
         .map(crate::domains::canonicalize)
         .transpose()?;
-    let rows=sqlx::query("SELECT domain,last_status,consecutive_failures,alerted_offline,is_flapping,muted_until,muted_until_resolved,last_alert_at,offline_since,last_escalation_at,last_escalation_step,last_days_remain,last_ssl_grade,ssl_warn_last_date,ssl_crit_last_date,ssl_exp_last_date,generation,last_applied_seq FROM alert_state WHERE ($1::text IS NULL OR domain=$1) ORDER BY domain LIMIT 1001").bind(domain).fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT domain,last_status,consecutive_failures,alerted_offline,
+        COALESCE(a.is_flapping AND EXISTS(SELECT 1 FROM monitored_domains d
+            WHERE d.domain_id=a.domain_id AND d.generation=a.generation AND d.is_active AND d.in_use
+                AND d.retired_at IS NULL),false) AS is_flapping,muted_until,muted_until_resolved,last_alert_at,offline_since,last_escalation_at,last_escalation_step,last_days_remain,last_ssl_grade,ssl_warn_last_date,ssl_crit_last_date,ssl_exp_last_date,generation,last_applied_seq FROM alert_state a WHERE ($1::text IS NULL OR domain=$1) ORDER BY domain LIMIT 1001").bind(domain).fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
     if rows.len() > 1000 {
         return Err(ApiError::validation());
     }
@@ -154,7 +157,7 @@ async fn reset(
     .map_err(|_| ApiError::storage())?
     .ok_or_else(ApiError::not_found)?;
     // Preserve open-incident ownership so resetting notification controls cannot duplicate an incident.
-    sqlx::query("UPDATE alert_state SET consecutive_failures=0,first_failure_evidence=NULL,first_failure_evidence_expires_at=NULL,consecutive_anomalies=0,latency_spike_last_at=NULL,status_change_count=0,flap_window_start=NULL,flap_last_alert_at=NULL,is_flapping=false,muted_until=NULL,muted_until_resolved=false,alerted_offline=EXISTS(SELECT 1 FROM monitor_incidents WHERE domain_id=$2 AND NOT resolved),alert_revision=alert_revision+1 WHERE domain=$1").bind(&domain).bind(did).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    sqlx::query("UPDATE alert_state SET consecutive_failures=0,first_failure_evidence=NULL,first_failure_evidence_expires_at=NULL,consecutive_anomalies=0,latency_spike_last_at=NULL,status_change_count=0,flap_transition_times='{}',flap_window_start=NULL,flap_last_alert_at=NULL,is_flapping=false,muted_until=NULL,muted_until_resolved=false,alerted_offline=EXISTS(SELECT 1 FROM monitor_incidents WHERE domain_id=$2 AND NOT resolved),alert_revision=alert_revision+1 WHERE domain=$1").bind(&domain).bind(did).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     crate::audit::record(
         &mut tx,
         &principal.username,

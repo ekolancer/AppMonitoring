@@ -2824,3 +2824,129 @@ async fn incident_history_combines_filters_before_pagination() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn flapping_uses_recent_routine_transitions_until_a_stable_result() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    sqlx::query(
+        "INSERT INTO app_config(key,value)
+         VALUES('flap_threshold','3'),('flap_window_mins','5'),('flap_alert_enabled','false')
+         ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES('timeline.example',clock_timestamp()) RETURNING domain_id",
+    ).fetch_one(&pool).await.unwrap();
+    let result_path = "/monitor/results/timeline.example";
+    let alert_state = "/alerts/state?domain=timeline.example";
+
+    for (seq, minute, online, expected_count, unstable) in [
+        (1, 0, true, 0, false),
+        (2, 1, false, 1, false),
+        (3, 4, true, 2, false),
+        (4, 6, false, 2, false),
+        (5, 7, true, 3, true),
+        (6, 8, false, 4, true),
+        (7, 10, false, 3, true),
+    ] {
+        observed(&pool, did, seq, minute, online, 100.0).await;
+        let (status, result) = request(&router, "GET", result_path, Some(&operator)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(result["flapping"], unstable, "minute {minute}");
+        let count: i32 =
+            sqlx::query_scalar("SELECT status_change_count FROM alert_state WHERE domain_id=$1")
+                .bind(did)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(count, expected_count, "minute {minute}");
+    }
+
+    let (fence, result, revision) = staged_job(&pool, did, 8, 12, true, 100.0).await;
+    sqlx::query("UPDATE jobs SET diagnostic_only=true WHERE job_id=$1")
+        .bind(fence.job_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    app_mon_backend::history::commit_job(
+        &pool,
+        "timeline.example",
+        did,
+        1,
+        revision,
+        result,
+        fence,
+    )
+    .await
+    .unwrap();
+    observed(&pool, did, 9, 12, false, 100.0).await;
+    let (_, state) = request(&router, "GET", alert_state, Some(&operator)).await;
+    assert_eq!(state["states"][0]["flapping"], true);
+    observed(&pool, did, 10, 13, false, 100.0).await;
+    let (_, stable) = request(&router, "GET", result_path, Some(&operator)).await;
+    assert_eq!(stable["flapping"], false);
+    assert_eq!(stable["http"]["online"], false);
+
+    for (seq, minute, online) in [(11, 14, true), (12, 15, false), (13, 16, true)] {
+        observed(&pool, did, seq, minute, online, 100.0).await;
+    }
+    let (_, unstable) = request(&router, "GET", result_path, Some(&operator)).await;
+    assert_eq!(unstable["flapping"], true);
+    sqlx::query("UPDATE monitored_domains SET generation=2 WHERE domain_id=$1")
+        .bind(did)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, stale) = request(&router, "GET", result_path, Some(&operator)).await;
+    assert_eq!(stale["flapping"], false);
+    let (_, stale_alert) = request(&router, "GET", alert_state, Some(&operator)).await;
+    assert_eq!(stale_alert["states"][0]["flapping"], false);
+    let (fence, result, revision) = staged_job(&pool, did, 1, 17, false, 100.0).await;
+    sqlx::query("UPDATE jobs SET generation=2 WHERE job_id=$1")
+        .bind(fence.job_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE monitor_domain_state SET generation=2,last_applied_seq=0 WHERE domain_id=$1",
+    )
+    .bind(did)
+    .execute(&pool)
+    .await
+    .unwrap();
+    app_mon_backend::history::commit_job(
+        &pool,
+        "timeline.example",
+        did,
+        2,
+        revision,
+        result,
+        fence,
+    )
+    .await
+    .unwrap();
+    let current: (i32, bool) = sqlx::query_as(
+        "SELECT status_change_count,is_flapping FROM alert_state WHERE domain_id=$1",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(current, (0, false));
+    let sent: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM alert_outbox WHERE event_type='flapping'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(sent, 0);
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

@@ -45,6 +45,9 @@ test("domain health distinguishes application failures, outages, latency, and fl
   assert.equal(domainHealth({ ...up, http: { ...up.http, latency_threshold_exceeded: true } }), "degraded");
   assert.equal(domainHealth({ ...up, latency_anomaly: true }), "degraded");
   assert.equal(domainHealth({ ...up, flapping: true }), "unstable");
+  const down = { ...up, http: { online: false, error: "CONNECT_FAILED" } };
+  assert.equal(domainHealth({ ...down, flapping: true }), "unstable");
+  assert.equal(domainHealth({ ...down, flapping: false }), "down");
   assert.equal(domainHealth({ ...up, http: { online: false, error: "CONNECT_FAILED" } }), "down");
   assert.equal(domainHealth({ ...up, http: { online: false, status_code: 503 } }), "application_error");
   assert.equal(domainHealth({ ...up, http: { online: false, required_endpoint_failed: true, status_code: 200 } }), "application_error");

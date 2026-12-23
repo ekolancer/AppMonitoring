@@ -411,7 +411,7 @@ function AlertStates({ alerts, error, admin, busy, onReset }) {
             </div>
             <div className="inc-alert-meta">
               <span>{item.consecutive_failures} kegagalan berturut-turut</span>
-              <span className={item.flapping ? "inc-warning" : undefined}>{item.flapping ? "Status sering berubah" : "Tidak terdeteksi flapping"}</span>
+              <span className={item.flapping ? "inc-warning" : undefined}>{item.flapping ? "Unstable · status sering berubah" : "Tidak terdeteksi flapping"}</span>
             </div>
             <div className="inc-row-actions">
               <span className="inc-mute">

@@ -482,7 +482,7 @@ async fn apply_incident_transition(
         .map(|v| v.with_timezone(&Utc))
         .ok_or_else(ApiError::storage)?;
     let online = result["http"]["online"].as_bool().unwrap_or(false);
-    let state=sqlx::query("SELECT domain_id,generation,offline_since,first_failure_evidence,first_failure_evidence_expires_at,consecutive_failures,last_status,status_change_count,flap_window_start,flap_last_alert_at,is_flapping,muted_until,muted_until_resolved FROM alert_state WHERE domain=$1 FOR UPDATE").bind(domain).fetch_optional(&mut **tx).await.map_err(ApiError::storage_from)?;
+    let state=sqlx::query("SELECT domain_id,generation,offline_since,first_failure_evidence,first_failure_evidence_expires_at,consecutive_failures,last_status,flap_transition_times,flap_window_start,flap_last_alert_at,is_flapping,muted_until,muted_until_resolved FROM alert_state WHERE domain=$1 FOR UPDATE").bind(domain).fetch_optional(&mut **tx).await.map_err(ApiError::storage_from)?;
     // The domain row is already locked by commit_inner, so this streak belongs to one episode.
     let open_incident = sqlx::query_as::<_, OpenIncident>(
         "SELECT incident_id,recovery_successes,recovery_generation,
@@ -501,22 +501,22 @@ async fn apply_incident_transition(
     let failures = same_generation
         .and_then(|r| r.get::<Option<i32>, _>("consecutive_failures"))
         .unwrap_or(0);
-    let prior_status = state
-        .as_ref()
-        .and_then(|r| r.get::<Option<String>, _>("last_status"));
-    let mut flips = state
-        .as_ref()
-        .and_then(|r| r.get::<Option<i32>, _>("status_change_count"))
-        .unwrap_or(0);
-    let mut flap_start = state
-        .as_ref()
-        .and_then(|r| r.get::<Option<DateTime<Utc>>, _>("flap_window_start"));
-    let mut flapping = state
-        .as_ref()
-        .is_some_and(|r| r.get::<Option<bool>, _>("is_flapping").unwrap_or(false));
-    let previous_flap_alert = state
-        .as_ref()
-        .and_then(|r| r.get::<Option<DateTime<Utc>>, _>("flap_last_alert_at"));
+    let prior_status = same_generation.and_then(|row| row.get::<Option<String>, _>("last_status"));
+    let mut flap = crate::flapping::Window {
+        transitions: same_generation.map_or_else(Vec::new, |row| row.get("flap_transition_times")),
+        unstable: same_generation
+            .is_some_and(|row| row.get::<Option<bool>, _>("is_flapping").unwrap_or(false)),
+    };
+    // Older instances only tracked the beginning of their current window.
+    if flap.unstable
+        && flap.transitions.is_empty()
+        && let Some(anchor) =
+            same_generation.and_then(|row| row.get::<Option<DateTime<Utc>>, _>("flap_window_start"))
+    {
+        flap.transitions.push(anchor);
+    }
+    let previous_flap_alert =
+        same_generation.and_then(|row| row.get::<Option<DateTime<Utc>>, _>("flap_last_alert_at"));
     let muted_until = state
         .as_ref()
         .and_then(|r| r.get::<Option<DateTime<Utc>>, _>("muted_until"));
@@ -541,30 +541,32 @@ async fn apply_incident_transition(
     }
     .max(1);
     let config=sqlx::query_scalar::<_,Value>("SELECT COALESCE(jsonb_object_agg(key,value::jsonb),'{}'::jsonb) FROM app_config WHERE key=ANY(ARRAY['flap_threshold','flap_window_mins','flap_cooldown_mins','flap_alert_enabled','alerts_maintenance_until','alert_recovery_threshold']::text[])").fetch_one(&mut **tx).await.map_err(ApiError::storage_from)?;
-    let flap_need = config["flap_threshold"].as_i64().unwrap_or(4).max(2) as i32;
-    let flap_window = config["flap_window_mins"].as_i64().unwrap_or(15).max(1);
+    let flap_need = config["flap_threshold"]
+        .as_u64()
+        .unwrap_or(4)
+        .clamp(2, 10_000) as usize;
+    let flap_window = chrono::TimeDelta::minutes(
+        config["flap_window_mins"]
+            .as_i64()
+            .unwrap_or(15)
+            .clamp(1, 10_000),
+    );
     let flap_cooldown = config["flap_cooldown_mins"].as_i64().unwrap_or(30).max(1);
     let flap_enabled = config["flap_alert_enabled"].as_bool().unwrap_or(false);
-    let status = if online { "online" } else { "offline" };
-    if prior_status.as_deref().is_some_and(|p| p != status) {
-        if flap_start
-            .is_some_and(|t| checked_at.signed_duration_since(t).num_minutes() <= flap_window)
-        {
-            flips = flips.saturating_add(1);
-        } else {
-            flips = 1;
-            flap_start = Some(checked_at);
-        }
-    } else if flap_start
-        .is_some_and(|t| checked_at.signed_duration_since(t).num_minutes() > flap_window)
-    {
-        flips = 0;
-        flap_start = None;
-        flapping = false;
+    let observed_status = result["http"]["online"]
+        .as_bool()
+        .map(|online| if online { "online" } else { "offline" });
+    if let Some(status) = observed_status {
+        flap.observe(
+            checked_at,
+            prior_status
+                .as_deref()
+                .is_some_and(|prior| matches!(prior, "online" | "offline") && prior != status),
+            flap_window,
+            flap_need,
+        );
     }
-    if flips >= flap_need {
-        flapping = true;
-    }
+    let flapping = flap.unstable;
     let previous_successes = open_incident
         .as_ref()
         .filter(|incident| incident.recovery_generation == Some(generation))
@@ -700,10 +702,22 @@ async fn apply_incident_transition(
             alert_revision=alert_state.alert_revision+1
          WHERE alert_state.last_applied_seq<EXCLUDED.last_applied_seq OR alert_state.generation<>EXCLUDED.generation",
     )
-    .bind(domain).bind(domain_id).bind(generation).bind(seq).bind(status).bind(count).bind(is_down)
+    .bind(domain).bind(domain_id).bind(generation).bind(seq).bind(observed_status.or(prior_status.as_deref())).bind(count).bind(is_down)
     .bind(first_failed_at).bind(snapshot.as_ref().filter(|_| !is_down)).bind(snapshot_expiry.filter(|_| !is_down))
     .execute(&mut **tx).await.map_err(ApiError::storage_from)?;
-    sqlx::query("UPDATE alert_state SET status_change_count=$2,flap_window_start=$3,is_flapping=$4 WHERE domain=$1").bind(domain).bind(flips).bind(flap_start).bind(flapping).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
+    sqlx::query(
+        "UPDATE alert_state SET status_change_count=$2,flap_window_start=$3,is_flapping=$4,
+            flap_transition_times=$5,flap_last_alert_at=$6 WHERE domain=$1",
+    )
+    .bind(domain)
+    .bind(flap.transitions.len() as i32)
+    .bind(flap.transitions.first().copied())
+    .bind(flapping)
+    .bind(&flap.transitions)
+    .bind(previous_flap_alert)
+    .execute(&mut **tx)
+    .await
+    .map_err(ApiError::storage_from)?;
     if !muted && !maintenance {
         if let Some((kind, severity)) = transition.filter(|_| !suppress_individual) {
             enqueue_transition(
@@ -722,6 +736,7 @@ async fn apply_incident_transition(
             .await?;
         }
         if flapping
+            && observed_status.is_some()
             && flap_enabled
             && previous_flap_alert.is_none_or(|last| {
                 checked_at.signed_duration_since(last).num_minutes() >= flap_cooldown
@@ -1313,7 +1328,7 @@ where
                 COALESCE(a.is_flapping,false) AS flapping,
                 COALESCE(a.consecutive_anomalies,0)>0 AS latency_anomaly
          FROM monitored_domains d LEFT JOIN monitor_latest_results l ON l.domain_id=d.domain_id
-         LEFT JOIN alert_state a ON a.domain=d.domain AND a.generation=d.generation
+         LEFT JOIN alert_state a ON a.domain=d.domain AND a.domain_id=d.domain_id AND a.generation=d.generation
          LEFT JOIN LATERAL (SELECT to_jsonb(h) AS row FROM check_history h
              WHERE l.domain_id IS NULL AND h.domain=d.domain AND h.result_json IS NULL
              ORDER BY h.checked_at DESC,h.id DESC LIMIT 1) h ON true
