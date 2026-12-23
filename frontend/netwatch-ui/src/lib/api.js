@@ -312,6 +312,9 @@ export const api = {
   getDnsTrend: (domain, year, month, options = {}) => apiRequest(
     `/timeseries/${enc(domain)}/dns${query({ year, month })}`, options,
   ),
+  getTcpTrend: (domain, year, month, options = {}) => apiRequest(
+    `/timeseries/${enc(domain)}/tcp${query({ year, month })}`, options,
+  ),
   getLatencyTrend: (domain, options = {}) => apiRequest(`/timeseries/${enc(domain)}/latency${query({ start: options.start, end: options.end, bucket_minutes: options.bucket_minutes, hours: options.hours })}`, options),
   getUptimeWindows: (domain, options = {}) => apiRequest(`/timeseries/${enc(domain)}/uptime${query({ start: options.start, end: options.end })}`, options),
   getAggregated: (domain, options = {}) => apiRequest(`/timeseries/${enc(domain)}/aggregated${query({ start: options.start, end: options.end, bucket_minutes: options.bucket_minutes, hours: options.hours, source: options.source })}`, options),

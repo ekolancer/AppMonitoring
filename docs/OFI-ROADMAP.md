@@ -452,7 +452,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 
 - [x] **APP-59** Tampilkan latency P50, P95 dan P99 per domain dan periode beserta jumlah sampel.
 - [x] **APP-60** Tampilkan tren durasi DNS dan jumlah resolusi gagal.
-- [ ] **APP-61** Tampilkan tren waktu koneksi TCP dan kegagalan koneksi.
+- [x] **APP-61** Tampilkan tren waktu koneksi TCP dan kegagalan koneksi.
 - [ ] **APP-62** Tampilkan tren TLS handshake dan kegagalan TLS untuk HTTPS.
 - [ ] **APP-63** Tampilkan tren TTFB dengan definisi titik awal pengukuran yang konsisten.
 - [ ] **APP-71** Tetapkan target SLA per domain dan simpan periode berlakunya agar perubahan tidak menulis ulang laporan lama.
@@ -485,6 +485,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 **APP-59** Halaman **SLA & time-series** menampilkan P50, P95, P99, dan jumlah sampel latency untuk setiap domain pada bulan laporan WIB. Ringkasan domain 24 jam juga menampilkan keempat metrik dan rentang waktunya dalam WIB. Persentil memakai interpolasi linear atas pengukuran HTTP mentah yang valid dari status online atau offline yang diketahui, dalam interval awal inklusif hingga akhir eksklusif. Laporan bulanan mengikuti pengecualian maintenance SLA. Sampel kosong menghasilkan jumlah nol dan persentil tanpa nilai. Fixture API memverifikasi bahwa empat sampel 0, 10, 30, dan 100 ms menghasilkan P50 20 ms, P95 89,5 ms, dan P99 97,9 ms. Fixture juga memeriksa batas periode, data impor, pemisahan domain, dan sampel tidak valid.
 
 **APP-60** Panel **Tren resolusi DNS** pada **SLA & time-series** mengikuti domain dan bulan laporan yang dipilih. Grafik dan tabel harian menampilkan rata-rata durasi DNS terukur, jumlah sampel durasi, dan jumlah observasi dengan kegagalan resolusi HTTP termasuk timeout DNS. Durasi terukur dari pemeriksaan gagal tetap dihitung. Kegagalan SSL terpisah, penolakan kebijakan, dan Quick Diagnostics tidak masuk hitungan kegagalan DNS. Hari tanpa bukti tidak diberi rata-rata atau angka kegagalan, dan panel menandai kemungkinan riwayat mentah terpotong oleh retensi. Pengelompokan hari memakai Asia/Jakarta dengan awal periode inklusif dan akhir eksklusif. Fixture API memverifikasi batas hari dan bulan WIB, timeout, pemisahan domain, nilai nol terukur, serta hari tanpa data.
+
+**APP-61** Pilih **Koneksi TCP** pada pemilih **Tahap jaringan** di **SLA & time-series**. Grafik dan tabel memakai domain dan bulan WIB yang sama dengan tren DNS. Rata-rata harian memakai durasi koneksi yang terukur, termasuk durasi pemeriksaan gagal. Timeout koneksi dan kegagalan koneksi HTTP utama dihitung sekali per observasi. Kegagalan DNS, TLS, kebijakan, serta probe SSL terpisah tidak dihitung sebagai kegagalan TCP. Hari tanpa bukti tidak diberi nilai rata-rata atau angka kegagalan. Fixture API memverifikasi batas hari dan bulan WIB, pemisahan DNS dan TCP, timeout, serta perbedaan antara nol dan data yang tidak tersedia.
 
 ### Verifikasi fase 5
 

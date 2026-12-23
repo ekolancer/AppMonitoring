@@ -2,16 +2,16 @@ WITH observations AS (
     SELECT (checked_at AT TIME ZONE 'Asia/Jakarta')::date AS day,
            COALESCE(evidence->'timings_ms', result_json#>'{evidence,timings_ms}') AS timings,
            COALESCE(failure_stage,evidence->>'failure_stage',
-               result_json#>>'{evidence,failure_stage}') IS NOT DISTINCT FROM 'dns'
+               result_json#>>'{evidence,failure_stage}') IS NOT DISTINCT FROM $5::text
            OR COALESCE(evidence->>'error_code',result_json#>>'{evidence,error_code}','')
-               IN ('DNS_FAILED','DNS_TIMEOUT') AS failed
+               = ANY($6::text[]) AS failed
     FROM check_history
     WHERE domain=$1 AND (domain_id=$2 OR domain_id IS NULL)
       AND checked_at >= $3 AND checked_at < $4
 ), measurements AS (
     SELECT day, failed, jsonb_typeof(timings)='object' OR failed AS recorded,
-           CASE WHEN jsonb_typeof(timings->'dns_ms')='number'
-                THEN (timings->>'dns_ms')::numeric END AS duration_ms
+           CASE WHEN jsonb_typeof(timings->($7::text))='number'
+                THEN (timings->>($7::text))::numeric END AS duration_ms
     FROM observations
 ), daily AS (
     SELECT day, count(*) AS observations, count(*) FILTER (WHERE recorded) AS evidence_count,

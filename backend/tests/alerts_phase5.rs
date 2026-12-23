@@ -4373,3 +4373,93 @@ async fn dns_trend_groups_wib_days_and_counts_primary_resolution_failures() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn tcp_trend_counts_connection_failures_and_keeps_unmeasured_days_distinct() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES
+            ('tcp-trend.example','2026-10-01T00:00:00Z'),('other.example','2026-10-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,checked_at,failure_stage,evidence,result_json)
+         SELECT d.domain,d.domain_id,v.at::timestamptz,v.stage,v.evidence::jsonb,v.result::jsonb
+         FROM (VALUES
+             ('tcp-trend.example','2026-10-31T16:59:59Z','connect',NULL,NULL),
+             ('tcp-trend.example','2026-10-31T17:00:00Z',NULL,'{\"timings_ms\":{\"tcp_ms\":0,\"dns_ms\":13}}',NULL),
+             ('tcp-trend.example','2026-11-01T16:59:59Z','connect','{\"timings_ms\":{\"tcp_ms\":40},\"error_code\":\"CONNECT_TIMEOUT\"}',NULL),
+             ('tcp-trend.example','2026-11-01T17:00:00Z',NULL,NULL,'{\"evidence\":{\"error_code\":\"CONNECT_FAILED\"}}'),
+             ('tcp-trend.example','2026-11-02T01:00:00Z','tls','{\"timings_ms\":{\"tcp_ms\":20},\"error_code\":\"TLS_TIMEOUT\"}',NULL),
+             ('tcp-trend.example','2026-11-02T02:00:00Z','dns','{\"timings_ms\":{\"dns_ms\":10},\"error_code\":\"DNS_FAILED\"}',NULL),
+             ('tcp-trend.example','2026-11-02T03:00:00Z','policy','{\"timings_ms\":{\"tcp_ms\":null},\"error_code\":\"TARGET_NOT_ALLOWED\",\"ssl_error_code\":\"CONNECT_FAILED\"}',NULL),
+             ('tcp-trend.example','2026-11-02T04:00:00Z',NULL,'{\"timings_ms\":{\"tcp_ms\":-1}}',NULL),
+             ('tcp-trend.example','2026-11-03T01:00:00Z',NULL,NULL,NULL),
+             ('tcp-trend.example','2026-11-04T01:00:00Z',NULL,'{\"timings_ms\":{\"tcp_ms\":null}}',NULL),
+             ('tcp-trend.example','2026-11-30T17:00:00Z','connect',NULL,NULL),
+             ('other.example','2026-11-02T01:00:00Z','connect',NULL,NULL)
+         ) v(domain,at,stage,evidence,result) JOIN monitored_domains d USING(domain)",
+    ).execute(&pool).await.unwrap();
+
+    let path = "/timeseries/TCP-TREND.EXAMPLE./tcp?year=2026&month=11";
+    assert_eq!(
+        request(&router, "GET", path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, body) = request(&router, "GET", path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["domain"], "tcp-trend.example");
+    assert_eq!(body["timezone"], "Asia/Jakarta");
+    assert_eq!(body["period_start"], "2026-10-31T17:00:00Z");
+    assert_eq!(body["period_end"], "2026-11-30T17:00:00Z");
+    assert_eq!(body["observations"], 9);
+    assert_eq!(body["evidence_count"], 8);
+    assert_eq!(body["failure_count"], 2);
+    assert_eq!(body["duration_count"], 3);
+    let days = body["days"].as_array().unwrap();
+    assert_eq!(days.len(), 30);
+    assert_eq!(days[0]["day"], "2026-11-01");
+    assert_eq!(days[0]["avg_ms"], 20.0);
+    assert_eq!(days[0]["duration_count"], 2);
+    assert_eq!(days[0]["failure_count"], 1);
+    assert_eq!(days[1]["avg_ms"], 20.0);
+    assert_eq!(days[1]["duration_count"], 1);
+    assert_eq!(days[1]["failure_count"], 1);
+    assert!(days[2]["avg_ms"].is_null() && days[2]["failure_count"].is_null());
+    assert!(days[3]["avg_ms"].is_null());
+    assert_eq!(days[3]["failure_count"], 0);
+    assert_eq!(days[4]["observations"], 0);
+    assert!(days[4]["failure_count"].is_null());
+
+    let (status, dns) = request(
+        &router,
+        "GET",
+        "/timeseries/tcp-trend.example/dns?year=2026&month=11",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(dns["failure_count"], 1);
+    assert_eq!(dns["duration_count"], 2);
+    assert_eq!(dns["days"][0]["avg_ms"], 13.0);
+    let (status, empty) = request(
+        &router,
+        "GET",
+        "/timeseries/tcp-trend.example/tcp?year=2026&month=9",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(empty["duration_count"], 0);
+    assert!(empty["failure_count"].is_null());
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

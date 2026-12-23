@@ -81,7 +81,7 @@
 .sla-meter-track { display: block; height: 4px; margin-top: 4px; border-radius: 3px; overflow: hidden; background: var(--sla-line); }
 .sla-meter-track span { display: block; height: 100%; border-radius: inherit; background: var(--sla-fill); }
 
-.sla-dns-chart { height: 220px; margin-block: 12px; min-width: 0; }
+.sla-network-stage-chart { height: 220px; margin-block: 12px; min-width: 0; }
 .sla-detail { display: grid; gap: 12px; min-width: 0; }
 .sla-series-filters { align-items: end; }
 .sla-series-filters > * { flex: 0 1 260px; }

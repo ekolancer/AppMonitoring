@@ -730,7 +730,7 @@ fn display_anomaly(
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct DnsMonth {
+struct NetworkStageMonth {
     year: Option<i32>,
     month: Option<u32>,
 }
@@ -739,9 +739,45 @@ async fn dns_trend(
     State(state): State<AppState>,
     _: Principal,
     Path(domain): Path<String>,
-    Query(query): Query<DnsMonth>,
+    Query(query): Query<NetworkStageMonth>,
 ) -> Result<Json<Value>, ApiError> {
-    let domain = canonicalize(&domain)?;
+    network_stage_trend(
+        &state,
+        &domain,
+        query,
+        "dns",
+        &["DNS_FAILED", "DNS_TIMEOUT"],
+        "dns_ms",
+    )
+    .await
+}
+
+async fn tcp_trend(
+    State(state): State<AppState>,
+    _: Principal,
+    Path(domain): Path<String>,
+    Query(query): Query<NetworkStageMonth>,
+) -> Result<Json<Value>, ApiError> {
+    network_stage_trend(
+        &state,
+        &domain,
+        query,
+        "connect",
+        &["CONNECT_FAILED", "CONNECT_TIMEOUT"],
+        "tcp_ms",
+    )
+    .await
+}
+
+async fn network_stage_trend(
+    state: &AppState,
+    domain: &str,
+    query: NetworkStageMonth,
+    failure_stage: &str,
+    failure_codes: &[&str],
+    timing_key: &str,
+) -> Result<Json<Value>, ApiError> {
+    let domain = canonicalize(domain)?;
     let (start, end) = month_period(query.year, query.month, Utc::now())?;
     let (domain_id, raw_removed_before): (uuid::Uuid, Option<DateTime<Utc>>) = sqlx::query_as(
         "SELECT domain_id, (
@@ -755,11 +791,14 @@ async fn dns_trend(
     .await
     .map_err(ApiError::storage_from)?
     .ok_or_else(ApiError::not_found)?;
-    let days = sqlx::query_scalar::<_, Value>(include_str!("dns-trend.sql"))
+    let days = sqlx::query_scalar::<_, Value>(include_str!("network-stage-trend.sql"))
         .bind(&domain)
         .bind(domain_id)
         .bind(start)
         .bind(end)
+        .bind(failure_stage)
+        .bind(failure_codes)
+        .bind(timing_key)
         .fetch_all(&state.pool)
         .await
         .map_err(ApiError::storage_from)?;
@@ -952,6 +991,7 @@ pub fn router() -> Router<AppState> {
         .route("/sla/{domain}/incidents", get(incident_list))
         .route("/timeseries/{domain}/latency", get(latency))
         .route("/timeseries/{domain}/dns", get(dns_trend))
+        .route("/timeseries/{domain}/tcp", get(tcp_trend))
         .route("/timeseries/{domain}/uptime", get(uptime))
         .route("/timeseries/{domain}/aggregated", get(aggregated))
         .route_layer(axum::middleware::from_fn(analytics_limit))

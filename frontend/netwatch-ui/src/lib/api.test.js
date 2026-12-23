@@ -611,3 +611,13 @@ test('DNS trend sends the selected domain and report month', async () => {
   };
   assert.deepEqual(await api.getDnsTrend('dns.example', 2026, 11), result);
 });
+
+test('TCP trend loads a domain and month through the TCP endpoint', async () => {
+  const result = { domain: 'tcp.example', failure_count: 2, duration_count: 3, days: [] };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/timeseries/tcp.example/tcp?year=2026&month=11');
+    assert.equal(options.method, 'GET');
+    return json(result);
+  };
+  assert.deepEqual(await api.getTcpTrend('tcp.example', 2026, 11), result);
+});
