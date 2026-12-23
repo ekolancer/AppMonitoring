@@ -535,3 +535,17 @@ test('notification center sends filter values and changes only the current accou
   await api.getNotifications({ read: false, incidentStatus: 'open', from: '2026-11-27T08:00:00+07:00' });
   assert.deepEqual(await api.setNotificationRead(7, false), { id: 7, read_at: null });
 });
+
+test('delivery history scopes browsing by channel and loads attempts for a delivery', async () => {
+  const calls = [];
+  globalThis.fetch = async url => {
+    calls.push(new URL(url, 'http://fixture.test'));
+    return json({ total: 0, items: [] });
+  };
+  await api.getDeliveryHistory({ channel: 'telegram', limit: 25 });
+  await api.getDeliveryAttempts(41, { offset: 25 });
+  assert.equal(calls[0].pathname, '/api/alerts/delivery-history');
+  assert.equal(calls[0].searchParams.get('channel'), 'telegram');
+  assert.equal(calls[1].pathname, '/api/alerts/delivery-history/41/attempts');
+  assert.equal(calls[1].searchParams.get('offset'), '25');
+});

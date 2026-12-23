@@ -248,6 +248,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::domains::router())
         .merge(crate::history::router())
         .merge(crate::alerts::router())
+        .merge(crate::delivery_history::router())
         .merge(crate::monitoring::router())
         .merge(crate::monitor_status::router())
         .merge(crate::system_health::router())

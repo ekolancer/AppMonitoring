@@ -226,14 +226,21 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
     }
     // An expired pre-dispatch claim can be retried. An expired dispatch may have reached Telegram.
     sqlx::query(
-        "UPDATE alert_outbox SET status='failed',
-             terminal_reason=CASE WHEN dispatch_started_at IS NOT NULL THEN 'DELIVERY_UNCONFIRMED' ELSE 'RETRY_EXHAUSTED' END,
-             last_error_code=CASE WHEN dispatch_started_at IS NOT NULL THEN 'DELIVERY_UNCONFIRMED' ELSE last_error_code END,
-             lease_owner=NULL,lease_until=NULL
-         WHERE id IN (SELECT id FROM alert_outbox WHERE status='pending' AND import_hold=false
-            AND (dispatch_started_at IS NOT NULL OR attempts>=8)
-            AND (lease_until IS NULL OR lease_until<=clock_timestamp())
-            ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 100)",
+        "WITH expired AS (
+             UPDATE alert_outbox SET status='failed',
+                terminal_reason=CASE WHEN dispatch_started_at IS NOT NULL THEN 'DELIVERY_UNCONFIRMED' ELSE 'RETRY_EXHAUSTED' END,
+                last_error_code=CASE WHEN dispatch_started_at IS NOT NULL THEN 'DELIVERY_UNCONFIRMED' ELSE last_error_code END,
+                lease_owner=NULL,lease_until=NULL
+             WHERE id IN (SELECT id FROM alert_outbox WHERE status='pending' AND import_hold=false
+                 AND (dispatch_started_at IS NOT NULL OR attempts>=8)
+                 AND (lease_until IS NULL OR lease_until<=clock_timestamp())
+                 ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 100)
+             RETURNING id,lease_token,terminal_reason
+         )
+         UPDATE alert_delivery_attempts a SET status='unconfirmed',finished_at=clock_timestamp(),
+             error_code='DELIVERY_UNCONFIRMED'
+         FROM expired e WHERE a.outbox_id=e.id AND a.lease_token=e.lease_token
+            AND a.status='started' AND e.terminal_reason='DELIVERY_UNCONFIRMED'",
     ).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
     let row=sqlx::query("SELECT id,domain,event_type,payload,event_id,lease_token,attempts,destination_chat_id,transition_incident_id,source_observed_at,severity,(SELECT payload FROM alert_jobs j WHERE j.id=alert_outbox.alert_job_id AND j.kind='bot_command') AS subject FROM alert_outbox WHERE status='pending' AND import_hold=false AND dispatch_started_at IS NULL AND attempts<8 AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY next_attempt_at,id FOR UPDATE SKIP LOCKED LIMIT 1").fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
     let Some(row) = row else {
@@ -321,12 +328,17 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
 }
 async fn begin_dispatch(pool: &PgPool, claim: &Claim) -> Result<bool, ApiError> {
     let result = sqlx::query(
-        "UPDATE alert_outbox SET dispatch_started_at=clock_timestamp()
-         WHERE id=$1 AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp()
-            AND status='pending' AND import_hold=false AND dispatch_started_at IS NULL
-            AND (reminder_incident_id IS NULL OR EXISTS (
-                SELECT 1 FROM monitor_incidents i WHERE i.incident_id=reminder_incident_id AND NOT i.resolved
-            ))",
+        "WITH dispatched AS (
+             UPDATE alert_outbox SET dispatch_started_at=clock_timestamp()
+             WHERE id=$1 AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp()
+                AND status='pending' AND import_hold=false AND dispatch_started_at IS NULL
+                AND (reminder_incident_id IS NULL OR EXISTS (
+                    SELECT 1 FROM monitor_incidents i WHERE i.incident_id=reminder_incident_id AND NOT i.resolved
+                ))
+             RETURNING id,lease_token,dispatch_started_at
+         )
+         INSERT INTO alert_delivery_attempts(outbox_id,lease_token,started_at)
+         SELECT id,lease_token,dispatch_started_at FROM dispatched",
     )
     .bind(claim.id)
     .bind(claim.owner)
@@ -368,6 +380,23 @@ async fn finish(pool: &PgPool, claim: &Claim, outcome: Delivery) -> Result<bool,
     if row.is_none() {
         return Ok(false);
     }
+    let attempt_status = match (status, reason) {
+        ("sent", _) => "sent",
+        ("pending", _) => "retry_scheduled",
+        (_, Some("DELIVERY_UNCONFIRMED")) => "unconfirmed",
+        _ => "failed",
+    };
+    sqlx::query(
+        "UPDATE alert_delivery_attempts SET status=$3,finished_at=clock_timestamp(),error_code=$4
+         WHERE outbox_id=$1 AND lease_token=$2 AND status='started'",
+    )
+    .bind(claim.id)
+    .bind(claim.fence)
+    .bind(attempt_status)
+    .bind(code)
+    .execute(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?;
     sqlx::query("UPDATE alert_delivery_clock SET next_send_at=GREATEST(next_send_at,clock_timestamp()+interval '3 seconds') WHERE singleton").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(true)
@@ -775,6 +804,29 @@ mod tests {
                 3
             )
         );
+        let history: Vec<(String, Option<String>, bool)> = sqlx::query_as(
+            "SELECT status,error_code,finished_at>=started_at FROM alert_delivery_attempts WHERE outbox_id=$1 ORDER BY lease_token",
+        ).bind(first.id).fetch_all(&pool).await.unwrap();
+        assert_eq!(
+            history,
+            [
+                (
+                    "retry_scheduled".into(),
+                    Some("PROVIDER_RATE_LIMIT".into()),
+                    true
+                ),
+                (
+                    "retry_scheduled".into(),
+                    Some("TRANSPORT_ERROR".into()),
+                    true
+                ),
+                (
+                    "unconfirmed".into(),
+                    Some("DELIVERY_UNCONFIRMED".into()),
+                    true
+                ),
+            ]
+        );
         sqlx::query("INSERT INTO alert_outbox(domain,payload,severity,status,attempts,import_hold) VALUES('exhaust.invalid','test','info','pending',7,false),('reject.invalid','test','info','pending',0,false)").execute(&pool).await.unwrap();
         ready(&pool).await;
         let last = claim(&pool).await.unwrap().unwrap();
@@ -936,6 +988,14 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(persisted, (interrupted.event, "sent".into()));
+        let attempts: Vec<String> = sqlx::query_scalar(
+            "SELECT status FROM alert_delivery_attempts WHERE outbox_id=$1 ORDER BY lease_token",
+        )
+        .bind(interrupted.id)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(attempts, ["sent"]);
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
             .execute(&admin)

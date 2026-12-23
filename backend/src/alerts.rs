@@ -54,6 +54,27 @@ async fn states(
     Ok(Json(json!({"states": states})))
 }
 
+pub(crate) fn safe_delivery_code(code: Option<String>) -> Option<String> {
+    code.map(|code| match code.as_str() {
+        "INVALID_BOT_TOKEN"
+        | "TRANSPORT_ERROR"
+        | "PROVIDER_TIMEOUT"
+        | "PROVIDER_RESPONSE_LIMIT"
+        | "PROVIDER_RATE_LIMIT"
+        | "PROVIDER_UNAVAILABLE"
+        | "PROVIDER_REDIRECT_REJECTED"
+        | "PROVIDER_REJECTED"
+        | "PROVIDER_INVALID_RESPONSE"
+        | "BOT_DESTINATION_REVOKED"
+        | "MESSAGE_TOO_LONG"
+        | "DELIVERY_UNCONFIRMED"
+        | "RETRY_EXHAUSTED"
+        | "INCIDENT_RECOVERED"
+        | "SSL_RENEWAL_SUPERSEDED" => code,
+        _ => "DELIVERY_ERROR".to_owned(),
+    })
+}
+
 async fn outbox(
     State(state): State<AppState>,
     _principal: Principal,
@@ -75,26 +96,6 @@ async fn outbox(
                 EXISTS(SELECT 1 FROM monitor_incidents i WHERE i.incident_id=o.reminder_incident_id AND NOT i.resolved)
                 AND NOT EXISTS(SELECT 1 FROM alert_outbox p WHERE p.reminder_incident_id=o.reminder_incident_id AND p.status='pending')
             ))) AS retry_allowed FROM alert_outbox o WHERE import_hold=false AND status='failed' ORDER BY created_at DESC,id DESC LIMIT 20").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
-    let safe_code = |code: Option<String>| {
-        code.map(|code| match code.as_str() {
-            "INVALID_BOT_TOKEN"
-            | "TRANSPORT_ERROR"
-            | "PROVIDER_TIMEOUT"
-            | "PROVIDER_RESPONSE_LIMIT"
-            | "PROVIDER_RATE_LIMIT"
-            | "PROVIDER_UNAVAILABLE"
-            | "PROVIDER_REDIRECT_REJECTED"
-            | "PROVIDER_REJECTED"
-            | "PROVIDER_INVALID_RESPONSE"
-            | "BOT_DESTINATION_REVOKED"
-            | "MESSAGE_TOO_LONG"
-            | "DELIVERY_UNCONFIRMED"
-            | "RETRY_EXHAUSTED"
-            | "INCIDENT_RECOVERED"
-            | "SSL_RENEWAL_SUPERSEDED" => code,
-            _ => "DELIVERY_ERROR".to_owned(),
-        })
-    };
     let row_view = |r: sqlx::postgres::PgRow| {
         json!({
             "id":r.get::<i32,_>("id"),"domain":r.get::<String,_>("domain"),"severity":r.get::<String,_>("severity"),
@@ -104,7 +105,7 @@ async fn outbox(
             "next_attempt_at":r.get::<chrono::DateTime<chrono::Utc>,_>("next_attempt_at"),
             "retry_allowed":r.get::<bool,_>("retry_allowed"),
             "grouped_into_outbox_id":r.get::<Option<i32>,_>("grouped_into_outbox_id"),
-            "last_error_code":safe_code(r.get::<Option<String>,_>("last_error_code")),"terminal_reason":safe_code(r.get::<Option<String>,_>("terminal_reason"))
+            "last_error_code":safe_delivery_code(r.get::<Option<String>,_>("last_error_code")),"terminal_reason":safe_delivery_code(r.get::<Option<String>,_>("terminal_reason"))
         })
     };
     let items: Vec<Value> = rows.into_iter().map(row_view).collect();

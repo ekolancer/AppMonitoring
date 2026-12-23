@@ -3530,3 +3530,104 @@ async fn notification_center_filters_groups_and_isolates_read_state_per_user() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn delivery_history_exposes_channel_totals_timestamps_and_safe_outcomes() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    let id: i32 = sqlx::query_scalar(
+        "INSERT INTO alert_outbox(domain,payload,event_type,status,attempts,legacy_attempt_count,
+             destination_chat_id,last_error_code,terminal_reason,created_at)
+         VALUES('timeline.example','secret-fixture-payload','offline','failed',1,2,
+             'secret-fixture-chat','secret-fixture-response','RETRY_EXHAUSTED','2026-11-27T01:00:00Z')
+         RETURNING id",
+    ).fetch_one(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO alert_delivery_attempts(outbox_id,lease_token,started_at,finished_at,status,error_code)
+         VALUES($1,4,'2026-11-27T01:01:00Z','2026-11-27T01:01:02Z','retry_scheduled','PROVIDER_RATE_LIMIT'),
+               ($1,5,'2026-11-27T01:02:00Z','2026-11-27T01:02:02Z','failed','secret-fixture-error')",
+    ).bind(id).execute(&pool).await.unwrap();
+    let held: i32 = sqlx::query_scalar(
+        "INSERT INTO alert_outbox(domain,payload,import_hold) VALUES('held.example','secret-fixture-held',true) RETURNING id",
+    ).fetch_one(&pool).await.unwrap();
+    let (status, history) = request(
+        &router,
+        "GET",
+        "/alerts/delivery-history?channel=telegram&limit=1",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(history["total"], 1);
+    let row = &history["items"][0];
+    assert_eq!(row["id"], id);
+    assert_eq!(row["channel"], "telegram");
+    assert_eq!(row["attempt_count"], 4);
+    assert_eq!(row["recorded_attempts"], 2);
+    assert_eq!(row["historical_attempts"], 2);
+    assert_eq!(row["last_error_code"], "DELIVERY_ERROR");
+    assert_eq!(row["terminal_reason"], "RETRY_EXHAUSTED");
+    assert!(!history.to_string().contains("secret-fixture"));
+
+    let path = format!("/alerts/delivery-history/{id}/attempts");
+    for (offset, code) in [(0, "DELIVERY_ERROR"), (1, "PROVIDER_RATE_LIMIT")] {
+        let (status, page) = request(
+            &router,
+            "GET",
+            &format!("{path}?limit=1&offset={offset}"),
+            Some(&operator),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(page["total"], 2);
+        let attempt = &page["items"][0];
+        assert_eq!(attempt["error_code"], code);
+        assert_eq!(
+            attempt["status"],
+            if offset == 0 {
+                "failed"
+            } else {
+                "retry_scheduled"
+            }
+        );
+        assert!(
+            chrono::DateTime::parse_from_rfc3339(attempt["finished_at"].as_str().unwrap()).unwrap()
+                > chrono::DateTime::parse_from_rfc3339(attempt["started_at"].as_str().unwrap())
+                    .unwrap()
+        );
+        assert!(!page.to_string().contains("secret-fixture"));
+    }
+    assert_eq!(
+        request(&router, "GET", &path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            &format!("/alerts/delivery-history/{held}/attempts"),
+            Some(&operator)
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            "/alerts/delivery-history?channel=email",
+            Some(&operator)
+        )
+        .await
+        .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

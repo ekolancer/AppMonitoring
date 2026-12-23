@@ -7,6 +7,7 @@ import { useRole } from "../context/AuthContext";
 import { fmtDt, fmtSecs } from "../lib/helpers";
 import { wibTimestamp } from "../lib/period";
 import { NotificationCenter } from "./NotificationCenter";
+import { DeliveryHistory } from "./DeliveryHistory";
 import "./incidents.css";
 
 const PAGE_SIZE = 25;
@@ -706,6 +707,7 @@ export function IncidentsPage({ onSelect, linkedIncident, onDismissIncident }) {
           <NotificationQueue outbox={outbox} error={errors.outbox} admin={isAdmin} busy={busy}
             onRetry={id => action(`retry:${id}`, () => api.retryAlert(id))} />
         </div>
+        <DeliveryHistory revision={revision} eventLabels={eventLabels} />
       </div>
     </ScrollArea>
   );

@@ -1,0 +1,142 @@
+import { useEffect, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { api } from "../lib/api";
+
+const PAGE_SIZE = 25;
+const statusLabels = {
+  pending: "Menunggu", sent: "Terkirim", failed: "Gagal", cancelled: "Dibatalkan",
+  grouped: "Dikelompokkan", started: "Dimulai", retry_scheduled: "Akan dicoba ulang",
+  unconfirmed: "Belum terkonfirmasi",
+};
+const reasons = {
+  DELIVERY_UNCONFIRMED: "Pengiriman belum terkonfirmasi",
+  INVALID_BOT_TOKEN: "Kredensial bot tidak valid",
+  TRANSPORT_ERROR: "Koneksi pengiriman gagal",
+  PROVIDER_TIMEOUT: "Waktu tunggu penyedia habis",
+  PROVIDER_RESPONSE_LIMIT: "Respons penyedia melampaui batas",
+  PROVIDER_RATE_LIMIT: "Batas laju penyedia tercapai",
+  PROVIDER_UNAVAILABLE: "Penyedia sedang tidak tersedia",
+  PROVIDER_REDIRECT_REJECTED: "Pengalihan penyedia ditolak",
+  PROVIDER_REJECTED: "Pesan ditolak penyedia",
+  PROVIDER_INVALID_RESPONSE: "Respons penyedia tidak valid",
+  BOT_DESTINATION_REVOKED: "Izin tujuan sudah dicabut",
+  MESSAGE_TOO_LONG: "Pesan melampaui batas panjang",
+  RETRY_EXHAUSTED: "Batas percobaan tercapai",
+  INCIDENT_RECOVERED: "Insiden sudah pulih",
+  SSL_RENEWAL_SUPERSEDED: "Sertifikat sudah diperbarui",
+};
+const format = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta", dateStyle: "short", timeStyle: "medium",
+});
+const reasonLabel = code => code ? reasons[code] ?? "Kesalahan pengiriman" : null;
+
+function DeliveryTime({ at }) {
+  return <time dateTime={at}>{format.format(new Date(at))} WIB</time>;
+}
+
+function Pagination({ offset, setOffset, data }) {
+  return <div className="inc-pagination">
+    <span>Halaman {Math.floor(offset / PAGE_SIZE) + 1}{data ? ` · ${data.total} hasil` : ""}</span>
+    <div>
+      <button className="inc-button" type="button" onClick={() => setOffset(offset - PAGE_SIZE)}
+        disabled={!data || offset === 0}>Sebelumnya</button>
+      <button className="inc-button" type="button" onClick={() => setOffset(offset + PAGE_SIZE)}
+        disabled={!data || offset + PAGE_SIZE >= data.total || offset + PAGE_SIZE > 100000}>Berikutnya</button>
+    </div>
+  </div>;
+}
+
+function AttemptHistory({ delivery }) {
+  const [offset, setOffset] = useState(0);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    setData(null);
+    setError("");
+    api.getDeliveryAttempts(delivery.id, { offset, limit: PAGE_SIZE, signal: controller.signal })
+      .then(value => { if (!controller.signal.aborted) setData(value); })
+      .catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
+    return () => controller.abort();
+  }, [delivery.id, offset]);
+
+  return <>
+    <Dialog.Title>Percobaan pengiriman</Dialog.Title>
+    <Dialog.Description className="inc-dialog-target">#{delivery.id} · {delivery.domain}</Dialog.Description>
+    {delivery.historical_attempts > 0 && <p className="inc-muted">
+      {delivery.historical_attempts} percobaan historis tercatat sebagai jumlah.
+    </p>}
+    {error ? <p role="alert" className="inc-error">{error}</p>
+      : !data ? <p role="status">Memuat percobaan…</p>
+        : data.items.length === 0 ? <p className="inc-muted">Belum ada detail percobaan.</p>
+          : <ol className="inc-list inc-timeline">{data.items.map(attempt => <li key={attempt.id}>
+            <strong>{statusLabels[attempt.status]}</strong>
+            <span>Mulai <DeliveryTime at={attempt.started_at} /></span>
+            {attempt.finished_at && <span>Selesai <DeliveryTime at={attempt.finished_at} /></span>}
+            {attempt.error_code && <span className="inc-muted">{reasonLabel(attempt.error_code)}</span>}
+          </li>)}</ol>}
+    {data?.total > PAGE_SIZE && <Pagination data={data} offset={offset} setOffset={setOffset} />}
+    <div className="inc-dialog-actions"><Dialog.Close className="inc-button">Tutup</Dialog.Close></div>
+  </>;
+}
+
+export function DeliveryHistory({ revision, eventLabels }) {
+  const [channel, setChannel] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    setData(null);
+    setError("");
+    api.getDeliveryHistory({ channel, offset, limit: PAGE_SIZE, signal: controller.signal })
+      .then(value => { if (!controller.signal.aborted) setData(value); })
+      .catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
+    return () => controller.abort();
+  }, [channel, offset, revision]);
+
+  return <section className="inc-panel" aria-labelledby="delivery-history-title">
+    <div className="inc-table-top">
+      <header className="inc-panel-heading"><h2 id="delivery-history-title">Riwayat pengiriman</h2></header>
+      <label className="inc-select-filter">Kanal
+        <select value={channel} onChange={event => { setChannel(event.target.value); setOffset(0); }}>
+          <option value="">Semua kanal</option><option value="telegram">Telegram</option>
+        </select>
+      </label>
+    </div>
+    {error ? <p role="alert" className="inc-error">{error}</p>
+      : !data ? <p role="status">Memuat riwayat pengiriman…</p>
+        : data.items.length === 0 ? <p className="inc-muted">Belum ada riwayat pengiriman.</p>
+          : <div className="inc-table-scroll" role="region" aria-label="Tabel riwayat pengiriman" tabIndex={0}>
+            <table className="inc-table">
+              <thead><tr><th scope="col">Notifikasi</th><th scope="col">Kanal</th><th scope="col">Percobaan</th>
+                <th scope="col">Waktu (WIB)</th><th scope="col">Status</th><th scope="col">Keterangan</th></tr></thead>
+              <tbody>{data.items.map(item => <tr key={item.id}>
+                <th scope="row">#{item.id} · {item.domain}
+                  <small className="inc-secondary">{eventLabels[item.event_type] ?? "Notifikasi"}</small>
+                </th>
+                <td>{item.channel === "telegram" ? "Telegram" : item.channel}</td>
+                <td>
+                  <Dialog.Root>
+                    <Dialog.Trigger className="inc-button">{item.attempt_count} percobaan<span className="sr-only"> #{item.id}</span></Dialog.Trigger>
+                    <Dialog.Portal><Dialog.Overlay className="inc-dialog-scrim" />
+                      <Dialog.Content className="inc-dialog"><AttemptHistory delivery={item} /></Dialog.Content>
+                    </Dialog.Portal>
+                  </Dialog.Root>
+                </td>
+                <td>
+                  <span className="inc-secondary">Dibuat <DeliveryTime at={item.created_at} /></span>
+                  {item.sent_at && <span className="inc-secondary">Terkirim <DeliveryTime at={item.sent_at} /></span>}
+                  {item.status === "pending" && <span className="inc-secondary">Jadwal <DeliveryTime at={item.next_attempt_at} /></span>}
+                </td>
+                <td>{statusLabels[item.status] ?? "Tidak diketahui"}</td>
+                <td>{item.grouped_into_outbox_id ? `Grup #${item.grouped_into_outbox_id}` : (
+                  [item.terminal_reason, item.last_error_code].filter((code, index, codes) => code && codes.indexOf(code) === index)
+                    .map(reasonLabel).join(" · ") || "—"
+                )}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>}
+    <Pagination data={data} offset={offset} setOffset={setOffset} />
+  </section>;
+}

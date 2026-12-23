@@ -268,6 +268,12 @@ export const api = {
   setNotificationRead: (id, read, options = {}) => apiRequest(`/notifications/${enc(id)}/read`, {
     ...options, method: "PUT", body: { read },
   }),
+  getDeliveryHistory: (options = {}) => apiRequest(`/alerts/delivery-history${query({
+    channel: options.channel, limit: options.limit, offset: options.offset,
+  })}`, options),
+  getDeliveryAttempts: (id, options = {}) => apiRequest(`/alerts/delivery-history/${enc(id)}/attempts${query({
+    limit: options.limit, offset: options.offset,
+  })}`, options),
   getOutbox: (options) => apiRequest("/alerts/outbox", options),
   retryAlert: (id, options = {}) => apiRequest(`/alerts/outbox/${enc(id)}/retry`, { ...options, method: "POST", body: {} }),
   resetAlert: (domain, options = {}) => apiRequest(`/alerts/state/${enc(domain)}`, { ...options, method: "DELETE" }),

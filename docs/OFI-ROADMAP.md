@@ -371,7 +371,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [x] **APP-42** Korelasikan waktu, tipe error, status HTTP, IP teramati dan kategori. Tampilkan alasan korelasi sebagai indikasi.
 - [x] **APP-43** Kelompokkan notifikasi gangguan berkorelasi dengan daftar domain dan tautan ke setiap incident.
 - [x] **APP-44** Buat pusat notifikasi dengan status dibaca per pengguna dan filter severity, domain, waktu serta status gangguan.
-- [ ] **APP-45** Tampilkan riwayat pengiriman per kanal, jumlah percobaan, waktu, status dan alasan kegagalan yang aman.
+- [x] **APP-45** Tampilkan riwayat pengiriman per kanal, jumlah percobaan, waktu, status dan alasan kegagalan yang aman.
 - [ ] **APP-48** Jadwalkan maintenance per domain atau grup, termasuk pengulangan, alasan, mute, opsi SLA, akhir otomatis dan ringkasan pascapemeliharaan.
 - [x] **APP-99** Simpan snapshot bukti saat kegagalan pertama untuk incident terkonfirmasi. Sertakan waktu, status, IP, durasi, TLS, redirect, ukuran, header aman, validasi, error dan revisi konfigurasi. Batasi retensi dan akses. Kecualikan cookie, token dan isi respons penuh.
 
@@ -418,6 +418,8 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 **APP-43** Administrator mengaktifkan pengelompokan dengan mengisi **Alamat AppMon untuk tautan insiden** di pengaturan Telegram. Alert gangguan menunggu 90 detik sejak waktu observasi untuk mengumpulkan kandidat. Worker menggabungkan alert pembuka yang belum dicoba dikirim, berasal dari domain berbeda, berjarak paling jauh 90 detik, dan memenuhi indikasi APP-42 terhadap insiden acuan. Pesan mencantumkan nama domain dan tautan langsung ke timeline setiap insiden. Susunan grup dan relasi anggota disimpan bersama klaim pengiriman agar retry memakai pesan yang sama. Recovery memakai antrean terpisah tanpa jeda pengelompokan. Fixture memverifikasi tautan final setelah sanitasi, pemisahan gangguan yang tidak berkorelasi, pencatatan anggota grup, dan stabilitas pesan saat retry.
 
 **APP-44** **Pusat notifikasi** pada halaman **Insiden & Alert** menyimpan waktu baca per akun. Pengguna dapat menandai notifikasi dibaca atau belum dibaca. Filter mencakup severity, domain, waktu notifikasi dalam WIB, status gangguan terkini, dan status baca. Notifikasi grup muncul satu kali dengan tautan setiap insiden dan bisa ditemukan melalui domain anggota. Status grup tetap Belum pulih selama setidaknya satu insiden anggotanya terbuka. Notifikasi yang tidak terkait insiden memiliki status tersendiri. Pusat notifikasi membaca ringkasan aman dari antrean pengiriman. Fixture memverifikasi dua akun yang independen, penandaan berulang, filter gabungan, batas waktu, paginasi, dan perubahan status grup setelah pulih.
+
+**APP-45** Panel **Riwayat pengiriman** menampilkan kanal Telegram, jumlah percobaan, jadwal, waktu terkirim, status, dan keterangan yang aman. Detail percobaan menampilkan waktu mulai dan selesai dalam WIB serta status terkirim, dijadwalkan ulang, gagal, atau belum terkonfirmasi. Catatan percobaan baru disimpan bersama penanda dispatch dan hasil pengiriman. Percobaan dari data historis ditampilkan sebagai jumlah agregat yang tersedia. Alasan memakai daftar kode aman dan proyeksi riwayat hanya memuat metadata operasional. Fixture memverifikasi percobaan lintas retry, hasil setelah restart, paginasi histori, pembatasan akses, dan penggantian alasan yang tidak dikenal dengan keterangan umum.
 
 ### Verifikasi fase 4
 
