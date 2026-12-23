@@ -365,7 +365,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [x] **APP-36** Konfirmasi kegagalan beruntun sesuai profil dan simpan seluruh observasi mentah.
 - [x] **APP-37** Konfirmasi pemulihan beruntun dan uji penghitung saat hasil kembali gagal.
 - [x] **APP-38** Deteksi flapping dari perubahan status dalam jendela waktu dan tandai Unstable sampai kondisi stabil.
-- [ ] **APP-39** Deduplikasi notifikasi berdasarkan kejadian dan transisi, termasuk setelah retry atau restart.
+- [x] **APP-39** Deduplikasi notifikasi berdasarkan kejadian dan transisi, termasuk setelah retry atau restart.
 - [ ] **APP-40** Terapkan cooldown per domain dan jenis alert tanpa menahan pemberitahuan recovery penting.
 - [ ] **APP-41** Kirim pengingat berkala selama downtime panjang dan hentikan setelah pulih.
 - [ ] **APP-42** Korelasikan waktu, tipe error, status HTTP, IP teramati dan kategori. Tampilkan alasan korelasi sebagai indikasi.
@@ -406,6 +406,8 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 **APP-32** Daftar insiden mendukung gabungan filter domain, waktu konfirmasi, status, severity terkini, dan jenis gangguan terkini. UI memakai WIB. API `GET /incidents` menerima `from` dan `to` dalam RFC 3339, dengan batas mulai inklusif dan batas akhir eksklusif. Status `open` tetap mencakup semua insiden yang belum pulih. Status `acknowledged` membatasi hasil pada insiden terbuka yang sudah diakui. Jenis `unclassified` menemukan catatan lama tanpa klasifikasi. Daftar dan total memakai filter dan snapshot yang sama. Fixture memverifikasi kombinasi filter, kedua batas waktu WIB, offset dan total, serta penolakan filter yang tidak valid.
 
 **APP-38** Flapping memakai perubahan online/offline dari pemeriksaan rutin pada generasi domain yang sama. Jendela bergulir menyimpan waktu transisi dan mengecualikan perubahan yang tepat mencapai usia jendela. Ambang efektif minimal dua transisi. Setelah ambang tercapai, kondisi **Unstable** bertahan sampai pemeriksaan rutin mendapati status yang sama setelah satu jendela penuh tanpa perubahan. Hasil tanpa status online/offline dan Quick Diagnostics tidak menambah transisi. Deteksi tetap aktif ketika notifikasi flapping dimatikan. Fixture memverifikasi ambang, batas jendela, stabilisasi saat masih offline, isolasi diagnostik dan generasi, serta perilaku notifikasi yang sudah ada.
+
+**APP-39** Notifikasi pembukaan dan pemulihan memakai kunci unik per ID insiden dan jenis transisi. Notifikasi berbasis observasi tetap memakai identitas observasi, dan percobaan ulang memakai ID event yang sama. Worker menyimpan penanda pengiriman sebelum memanggil penyedia. Jika proses berhenti sebelum penanda ditulis, restart dapat melanjutkan pengiriman. Jika hasil tidak dapat dipastikan setelah penanda ditulis, antrean menampilkan **Pengiriman belum terkonfirmasi** dan menolak retry otomatis maupun manual. Kebijakan ini menghindari duplikat dengan kemungkinan sebagian pesan belum sampai. Migrasi menahan percobaan lama yang hasilnya tidak dapat dipastikan. Fixture menguji penolakan pasti, replay observasi, penerimaan penyedia sebelum crash, restart sebelum pengiriman, dan penolakan retry manual.
 
 ### Verifikasi fase 4
 

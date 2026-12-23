@@ -468,8 +468,9 @@ function NotificationQueue({ outbox, error, admin, busy, onRetry }) {
               <p className="inc-muted">{eventLabels[item.event_type] ?? (item.event_type || "Event")} · {item.attempts} percobaan</p>
               {(item.last_error_code || (admin && item.status === "failed")) && (
                 <div className="inc-row-actions">
-                  <span className="inc-error">{item.last_error_code}</span>
-                  {admin && item.status === "failed" && (
+                  <span className="inc-error">{item.terminal_reason === "DELIVERY_UNCONFIRMED"
+                    ? "Pengiriman belum terkonfirmasi" : item.last_error_code}</span>
+                  {admin && item.status === "failed" && item.retry_allowed !== false && (
                     <ConfirmAction label="Antrekan ulang" title="Antrekan ulang notifikasi" target={`#${item.id} · ${item.domain}`}
                       description="Notifikasi akan dikirim ketika pengiriman aktif."
                       busy={busy !== null} pending={busy === `retry:${item.id}`} onConfirm={() => onRetry(item.id)} />

@@ -37,6 +37,7 @@ struct Claim {
 enum Delivery {
     Sent(Option<String>),
     Retry(&'static str, Option<u64>),
+    Unconfirmed(&'static str),
     Failed(&'static str),
 }
 trait Transport {
@@ -66,7 +67,8 @@ async fn send_telegram(credentials: &Credentials, text: &str) -> Delivery {
     {
         return Delivery::Failed("INVALID_BOT_TOKEN");
     }
-    let work = async {
+    let deadline = tokio::time::Instant::now() + SEND_TIMEOUT;
+    let connect = async {
         let tcp = TcpStream::connect(("api.telegram.org", 443))
             .await
             .map_err(|_| ())?;
@@ -78,22 +80,21 @@ async fn send_telegram(credentials: &Credentials, text: &str) -> Delivery {
                 .with_root_certificates(roots)
                 .with_no_client_auth();
         let name = ServerName::try_from("api.telegram.org").map_err(|_| ())?;
-        let tls = TlsConnector::from(Arc::new(config))
+        TlsConnector::from(Arc::new(config))
             .connect(name, tcp)
             .await
-            .map_err(|_| ())?;
-        exchange(
-            tls,
-            &format!("/bot{}/sendMessage", credentials.token),
-            &credentials.chat,
-            text,
-        )
-        .await
+            .map_err(|_| ())
     };
-    match tokio::time::timeout(SEND_TIMEOUT, work).await {
+    let tls = match tokio::time::timeout(Duration::from_secs(5), connect).await {
+        Ok(Ok(tls)) => tls,
+        Ok(Err(())) => return Delivery::Retry("TRANSPORT_ERROR", None),
+        Err(_) => return Delivery::Retry("PROVIDER_TIMEOUT", None),
+    };
+    let path = format!("/bot{}/sendMessage", credentials.token);
+    match tokio::time::timeout_at(deadline, exchange(tls, &path, &credentials.chat, text)).await {
         Ok(Ok(delivery)) => delivery,
-        Ok(Err(_)) => Delivery::Retry("TRANSPORT_ERROR", None),
-        Err(_) => Delivery::Retry("PROVIDER_TIMEOUT", None),
+        Ok(Err(())) => Delivery::Unconfirmed("TRANSPORT_ERROR"),
+        Err(_) => Delivery::Unconfirmed("PROVIDER_TIMEOUT"),
     }
 }
 
@@ -137,7 +138,7 @@ where
         let frame = frame.map_err(|_| ())?;
         if let Some(data) = frame.data_ref() {
             if bytes.len() + data.len() > 16384 {
-                return Ok(Delivery::Retry("PROVIDER_RESPONSE_LIMIT", None));
+                return Ok(Delivery::Unconfirmed("PROVIDER_RESPONSE_LIMIT"));
             }
             bytes.extend_from_slice(data);
         }
@@ -153,7 +154,7 @@ fn classify(status: u16, body: &Value, retry_header: Option<u64>) -> Delivery {
         .as_u64()
         .filter(|v| *v <= 599)
         .map_or(status, |v| v as u16);
-    if status == 429 || code == 429 {
+    if status == 429 {
         return Delivery::Retry(
             "PROVIDER_RATE_LIMIT",
             body["parameters"]["retry_after"]
@@ -163,13 +164,13 @@ fn classify(status: u16, body: &Value, retry_header: Option<u64>) -> Delivery {
         );
     }
     if (500..=599).contains(&status) || (500..=599).contains(&code) || status == 408 {
-        Delivery::Retry("PROVIDER_UNAVAILABLE", None)
+        Delivery::Unconfirmed("PROVIDER_UNAVAILABLE")
     } else if (300..=399).contains(&status) {
         Delivery::Failed("PROVIDER_REDIRECT_REJECTED")
-    } else if (400..=499).contains(&status) || (400..=499).contains(&code) {
+    } else if (400..=499).contains(&status) {
         Delivery::Failed("PROVIDER_REJECTED")
     } else {
-        Delivery::Retry("PROVIDER_INVALID_RESPONSE", None)
+        Delivery::Unconfirmed("PROVIDER_INVALID_RESPONSE")
     }
 }
 async fn credentials(state: &AppState) -> Result<Option<Credentials>, ApiError> {
@@ -213,9 +214,18 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
     if inflight {
         return Ok(None);
     }
-    // A crashed eighth attempt is terminal on lease expiry; ambiguous delivery remains auditable.
-    sqlx::query("UPDATE alert_outbox SET status='failed',terminal_reason='RETRY_EXHAUSTED',last_error_code='DELIVERY_UNCONFIRMED',lease_owner=NULL,lease_until=NULL WHERE id IN (SELECT id FROM alert_outbox WHERE status='pending' AND import_hold=false AND attempts>=8 AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 100)").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    let row=sqlx::query("SELECT id,domain,event_type,payload,event_id,lease_token,attempts,destination_chat_id,(SELECT payload FROM alert_jobs j WHERE j.id=alert_outbox.alert_job_id AND j.kind='bot_command') AS subject FROM alert_outbox WHERE status='pending' AND import_hold=false AND attempts<8 AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY next_attempt_at,id FOR UPDATE SKIP LOCKED LIMIT 1").fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    // An expired pre-dispatch claim can be retried. An expired dispatch may have reached Telegram.
+    sqlx::query(
+        "UPDATE alert_outbox SET status='failed',
+             terminal_reason=CASE WHEN dispatch_started_at IS NOT NULL THEN 'DELIVERY_UNCONFIRMED' ELSE 'RETRY_EXHAUSTED' END,
+             last_error_code=CASE WHEN dispatch_started_at IS NOT NULL THEN 'DELIVERY_UNCONFIRMED' ELSE last_error_code END,
+             lease_owner=NULL,lease_until=NULL
+         WHERE id IN (SELECT id FROM alert_outbox WHERE status='pending' AND import_hold=false
+            AND (dispatch_started_at IS NOT NULL OR attempts>=8)
+            AND (lease_until IS NULL OR lease_until<=clock_timestamp())
+            ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 100)",
+    ).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+    let row=sqlx::query("SELECT id,domain,event_type,payload,event_id,lease_token,attempts,destination_chat_id,(SELECT payload FROM alert_jobs j WHERE j.id=alert_outbox.alert_job_id AND j.kind='bot_command') AS subject FROM alert_outbox WHERE status='pending' AND import_hold=false AND dispatch_started_at IS NULL AND attempts<8 AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY next_attempt_at,id FOR UPDATE SKIP LOCKED LIMIT 1").fetch_optional(&mut *tx).await.map_err(ApiError::storage_from)?;
     let Some(row) = row else {
         tx.commit().await.map_err(|_| ApiError::storage())?;
         return Ok(None);
@@ -282,6 +292,21 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
         payload,
     }))
 }
+async fn begin_dispatch(pool: &PgPool, claim: &Claim) -> Result<bool, ApiError> {
+    let result = sqlx::query(
+        "UPDATE alert_outbox SET dispatch_started_at=clock_timestamp()
+         WHERE id=$1 AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp()
+            AND status='pending' AND import_hold=false AND dispatch_started_at IS NULL",
+    )
+    .bind(claim.id)
+    .bind(claim.owner)
+    .bind(claim.fence)
+    .execute(pool)
+    .await
+    .map_err(ApiError::storage_from)?;
+    Ok(result.rows_affected() == 1)
+}
+
 fn retry_delay(attempt: i32, after: Option<u64>) -> u64 {
     after.unwrap_or_else(|| {
         (3_u64.saturating_mul(1_u64 << attempt.clamp(0, 10) as u32)).min(900)
@@ -292,6 +317,9 @@ async fn finish(pool: &PgPool, claim: &Claim, outcome: Delivery) -> Result<bool,
     let (status, code, reason, provider, delay) = match outcome {
         Delivery::Sent(provider) => ("sent", None, None, provider, 0),
         Delivery::Failed(code) => ("failed", Some(code), Some(code), None, 0),
+        Delivery::Unconfirmed(code) => {
+            ("failed", Some(code), Some("DELIVERY_UNCONFIRMED"), None, 0)
+        }
         Delivery::Retry(code, after) if claim.attempt < MAX_ATTEMPTS => (
             "pending",
             Some(code),
@@ -306,7 +334,7 @@ async fn finish(pool: &PgPool, claim: &Claim, outcome: Delivery) -> Result<bool,
         .execute(&mut *tx)
         .await
         .map_err(|_| ApiError::storage())?;
-    let row=sqlx::query("UPDATE alert_outbox SET status=$4,last_error_code=$5,terminal_reason=$6,sent_provider_id=$7,sent_at=CASE WHEN $4='sent' THEN clock_timestamp() ELSE sent_at END,next_attempt_at=clock_timestamp()+make_interval(secs=>$8),lease_owner=NULL,lease_until=NULL WHERE id=$1 AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp() AND status='pending' AND import_hold=false RETURNING alert_job_id").bind(claim.id).bind(claim.owner).bind(claim.fence).bind(status).bind(code).bind(reason).bind(provider).bind(delay as f64).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let row=sqlx::query("UPDATE alert_outbox SET status=$4,last_error_code=$5,terminal_reason=$6,sent_provider_id=$7,sent_at=CASE WHEN $4='sent' THEN clock_timestamp() ELSE sent_at END,next_attempt_at=clock_timestamp()+make_interval(secs=>$8),dispatch_started_at=CASE WHEN $6::text='DELIVERY_UNCONFIRMED' THEN dispatch_started_at END,lease_owner=NULL,lease_until=NULL WHERE id=$1 AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp() AND status='pending' AND import_hold=false RETURNING alert_job_id").bind(claim.id).bind(claim.owner).bind(claim.fence).bind(status).bind(code).bind(reason).bind(provider).bind(delay as f64).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
     if row.is_none() {
         return Ok(false);
     }
@@ -356,9 +384,13 @@ async fn process_next(state: &AppState, transport: &impl Transport) -> Result<bo
     if text.encode_utf16().count() > 4000 {
         return finish(&state.pool, &claim, Delivery::Failed("MESSAGE_TOO_LONG")).await;
     }
+    if state.cancel.is_cancelled() || !begin_dispatch(&state.pool, &claim).await? {
+        return Ok(false);
+    }
     let outcome = tokio::select! {
+        biased;
         _=state.cancel.cancelled()=>return Ok(false),
-        outcome=tokio::time::timeout(SEND_TIMEOUT,transport.send(&credentials,&text))=>outcome.unwrap_or(Delivery::Retry("PROVIDER_TIMEOUT",None)),
+        outcome=tokio::time::timeout(SEND_TIMEOUT,transport.send(&credentials,&text))=>outcome.unwrap_or(Delivery::Unconfirmed("PROVIDER_TIMEOUT")),
     };
     finish(&state.pool, &claim, outcome).await
 }
@@ -429,7 +461,7 @@ mod tests {
         );
         assert_eq!(
             classify(503, &Value::Null, None),
-            Delivery::Retry("PROVIDER_UNAVAILABLE", None)
+            Delivery::Unconfirmed("PROVIDER_UNAVAILABLE")
         );
         assert_eq!(
             classify(401, &json!({"description":"SECRET"}), None),
@@ -472,7 +504,7 @@ mod tests {
             ("HTTP/1.1 200 OK\r\nContent-Length: 37\r\n\r\n{\"ok\":true,\"result\":{\"message_id\":4}}".to_owned(),Delivery::Sent(Some("4".into()))),
             ("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 33\r\nContent-Length: 2\r\n\r\n{}".to_owned(),Delivery::Retry("PROVIDER_RATE_LIMIT",Some(33))),
             ("HTTP/1.1 302 Found\r\nLocation: https://example.invalid/\r\nContent-Length: 0\r\n\r\n".to_owned(),Delivery::Failed("PROVIDER_REDIRECT_REJECTED")),
-            (format!("HTTP/1.1 200 OK\r\nContent-Length: 17000\r\n\r\n{}","x".repeat(17000)),Delivery::Retry("PROVIDER_RESPONSE_LIMIT",None)),
+            (format!("HTTP/1.1 200 OK\r\nContent-Length: 17000\r\n\r\n{}","x".repeat(17000)),Delivery::Unconfirmed("PROVIDER_RESPONSE_LIMIT")),
         ] {
             let listener=tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();let addr=listener.local_addr().unwrap();
             let server=tokio::spawn(async move{let(mut stream,_)=listener.accept().await.unwrap();let mut data=[0u8;8192];let n=stream.read(&mut data).await.unwrap();let request=String::from_utf8_lossy(&data[..n]);assert!(request.contains("chat_id"));assert!(request.contains("event:test"));let _=stream.write_all(response.as_bytes()).await;});
@@ -655,6 +687,7 @@ mod tests {
             .await
             .unwrap()
         );
+        assert!(begin_dispatch(&pool, first).await.unwrap());
         assert!(
             finish(
                 &pool,
@@ -670,17 +703,18 @@ mod tests {
         let second = claim(&pool).await.unwrap().unwrap();
         assert_eq!(second.event, first.event);
         assert_eq!(second.attempt, 2);
-        finish(
-            &pool,
-            &second,
-            Delivery::Retry("PROVIDER_UNAVAILABLE", None),
-        )
-        .await
-        .unwrap();
+        assert!(begin_dispatch(&pool, &second).await.unwrap());
+        finish(&pool, &second, Delivery::Retry("TRANSPORT_ERROR", None))
+            .await
+            .unwrap();
         ready(&pool).await;
         let accepted = claim(&pool).await.unwrap().unwrap();
-        // Provider accepted this event, then the sender crashed before finish().
-        let receipt = accepted.event;
+        assert_eq!(accepted.event, first.event);
+        assert!(begin_dispatch(&pool, &accepted).await.unwrap());
+        assert!(!begin_dispatch(&pool, &accepted).await.unwrap());
+        // The provider accepted this event, then the process crashed before finish().
+        ready(&pool).await;
+        assert!(claim(&pool).await.unwrap().is_none());
         sqlx::query(
             "UPDATE alert_outbox SET lease_until=clock_timestamp()-interval '1 second' WHERE id=$1",
         )
@@ -689,30 +723,33 @@ mod tests {
         .await
         .unwrap();
         ready(&pool).await;
-        let replay = claim(&pool).await.unwrap().unwrap();
-        assert_eq!(replay.event, receipt);
-        assert!(replay.fence > accepted.fence);
+        assert!(claim(&pool).await.unwrap().is_none());
         assert!(
             !finish(&pool, &accepted, Delivery::Sent(Some("stale".into())))
                 .await
                 .unwrap()
         );
-        assert!(
-            finish(&pool, &replay, Delivery::Sent(Some("new".into())))
-                .await
-                .unwrap()
+        let terminal: (String, String, Uuid, i32) = sqlx::query_as(
+            "SELECT status,terminal_reason,event_id,attempts FROM alert_outbox WHERE id=$1",
+        )
+        .bind(first.id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            terminal,
+            (
+                "failed".into(),
+                "DELIVERY_UNCONFIRMED".into(),
+                accepted.event,
+                3
+            )
         );
-        let status: String = sqlx::query_scalar("SELECT status FROM alert_outbox WHERE id=$1")
-            .bind(first.id)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        assert_eq!(status, "sent");
         sqlx::query("INSERT INTO alert_outbox(domain,payload,severity,status,attempts,import_hold) VALUES('exhaust.invalid','test','info','pending',7,false),('reject.invalid','test','info','pending',0,false)").execute(&pool).await.unwrap();
         ready(&pool).await;
         let last = claim(&pool).await.unwrap().unwrap();
         assert_eq!(last.attempt, 8);
-        finish(&pool, &last, Delivery::Retry("PROVIDER_UNAVAILABLE", None))
+        finish(&pool, &last, Delivery::Retry("TRANSPORT_ERROR", None))
             .await
             .unwrap();
         let reason: String =
@@ -740,9 +777,15 @@ mod tests {
             .unwrap();
         admin.close().await;
     }
-    struct PendingSink;
-    impl Transport for PendingSink {
-        async fn send(&self, _credentials: &Credentials, _text: &str) -> Delivery {
+    struct AcceptedThenInterrupted {
+        calls: std::sync::atomic::AtomicUsize,
+        cancel: tokio_util::sync::CancellationToken,
+    }
+    impl Transport for AcceptedThenInterrupted {
+        async fn send(&self, _credentials: &Credentials, text: &str) -> Delivery {
+            assert!(text.contains("[event:"));
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.cancel.cancel();
             std::future::pending().await
         }
     }
@@ -756,7 +799,7 @@ mod tests {
     }
     #[tokio::test]
     #[ignore = "requires isolated phase3_ PostgreSQL database"]
-    async fn sender_gate_independence_and_shutdown_preserve_lease() {
+    async fn sender_restart_retries_only_before_dispatch_and_preserves_sent_receipt() {
         let (pool, admin, schema) = isolated().await;
         let auth = Arc::new(
             crate::auth::AuthService::new(crate::auth::AuthOptions {
@@ -816,25 +859,53 @@ mod tests {
         assert_eq!(reason, "BOT_DESTINATION_REVOKED");
         sqlx::query("INSERT INTO alert_outbox(domain,payload,severity,status,import_hold) VALUES('cancel.invalid','message','info','pending',false)").execute(&pool).await.unwrap();
         ready(&pool).await;
-        let cancel = async {
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            state.cancel.cancel();
+        let provider = AcceptedThenInterrupted {
+            calls: std::sync::atomic::AtomicUsize::new(0),
+            cancel: state.cancel.clone(),
         };
-        let (result, _) = tokio::join!(process_next(&state, &PendingSink), cancel);
-        assert!(!result.unwrap());
+        assert!(!process_next(&state, &provider).await.unwrap());
+        assert_eq!(provider.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
         let leased:bool=sqlx::query_scalar("SELECT status='pending' AND attempts=1 AND lease_owner IS NOT NULL AND lease_until>clock_timestamp() FROM alert_outbox WHERE domain='cancel.invalid'").fetch_one(&pool).await.unwrap();
         assert!(leased);
         sqlx::query("UPDATE alert_outbox SET lease_until=clock_timestamp()-interval '1 second' WHERE domain='cancel.invalid'").execute(&pool).await.unwrap();
         ready(&pool).await;
-        let recovered = claim(&pool).await.unwrap().unwrap();
-        assert_eq!(recovered.attempt, 2);
-        finish(
-            &pool,
-            &recovered,
-            Delivery::Sent(Some("after-restart".into())),
+        let restarted = AppState::new(pool.clone(), state.auth.clone(), configuration);
+        assert!(!process_next(&restarted, &provider).await.unwrap());
+        assert_eq!(provider.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        let terminal: String = sqlx::query_scalar(
+            "SELECT terminal_reason FROM alert_outbox WHERE domain='cancel.invalid'",
         )
+        .fetch_one(&pool)
         .await
         .unwrap();
+        assert_eq!(terminal, "DELIVERY_UNCONFIRMED");
+
+        sqlx::query(
+            "INSERT INTO alert_outbox(domain,payload) VALUES('before-dispatch.invalid','message')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let interrupted = claim(&pool).await.unwrap().unwrap();
+        sqlx::query(
+            "UPDATE alert_outbox SET lease_until=clock_timestamp()-interval '1 second' WHERE id=$1",
+        )
+        .bind(interrupted.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        ready(&pool).await;
+        assert!(process_next(&restarted, &receipt).await.unwrap());
+        assert_eq!(receipt.0.load(std::sync::atomic::Ordering::SeqCst), 2);
+        ready(&pool).await;
+        assert!(!process_next(&restarted, &receipt).await.unwrap());
+        let persisted: (Uuid, String) =
+            sqlx::query_as("SELECT event_id,status FROM alert_outbox WHERE id=$1")
+                .bind(interrupted.id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(persisted, (interrupted.event, "sent".into()));
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
             .execute(&admin)

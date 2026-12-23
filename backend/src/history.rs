@@ -589,7 +589,7 @@ async fn apply_incident_transition(
         .and_then(|raw| DateTime::parse_from_rfc3339(raw).ok())
         .is_some_and(|until| checked_at < until.with_timezone(&Utc));
     let suppress_individual = flapping && flap_enabled;
-    let mut transition: Option<(&str, &str)> = None;
+    let mut transition: Option<(&str, &str, Uuid)> = None;
     let mut incidents = Vec::new();
     let first_failed_at = (is_down || !online).then(|| {
         open_incident
@@ -641,7 +641,7 @@ async fn apply_incident_transition(
         .bind(classification.kind)
         .execute(&mut **tx).await.map_err(ApiError::storage_from)?;
         incidents.push((incident_id, true));
-        transition = Some(("offline", classification.severity));
+        transition = Some(("offline", classification.severity, incident_id));
     } else if let Some(incident) = open_incident {
         let incident_id = incident.incident_id;
         if let Some(classification) = classification
@@ -676,7 +676,7 @@ async fn apply_incident_transition(
             .bind(incident_id).bind(checked_at).bind(generation).bind(seq)
             .execute(&mut **tx).await.map_err(ApiError::storage_from)?;
             incidents.push((incident_id, false));
-            transition = Some(("recovery", "info"));
+            transition = Some(("recovery", "info", incident_id));
         } else if online || incident.recovery_successes > 0 {
             sqlx::query(
                 "UPDATE monitor_incidents SET recovery_successes=$2,recovery_generation=$3
@@ -719,7 +719,7 @@ async fn apply_incident_transition(
     .await
     .map_err(ApiError::storage_from)?;
     if !muted && !maintenance {
-        if let Some((kind, severity)) = transition.filter(|_| !suppress_individual) {
+        if let Some((kind, severity, incident_id)) = transition.filter(|_| !suppress_individual) {
             enqueue_transition(
                 tx,
                 AlertTransition {
@@ -730,6 +730,7 @@ async fn apply_incident_transition(
                     job_id,
                     kind,
                     severity,
+                    incident_id: Some(incident_id),
                     checked_at,
                 },
             )
@@ -752,6 +753,7 @@ async fn apply_incident_transition(
                     job_id,
                     kind: "flapping",
                     severity: "high",
+                    incident_id: None,
                     checked_at,
                 },
             )
@@ -863,6 +865,7 @@ async fn apply_latency(
                 seq,
                 job_id,
                 kind: "latency",
+                incident_id: None,
                 severity: cfg["latency_anomaly_severity"].as_str().unwrap_or("info"),
                 checked_at: at,
             },
@@ -927,6 +930,7 @@ struct AlertTransition<'a> {
     seq: i64,
     job_id: Uuid,
     kind: &'a str,
+    incident_id: Option<Uuid>,
     severity: &'a str,
     checked_at: DateTime<Utc>,
 }
@@ -942,9 +946,13 @@ async fn enqueue_transition(
         job_id,
         kind,
         severity,
+        incident_id,
         checked_at,
     } = event;
-    let event_key = format!("{domain_id}:{generation}:{kind}:{seq}");
+    let event_key = match incident_id {
+        Some(id) => format!("incident:{id}:{kind}"),
+        None => format!("{domain_id}:{generation}:{kind}:{seq}"),
+    };
     let payload = format!("{domain} {kind}");
     sqlx::query("INSERT INTO alert_outbox(event_id,event_key,domain_id,generation,source_job_id,source_seq,domain,payload,severity,event_type,status,next_attempt_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11) ON CONFLICT(event_key) WHERE event_key IS NOT NULL DO NOTHING").bind(Uuid::new_v4()).bind(event_key).bind(domain_id).bind(generation).bind(job_id).bind(seq).bind(domain).bind(payload).bind(severity).bind(kind).bind(checked_at).execute(&mut **tx).await.map_err(ApiError::storage_from)?;
     Ok(())

@@ -2950,3 +2950,97 @@ async fn flapping_uses_recent_routine_transitions_until_a_stable_result() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn incident_notifications_deduplicate_replays_and_block_uncertain_retry() {
+    let (admin, pool, schema, router, admin_token, operator) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('timeline.example',clock_timestamp(),'critical') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    for (seq, online) in [(1, false), (2, true), (3, false), (4, true)] {
+        let (fence, result, revision) = staged_job(&pool, did, seq, seq, online, 10.0).await;
+        for _ in 0..2 {
+            app_mon_backend::history::commit_job(
+                &pool,
+                "timeline.example",
+                did,
+                1,
+                revision,
+                result.clone(),
+                fence,
+            )
+            .await
+            .unwrap();
+        }
+    }
+    let events: Vec<(i32, String, Uuid)> = sqlx::query_as(
+        "SELECT id,event_key,event_id FROM alert_outbox WHERE domain_id=$1 ORDER BY source_seq",
+    )
+    .bind(did)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let incidents: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT incident_id FROM monitor_incidents WHERE domain_id=$1 ORDER BY opening_seq",
+    )
+    .bind(did)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(events.len(), 4);
+    assert_eq!(incidents.len(), 2);
+    for (index, (incident, kind)) in incidents
+        .into_iter()
+        .flat_map(|id| [(id, "offline"), (id, "recovery")])
+        .enumerate()
+    {
+        assert_eq!(events[index].1, format!("incident:{incident}:{kind}"));
+    }
+
+    let (id, _, event) = events[0];
+    sqlx::query(
+        "UPDATE alert_outbox SET status='failed',attempts=1,dispatch_started_at=clock_timestamp(),
+            terminal_reason='DELIVERY_UNCONFIRMED',last_error_code='PROVIDER_TIMEOUT' WHERE id=$1",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (status, result) = request(
+        &router,
+        "POST",
+        &format!("/alerts/outbox/{id}/retry"),
+        Some(&admin_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(result["code"], "DELIVERY_UNCONFIRMED");
+    let stored: (String, Uuid, i32) =
+        sqlx::query_as("SELECT status,event_id,attempts FROM alert_outbox WHERE id=$1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(stored, ("failed".into(), event, 1));
+    let (_, queue) = request(&router, "GET", "/alerts/outbox", Some(&operator)).await;
+    let item = queue["dead_letter"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == id)
+        .unwrap();
+    assert_eq!(item["retry_allowed"], false);
+    assert_eq!(item["terminal_reason"], "DELIVERY_UNCONFIRMED");
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

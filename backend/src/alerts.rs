@@ -63,8 +63,10 @@ async fn outbox(
         .fetch_one(&state.pool)
         .await
         .map_err(|_| ApiError::storage())?;
-    let rows=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,sent_at,next_attempt_at,last_error_code,terminal_reason FROM alert_outbox WHERE import_hold=false ORDER BY created_at DESC,id DESC LIMIT 100").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
-    let failed=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,sent_at,next_attempt_at,last_error_code,terminal_reason FROM alert_outbox WHERE import_hold=false AND status='failed' ORDER BY created_at DESC,id DESC LIMIT 20").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let rows=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,sent_at,next_attempt_at,last_error_code,terminal_reason,
+        (status='failed' AND terminal_reason IS DISTINCT FROM 'DELIVERY_UNCONFIRMED' AND dispatch_started_at IS NULL) AS retry_allowed FROM alert_outbox WHERE import_hold=false ORDER BY created_at DESC,id DESC LIMIT 100").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let failed=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,sent_at,next_attempt_at,last_error_code,terminal_reason,
+        (status='failed' AND terminal_reason IS DISTINCT FROM 'DELIVERY_UNCONFIRMED' AND dispatch_started_at IS NULL) AS retry_allowed FROM alert_outbox WHERE import_hold=false AND status='failed' ORDER BY created_at DESC,id DESC LIMIT 20").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
     let safe_code = |code: Option<String>| {
         code.map(|code| match code.as_str() {
             "INVALID_BOT_TOKEN"
@@ -78,6 +80,7 @@ async fn outbox(
             | "PROVIDER_INVALID_RESPONSE"
             | "BOT_DESTINATION_REVOKED"
             | "MESSAGE_TOO_LONG"
+            | "DELIVERY_UNCONFIRMED"
             | "RETRY_EXHAUSTED"
             | "SSL_RENEWAL_SUPERSEDED" => code,
             _ => "DELIVERY_ERROR".to_owned(),
@@ -90,6 +93,7 @@ async fn outbox(
             "attempts":r.get::<i32,_>("attempts"),"created_at":r.get::<chrono::DateTime<chrono::Utc>,_>("created_at"),
             "sent_at":r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("sent_at"),
             "next_attempt_at":r.get::<chrono::DateTime<chrono::Utc>,_>("next_attempt_at"),
+            "retry_allowed":r.get::<bool,_>("retry_allowed"),
             "last_error_code":safe_code(r.get::<Option<String>,_>("last_error_code")),"terminal_reason":safe_code(r.get::<Option<String>,_>("terminal_reason"))
         })
     };
@@ -117,8 +121,23 @@ async fn retry(
 ) -> Result<Json<Value>, ApiError> {
     principal.require_admin()?;
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
-    let changed=sqlx::query("UPDATE alert_outbox SET status='pending',attempts=0,next_attempt_at=clock_timestamp(),terminal_reason=NULL,last_error_code=NULL,lease_owner=NULL,lease_until=NULL WHERE id=$1 AND status='failed' AND import_hold=false").bind(id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let changed=sqlx::query("UPDATE alert_outbox SET status='pending',attempts=0,next_attempt_at=clock_timestamp(),terminal_reason=NULL,last_error_code=NULL,lease_owner=NULL,lease_until=NULL WHERE id=$1 AND status='failed' AND import_hold=false
+        AND terminal_reason IS DISTINCT FROM 'DELIVERY_UNCONFIRMED' AND dispatch_started_at IS NULL").bind(id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     if changed.rows_affected() != 1 {
+        let uncertain: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM alert_outbox WHERE id=$1 AND NOT import_hold
+                AND status='failed' AND terminal_reason='DELIVERY_UNCONFIRMED')",
+        )
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+        if uncertain {
+            return Err(ApiError::conflict(
+                "DELIVERY_UNCONFIRMED",
+                "Delivery could not be confirmed",
+            ));
+        }
         return Err(ApiError::not_found());
     }
     sqlx::query("UPDATE alert_jobs SET status='running',error_code=NULL,finished_at=NULL WHERE id=(SELECT alert_job_id FROM alert_outbox WHERE id=$1)").bind(id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
