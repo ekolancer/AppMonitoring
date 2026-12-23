@@ -28,6 +28,7 @@ pub mod alert_jobs;
 
 pub mod incidents;
 pub mod monitor_status;
+mod notifications;
 
 pub mod analytics;
 pub mod backup;

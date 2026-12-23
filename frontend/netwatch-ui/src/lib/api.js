@@ -261,6 +261,13 @@ export const api = {
     if (!Array.isArray(states)) throw new ApiError("Response state alert tidak valid.", { code: "INVALID_RESPONSE" });
     return states;
   },
+  getNotifications: (options = {}) => apiRequest(`/notifications${query({
+    domain: options.domain, severity: options.severity, from: options.from, to: options.to,
+    incident_status: options.incidentStatus, read: options.read, limit: options.limit, offset: options.offset,
+  })}`, options),
+  setNotificationRead: (id, read, options = {}) => apiRequest(`/notifications/${enc(id)}/read`, {
+    ...options, method: "PUT", body: { read },
+  }),
   getOutbox: (options) => apiRequest("/alerts/outbox", options),
   retryAlert: (id, options = {}) => apiRequest(`/alerts/outbox/${enc(id)}/retry`, { ...options, method: "POST", body: {} }),
   resetAlert: (domain, options = {}) => apiRequest(`/alerts/state/${enc(domain)}`, { ...options, method: "DELETE" }),

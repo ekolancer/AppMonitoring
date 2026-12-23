@@ -517,3 +517,21 @@ test('notification incident links resolve to one incident ID', async () => {
   assert.equal(incidentIdFromPath('/incidents'), null);
   assert.equal(incidentIdFromPath(`/incidents/${id}/other`), null);
 });
+
+test('notification center sends filter values and changes only the current account read flag', async () => {
+  globalThis.fetch = async (url, options) => {
+    const request = new URL(url, 'http://fixture.test');
+    if (options.method === 'PUT') {
+      assert.equal(request.pathname, '/api/notifications/7/read');
+      assert.deepEqual(JSON.parse(options.body), { read: false });
+      return json({ id: 7, read_at: null });
+    }
+    assert.equal(request.pathname, '/api/notifications');
+    assert.equal(request.searchParams.get('read'), 'false');
+    assert.equal(request.searchParams.get('incident_status'), 'open');
+    assert.equal(request.searchParams.get('from'), '2026-11-27T08:00:00+07:00');
+    return json({ total: 0, items: [] });
+  };
+  await api.getNotifications({ read: false, incidentStatus: 'open', from: '2026-11-27T08:00:00+07:00' });
+  assert.deepEqual(await api.setNotificationRead(7, false), { id: 7, read_at: null });
+});

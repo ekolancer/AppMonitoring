@@ -3370,3 +3370,163 @@ async fn incident_correlations_explain_cross_domain_matches_without_exposing_evi
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn notification_center_filters_groups_and_isolates_read_state_per_user() {
+    async fn mark(router: &Router, id: i32, token: &str, body: Value) -> (StatusCode, Value) {
+        let response = router
+            .clone()
+            .oneshot(
+                Request::put(format!("/notifications/{id}/read"))
+                    .header("authorization", format!("Bearer {token}"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), 1_048_576).await.unwrap();
+        (status, serde_json::from_slice(&bytes).unwrap())
+    }
+
+    let (admin, pool, schema, router, administrator, operator) = isolated().await;
+    let mut incidents = Vec::new();
+    for (domain, resolved) in [("leader.example", false), ("peer.example", true)] {
+        let did: Uuid = sqlx::query_scalar(
+            "INSERT INTO monitored_domains(domain,added_at) VALUES($1,now()) RETURNING domain_id",
+        )
+        .bind(domain)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let id: Uuid = sqlx::query_scalar(
+            "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
+                opened_at,trigger_reason,resolved,resolved_at)
+             VALUES(gen_random_uuid(),$1,$2,1,1,'2026-11-27T01:00:00Z','HTTP unavailable',$3,
+                CASE WHEN $3 THEN '2026-11-27T01:02:00Z'::timestamptz END) RETURNING incident_id",
+        ).bind(did).bind(domain).bind(resolved).fetch_one(&pool).await.unwrap();
+        incidents.push(id);
+    }
+    let leader: i32 = sqlx::query_scalar(
+        "INSERT INTO alert_outbox(domain,event_type,payload,severity,transition_incident_id,created_at)
+         VALUES('leader.example','offline','private payload','high',$1,'2026-11-27T01:00:00Z') RETURNING id",
+    ).bind(incidents[0]).fetch_one(&pool).await.unwrap();
+    let grouped: i32 = sqlx::query_scalar(
+        "INSERT INTO alert_outbox(domain,event_type,payload,severity,status,transition_incident_id,grouped_into_outbox_id,created_at)
+         VALUES('peer.example','offline','private payload','medium','grouped',$1,$2,'2026-11-27T01:01:00Z') RETURNING id",
+    ).bind(incidents[1]).bind(leader).fetch_one(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO alert_outbox(domain,event_type,payload,severity,transition_incident_id,created_at,import_hold)
+         VALUES ('peer.example','recovery','private payload','info',$1,'2026-11-27T01:02:00Z',false),
+                ('peer.example','ssl_digest','private payload','high',NULL,'2026-11-27T01:20:00Z',false),
+                ('peer.example','offline','private payload','high',NULL,'2026-11-27T01:00:00Z',true),
+                ('peer.example','alert_job','private command','high',NULL,'2026-11-27T01:00:00Z',false)",
+    ).bind(incidents[1]).execute(&pool).await.unwrap();
+
+    assert_eq!(
+        request(&router, "GET", "/notifications", None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("domain", "PEER.EXAMPLE.")
+        .append_pair("severity", "high")
+        .append_pair("incident_status", "open")
+        .append_pair("read", "false")
+        .append_pair("from", "2026-11-27T08:00:00+07:00")
+        .append_pair("to", "2026-11-27T08:20:00+07:00")
+        .append_pair("limit", "1")
+        .finish();
+    let path = format!("/notifications?{query}");
+    let (status, initial) = request(&router, "GET", &path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(initial["total"], 1);
+    assert_eq!(initial["items"][0]["id"], leader);
+    assert_eq!(
+        initial["items"][0]["incidents"].as_array().unwrap().len(),
+        2
+    );
+    assert!(initial["items"][0]["read_at"].is_null());
+    assert!(!initial.to_string().contains("private"));
+    let (_, skipped) = request(&router, "GET", &format!("{path}&offset=1"), Some(&operator)).await;
+    assert_eq!(skipped, json!({"total":1,"items":[]}));
+
+    assert_eq!(
+        mark(&router, grouped, &operator, json!({"read":true}))
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        mark(
+            &router,
+            leader,
+            &operator,
+            json!({"read":true,"user_id":Uuid::nil()})
+        )
+        .await
+        .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let (status, read) = mark(&router, leader, &operator, json!({"read":true})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(chrono::DateTime::parse_from_rfc3339(read["read_at"].as_str().unwrap()).is_ok());
+    assert_eq!(
+        mark(&router, leader, &operator, json!({"read":true}))
+            .await
+            .1,
+        read
+    );
+    let (_, hidden) = request(&router, "GET", &path, Some(&operator)).await;
+    assert_eq!(hidden["total"], 0);
+    let (_, other) = request(&router, "GET", &path, Some(&administrator)).await;
+    assert_eq!(other["total"], 1);
+    assert!(other["items"][0]["read_at"].is_null());
+    let (_, read_only) = request(&router, "GET", "/notifications?read=true", Some(&operator)).await;
+    assert_eq!(
+        chrono::DateTime::parse_from_rfc3339(read_only["items"][0]["read_at"].as_str().unwrap())
+            .unwrap(),
+        chrono::DateTime::parse_from_rfc3339(read["read_at"].as_str().unwrap()).unwrap(),
+    );
+    assert_eq!(
+        mark(&router, leader, &operator, json!({"read":false}))
+            .await
+            .1["read_at"],
+        Value::Null
+    );
+    let (_, unread_again) = request(&router, "GET", &path, Some(&operator)).await;
+    assert_eq!(unread_again["total"], 1);
+
+    sqlx::query(
+        "UPDATE monitor_incidents SET resolved=true,resolved_at=now() WHERE incident_id=$1",
+    )
+    .bind(incidents[0])
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (_, resolved) = request(
+        &router,
+        "GET",
+        "/notifications?incident_status=resolved",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(resolved["total"], 2);
+    let (_, unlinked) = request(
+        &router,
+        "GET",
+        "/notifications?incident_status=unlinked",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(unlinked["total"], 1);
+    assert_eq!(unlinked["items"][0]["event_type"], "ssl_digest");
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

@@ -236,3 +236,9 @@
 .inc-correlations { margin-top: 16px; }
 .inc-correlations summary { font-weight: 650; cursor: pointer; }
 .inc-correlation-reasons { list-style: disc; padding-left: 1.25rem; }
+
+.inc-header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.inc-notification-filters, .inc-notification-list { margin-top: 12px; }
+.inc-notification-filters .inc-select-filter input { min-height: 36px; width: 10rem; padding: 0 8px; border: 1px solid var(--inc-line); border-radius: 8px; background: var(--inc-inset); }
+.inc-notification-list > li[data-unread="true"] { background: color-mix(in srgb, var(--inc-blue) 8%, var(--inc-surface)); }
+.inc-notification-links { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0; }

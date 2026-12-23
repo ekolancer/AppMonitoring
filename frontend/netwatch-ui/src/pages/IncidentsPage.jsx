@@ -5,11 +5,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { api } from "../lib/api";
 import { useRole } from "../context/AuthContext";
 import { fmtDt, fmtSecs } from "../lib/helpers";
+import { wibTimestamp } from "../lib/period";
+import { NotificationCenter } from "./NotificationCenter";
 import "./incidents.css";
 
 const PAGE_SIZE = 25;
 const filters = [["all", "Semua"], ["open", "Belum pulih"], ["acknowledged", "Diakui"], ["resolved", "Pulih"]];
-const wibTimestamp = value => value ? `${value}${value.length === 16 ? ":00" : ""}+07:00` : undefined;
 const deliveryStatuses = {
   cancelled: { label: "Dibatalkan", color: "neutral" },
   grouped: { label: "Dikelompokkan", color: "neutral" },
@@ -17,7 +18,8 @@ const deliveryStatuses = {
   pending: { label: "Menunggu", color: "warning" },
   sent: { label: "Terkirim", color: "success" },
 };
-const eventLabels = { offline: "Gangguan HTTP", recovery: "Pemulihan", downtime_reminder: "Pengingat downtime" };
+const eventLabels = { offline: "Gangguan HTTP", recovery: "Pemulihan", downtime_reminder: "Pengingat downtime",
+  latency: "Latensi", flapping: "Flapping", ssl_digest: "Pengingat SSL" };
 
 function Badge({ children, tone = "neutral" }) {
   return <span className="inc-badge" data-tone={tone}><span aria-hidden="true" />{children}</span>;
@@ -115,9 +117,8 @@ function timelineDetail({ kind, details }) {
     return [change, failureLabels[details.failure_kind], criticality].filter(Boolean).join(" · ");
   }
   if (kind === "alert") {
-    const types = { ...eventLabels, latency: "Latensi", flapping: "Flapping" };
     const status = deliveryStatuses[details.status]?.label ?? (details.status === "sending" ? "Sedang dikirim" : null);
-    return [types[details.type], status].filter(Boolean).join(" · ");
+    return [eventLabels[details.type], status].filter(Boolean).join(" · ");
   }
   return null;
 }
@@ -627,7 +628,10 @@ export function IncidentsPage({ onSelect, linkedIncident, onDismissIncident }) {
         </Dialog.Root>}
         <header className="inc-header">
           <div><h1>Insiden &amp; Alert</h1><p>Tinjau gangguan layanan, status alert, dan pengiriman notifikasi.</p></div>
+          <div className="inc-header-actions">
+            <a className="inc-button" href="#notification-center">Pusat notifikasi</a>
           <button type="button" className="inc-button" onClick={refresh}><RefreshCw size={15} aria-hidden="true" />Muat ulang</button>
+          </div>
         </header>
 
         <OperationsSummary data={data} outbox={outbox} errors={errors} />
@@ -693,6 +697,8 @@ export function IncidentsPage({ onSelect, linkedIncident, onDismissIncident }) {
             </div>
           </footer>
         </section>
+
+        <NotificationCenter eventLabels={eventLabels} severityLabels={severityLabels} revision={revision} />
 
         <div className="inc-support-grid">
           <AlertStates alerts={alerts} error={errors.alerts} admin={isAdmin} busy={busy}
