@@ -9,7 +9,7 @@ import {
   TrendingUp,
   Download,
   RefreshCw,
-  Trash2,
+  Archive,
   Clock,
   Layers,
   ExternalLink,
@@ -595,8 +595,8 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                     setDeleteOpen(true);
                   }}
                 >
-                  <Trash2 size={20} />
-                  {t.deleteBtn}
+                  <Archive size={20} />
+                  Arsipkan domain
                 </button>
               )}
             </div>
@@ -1255,11 +1255,10 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
             }}
           >
             <DialogHeader className="monitoring-delete-heading">
-              <DialogTitle>Hapus domain?</DialogTitle>
+              <DialogTitle>Arsipkan domain?</DialogTitle>
               <DialogDescription>
                 <strong>{domain}</strong> akan dikeluarkan dari pemantauan.
-                Histori tetap tersimpan dan dapat diakses setelah domain
-                ditambahkan kembali.
+                Histori tetap tersimpan. Pemantauan dapat diaktifkan kembali dari Arsip Domain.
               </DialogDescription>
             </DialogHeader>
             {deleteState.error && (
@@ -1284,9 +1283,9 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                 {deleteState.busy ? (
                   <RefreshCw size={18} className="animate-spin" />
                 ) : (
-                  <Trash2 size={18} />
+                  <Archive size={18} />
                 )}
-                {deleteState.busy ? "Menghapus…" : "Hapus domain"}
+                {deleteState.busy ? "Mengarsipkan…" : "Arsipkan domain"}
               </button>
             </DialogFooter>
           </DialogContent>

@@ -2544,6 +2544,7 @@ mod pipeline {
         );
 
         if !dns_failed && !digest_failed {
+            verify_archive_lifecycle(&another, &reloaded, token, domain_id, new_id, revision).await;
             verify_scheduler_policy(&state, token).await;
             verify_atomic_scheduled_batch(&state).await;
         }
@@ -2555,6 +2556,178 @@ mod pipeline {
             .unwrap();
         admin.close().await;
     }
+    async fn verify_archive_lifecycle(
+        state: &AppState,
+        router: &Router,
+        token: &str,
+        domain_id: Uuid,
+        old_job_id: Uuid,
+        revision: i64,
+    ) {
+        let pool = &state.pool;
+        let domain = "fixture.example";
+        let history_path = "/history?domain=fixture.example&with_total=true";
+        let (status, before) = call(router, "GET", history_path, Some(token), Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(before["total"], 2);
+
+        let (status, archived) = call(
+            router,
+            "DELETE",
+            "/monitor/domains/fixture.example",
+            Some(token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{archived}");
+        assert_eq!(archived["archived"], domain);
+        assert_eq!(archived["purged_history"], 0);
+        let (status, archive) = call(
+            router,
+            "GET",
+            "/monitor/domains/archive/list?limit=1",
+            Some(token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{archive}");
+        assert_eq!(archive["domains"][0]["domain"], domain);
+        assert!(archive["domains"][0]["retired_at"].is_string());
+        let (status, archived_history) =
+            call(router, "GET", history_path, Some(token), Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(archived_history, before);
+        let (status, _) = call(
+            router,
+            "GET",
+            "/monitor/results/fixture.example",
+            Some(token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        reconcile_schedules(state).await.unwrap();
+        let schedule_enabled = || {
+            sqlx::query_scalar::<_, bool>(
+                "SELECT enabled FROM monitor_schedules WHERE domain_id=$1",
+            )
+            .bind(domain_id)
+            .fetch_one(pool)
+        };
+        assert!(!schedule_enabled().await.unwrap());
+        let old_job_status: String = sqlx::query_scalar("SELECT status FROM jobs WHERE job_id=$1")
+            .bind(old_job_id)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        assert_eq!(old_job_status, "cancelled");
+
+        let (status, restored) = call(
+            router,
+            "POST",
+            "/monitor/domains",
+            Some(token),
+            json!({"domains":[domain]}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{restored}");
+        assert_eq!(restored["reactivated"], json!([domain]));
+        let (same_id, generation): (Uuid, i64) = sqlx::query_as(
+            "SELECT domain_id,generation FROM monitored_domains WHERE domain=$1 AND retired_at IS NULL AND is_active AND in_use",
+        ).bind(domain).fetch_one(pool).await.unwrap();
+        assert_eq!(same_id, domain_id);
+        let (status, archive) = call(
+            router,
+            "GET",
+            "/monitor/domains/archive/list",
+            Some(token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(archive["domains"], json!([]));
+        let (status, previous) = call(
+            router,
+            "GET",
+            "/monitor/results/fixture.example",
+            Some(token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(previous["stale"], true);
+
+        let boundaries: Vec<(chrono::DateTime<chrono::Utc>, i64, bool)> = sqlx::query_as(
+            "SELECT effective_at,generation,retired FROM monitor_lifecycle_events
+             WHERE domain_id=$1 AND action IN ('domain.remove','domain.reactivate') ORDER BY effective_at",
+        ).bind(domain_id).fetch_all(pool).await.unwrap();
+        assert_eq!(boundaries.len(), 2);
+        let [
+            (archived_at, archived_generation, archived),
+            (restored_at, restored_generation, restored),
+        ] = boundaries.as_slice()
+        else {
+            unreachable!()
+        };
+        assert!(*archived && !*restored);
+        assert_eq!(
+            (*archived_generation, *restored_generation),
+            (generation - 1, generation)
+        );
+        assert!(archived_at < restored_at);
+        let sla = crate::analytics::sla_report(pool, domain, *archived_at, *restored_at)
+            .await
+            .unwrap();
+        assert_eq!(sla["eligible_secs"], 0.0);
+        assert_eq!(sla["total_checks"], 0);
+
+        reconcile_schedules(state).await.unwrap();
+        assert!(schedule_enabled().await.unwrap());
+        let job_id = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO jobs(job_id,job_role,job_type,source_kind,owner_id,owner_name,payload_hash,
+                              domain,domain_id,generation,config_revision,timeout_seconds,tls_port,status)
+             SELECT $1,'standalone','monitoring','manual',user_id,'owner','archive-fixture',
+                    $2,$3,$4,$5,20,443,'pending' FROM users WHERE username='owner'",
+        ).bind(job_id).bind(domain).bind(domain_id).bind(generation).bind(revision).execute(pool).await.unwrap();
+        let job = claim(state).await.unwrap().unwrap();
+        assert_eq!(job["job_id"], json!(job_id));
+        assert_eq!(job["_observation_seq"], 1);
+        let result = crate::history::commit_job(
+            pool,
+            domain,
+            domain_id,
+            generation,
+            revision,
+            json!({"checked_at":chrono::Utc::now(),"http":{"online":true},"ssl":{},"evidence":{}}),
+            crate::history::JobFence {
+                job_id,
+                owner: job["_lease_owner"].as_str().unwrap().parse().unwrap(),
+                token: job["_lease_token"].as_i64().unwrap(),
+            },
+        )
+        .await
+        .unwrap();
+        let (status, after) = call(router, "GET", history_path, Some(token), Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(after["total"], 3);
+        let observations = after["results"].as_array().unwrap();
+        assert_eq!(observations[0]["generation"], generation);
+        assert_eq!(observations[0]["observation_seq"], 1);
+        assert_eq!(&observations[1..], before["results"].as_array().unwrap());
+        let (status, latest) = call(
+            router,
+            "GET",
+            "/monitor/results/fixture.example",
+            Some(token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(latest["stale"], false);
+        assert_eq!(latest["checked_at"], result["checked_at"]);
+    }
+
     async fn verify_scheduler_policy(previous: &AppState, token: &str) {
         let pool = &previous.pool;
         sqlx::query("UPDATE monitored_domains SET is_active=false")

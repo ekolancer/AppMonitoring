@@ -1,5 +1,5 @@
 import { memo, useState } from "react";
-import { RefreshCw, Trash2, ArrowUpRight, Activity, Clock, Satellite, Globe, GlobeOff, PauseCircle } from "lucide-react";
+import { RefreshCw, Archive, ArrowUpRight, Activity, Clock, Satellite, Globe, GlobeOff, PauseCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -76,7 +76,7 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
       )}
       style={{ animationDelay: `${index * 45}ms` }}
     >
-      <Dialog open={showConfirm} onOpenChange={setShowConfirm}><DialogContent onClick={(event)=>event.stopPropagation()} className="bg-nw-surface text-nw-text border-nw-border w-[calc(100%-2rem)]"><DialogTitle>Hapus domain?</DialogTitle><DialogDescription className="text-nw-text-secondary">{entry.domain}. Domain akan dihentikan dari monitoring; riwayat tetap disimpan.</DialogDescription><div className="flex gap-2"><Button variant="outline" onClick={(event)=>{event.stopPropagation();setShowConfirm(false);}}>Batal</Button><Button variant="destructive" onClick={(event)=>{event.stopPropagation();setShowConfirm(false);onRemove(entry.domain);}}>Hapus</Button></div></DialogContent></Dialog>
+      <Dialog open={showConfirm} onOpenChange={setShowConfirm}><DialogContent onClick={(event)=>event.stopPropagation()} className="bg-nw-surface text-nw-text border-nw-border w-[calc(100%-2rem)]"><DialogTitle>Arsipkan domain?</DialogTitle><DialogDescription className="text-nw-text-secondary">{entry.domain}. Domain akan dihentikan dari monitoring; riwayat tetap disimpan.</DialogDescription><div className="flex gap-2"><Button variant="outline" onClick={(event)=>{event.stopPropagation();setShowConfirm(false);}}>Batal</Button><Button variant="destructive" onClick={(event)=>{event.stopPropagation();setShowConfirm(false);onRemove(entry.domain);}}>Arsipkan</Button></div></DialogContent></Dialog>
       {/* Glow corner */}
       <div className={cn(
         "absolute -top-10 -right-10 w-24 h-24 blur-[40px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500",
@@ -197,10 +197,10 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 min-h-0 lg:h-7 lg:w-7 lg:min-h-0 rounded-sm text-nw-text-secondary hover:text-nw-danger-ink hover:bg-nw-danger/10"
-                aria-label={`Remove ${entry.domain}`}
+                aria-label={`Arsipkan ${entry.domain}`}
                 onClick={e => { e.stopPropagation(); setShowConfirm(true); }}
               >
-                <Trash2 size={12} />
+                <Archive size={12} />
               </Button>
             )}
           </div>

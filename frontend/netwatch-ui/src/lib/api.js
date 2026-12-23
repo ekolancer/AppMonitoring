@@ -197,6 +197,7 @@ export const api = {
   deleteUser: (name, options = {}) => apiRequest(`/auth/users/${enc(name)}`, { ...options, method: "DELETE" }),
   getSystemHealth: (options) => apiRequest("/health", options),
   health: (options = {}) => apiRequest("/health/ready", { ...options, auth: false }),
+  getArchivedDomains: ({ after, ...options } = {}) => apiRequest(`/monitor/domains/archive/list${query({ after })}`, options),
   getDomains: (options) => apiRequest("/monitor/domains", { ...options, revalidate: true }),
   getDomainDetail: (domain, options) => apiRequest(`/monitor/domains/${enc(domain)}`, { ...options, revalidate: true }),
   previewDomainCopy: (source, domains, options = {}) => apiRequest("/monitor/domains/bulk/copy-preview", { ...options, method: "POST", body: { source, domains } }),

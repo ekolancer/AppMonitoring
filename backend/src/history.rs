@@ -776,8 +776,10 @@ fn legacy(row: Value) -> Value {
 }
 fn history_view(row: Value) -> Value {
     let id = row["id"].clone();
+    let generation = row["generation"].clone();
     let mut result = legacy(row);
     result["id"] = id;
+    result["generation"] = generation;
     result
 }
 #[derive(Deserialize)]

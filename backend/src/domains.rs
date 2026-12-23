@@ -155,6 +155,41 @@ async fn detail(
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ArchiveQuery {
+    after: Option<String>,
+    limit: Option<usize>,
+}
+
+async fn archived(
+    State(state): State<AppState>,
+    principal: Principal,
+    Query(query): Query<ArchiveQuery>,
+) -> Result<Json<Value>, ApiError> {
+    principal.require_admin()?;
+    let limit = query.limit.unwrap_or(25);
+    if !(1..=100).contains(&limit) {
+        return Err(ApiError::validation());
+    }
+    let after = query.after.as_deref().map(canonicalize).transpose()?;
+    let mut rows: Vec<Value> = sqlx::query_scalar(
+        "SELECT jsonb_build_object('domain',domain,'retired_at',retired_at)
+         FROM monitored_domains
+         WHERE managed AND retired_at IS NOT NULL AND ($1::text IS NULL OR domain>$1)
+         ORDER BY domain LIMIT $2",
+    )
+    .bind(after)
+    .bind(limit as i64 + 1)
+    .fetch_all(&state.pool)
+    .await
+    .map_err(ApiError::storage_from)?;
+    let more = rows.len() > limit;
+    rows.truncate(limit);
+    let next = more.then(|| rows[limit - 1]["domain"].clone());
+    Ok(Json(json!({"domains":rows,"next_cursor":next})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Add {
     domains: Vec<String>,
 }
@@ -185,6 +220,7 @@ async fn add(
             .await
             .map_err(ApiError::storage_from)?;
     let mut added = Vec::new();
+    let mut reactivated = Vec::new();
     for domain in domains {
         let row = sqlx::query_scalar::<_, Value>(
             "SELECT to_jsonb(d) FROM monitored_domains d WHERE domain=$1 FOR UPDATE",
@@ -193,6 +229,7 @@ async fn add(
         .fetch_optional(&mut *tx)
         .await
         .map_err(ApiError::storage_from)?;
+        let was_archived = row.as_ref().is_some_and(|row| !row["retired_at"].is_null());
         match row {
             Some(row) if row["retired_at"].is_null() && row["managed"] == true => continue,
             Some(_) => {
@@ -209,15 +246,23 @@ async fn add(
                 "Domain capacity is limited to 1000 active identities",
             ));
         }
-        lifecycle(&mut tx, &domain, &principal.username, "domain.add").await?;
+        let action = if was_archived {
+            "domain.reactivate"
+        } else {
+            "domain.add"
+        };
+        lifecycle(&mut tx, &domain, &principal.username, action).await?;
         audit::record(
             &mut tx,
             &principal.username,
             "domain.add",
             &domain,
-            &json!({}),
+            &json!({"reactivated":was_archived}),
         )
         .await?;
+        if was_archived {
+            reactivated.push(domain.clone());
+        }
         added.push(domain);
     }
     let total: i64 = sqlx::query_scalar(
@@ -228,7 +273,9 @@ async fn add(
     .map_err(ApiError::storage_from)?;
     tx.commit().await.map_err(ApiError::storage_from)?;
     state.monitoring.request_schedule_reconciliation();
-    Ok(Json(json!({"added":added,"total":total})))
+    Ok(Json(
+        json!({"added":added,"reactivated":reactivated,"total":total}),
+    ))
 }
 pub(crate) const DOMAIN_ENVIRONMENTS: &[&str] =
     &["production", "staging", "development", "internal"];
@@ -835,7 +882,7 @@ async fn remove(
             .fetch_one(&mut *tx)
             .await
             .map_err(ApiError::storage_from)?;
-    let updated=sqlx::query("UPDATE monitored_domains SET retired_at=now(),is_active=false,generation=generation+1,schedule_revision=schedule_revision+1 WHERE domain=$1 AND retired_at IS NULL AND managed=true").bind(&domain).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+    let updated=sqlx::query("UPDATE monitored_domains SET retired_at=clock_timestamp(),is_active=false,generation=generation+1,schedule_revision=schedule_revision+1 WHERE domain=$1 AND retired_at IS NULL AND managed=true").bind(&domain).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
     if updated.rows_affected() != 1 {
         return Err(ApiError::not_found());
     }
@@ -857,7 +904,7 @@ async fn remove(
     tx.commit().await.map_err(ApiError::storage_from)?;
     state.monitoring.request_schedule_reconciliation();
     Ok(Json(
-        json!({"removed":domain,"total":total,"purged_history":0}),
+        json!({"removed":domain,"archived":domain,"total":total,"purged_history":0}),
     ))
 }
 pub(crate) async fn lifecycle(
@@ -873,6 +920,7 @@ pub(crate) async fn lifecycle(
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/monitor/domains", get(list).post(add))
+        .route("/monitor/domains/archive/list", get(archived))
         .route("/monitor/domains/bulk/preview", post(bulk_preview))
         .route("/monitor/domains/bulk/copy-preview", post(copy_preview))
         .route("/monitor/domains/bulk/apply", post(bulk_apply))

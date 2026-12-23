@@ -14,7 +14,7 @@ import {
   Check,
   X,
   Plus,
-  Trash2,
+  Archive,
   Satellite,
   ChevronLeft,
   ChevronRight,
@@ -240,14 +240,14 @@ function DeleteConfirmModal({ domain, onConfirm, onCancel, busy, error }) {
         <DialogHeader>
           <div className="dm-dialog-heading">
             <span className="dm-dialog-icon">
-              <Trash2 size={20} />
+              <Archive size={20} />
             </span>
-            <DialogTitle>Hapus Domain</DialogTitle>
+            <DialogTitle>Arsipkan Domain</DialogTitle>
           </div>
           <DialogDescription>
             Domain <strong>{domainName}</strong> akan dikeluarkan dari
-            pemantauan. Histori tetap tersimpan dan dapat diakses setelah domain
-            ditambahkan kembali.
+            pemantauan. Histori tetap tersimpan. Gunakan Arsip Domain untuk
+            mengaktifkan kembali pemantauan.
           </DialogDescription>
         </DialogHeader>
         {error && (
@@ -268,10 +268,98 @@ function DeleteConfirmModal({ domain, onConfirm, onCancel, busy, error }) {
             {busy ? (
               <RefreshCw size={16} className="animate-spin" />
             ) : (
-              <Trash2 size={16} />
+              <Archive size={16} />
             )}
-            {busy ? "Menghapus…" : "Hapus Domain"}
+            {busy ? "Mengarsipkan…" : "Arsipkan Domain"}
           </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ArchivedDomainsDialog({ onClose, onRestore }) {
+  const [rows, setRows] = useState([]);
+  const [cursor, setCursor] = useState(null);
+  const [busy, setBusy] = useState(true);
+  const [restoring, setRestoring] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.getArchivedDomains({ signal: controller.signal }).then((page) => {
+      if (controller.signal.aborted) return;
+      setRows(page.domains);
+      setCursor(page.next_cursor);
+    }).catch((error) => {
+      if (!controller.signal.aborted) setError(error.message);
+    }).finally(() => {
+      if (!controller.signal.aborted) setBusy(false);
+    });
+    return () => controller.abort();
+  }, []);
+
+  async function loadMore() {
+    setBusy(true);
+    setError("");
+    try {
+      const page = await api.getArchivedDomains({ after: cursor });
+      setRows(current => [...current, ...page.domains]);
+      setCursor(page.next_cursor);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restore(domain) {
+    setRestoring(domain);
+    setError("");
+    setMessage("");
+    try {
+      await onRestore([domain]);
+      setRows(current => current.filter(row => row.domain !== domain));
+      setMessage(`${domain} diaktifkan kembali.`);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setRestoring("");
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !restoring) onClose(); }}>
+      <DialogContent className="dm-dialog dm-bulk-dialog" onEscapeKeyDown={(event) => {
+        if (restoring) event.preventDefault();
+      }}>
+        <DialogHeader>
+          <DialogTitle>Arsip Domain</DialogTitle>
+          <DialogDescription>Aktifkan kembali domain untuk memulai periode pemantauan baru.</DialogDescription>
+        </DialogHeader>
+        {busy && <p role="status">Memuat arsip…</p>}
+        {message && <p role="status">{message}</p>}
+        {error && <p role="alert" className="dm-feedback dm-feedback-error">{error}</p>}
+        {!busy && !error && rows.length === 0 && !cursor && <p>Belum ada domain yang diarsipkan.</p>}
+        {rows.length > 0 && (
+          <ul className="dm-bulk-body" aria-label="Domain diarsipkan">
+            {rows.map(row => (
+              <li key={row.domain}>
+                <strong>{row.domain}</strong>
+                <p><time dateTime={row.retired_at}>{fmtDt(row.retired_at)} WIB</time></p>
+                <button type="button" className="dm-button" disabled={busy || Boolean(restoring)}
+                  aria-label={`Aktifkan kembali ${row.domain}`} onClick={() => restore(row.domain)}>
+                  {restoring === row.domain ? "Mengaktifkan…" : "Aktifkan kembali"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <DialogFooter>
+          {cursor && <button type="button" className="dm-button" disabled={busy || Boolean(restoring)}
+            onClick={loadMore}>Muat lagi</button>}
+          <button type="button" className="dm-button" disabled={Boolean(restoring)} onClick={onClose}>Tutup</button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -1637,10 +1725,10 @@ function DomainTableRowFull({
               className="dm-icon-button dm-delete-action"
               disabled={pending}
               onClick={() => onDelete(domain)}
-              aria-label={`Hapus ${domain.domain}`}
-              title="Hapus Domain"
+              aria-label={`Arsipkan ${domain.domain}`}
+              title="Arsipkan Domain"
             >
-              <Trash2 size={17} />
+              <Archive size={17} />
             </button>
           </>
         )}
@@ -1777,6 +1865,7 @@ export function DomainManagementPage({
   // ── UI state ───────────────────────────────────────────────────────────────
   const [selectedDomain, setSelectedDomain] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [showArchive, setShowArchive] = useState(false);
   const [showAdd, setShowAdd] = useState(() => initialAddOpen && isAdmin);
   const [page, setPage] = useState(1);
   const [mutationError, setMutationError] = useState(null);
@@ -2121,6 +2210,11 @@ export function DomainManagementPage({
                     />
                   </button>
                   {isAdmin && (
+                    <button className="dm-button" onClick={() => setShowArchive(true)}>
+                      <Archive size={17} aria-hidden="true" /> Arsip Domain
+                    </button>
+                  )}
+                  {isAdmin && (
                     <button
                       className="dm-button dm-button-primary"
                       onClick={() => setShowAdd(true)}
@@ -2404,6 +2498,7 @@ export function DomainManagementPage({
           </>
         )}
       </ScrollArea>
+      {showArchive && <ArchivedDomainsDialog onClose={() => setShowArchive(false)} onRestore={handleAddSuccess} />}
       {deleteTarget && (
         <DeleteConfirmModal
           domain={deleteTarget}
