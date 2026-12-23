@@ -359,7 +359,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [x] **APP-26** Tambahkan acknowledge opsional dengan identitas pengguna dan waktu. Cegah perubahan ganda saat dua operator bertindak bersamaan.
 - [x] **APP-27** Gabungkan observasi, konfirmasi, alert, tindakan operator dan recovery dalam timeline berurutan.
 - [x] **APP-28** Simpan catatan investigasi dengan waktu dan penulis.
-- [ ] **APP-29** Sediakan kolom RCA opsional. Bedakan dugaan awal dari penyebab yang sudah diverifikasi.
+- [x] **APP-29** Sediakan kolom RCA opsional. Bedakan dugaan awal dari penyebab yang sudah diverifikasi.
 - [ ] **APP-31** Tentukan severity berdasarkan kritikalitas dan jenis kegagalan. Catat perubahan severity.
 - [ ] **APP-32** Sediakan riwayat incident yang dapat difilter berdasarkan domain, waktu, status, severity dan jenis gangguan.
 - [x] **APP-36** Konfirmasi kegagalan beruntun sesuai profil dan simpan seluruh observasi mentah.
@@ -398,6 +398,8 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 **APP-27** **Lihat timeline** menampilkan observasi rutin dalam episode, konfirmasi, alert yang tertaut ke observasi, pengakuan operator, dan pemulihan secara kronologis dalam WIB. API `GET /incidents/{incident_id}/timeline` memakai cursor dengan urutan tetap saat waktu kejadian sama. Timeline membaca data yang masih tersedia sesuai retensi sumber. Respons memuat ringkasan observasi serta jenis dan status alert. Isi respons HTTP, payload notifikasi, dan tujuan pengiriman dikecualikan. Fixture memverifikasi urutan lintas halaman, akses Operator, pemisahan Quick Diagnostics dan episode berikutnya, serta proyeksi data aman.
 
 **APP-28** Operator dan Administrator dapat menambahkan catatan teks hingga 4.000 byte dari **Lihat timeline**, termasuk setelah insiden pulih. Catatan tersimpan per insiden dengan identitas akun dari sesi dan waktu database. Timeline menampilkan penulis, waktu dalam WIB, dan isi catatan teks. Audit menyimpan identitas dan ID catatan. Fixture memverifikasi atribusi, batas input, akses tanpa sesi yang ditolak, pemisahan antarinsiden, dan urutan lintas halaman bersama alert pemulihan.
+
+**APP-29** Operator dan Administrator dapat menambah, memperbarui, atau mengosongkan RCA dari **Lihat timeline**, termasuk setelah insiden pulih. Status **Dugaan awal** dan **Terverifikasi** dipilih secara eksplisit. Panel RCA menampilkan uraian, pengguna yang terakhir mengubahnya, dan waktu dalam WIB. Versi tertinggal menghasilkan konflik agar draf lama tidak menimpa perubahan yang sudah tersimpan. Audit mencatat aktor, revisi, dan perubahan status tanpa uraian RCA. Fixture memverifikasi RCA kosong, perubahan dugaan menjadi terverifikasi, atribusi, konflik revisi, penyimpanan tanpa perubahan, pengosongan, dan validasi input.
 
 ### Verifikasi fase 4
 

@@ -3,7 +3,7 @@ use axum::{
     Json, Router,
     extract::{Path, Query, State},
     http::{StatusCode, header},
-    routing::{get, post},
+    routing::{get, post, put},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -164,6 +164,20 @@ async fn acknowledge(
 
 const MAX_NOTE_BYTES: usize = 4000;
 
+fn normalize_investigation_text(input: &str) -> Result<String, ApiError> {
+    let normalized = input.replace("\r\n", "\n");
+    let body = normalized.trim();
+    if body.is_empty()
+        || body.len() > MAX_NOTE_BYTES
+        || body
+            .chars()
+            .any(|c| c.is_control() && !matches!(c, '\n' | '\t'))
+    {
+        return Err(ApiError::validation());
+    }
+    Ok(body.to_owned())
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AddNote {
@@ -183,16 +197,7 @@ async fn add_note(
     ),
     ApiError,
 > {
-    let normalized = input.body.replace("\r\n", "\n");
-    let body = normalized.trim();
-    if body.is_empty()
-        || body.len() > MAX_NOTE_BYTES
-        || body
-            .chars()
-            .any(|c| c.is_control() && !matches!(c, '\n' | '\t'))
-    {
-        return Err(ApiError::validation());
-    }
+    let body = normalize_investigation_text(&input.body)?;
     let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
     let (note_id, created_at): (i64, DateTime<Utc>) = sqlx::query_as(
         "INSERT INTO monitor_incident_notes(incident_id,author_user_id,author,body)
@@ -202,7 +207,7 @@ async fn add_note(
     .bind(incident_id)
     .bind(principal.user_id)
     .bind(&principal.username)
-    .bind(body)
+    .bind(&body)
     .fetch_optional(&mut *tx)
     .await
     .map_err(ApiError::storage_from)?
@@ -222,6 +227,122 @@ async fn add_note(
         Json(json!({
             "note_id":note_id,"incident_id":incident_id,"body":body,
             "author":principal.username,"author_user_id":principal.user_id,"created_at":created_at,
+        })),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum RcaStatus {
+    Suspected,
+    Verified,
+}
+
+impl RcaStatus {
+    fn as_str(&self) -> &'static str {
+        match self {
+            Self::Suspected => "suspected",
+            Self::Verified => "verified",
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RcaInput {
+    status: RcaStatus,
+    body: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RcaUpdate {
+    revision: i64,
+    // A missing field is invalid. An explicit null clears the RCA.
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    rca: Option<RcaInput>,
+}
+
+#[derive(sqlx::FromRow)]
+struct RcaRow {
+    rca_revision: i64,
+    rca_status: Option<String>,
+    rca_body: Option<String>,
+    rca_updated_by_user_id: Option<uuid::Uuid>,
+    rca_updated_by: Option<String>,
+    rca_updated_at: Option<DateTime<Utc>>,
+}
+
+impl RcaRow {
+    fn value(&self) -> Value {
+        self.rca_status.as_ref().map_or(Value::Null, |status| json!({
+            "status":status,"body":self.rca_body,"updated_by_user_id":self.rca_updated_by_user_id,
+            "updated_by":self.rca_updated_by,"updated_at":self.rca_updated_at,
+        }))
+    }
+}
+
+async fn update_rca(
+    State(state): State<AppState>,
+    principal: Principal,
+    Path(incident_id): Path<uuid::Uuid>,
+    Json(input): Json<RcaUpdate>,
+) -> Result<([(header::HeaderName, &'static str); 1], Json<Value>), ApiError> {
+    if input.revision < 0 {
+        return Err(ApiError::validation());
+    }
+    let status = input.rca.as_ref().map(|rca| rca.status.as_str());
+    let body = input
+        .rca
+        .as_ref()
+        .map(|rca| normalize_investigation_text(&rca.body))
+        .transpose()?;
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    let before = sqlx::query_as::<_, RcaRow>(
+        "SELECT rca_revision,rca_status,rca_body,rca_updated_by_user_id,rca_updated_by,rca_updated_at
+         FROM monitor_incidents WHERE incident_id=$1 FOR UPDATE",
+    )
+    .bind(incident_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::not_found)?;
+    if before.rca_revision != input.revision {
+        return Err(ApiError::conflict(
+            "INCIDENT_RCA_CONFLICT",
+            "Incident RCA changed",
+        ));
+    }
+    let after = if before.rca_status.as_deref() == status && before.rca_body == body {
+        before
+    } else {
+        let after = sqlx::query_as::<_, RcaRow>(
+            "UPDATE monitor_incidents SET rca_revision=rca_revision+1,rca_status=$2,rca_body=$3,
+                 rca_updated_by_user_id=$4,rca_updated_by=$5,
+                 rca_updated_at=CASE WHEN $2::text IS NOT NULL THEN clock_timestamp() END
+             WHERE incident_id=$1
+             RETURNING rca_revision,rca_status,rca_body,rca_updated_by_user_id,rca_updated_by,rca_updated_at",
+        )
+        .bind(incident_id).bind(status).bind(&body)
+        .bind(status.map(|_| principal.user_id))
+        .bind(status.map(|_| principal.username.as_str()))
+        .fetch_one(&mut *tx).await.map_err(ApiError::storage_from)?;
+        crate::audit::record(
+            &mut tx,
+            &principal.username,
+            "incident.rca.update",
+            &incident_id.to_string(),
+            &json!({"previous_status":before.rca_status,"status":after.rca_status,
+                "revision":after.rca_revision,"user_id":principal.user_id}),
+        )
+        .await?;
+        after
+    };
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(json!({
+            "rca_revision":after.rca_revision,"rca":after.value(),
         })),
     ))
 }
@@ -272,14 +393,17 @@ async fn timeline(
         .execute(&mut *tx)
         .await
         .map_err(ApiError::storage_from)?;
-    let domain = sqlx::query_scalar::<_, String>(
-        "SELECT domain FROM monitor_incidents WHERE incident_id=$1",
+    let incident = sqlx::query(
+        "SELECT domain,rca_revision,rca_status,rca_body,rca_updated_by_user_id,rca_updated_by,rca_updated_at
+         FROM monitor_incidents WHERE incident_id=$1",
     )
     .bind(incident_id)
     .fetch_optional(&mut *tx)
     .await
     .map_err(ApiError::storage_from)?
     .ok_or_else(ApiError::not_found)?;
+    let rca = <RcaRow as sqlx::FromRow<_>>::from_row(&incident).map_err(ApiError::storage_from)?;
+    let domain: String = incident.get("domain");
     let rows = sqlx::query(include_str!("incident-timeline.sql"))
         .bind(incident_id)
         .bind(cursor.as_ref().map(|cursor| cursor.at))
@@ -313,6 +437,7 @@ async fn timeline(
         [(header::CACHE_CONTROL, "no-store")],
         Json(json!({
             "incident_id":incident_id,"domain":domain,"events":events,
+            "rca_revision":rca.rca_revision,"rca":rca.value(),
             "next_cursor":last.filter(|_| rows.len() > limit as usize),
         })),
     ))
@@ -328,6 +453,7 @@ pub fn router() -> Router<AppState> {
         .route("/incidents/{incident_id}/acknowledge", post(acknowledge))
         .route("/incidents/{incident_id}/timeline", get(timeline))
         .route("/incidents/{incident_id}/notes", post(add_note))
+        .route("/incidents/{incident_id}/rca", put(update_rca))
 }
 
 #[cfg(test)]

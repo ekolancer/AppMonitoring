@@ -96,7 +96,7 @@ function timelineDetail({ kind, details }) {
   return null;
 }
 
-const MAX_NOTE_BYTES = 4000;
+const MAX_INVESTIGATION_BYTES = 4000;
 
 function InvestigationNoteForm({ incidentId, onSaved, timelineLoading }) {
   const [body, setBody] = useState("");
@@ -108,7 +108,7 @@ function InvestigationNoteForm({ incidentId, onSaved, timelineLoading }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (!bytes || bytes > MAX_NOTE_BYTES || timelineLoading || inFlight.current) return;
+    if (!bytes || bytes > MAX_INVESTIGATION_BYTES || timelineLoading || inFlight.current) return;
     inFlight.current = true;
     setSaving(true);
     setFeedback(null);
@@ -128,18 +128,100 @@ function InvestigationNoteForm({ incidentId, onSaved, timelineLoading }) {
   return (
     <form className="inc-note-form" onSubmit={submit}>
       <label htmlFor={inputId}>Catatan investigasi</label>
-      <textarea id={inputId} value={body} maxLength={MAX_NOTE_BYTES} rows={3} required
+      <textarea id={inputId} value={body} maxLength={MAX_INVESTIGATION_BYTES} rows={3} required
         aria-describedby={`${inputId}-limit`} disabled={saving} onChange={event => setBody(event.target.value)} />
-      <small id={`${inputId}-limit`} className={bytes > MAX_NOTE_BYTES ? "inc-error" : "inc-muted"}>
-        {bytes} / {MAX_NOTE_BYTES} byte
+      <small id={`${inputId}-limit`} className={bytes > MAX_INVESTIGATION_BYTES ? "inc-error" : "inc-muted"}>
+        {bytes} / {MAX_INVESTIGATION_BYTES} byte
       </small>
-      <button type="submit" className="inc-button" disabled={saving || timelineLoading || !bytes || bytes > MAX_NOTE_BYTES}>
+      <button type="submit" className="inc-button" disabled={saving || timelineLoading || !bytes || bytes > MAX_INVESTIGATION_BYTES}>
         {saving ? "Menyimpan…" : "Tambah catatan"}
       </button>
       {feedback && <p role={feedback.failed ? "alert" : "status"} className={feedback.failed ? "inc-error" : "inc-success"}>
         {feedback.text}
       </p>}
     </form>
+  );
+}
+
+const rcaLabels = { suspected: "Dugaan awal", verified: "Terverifikasi" };
+
+function IncidentRca({ incidentId, rca, revision, onSaved, onConflict }) {
+  const [draft, setDraft] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const inFlight = useRef(false);
+  const inputId = useId();
+  const bytes = new TextEncoder().encode(draft?.body.trim() ?? "").length;
+
+  function edit() {
+    setError(null);
+    setDraft({ revision, status: rca?.status ?? "suspected", body: rca?.body ?? "" });
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    if (!draft || draft.revision !== revision || inFlight.current
+      || (draft.status && (!bytes || bytes > MAX_INVESTIGATION_BYTES))) return;
+    inFlight.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await api.updateIncidentRca(incidentId, {
+        revision: draft.revision,
+        rca: draft.status ? { status: draft.status, body: draft.body } : null,
+      });
+      onSaved(result);
+      setDraft(null);
+    } catch (failure) {
+      if (failure.code === "INCIDENT_RCA_CONFLICT") {
+        setError("RCA berubah. Tinjau versi terbaru sebelum menyimpan draf.");
+        onConflict();
+      } else {
+        setError(failure.message);
+      }
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="inc-note-form" aria-labelledby={`${inputId}-heading`}>
+      <h3 id={`${inputId}-heading`}>Analisis akar masalah (RCA)</h3>
+      {rca ? <>
+        <div><Badge tone={rca.status === "verified" ? "success" : "warning"}>{rcaLabels[rca.status]}</Badge></div>
+        <span className="inc-note-body">{rca.body}</span>
+        <small className="inc-muted">{rca.updated_by} · {fmtDt(rca.updated_at)} WIB</small>
+      </> : <small className="inc-muted">Belum ada RCA.</small>}
+      {draft ? <form className="inc-rca-form" onSubmit={save}>
+        <label htmlFor={`${inputId}-status`}>Status RCA</label>
+        <select id={`${inputId}-status`} value={draft.status} disabled={saving}
+          onChange={event => setDraft({ ...draft, status: event.target.value })}>
+          <option value="">Kosongkan RCA</option>
+          <option value="suspected">{rcaLabels.suspected}</option>
+          <option value="verified">{rcaLabels.verified}</option>
+        </select>
+        {draft.status && <>
+          <label htmlFor={inputId}>Uraian RCA</label>
+          <textarea id={inputId} value={draft.body} rows={3} maxLength={MAX_INVESTIGATION_BYTES} required
+            disabled={saving} onChange={event => setDraft({ ...draft, body: event.target.value })}
+            aria-describedby={`${inputId}-limit`} />
+          <small id={`${inputId}-limit`} className={bytes > MAX_INVESTIGATION_BYTES ? "inc-error" : "inc-muted"}>
+            {bytes} / {MAX_INVESTIGATION_BYTES} byte
+          </small>
+        </>}
+        {error && <p role="alert" className="inc-error">{error}</p>}
+        <div className="inc-dialog-actions">
+          <button className="inc-button" type="button" disabled={saving} onClick={() => setDraft(null)}>Batal</button>
+          {draft.revision !== revision && <button className="inc-button" type="button" disabled={saving}
+            onClick={() => { setDraft({ ...draft, revision }); setError(null); }}>Gunakan revisi terbaru</button>}
+          <button className="inc-button" type="submit" disabled={saving || draft.revision !== revision
+            || (draft.status && (!bytes || bytes > MAX_INVESTIGATION_BYTES))}>
+            {saving ? "Menyimpan…" : "Simpan RCA"}
+          </button>
+        </div>
+      </form> : <button type="button" className="inc-button" onClick={edit}>{rca ? "Edit RCA" : "Tambah RCA"}</button>}
+    </section>
   );
 }
 
@@ -156,6 +238,7 @@ function IncidentTimeline({ incidentId, domain }) {
         if (!controller.signal.aborted) {
           setPage(previous => ({
             ...result,
+            ...(previous.rca_revision > result.rca_revision ? { rca: previous.rca, rca_revision: previous.rca_revision } : {}),
             events: request.after ? [...previous.events, ...result.events] : result.events,
           }));
         }
@@ -175,6 +258,10 @@ function IncidentTimeline({ incidentId, domain }) {
     <>
       <Dialog.Title>Timeline insiden</Dialog.Title>
       <Dialog.Description className="inc-dialog-target">{domain}</Dialog.Description>
+      {Number.isInteger(page.rca_revision) && <IncidentRca incidentId={incidentId} rca={page.rca}
+        revision={page.rca_revision} onSaved={rca => setPage(previous =>
+          previous.rca_revision > rca.rca_revision ? previous : { ...previous, ...rca })}
+        onConflict={() => load(null)} />}
       <InvestigationNoteForm incidentId={incidentId} timelineLoading={loading}
         onSaved={() => { if (!page.next_cursor) load(page.events.at(-1)?.id ?? null); }} />
       <ol className="inc-list inc-timeline">

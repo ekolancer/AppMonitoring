@@ -467,3 +467,16 @@ test('investigation notes send only text and use the server attribution', async 
   };
   assert.deepEqual(await api.addIncidentNote(id, body), result);
 });
+
+test('incident RCA includes an explicit assessment and revision', async () => {
+  const id = '5e26c07b-2b3e-4224-b2a5-c5f7825261bb';
+  const draft = { revision: 1, rca: { status: 'verified', body: 'Penyebab diverifikasi' } };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, `/api/incidents/${id}/rca`);
+    assert.equal(options.method, 'PUT');
+    assert.deepEqual(JSON.parse(options.body), draft);
+    return json({ code: 'INCIDENT_RCA_CONFLICT' }, 409);
+  };
+  await assert.rejects(api.updateIncidentRca(id, draft),
+    error => error.status === 409 && error.code === 'INCIDENT_RCA_CONFLICT');
+});

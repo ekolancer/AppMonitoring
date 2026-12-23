@@ -2454,3 +2454,135 @@ async fn investigation_notes_keep_server_attribution_and_incident_scope() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn incident_rca_distinguishes_draft_and_verified_with_revision_control() {
+    async fn save(
+        router: &Router,
+        path: &str,
+        token: Option<&str>,
+        value: Value,
+    ) -> (StatusCode, Value) {
+        let mut req = Request::put(path).header("content-type", "application/json");
+        if let Some(token) = token {
+            req = req.header("authorization", format!("Bearer {token}"));
+        }
+        let response = router
+            .clone()
+            .oneshot(req.body(Body::from(value.to_string())).unwrap())
+            .await
+            .unwrap();
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), 1_048_576).await.unwrap();
+        (status, serde_json::from_slice(&bytes).unwrap())
+    }
+
+    let (admin, pool, schema, router, administrator, operator) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('timeline.example',clock_timestamp(),'critical') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 1, 1, false, 0.0).await;
+    let incident_id: Uuid =
+        sqlx::query_scalar("SELECT incident_id FROM monitor_incidents WHERE domain_id=$1")
+            .bind(did)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let path = format!("/incidents/{incident_id}/rca");
+    let timeline = format!("/incidents/{incident_id}/timeline");
+    let (_, before) = request(&router, "GET", &timeline, Some(&operator)).await;
+    assert_eq!(before["rca_revision"], 0);
+    assert!(before["rca"].is_null());
+
+    let draft =
+        json!({"revision":0,"rca":{"status":"suspected","body":"  Penyebab awal fixture  "}});
+    assert_eq!(
+        save(&router, &path, None, draft.clone()).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    for invalid in [
+        json!({"revision":0}),
+        json!({"revision":0,"rca":{"status":"confirmed","body":"Draft"}}),
+        json!({"revision":0,"rca":{"status":"verified","body":"  "}}),
+        json!({"revision":0,"rca":{"status":"suspected","body":"é".repeat(2001)}}),
+        json!({"revision":0,"rca":{"status":"verified","body":"Draft","updated_by":"forged"}}),
+    ] {
+        assert_eq!(
+            save(&router, &path, Some(&operator), invalid).await.0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    let (status, result) = save(&router, &path, Some(&operator), draft).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(result["rca_revision"], 1);
+    assert_eq!(result["rca"]["status"], "suspected");
+    assert_eq!(result["rca"]["body"], "Penyebab awal fixture");
+    assert_eq!(result["rca"]["updated_by"], "reader");
+
+    observed(&pool, did, 2, 2, true, 10.0).await;
+    let verified =
+        json!({"revision":1,"rca":{"status":"verified","body":"Penyebab terverifikasi fixture"}});
+    let (status, result) = save(&router, &path, Some(&administrator), verified.clone()).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(result["rca_revision"], 2);
+    assert_eq!(result["rca"]["status"], "verified");
+    assert_eq!(result["rca"]["updated_by"], "owner");
+    assert!(
+        chrono::DateTime::parse_from_rfc3339(result["rca"]["updated_at"].as_str().unwrap()).is_ok()
+    );
+    let (status, stale) = save(
+        &router,
+        &path,
+        Some(&operator),
+        json!({"revision":1,"rca":null}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(stale["code"], "INCIDENT_RCA_CONFLICT");
+    let (_, current) = request(&router, "GET", &timeline, Some(&operator)).await;
+    assert_eq!(current["rca"], result["rca"]);
+    assert!(
+        current["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|event| event["kind"] == "recovered")
+    );
+
+    let mut unchanged = verified;
+    unchanged["revision"] = json!(2);
+    assert_eq!(
+        save(&router, &path, Some(&operator), unchanged).await,
+        (StatusCode::OK, result)
+    );
+    let (status, cleared) = save(
+        &router,
+        &path,
+        Some(&administrator),
+        json!({"revision":2,"rca":null}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(cleared, json!({"rca_revision":3,"rca":null}));
+    let audit: Vec<Value> = sqlx::query_scalar(
+        "SELECT details FROM audit_events WHERE action='incident.rca.update' AND object_id=$1 ORDER BY id"
+    ).bind(incident_id.to_string()).fetch_all(&pool).await.unwrap();
+    assert_eq!(audit.len(), 3);
+    assert_eq!(audit[0]["status"], "suspected");
+    assert_eq!(audit[1]["previous_status"], "suspected");
+    assert_eq!(audit[1]["status"], "verified");
+    assert!(audit[2]["status"].is_null());
+    assert!(!json!(audit).to_string().contains("fixture"));
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

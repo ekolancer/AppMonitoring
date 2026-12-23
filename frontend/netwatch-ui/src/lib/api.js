@@ -249,6 +249,7 @@ export const api = {
   getIncidents: (domain, options = {}) => apiRequest(`/incidents${query({ domain, limit: options.limit ?? 100, offset: options.offset ?? 0, resolved: options.resolved, status: options.status })}`, options),
   getIncidentTimeline: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/timeline${query({ after: options.after, limit: options.limit })}`, options),
   addIncidentNote: (id, body, options = {}) => apiRequest(`/incidents/${enc(id)}/notes`, { ...options, method: "POST", body: { body } }),
+  updateIncidentRca: (id, update, options = {}) => apiRequest(`/incidents/${enc(id)}/rca`, { ...options, method: "PUT", body: update }),
   acknowledgeIncident: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/acknowledge`, { ...options, method: "POST" }),
   getAlertState: async (domain, options) => {
     const response = await apiRequest(`/alerts/state${query({ domain })}`, options);
