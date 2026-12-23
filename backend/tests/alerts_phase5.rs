@@ -4031,3 +4031,168 @@ async fn incident_recurrence_matches_prior_episodes_by_domain_kind_and_window() 
         .await
         .unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn incident_change_markers_order_by_event_time_and_keep_server_attribution() {
+    let (admin, pool, schema, router, admin_token, operator) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('timeline.example',clock_timestamp(),'critical') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 1, 1, false, 0.0).await;
+    let id: Uuid = sqlx::query_scalar(
+        "SELECT incident_id FROM monitor_incidents WHERE domain_id=$1 AND NOT resolved",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let path = format!("/incidents/{id}/change-markers");
+    let deployment = json!({
+        "change_kind":"deployment","version":"  app-v1.2.3  ",
+        "note":"  Catatan privat\r\nBaris kedua  ","occurred_at":"2026-11-26T07:00:00+07:00"
+    });
+    assert_eq!(
+        command_request(&router, &path, None, None, None, deployment.clone())
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    for (key, value) in [
+        ("change_kind", json!("unrecognized")),
+        ("version", json!("")),
+        ("version", json!("é".repeat(65))),
+        ("version", json!("foo\nbar")),
+        ("note", json!("é".repeat(2001))),
+        ("occurred_at", json!("2099-01-01T00:00:00Z")),
+        ("occurred_at", json!("2026-11-26T07:00:00")),
+        ("author", json!("forged")),
+    ] {
+        let mut invalid = deployment.clone();
+        invalid[key] = value;
+        assert_eq!(
+            command_request(&router, &path, Some(&operator), None, None, invalid)
+                .await
+                .0,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{key}"
+        );
+    }
+    let (status, first) = command_request(
+        &router,
+        &path,
+        Some(&operator),
+        None,
+        None,
+        deployment.clone(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(first["occurred_at"], "2026-11-26T00:00:00Z");
+    assert_eq!(first["version"], "app-v1.2.3");
+    assert_eq!(first["note"], "Catatan privat\nBaris kedua");
+    assert_eq!(first["author"], "reader");
+    let (status, rollback) = command_request(
+        &router, &path, Some(&admin_token), None, None,
+        json!({"change_kind":"rollback","version":"v1.2.2","note":"Pulihkan versi","occurred_at":"2026-11-26T00:00:00Z"}),
+    ).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(rollback["author"], "owner");
+    observed(&pool, did, 2, 2, true, 0.0).await;
+    let (status, last) = command_request(
+        &router,
+        &path,
+        Some(&operator),
+        None,
+        None,
+        json!({"change_kind":"configuration","version":"rev-17","note":"Catat revisi"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(last["occurred_at"], last["recorded_at"]);
+
+    let timeline = format!("/incidents/{id}/timeline");
+    let (_, page) = request(
+        &router,
+        "GET",
+        &format!("{timeline}?limit=1"),
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(page["events"][0]["kind"], "change_marker");
+    assert_eq!(page["events"][0]["details"]["change_kind"], "deployment");
+    assert_eq!(page["events"][0]["details"]["note"], first["note"]);
+    let cursor = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("after", page["next_cursor"].as_str().unwrap())
+        .finish();
+    let (status, remaining) = request(
+        &router,
+        "GET",
+        &format!("{timeline}?{cursor}"),
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(remaining["events"][0]["details"]["change_kind"], "rollback");
+    assert_eq!(remaining["events"][0]["at"], rollback["occurred_at"]);
+    let events = remaining["events"].as_array().unwrap();
+    assert!(events.iter().any(|event| event["kind"] == "recovered"));
+    assert_eq!(
+        events.last().unwrap()["details"]["change_kind"],
+        "configuration"
+    );
+    let audit: Value = sqlx::query_scalar(
+        "SELECT details FROM audit_events WHERE action='incident.change_marker.add' AND object_id=$1 ORDER BY id LIMIT 1",
+    ).bind(id.to_string()).fetch_one(&pool).await.unwrap();
+    assert_eq!(
+        audit,
+        json!({"marker_id":first["marker_id"],"change_kind":"deployment","user_id":first["author_user_id"]})
+    );
+
+    observed(&pool, did, 3, 3, false, 0.0).await;
+    let other: Uuid = sqlx::query_scalar(
+        "SELECT incident_id FROM monitor_incidents WHERE domain_id=$1 AND NOT resolved",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_ne!(other, id);
+    let (_, isolated_timeline) = request(
+        &router,
+        "GET",
+        &format!("/incidents/{other}/timeline"),
+        Some(&operator),
+    )
+    .await;
+    assert!(
+        isolated_timeline["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|event| event["kind"] != "change_marker")
+    );
+    assert_eq!(
+        command_request(
+            &router,
+            &format!("/incidents/{}/change-markers", Uuid::new_v4()),
+            Some(&operator),
+            None,
+            None,
+            deployment
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

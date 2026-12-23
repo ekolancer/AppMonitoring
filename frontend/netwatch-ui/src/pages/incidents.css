@@ -221,6 +221,7 @@
 .inc-note-form { display: grid; gap: 6px; margin-top: 16px; }
 .inc-note-form label { font-weight: 650; }
 .inc-note-form textarea { resize: vertical; width: 100%; padding: 8px; border: 1px solid var(--inc-line); border-radius: 6px; }
+.inc-note-form :is(input, select) { min-height: 36px; max-width: 100%; padding: 0 8px; border: 1px solid var(--inc-line); border-radius: 6px; background: var(--inc-inset); color: inherit; }
 .inc-note-form .inc-button { justify-self: start; }
 .inc-note-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 

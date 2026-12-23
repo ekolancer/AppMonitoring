@@ -381,7 +381,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [x] **APP-33** Tandai gangguan berulang berdasarkan domain, jenis kegagalan dan jendela waktu. Tautkan kejadian terkait.
 - [x] **APP-46** Jadwalkan ringkasan harian Telegram berisi kondisi domain, incident, SSL dan kesehatan AppMon.
 - [x] **APP-47** Tambahkan ringkasan mingguan dan bulanan dengan zona waktu dan periode yang jelas.
-- [ ] **APP-69** Tambahkan penanda deployment, rollback atau perubahan konfigurasi ke timeline dengan versi, waktu, pengguna dan catatan.
+- [x] **APP-69** Tambahkan penanda deployment, rollback atau perubahan konfigurasi ke timeline dengan versi, waktu, pengguna dan catatan.
 
 ### Hasil implementasi awal Fase 4
 
@@ -431,10 +431,14 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 
 **APP-48** Administrator dapat menjadwalkan maintenance dari **Insiden & Alert** untuk satu domain, lingkungan, atau kategori layanan. Anggota grup dicatat saat jadwal dibuat. Setiap jadwal memiliki alasan, waktu WIB, pengulangan sekali, harian, atau mingguan hingga 52 periode, serta opsi terpisah untuk mute alert otomatis dan pengecualian SLA. Pemeriksaan dan pencatatan insiden tetap berjalan. Mute berakhir otomatis pada batas akhir. Laporan SLA menggabungkan interval pengecualian yang tumpang tindih dan menampilkan durasi yang dikecualikan. Panel jadwal menampilkan ringkasan online, offline, hasil tanpa status, dan jumlah insiden yang masih terbuka saat berakhir. Fixture memverifikasi hak akses, pengulangan grup, batas waktu mute, kelanjutan pengiriman, ringkasan satu kali, dan pengecualian SLA tanpa hitung ganda.
 
+**APP-69** Operator dan Administrator dapat menambahkan penanda **Deployment**, **Rollback**, atau **Perubahan konfigurasi** dari timeline insiden, termasuk setelah insiden pulih. Setiap penanda berisi versi atau revisi, catatan, pengguna dari sesi, waktu kejadian, dan waktu pencatatan server. Waktu kejadian dalam WIB dapat mendahului insiden dan menjadi dasar urutan timeline. Jika waktu kejadian dikosongkan, server memakai waktu pencatatan. Audit menyimpan identitas, jenis perubahan, dan ID penanda. Fixture memverifikasi akses, validasi, atribusi, paginasi untuk waktu yang sama, pencatatan setelah pemulihan, dan pemisahan antarinsiden.
+
 ### Verifikasi fase 4
 
-- [ ] Putar ulang urutan gagal–pulih, kegagalan bersamaan, flapping, retry, restart dan maintenance yang berakhir saat gangguan masih terjadi. Gunakan penerima notifikasi uji.
-- [ ] Satu episode terkonfirmasi menghasilkan satu incident per objek sesuai aturan. Bukti tetap tersedia setelah pulih. Mute tidak menghentikan observasi. Grup notifikasi tetap dapat ditelusuri ke tiap domain.
+- [x] Putar ulang urutan gagal–pulih, kegagalan bersamaan, flapping, retry, restart dan maintenance yang berakhir saat gangguan masih terjadi. Gunakan penerima notifikasi uji.
+- [x] Satu episode terkonfirmasi menghasilkan satu incident per objek sesuai aturan. Bukti tetap tersedia setelah pulih. Mute tidak menghentikan observasi. Grup notifikasi tetap dapat ditelusuri ke tiap domain.
+
+Replay memakai PostgreSQL terisolasi dan penerima notifikasi simulasi. Fixture insiden dan maintenance memverifikasi satu insiden per episode, bukti setelah pulih, serta observasi selama mute. Fixture pengiriman memverifikasi tautan setiap domain pada grup, retry dan restart tanpa kirim ganda, serta alert yang kembali dapat dikirim saat maintenance berakhir ketika insiden masih terbuka. Hasil regresi lulus untuk 111 tes unit backend, 44 tes integrasi PostgreSQL, dan 63 tes frontend.
 
 <a id="fase-5"></a>
 

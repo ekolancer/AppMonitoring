@@ -96,6 +96,12 @@ const failureLabels = {
 };
 const criticalityLabels = { critical: "Kritis", high: "Tinggi", normal: "Normal", low: "Rendah" };
 
+const changeMarkerLabels = {
+  deployment: "Deployment",
+  rollback: "Rollback",
+  configuration: "Perubahan konfigurasi",
+};
+
 const timelineLabels = {
   observation: "Observasi rutin",
   confirmed: "Insiden terkonfirmasi",
@@ -113,7 +119,7 @@ function timelineDetail({ kind, details }) {
     return details.status_code == null ? outcome : `${outcome} · HTTP ${details.status_code}`;
   }
   if (kind === "acknowledged") return details.actor;
-  if (kind === "note" || kind === "corrective_action") return details.author;
+  if (kind === "note" || kind === "corrective_action" || kind === "change_marker") return details.author;
   if (kind === "severity_changed") {
     const change = `${severityLabels[details.previous_severity]} → ${severityLabels[details.severity]}`;
     const criticality = details.domain_criticality
@@ -221,6 +227,66 @@ function CorrectiveActionForm({ incidentId, onSaved, timelineLoading }) {
       ))}
       <button className="inc-button" type="submit" disabled={saving || timelineLoading || !valid}>
         {saving ? "Menyimpan…" : "Simpan tindakan dan hasil"}
+      </button>
+      {feedback && <p role={feedback.failed ? "alert" : "status"} className={feedback.failed ? "inc-error" : "inc-success"}>
+        {feedback.text}
+      </p>}
+    </form>
+  </details>;
+}
+
+function ChangeMarkerForm({ incidentId, onSaved, timelineLoading }) {
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const inFlight = useRef(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (inFlight.current || timelineLoading) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    inFlight.current = true;
+    setSaving(true);
+    setFeedback(null);
+    try {
+      await api.addIncidentChangeMarker(incidentId, {
+        change_kind: fields.get("kind"),
+        version: fields.get("version"),
+        note: fields.get("note"),
+        occurred_at: wibTimestamp(fields.get("occurredAt")),
+      });
+      form.reset();
+      setFeedback({ text: "Penanda perubahan tersimpan." });
+      onSaved();
+    } catch (error) {
+      setFeedback({ text: error.message, failed: true });
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+
+  return <details className="inc-maintenance">
+    <summary>Tambah penanda perubahan</summary>
+    <form className="inc-note-form" onSubmit={submit}>
+      <label className="inc-note-form-field">Jenis perubahan
+        <select name="kind" defaultValue="" required disabled={saving}>
+          <option value="" disabled>Pilih jenis</option>
+          {Object.entries(changeMarkerLabels).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
+        </select>
+      </label>
+      <label className="inc-note-form-field">Versi atau revisi
+        <input name="version" required maxLength={128} disabled={saving} />
+      </label>
+      <label className="inc-note-form-field">Waktu kejadian (WIB)
+        <input name="occurredAt" type="datetime-local" disabled={saving} />
+        <small className="inc-muted">Kosongkan untuk memakai waktu server saat disimpan.</small>
+      </label>
+      <label className="inc-note-form-field">Catatan
+        <textarea name="note" rows={3} required maxLength={MAX_INVESTIGATION_BYTES} disabled={saving} />
+      </label>
+      <button type="submit" className="inc-button" disabled={saving || timelineLoading}>
+        {saving ? "Menyimpan…" : "Simpan penanda"}
       </button>
       {feedback && <p role={feedback.failed ? "alert" : "status"} className={feedback.failed ? "inc-error" : "inc-success"}>
         {feedback.text}
@@ -454,13 +520,19 @@ function IncidentTimeline({ incidentId, domain }) {
         onConflict={() => load(null)} />}
       <InvestigationNoteForm incidentId={incidentId} timelineLoading={loading} onSaved={reloadTail} />
       <CorrectiveActionForm incidentId={incidentId} timelineLoading={loading} onSaved={reloadTail} />
+      <ChangeMarkerForm incidentId={incidentId} timelineLoading={loading} onSaved={() => load(null)} />
       <ol className="inc-list inc-timeline">
         {page.events.map(event => {
           const detail = timelineDetail(event);
           return <li key={event.id}>
             <time className="inc-muted" dateTime={event.at}>{fmtDt(event.at)} WIB</time>
-            <strong>{timelineLabels[event.kind]}</strong>
+            <strong>{event.kind === "change_marker" ? changeMarkerLabels[event.details.change_kind] : timelineLabels[event.kind]}</strong>
             {detail && <span>{detail}</span>}
+            {event.kind === "change_marker" && <>
+              <span className="inc-note-body">Versi {event.details.version}</span>
+              <span className="inc-note-body">{event.details.note}</span>
+              <small className="inc-muted">Dicatat {fmtDt(event.details.recorded_at)} WIB</small>
+            </>}
             {event.kind === "note" && <span className="inc-note-body">{event.details.body}</span>}
             {event.kind === "corrective_action" && <dl className="inc-corrective-details">
               <dt>Tindakan</dt><dd className="inc-note-body">{event.details.action}</dd>

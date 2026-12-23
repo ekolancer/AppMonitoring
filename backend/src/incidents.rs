@@ -421,6 +421,93 @@ async fn add_corrective_action(
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
+enum IncidentChangeKind {
+    Deployment,
+    Rollback,
+    Configuration,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChangeMarkerInput {
+    change_kind: IncidentChangeKind,
+    version: String,
+    note: String,
+    occurred_at: Option<DateTime<Utc>>,
+}
+
+async fn add_change_marker(
+    State(state): State<AppState>,
+    principal: Principal,
+    Path(incident_id): Path<uuid::Uuid>,
+    Json(input): Json<ChangeMarkerInput>,
+) -> Result<
+    (
+        StatusCode,
+        [(header::HeaderName, &'static str); 1],
+        Json<Value>,
+    ),
+    ApiError,
+> {
+    let change_kind = match input.change_kind {
+        IncidentChangeKind::Deployment => "deployment",
+        IncidentChangeKind::Rollback => "rollback",
+        IncidentChangeKind::Configuration => "configuration",
+    };
+    let version = input.version.trim();
+    if version.is_empty() || version.len() > 128 || version.chars().any(char::is_control) {
+        return Err(ApiError::validation());
+    }
+    let note = normalize_investigation_text(&input.note)?;
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    let recorded_at: DateTime<Utc> = sqlx::query_scalar("SELECT clock_timestamp()")
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    let occurred_at = input.occurred_at.unwrap_or(recorded_at);
+    if occurred_at > recorded_at {
+        return Err(ApiError::validation());
+    }
+    let (id, occurred_at): (i64, DateTime<Utc>) = sqlx::query_as(
+        "INSERT INTO monitor_incident_change_markers
+            (incident_id,change_kind,version,note,author_user_id,author,occurred_at,recorded_at)
+         SELECT incident_id,$2,$3,$4,$5,$6,$7,$8 FROM monitor_incidents WHERE incident_id=$1
+         RETURNING id,occurred_at",
+    )
+    .bind(incident_id)
+    .bind(change_kind)
+    .bind(version)
+    .bind(&note)
+    .bind(principal.user_id)
+    .bind(&principal.username)
+    .bind(occurred_at)
+    .bind(recorded_at)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::not_found)?;
+    crate::audit::record(
+        &mut tx,
+        &principal.username,
+        "incident.change_marker.add",
+        &incident_id.to_string(),
+        &json!({"marker_id":id,"change_kind":change_kind,"user_id":principal.user_id}),
+    )
+    .await?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok((
+        StatusCode::CREATED,
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(json!({
+            "marker_id":id,"incident_id":incident_id,"change_kind":change_kind,
+            "version":version,"note":note,"author":principal.username,
+            "author_user_id":principal.user_id,"occurred_at":occurred_at,"recorded_at":recorded_at,
+        })),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
 enum RcaStatus {
     Suspected,
     Verified,
@@ -570,7 +657,7 @@ async fn timeline(
             let cursor: TimelineCursor =
                 serde_json::from_str(after).map_err(|_| ApiError::validation())?;
             match (cursor.rank, cursor.position) {
-                (0 | 4 | 5 | 6 | 7, 1..) | (1..=3, 0) => Ok(cursor),
+                (0 | 4..=8, 1..) | (1..=3, 0) => Ok(cursor),
                 _ => Err(ApiError::validation()),
             }
         })
@@ -645,6 +732,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/incidents/{incident_id}/corrective-actions",
             post(add_corrective_action),
+        )
+        .route(
+            "/incidents/{incident_id}/change-markers",
+            post(add_change_marker),
         )
         .route("/incidents/{incident_id}/rca", put(update_rca))
         .route(

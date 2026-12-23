@@ -253,6 +253,9 @@ export const api = {
   getIncidentRecurrence: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/recurrence`, options),
   getIncidentCorrelations: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/correlations`, options),
   getIncidentTimeline: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/timeline${query({ after: options.after, limit: options.limit })}`, options),
+  addIncidentChangeMarker: (id, marker, options = {}) => apiRequest(`/incidents/${enc(id)}/change-markers`, {
+    ...options, method: "POST", body: marker,
+  }),
   addIncidentCorrectiveAction: (id, details, options = {}) => apiRequest(`/incidents/${enc(id)}/corrective-actions`, {
     ...options, method: "POST", body: details,
   }),

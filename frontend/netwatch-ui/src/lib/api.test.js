@@ -588,3 +588,16 @@ test('incident recurrence loads prior episodes for the selected incident', async
   };
   assert.deepEqual(await api.getIncidentRecurrence(id), result);
 });
+
+test('incident change markers send type, version, notes and event time', async () => {
+  const id = '5e26c07b-2b3e-4224-b2a5-c5f7825261bb';
+  const marker = { change_kind: 'rollback', version: 'v1.2.2', note: 'Pulihkan versi', occurred_at: '2026-11-26T07:00:00+07:00' };
+  const result = { marker_id: 1, author: 'operator' };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, `/api/incidents/${id}/change-markers`);
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), marker);
+    return json(result, 201);
+  };
+  assert.deepEqual(await api.addIncidentChangeMarker(id, marker), result);
+});
