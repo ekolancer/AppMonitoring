@@ -1902,6 +1902,53 @@ mod tests {
         );
     }
     #[tokio::test]
+    async fn ttfb_ends_at_first_response_byte_before_headers_complete() {
+        use tokio::io::AsyncReadExt;
+        let (connection, mut peer) = tokio::io::duplex(4096);
+        let server = tokio::spawn(async move {
+            let mut request_byte = [0];
+            peer.read_exact(&mut request_byte).await.unwrap();
+            assert_eq!(request_byte, [b'G']);
+            tokio::time::sleep(Duration::from_millis(35)).await;
+            peer.write_all(b"H").await.unwrap();
+            tokio::time::sleep(Duration::from_millis(180)).await;
+            peer.write_all(b"TTP/1.1 204 No Content\r\n\r\n")
+                .await
+                .unwrap();
+        });
+        let url = Url::parse("http://fixture.example/").unwrap();
+        let started = Instant::now();
+        let mut ttfb = None;
+        let (response, _guard) = request(connection, &url, Some(&mut ttfb), "identity")
+            .await
+            .unwrap();
+        let complete_ms = started.elapsed().as_secs_f64() * 1000.0;
+        assert_eq!(response.status(), 204);
+        let first_byte_ms = ttfb.unwrap();
+        assert!(first_byte_ms >= 25.0, "{first_byte_ms}");
+        assert!(
+            complete_ms - first_byte_ms >= 90.0,
+            "{first_byte_ms} / {complete_ms}"
+        );
+        server.await.unwrap();
+
+        let (connection, mut peer) = tokio::io::duplex(4096);
+        let server = tokio::spawn(async move {
+            let mut request_byte = [0];
+            peer.read_exact(&mut request_byte).await.unwrap();
+            peer.shutdown().await.unwrap();
+        });
+        let mut missing = None;
+        assert!(
+            request(connection, &url, Some(&mut missing), "identity")
+                .await
+                .is_err()
+        );
+        assert_eq!(missing, None);
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
     async fn stage_timings_distinguish_measured_and_skipped_operations() {
         for (response, trusted, measured) in [
             (

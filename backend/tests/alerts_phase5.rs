@@ -4538,3 +4538,66 @@ async fn tls_trend_counts_https_handshake_failures_even_after_http_fallback() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn ttfb_trend_preserves_measured_values_and_missing_samples_in_wib() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES
+            ('ttfb-trend.example','2026-10-01T00:00:00Z'),('other.example','2026-10-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,checked_at,http_latency_ms,failure_stage,evidence,result_json)
+         SELECT d.domain,d.domain_id,v.at::timestamptz,750,v.stage,v.evidence::jsonb,v.result::jsonb
+         FROM (VALUES
+             ('ttfb-trend.example','2026-10-31T16:59:59Z',NULL,'{\"timings_ms\":{\"ttfb_ms\":500}}',NULL),
+             ('ttfb-trend.example','2026-10-31T17:00:00Z',NULL,'{\"timings_ms\":{\"ttfb_ms\":12,\"dns_ms\":25,\"tcp_ms\":50}}',NULL),
+             ('ttfb-trend.example','2026-11-01T16:59:59Z','body','{\"timings_ms\":{\"ttfb_ms\":24,\"download_ms\":200}}',NULL),
+             ('ttfb-trend.example','2026-11-01T17:00:00Z',NULL,NULL,'{\"evidence\":{\"timings_ms\":{\"ttfb_ms\":7.125}}}'),
+             ('ttfb-trend.example','2026-11-03T00:00:00Z','header','{\"timings_ms\":{\"ttfb_ms\":null},\"error_code\":\"HEADER_TIMEOUT\"}',NULL),
+             ('ttfb-trend.example','2026-11-03T01:00:00Z',NULL,'{\"timings_ms\":{\"ttfb_ms\":-1}}',NULL),
+             ('ttfb-trend.example','2026-11-03T02:00:00Z',NULL,'{\"timings_ms\":{\"ttfb_ms\":\"18\"}}',NULL),
+             ('ttfb-trend.example','2026-11-03T03:00:00Z',NULL,NULL,NULL),
+             ('ttfb-trend.example','2026-11-30T17:00:00Z',NULL,'{\"timings_ms\":{\"ttfb_ms\":600}}',NULL),
+             ('other.example','2026-11-01T00:00:00Z',NULL,'{\"timings_ms\":{\"ttfb_ms\":900}}',NULL)
+         ) v(domain,at,stage,evidence,result) JOIN monitored_domains d USING(domain)",
+    ).execute(&pool).await.unwrap();
+
+    let path = "/timeseries/TTFB-TREND.EXAMPLE./ttfb?year=2026&month=11";
+    assert_eq!(
+        request(&router, "GET", path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, body) = request(&router, "GET", path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["domain"], "ttfb-trend.example");
+    assert_eq!(body["timezone"], "Asia/Jakarta");
+    assert_eq!(body["period_start"], "2026-10-31T17:00:00Z");
+    assert_eq!(body["period_end"], "2026-11-30T17:00:00Z");
+    assert_eq!(body["observations"], 7);
+    assert_eq!(body["duration_count"], 3);
+    assert_eq!(body["evidence_count"], 3);
+    assert!(body["failure_count"].is_null());
+    let days = body["days"].as_array().unwrap();
+    assert_eq!(days.len(), 30);
+    assert_eq!(days[0]["avg_ms"], 18.0);
+    assert_eq!(days[0]["duration_count"], 2);
+    assert!(days[0]["failure_count"].is_null());
+    assert_eq!(days[1]["avg_ms"], 7.125);
+    assert_eq!(days[2]["observations"], 4);
+    assert_eq!(days[2]["duration_count"], 0);
+    assert!(days[2]["avg_ms"].is_null());
+    assert_eq!(days[3]["observations"], 0);
+    assert!(days[3]["avg_ms"].is_null());
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

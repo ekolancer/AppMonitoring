@@ -786,6 +786,15 @@ async fn tls_trend(
     .await
 }
 
+async fn ttfb_trend(
+    State(state): State<AppState>,
+    _: Principal,
+    Path(domain): Path<String>,
+    Query(query): Query<NetworkStageMonth>,
+) -> Result<Json<Value>, ApiError> {
+    network_stage_trend(&state, &domain, query, "ttfb", &[], "ttfb_ms").await
+}
+
 async fn network_stage_trend(
     state: &AppState,
     domain: &str,
@@ -821,7 +830,8 @@ async fn network_stage_trend(
         .map_err(ApiError::storage_from)?;
     let count = |key: &str| days.iter().filter_map(|day| day[key].as_u64()).sum::<u64>();
     let evidence_count = count("evidence_count");
-    let failures = (evidence_count > 0).then(|| count("failure_count"));
+    let failures =
+        (!failure_codes.is_empty() && evidence_count > 0).then(|| count("failure_count"));
     Ok(Json(json!({
         "domain":domain,"period_start":start,"period_end":end,"timezone":"Asia/Jakarta",
         "observations":count("observations"),"evidence_count":evidence_count,
@@ -1010,6 +1020,7 @@ pub fn router() -> Router<AppState> {
         .route("/timeseries/{domain}/dns", get(dns_trend))
         .route("/timeseries/{domain}/tcp", get(tcp_trend))
         .route("/timeseries/{domain}/tls", get(tls_trend))
+        .route("/timeseries/{domain}/ttfb", get(ttfb_trend))
         .route("/timeseries/{domain}/uptime", get(uptime))
         .route("/timeseries/{domain}/aggregated", get(aggregated))
         .route_layer(axum::middleware::from_fn(analytics_limit))

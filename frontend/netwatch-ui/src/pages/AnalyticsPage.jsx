@@ -130,6 +130,8 @@ const networkStages = {
     failure: "Kegagalan koneksi", getTrend: api.getTcpTrend },
   tls: { label: "Handshake TLS (HTTPS)", title: "Tren handshake TLS", metric: "Rata-rata TLS",
     failure: "Kegagalan handshake", getTrend: api.getTlsTrend },
+  ttfb: { label: "TTFB", title: "Tren TTFB", metric: "Rata-rata TTFB", getTrend: api.getTtfbTrend,
+    definition: "Dari awal pengiriman permintaan HTTP, setelah koneksi siap, hingga byte pertama respons diterima. Durasi yang terukur dijumlahkan per pemeriksaan jika ada pengalihan, percobaan ulang, atau fallback." },
 };
 const networkStageOptions = Object.entries(networkStages).map(([value, { label }]) => ({ value, label }));
 
@@ -158,11 +160,13 @@ function NetworkStageTrend({ domain, period }) {
         <AnalyticsSelect label="Tahap jaringan" value={stage} onChange={setStage} options={networkStageOptions} />
       </div>
       <p className="sla-muted break-all">{domain} · {period} WIB</p>
+      {metric.definition && <p className="sla-muted">{metric.definition}</p>}
       {current?.error ? <p role="alert">{current.error} <button type="button" className="underline"
         onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
         : !data ? <p role="status">Memuat tren {metric.label}…</p>
         : <>
-          <p>Kegagalan tercatat <strong>{number(data.failure_count)}</strong> · Sampel durasi <strong>{number(data.duration_count)}</strong></p>
+          <p>{metric.failure && <>Kegagalan tercatat <strong>{number(data.failure_count)}</strong> · </>}
+            Sampel durasi <strong>{number(data.duration_count)}</strong></p>
           {data.raw_retention_partial && <p className="sla-muted">Riwayat mentah periode ini dapat terpotong oleh retensi.</p>}
           {data.evidence_count < data.observations && <p className="sla-muted">
             {number(data.observations - data.evidence_count)} observasi tanpa data tahap ini.
@@ -174,10 +178,10 @@ function NetworkStageTrend({ domain, period }) {
                   <CartesianGrid vertical={false} stroke="var(--nw-border)" />
                   <XAxis dataKey="day" minTickGap={22} tickFormatter={day => day.slice(8)} />
                   <YAxis yAxisId="duration" width={55} unit=" ms" />
-                  <YAxis yAxisId="failures" orientation="right" width={38} allowDecimals={false} />
+                  {metric.failure && <YAxis yAxisId="failures" orientation="right" width={38} allowDecimals={false} />}
                   <Tooltip formatter={(value, label) => [number(value, label === metric.metric ? " ms" : ""), label]} />
                   <Legend />
-                  <Bar yAxisId="failures" dataKey="failure_count" name={metric.failure} fill="var(--sla-rose)" isAnimationActive={false} />
+                  {metric.failure && <Bar yAxisId="failures" dataKey="failure_count" name={metric.failure} fill="var(--sla-rose)" isAnimationActive={false} />}
                   <Line yAxisId="duration" dataKey="avg_ms" name={metric.metric} stroke="var(--sla-blue)"
                     connectNulls={false} dot={{ r: 2 }} isAnimationActive={false} />
                 </ComposedChart>
@@ -187,14 +191,14 @@ function NetworkStageTrend({ domain, period }) {
               <summary>Data {metric.label} per hari</summary>
               <div className="sla-table-scroll" role="region" aria-label={metric.title} tabIndex={0}>
                 <table className="w-full text-sm">
-                  <thead><tr>{["Tanggal WIB", "Rata-rata (ms)", "Sampel durasi", metric.failure].map(label =>
+                  <thead><tr>{["Tanggal WIB", "Rata-rata (ms)", "Sampel durasi", ...(metric.failure ? [metric.failure] : [])].map(label =>
                     <th scope="col" className={cell} key={label}>{label}</th>,
                   )}</tr></thead>
                   <tbody>{data.days.map(day => <tr key={day.day}>
                     <th scope="row" className={cell}>{day.day}</th>
                     <td className={cell}>{number(day.avg_ms)}</td>
                     <td className={cell}>{number(day.duration_count)}</td>
-                    <td className={cell}>{number(day.failure_count)}</td>
+                    {metric.failure && <td className={cell}>{number(day.failure_count)}</td>}
                   </tr>)}</tbody>
                 </table>
               </div>

@@ -631,3 +631,13 @@ test('TLS trend loads HTTPS handshake data for a domain and month', async () => 
   };
   assert.deepEqual(await api.getTlsTrend('tls.example', 2026, 11), result);
 });
+
+test('TTFB trend loads measurements for the selected domain and month', async () => {
+  const result = { domain: 'ttfb.example', duration_count: 2, days: [] };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/timeseries/ttfb.example/ttfb?year=2026&month=11');
+    assert.equal(options.method, 'GET');
+    return json(result);
+  };
+  assert.deepEqual(await api.getTtfbTrend('ttfb.example', 2026, 11), result);
+});
