@@ -1422,7 +1422,7 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<Value,
     let lease_token = job["_lease_token"].as_i64().ok_or_else(ApiError::storage)?;
     let snapshot = state.configuration.snapshot().await;
     let revision = snapshot.revision;
-    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,accepted_http_status_codes,required_http_keyword,forbidden_http_keyword,expected_http_title,expected_http_final_url,monitoring_endpoints,min_response_size_bytes,max_response_size_bytes,p.ssl_warn_days_override,p.ssl_critical_days_override,retired_at IS NOT NULL AS retired FROM monitored_domains JOIN monitor_domain_profile_settings p USING(domain_id) WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,accepted_http_status_codes,required_http_keyword,forbidden_http_keyword,expected_http_title,http_title_tracking,expected_http_final_url,monitoring_endpoints,min_response_size_bytes,max_response_size_bytes,p.ssl_warn_days_override,p.ssl_critical_days_override,retired_at IS NOT NULL AS retired FROM monitored_domains JOIN monitor_domain_profile_settings p USING(domain_id) WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
     if current.get::<i64, _>("generation") != generation
         || !current.get::<bool, _>("is_active")
         || current.get::<bool, _>("retired")
@@ -1455,6 +1455,7 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<Value,
     policy["forbidden_http_keyword"] =
         json!(current.get::<Option<String>, _>("forbidden_http_keyword"));
     policy["expected_http_title"] = json!(current.get::<Option<String>, _>("expected_http_title"));
+    policy["http_title_tracking"] = json!(current.get::<Option<Value>, _>("http_title_tracking"));
     policy["expected_http_final_url"] =
         json!(current.get::<Option<String>, _>("expected_http_final_url"));
     policy["monitoring_endpoints"] = current.get::<Value, _>("monitoring_endpoints");

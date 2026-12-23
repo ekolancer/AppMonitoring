@@ -96,6 +96,28 @@ function EndpointResults({ endpoints }) {
   );
 }
 
+function titleComparisonRows(comparison) {
+  if (!comparison) return [];
+  const label = {
+    baseline: "Acuan judul tersimpan",
+    unchanged: "Judul tetap sama",
+    changed: "Judul berubah",
+    observed: "Judul berhasil dibaca",
+    incomplete: "Respons belum lengkap",
+    missing: "Judul tidak ditemukan",
+    not_html: "Respons bukan HTML",
+    invalid_encoding: "Encoding tidak valid",
+    too_long: "Judul melebihi batas",
+    excluded: "Seluruh judul dikecualikan",
+  }[comparison.status];
+  return [
+    { label: "Perubahan judul", value: label },
+    ...(comparison.last_changed_at ? [{
+      label: "Perubahan judul terakhir", value: `${fmtDt(comparison.last_changed_at)} WIB`,
+    }] : []),
+  ];
+}
+
 function responseSizeRows(http) {
   if (!http) return [];
   const rows = [];
@@ -614,6 +636,7 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                   { label: "Waktu pemeriksaan", value: `${fmtDt(diagnostic.result.checked_at)} WIB` },
                   { label: "Status HTTP", value: diagnostic.result.http?.status_code },
                   ...responseSizeRows(diagnostic.result.http),
+                  ...titleComparisonRows(diagnostic.result.http?.title_comparison),
                   { label: "Hasil aplikasi", value: domainHealthLabels[domainHealth(diagnostic.result)] },
                   { label: "Origin respons terakhir", value: diagnostic.result.http?.final_url },
                   { label: "Rantai redirect", value: diagnostic.result.http?.redirect_chain?.join(" → ") },
@@ -894,6 +917,7 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                         spacious: true,
                       },
                       ...responseSizeRows(dHttp),
+                      ...titleComparisonRows(dHttp.title_comparison),
                       {
                         label: "Jumlah pengalihan",
                         value:

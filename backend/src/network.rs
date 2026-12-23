@@ -802,13 +802,15 @@ impl NetworkChecker {
             }
             let required = policy["required_http_keyword"].as_str();
             let forbidden = policy["forbidden_http_keyword"].as_str();
-            let mut title_check = policy["expected_http_title"].as_str().map(|expected| {
+            let expected_title = policy["expected_http_title"].as_str();
+            let title_rules = crate::html_title::tracking_rules(&policy["http_title_tracking"]);
+            let mut title_body = (expected_title.is_some() || title_rules.is_some()).then(|| {
                 let content_type = response
                     .headers()
                     .get("content-type")
                     .and_then(|value| value.to_str().ok())
                     .map(str::to_owned);
-                (expected, content_type, Vec::new())
+                (content_type, Vec::new())
             });
             let overlap_bytes = required
                 .map_or(0, str::len)
@@ -825,10 +827,13 @@ impl NetworkChecker {
             if forbidden.is_some() {
                 result["http"]["forbidden_keyword_validation"] = json!("incomplete");
             }
-            if title_check.is_some() {
+            if expected_title.is_some() {
                 result["http"]["title_validation"] = json!("incomplete");
             }
-            if required.is_some() || forbidden.is_some() || title_check.is_some() {
+            if title_rules.is_some() {
+                result["http"]["title_comparison"] = json!({"status":"incomplete"});
+            }
+            if required.is_some() || forbidden.is_some() || expected_title.is_some() {
                 result["http"]["online"] = json!(false);
             }
             let encoding = response
@@ -911,7 +916,7 @@ impl NetworkChecker {
                 }
                 result["evidence"]["encoded_bytes"] =
                     json!(count.load(Ordering::Relaxed).min(BODY_CAP));
-                if let Some((_, _, body)) = &mut title_check {
+                if let Some((_, body)) = &mut title_body {
                     body.extend_from_slice(&buffer[..searchable]);
                 }
                 let required_pending = required.filter(|_| !required_found);
@@ -962,12 +967,31 @@ impl NetworkChecker {
             if forbidden.is_some() && !forbidden_found {
                 result["http"]["forbidden_keyword_validation"] = json!("clear");
             }
-            let title_matches = title_check.is_none_or(|(expected, content_type, body)| {
-                let validation =
-                    crate::html_title::validate(&body, content_type.as_deref(), expected);
-                result["http"]["title_validation"] = json!(validation);
-                validation == "matched"
-            });
+            let mut title_matches = true;
+            if let Some((content_type, body)) = title_body {
+                let actual = crate::html_title::extract(&body, content_type.as_deref());
+                if let Some(expected) = expected_title {
+                    let validation = match &actual {
+                        Ok(actual) => crate::html_title::matches_expected(actual, expected),
+                        Err(reason) => reason,
+                    };
+                    result["http"]["title_validation"] = json!(validation);
+                    title_matches = validation == "matched";
+                }
+                if let Some(rules) = title_rules {
+                    let stable =
+                        actual.and_then(|title| crate::html_title::fingerprint(&title, &rules));
+                    match stable {
+                        Ok(fingerprint) => {
+                            result["_title_fingerprint"] = json!(fingerprint);
+                            result["http"]["title_comparison"] = json!({"status":"observed"});
+                        }
+                        Err(reason) => {
+                            result["http"]["title_comparison"] = json!({"status":reason})
+                        }
+                    }
+                }
+            }
             result["http"]["online"] = json!(
                 status_online
                     && (required.is_none() || required_found)
@@ -2834,6 +2858,45 @@ mod tests {
             let serialized = result.to_string();
             assert!(!serialized.contains(keyword));
             assert!(!serialized.contains(marker));
+            task.abort();
+        }
+    }
+
+    #[tokio::test]
+    async fn title_tracking_keeps_raw_title_private_and_preserves_exact_validation() {
+        for (declared_length, expected_title, status) in [
+            (32, None, "observed"),
+            (32, Some("Status 99"), "observed"),
+            (100, None, "incomplete"),
+        ] {
+            let body = "<title>Private Status 12</title>";
+            assert_eq!(body.len(), 32);
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {declared_length}\r\n\r\n{body}"
+            );
+            let (checker, _, task) = fixture(response.into_bytes(), true, false).await;
+            let mut policy = policy();
+            policy["http_title_tracking"] = json!([r"\d+"]);
+            policy["expected_http_title"] = json!(expected_title);
+            let result = checker
+                .check(
+                    "fixture.example",
+                    &policy,
+                    Duration::from_secs(3),
+                    443,
+                    CancellationToken::new(),
+                )
+                .await;
+            assert_eq!(result["http"]["title_comparison"]["status"], status);
+            assert_eq!(
+                result["_title_fingerprint"].is_string(),
+                status == "observed"
+            );
+            assert_eq!(result["http"]["online"], expected_title.is_none());
+            if expected_title.is_some() {
+                assert_eq!(result["http"]["title_validation"], "mismatch");
+            }
+            assert!(!result.to_string().contains("Private Status"));
             task.abort();
         }
     }

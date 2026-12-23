@@ -502,6 +502,8 @@ function DomainDetailPanel({
   const domainTags = parseDomainTags(domain.tags);
   const savedHttpCodes = domain.accepted_http_status_codes?.join(", ") ?? "";
   const [httpCodes, setHttpCodes] = useState(savedHttpCodes);
+  const [trackTitle, setTrackTitle] = useState(Array.isArray(domain.http_title_tracking));
+  const [titlePatterns, setTitlePatterns] = useState(domain.http_title_tracking?.join("\n") ?? "");
   const savedEndpoints = (domain.monitoring_endpoints ?? [])
     .map(({ path, required }) => required ? `!${path}` : path).join("\n");
   const [endpointPaths, setEndpointPaths] = useState(savedEndpoints);
@@ -573,6 +575,16 @@ function DomainDetailPanel({
             !(value === domain[key] || (value === "" && domain[key] == null)),
         ),
       );
+      const titleRules = trackTitle
+        ? titlePatterns.split(/\r?\n/u).filter(pattern => pattern.trim())
+        : null;
+      if (titleRules && (titleRules.length > 3
+        || titleRules.some(pattern => new TextEncoder().encode(pattern).length > 128))) {
+        throw new Error("Gunakan maksimal tiga pola pengecualian, masing-masing hingga 128 byte.");
+      }
+      if (JSON.stringify(titleRules) !== JSON.stringify(domain.http_title_tracking ?? null)) {
+        body.http_title_tracking = titleRules;
+      }
       if (endpointPaths !== savedEndpoints || JSON.stringify(endpointRules) !== JSON.stringify(savedEndpointRules)) {
         const endpoints = endpointList;
         const valid = endpoints.length <= 3
@@ -689,6 +701,8 @@ function DomainDetailPanel({
 
   const cancelEdit = () => {
     setHttpCodes(savedHttpCodes);
+    setTrackTitle(Array.isArray(domain.http_title_tracking));
+    setTitlePatterns(domain.http_title_tracking?.join("\n") ?? "");
     setEndpointPaths(savedEndpoints);
     setEndpointRules(savedEndpointRules);
     setEditing(false);
@@ -961,6 +975,28 @@ function DomainDetailPanel({
               />
             ) : (
               <span>{domain.expected_http_title || <Muted>—</Muted>}</span>
+            )}
+          </FieldRow>
+          <FieldRow icon={Globe} label="Deteksi perubahan judul">
+            {editing ? (
+              <div>
+                <label>
+                  <input type="checkbox" checked={trackTitle} onChange={event => setTrackTitle(event.target.checked)} />
+                  {" "}Pantau perubahan judul
+                </label>
+                {trackTitle && (
+                  <label>
+                    Pola regex yang diabaikan, satu per baris
+                    <textarea className="dm-input" rows={3} value={titlePatterns}
+                      onChange={event => setTitlePatterns(event.target.value)}
+                      placeholder={String.raw`\b\d{4}-\d{2}-\d{2}\b`} />
+                  </label>
+                )}
+              </div>
+            ) : (
+              <span>{Array.isArray(domain.http_title_tracking)
+                ? `Aktif · ${domain.http_title_tracking.length} pola pengecualian`
+                : "Nonaktif"}</span>
             )}
           </FieldRow>
           <FieldRow icon={Globe} label="URL akhir yang diharapkan">

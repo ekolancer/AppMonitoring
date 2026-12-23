@@ -597,6 +597,46 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
         cleared = reset;
     }
 
+    for rules in [
+        json!("pattern"),
+        json!(["("]),
+        json!([".*"]),
+        json!(["a", "b", "c", "d"]),
+    ] {
+        let (status, _) = request(
+            &router,
+            "PUT",
+            "/monitor/domains/example.com",
+            Some(&admin_token),
+            Some(json!({"http_title_tracking":rules})),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let (status, tracked) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"http_title_tracking":[r"\d+"]})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{tracked}");
+    assert_eq!(tracked["http_title_tracking"], json!([r"\d+"]));
+    let (status, cleared) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"http_title_tracking":null})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{cleared}");
+    assert!(cleared["http_title_tracking"].is_null());
+
     for invalid in [
         "/health",
         "file:///tmp/health",

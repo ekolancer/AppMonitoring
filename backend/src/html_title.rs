@@ -1,5 +1,10 @@
+use chrono::{DateTime, Utc};
 use encoding_rs::{Encoding, UTF_8, UTF_16BE, UTF_16LE, WINDOWS_1252};
+use regex::{Regex, RegexBuilder};
 use scraper::{Html, Selector};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
 
@@ -46,13 +51,13 @@ fn normalize(title: &str) -> String {
         .collect()
 }
 
-pub(crate) fn validate(body: &[u8], content_type: Option<&str>, expected: &str) -> &'static str {
+pub(crate) fn extract(body: &[u8], content_type: Option<&str>) -> Result<String, &'static str> {
     let content_type = content_type.and_then(|value| value.parse::<mime::Mime>().ok());
     if content_type
         .as_ref()
         .is_some_and(|value| value.essence_str() != "text/html")
     {
-        return "not_html";
+        return Err("not_html");
     }
     let (encoding, bom_length) = Encoding::for_bom(body).unwrap_or_else(|| {
         let encoding = content_type
@@ -70,25 +75,134 @@ pub(crate) fn validate(body: &[u8], content_type: Option<&str>, expected: &str) 
     });
     let (decoded, malformed) = encoding.decode_without_bom_handling(&body[bom_length..]);
     if malformed {
-        return "invalid_encoding";
+        return Err("invalid_encoding");
     }
     let document = Html::parse_document(&decoded);
     let Some(title) = document.select(&TITLE).next() else {
-        return "missing";
+        return Err("missing");
     };
     let actual = normalize(&title.text().collect::<String>());
     if actual.is_empty() {
-        "missing"
-    } else if actual == normalize(expected) {
+        Err("missing")
+    } else {
+        Ok(actual)
+    }
+}
+
+pub(crate) fn matches_expected(actual: &str, expected: &str) -> &'static str {
+    if actual == normalize(expected) {
         "matched"
     } else {
         "mismatch"
     }
 }
 
+pub(crate) fn tracking_rules(config: &Value) -> Option<Vec<Regex>> {
+    let patterns = config.as_array()?;
+    if patterns.len() > 3 {
+        return None;
+    }
+    patterns
+        .iter()
+        .map(|pattern| {
+            let pattern = pattern.as_str()?;
+            if pattern.trim().is_empty()
+                || pattern.len() > 128
+                || pattern.chars().any(char::is_control)
+            {
+                return None;
+            }
+            let regex = RegexBuilder::new(pattern).size_limit(65536).build().ok()?;
+            (!regex.is_match("")).then_some(regex)
+        })
+        .collect()
+}
+
+pub(crate) fn fingerprint(title: &str, rules: &[Regex]) -> Result<String, &'static str> {
+    if title.len() > 4096 {
+        return Err("too_long");
+    }
+    let mut filtered = title.to_owned();
+    for rule in rules {
+        filtered = rule.replace_all(&filtered, " ").into_owned();
+    }
+    let stable = normalize(&filtered);
+    if stable.is_empty() {
+        return Err("excluded");
+    }
+    Ok(format!("{:x}", Sha256::digest(stable.as_bytes())))
+}
+
+#[derive(Deserialize, Serialize)]
+struct TitleState {
+    generation: i64,
+    fingerprint: String,
+    last_changed_at: Option<DateTime<Utc>>,
+}
+
+pub(crate) fn observe(
+    generation: i64,
+    previous: Option<Value>,
+    fingerprint: String,
+    observed_at: DateTime<Utc>,
+) -> (Option<Value>, Value) {
+    let previous = previous
+        .and_then(|value| serde_json::from_value::<TitleState>(value).ok())
+        .filter(|state| state.generation == generation);
+    if let Some(state) = &previous
+        && state.fingerprint == fingerprint
+    {
+        return (
+            None,
+            json!({"status":"unchanged","last_changed_at":state.last_changed_at}),
+        );
+    }
+    let last_changed_at = previous.as_ref().map(|_| observed_at);
+    let status = if last_changed_at.is_some() {
+        "changed"
+    } else {
+        "baseline"
+    };
+    let next = TitleState {
+        generation,
+        fingerprint,
+        last_changed_at,
+    };
+    (
+        Some(json!(next)),
+        json!({"status":status,"last_changed_at":last_changed_at}),
+    )
+}
+
 #[cfg(test)]
 mod tests {
-    use super::validate;
+    use super::*;
+
+    fn validate(body: &[u8], content_type: Option<&str>, expected: &str) -> &'static str {
+        extract(body, content_type)
+            .map(|actual| matches_expected(&actual, expected))
+            .unwrap_or_else(|error| error)
+    }
+
+    #[test]
+    fn dynamic_segments_do_not_change_the_baseline() {
+        let rules = tracking_rules(&json!([r"\b20\d{2}-\d{2}-\d{2}\b", r"#\d+"])).unwrap();
+        let first = fingerprint("Café #12 — 2026-12-21", &rules).unwrap();
+        let same = fingerprint("Café #77 — 2026-12-22", &rules).unwrap();
+        let changed = fingerprint("Status #77 — 2026-12-22", &rules).unwrap();
+        let at = "2026-12-22T12:00:00Z".parse().unwrap();
+        let (state, baseline) = observe(1, None, first, at);
+        assert_eq!(baseline["status"], "baseline");
+        let (_, comparison) = observe(1, state.clone(), same, at);
+        assert_eq!(comparison["status"], "unchanged");
+        let (state, comparison) = observe(1, state, changed.clone(), at);
+        assert_eq!(comparison, json!({"status":"changed","last_changed_at":at}));
+        let (_, comparison) = observe(2, state, changed, at);
+        assert_eq!(comparison["status"], "baseline");
+        assert_eq!(fingerprint("#123", &rules), Err("excluded"));
+        assert!(tracking_rules(&json!(["("])).is_none());
+        assert!(tracking_rules(&json!([".*"])).is_none());
+    }
 
     #[test]
     fn normalizes_unicode_whitespace_and_html_entities_in_the_real_title() {

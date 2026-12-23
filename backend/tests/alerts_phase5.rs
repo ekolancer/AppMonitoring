@@ -1366,3 +1366,77 @@ async fn redirect_change_persists_safe_values_and_skips_unfinished_chains() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn title_comparison_is_persisted_without_raw_title_or_fingerprint() {
+    let (admin, pool, schema, router, _, user_token) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,http_title_tracking)
+         VALUES('timeline.example',clock_timestamp(),'[]') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    for (seq, fingerprint, expected) in [
+        (1, Some("a"), "baseline"),
+        (2, Some("a"), "unchanged"),
+        (3, None, "incomplete"),
+        (4, Some("b"), "changed"),
+    ] {
+        let (fence, mut result, revision) = staged_job(&pool, did, seq, seq, true, 100.0).await;
+        if let Some(fingerprint) = fingerprint {
+            result["_title_fingerprint"] = json!(fingerprint.repeat(64));
+        } else {
+            result["http"]["title_comparison"] = json!({"status":"incomplete"});
+        }
+        let result = app_mon_backend::history::commit_job(
+            &pool,
+            "timeline.example",
+            did,
+            1,
+            revision,
+            result,
+            fence,
+        )
+        .await
+        .unwrap();
+        assert_eq!(result["http"]["title_comparison"]["status"], expected);
+        assert_eq!(result["http"]["online"], true);
+        assert!(result.get("_title_fingerprint").is_none());
+        if expected == "changed" {
+            assert_eq!(
+                result["http"]["title_comparison"]["last_changed_at"],
+                result["checked_at"]
+            );
+        }
+    }
+    let (status, latest) = request(
+        &router,
+        "GET",
+        "/monitor/results/timeline.example",
+        Some(&user_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{latest}");
+    assert_eq!(latest["http"]["title_comparison"]["status"], "changed");
+    let (status, history) = request(
+        &router,
+        "GET",
+        "/history?domain=timeline.example",
+        Some(&user_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{history}");
+    assert_eq!(
+        history["results"][0]["http"]["title_comparison"]["status"],
+        "changed"
+    );
+    assert!(!history.to_string().contains("_title_fingerprint"));
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
