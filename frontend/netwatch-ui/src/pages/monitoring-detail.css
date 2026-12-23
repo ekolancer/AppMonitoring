@@ -590,6 +590,10 @@
   justify-content: center;
   min-width: 0;
 }
+.monitoring-history-list .monitoring-history-http {
+  flex-wrap: wrap;
+  gap: 4px;
+}
 .monitoring-history-latency {
   font-weight: 500;
   overflow-wrap: anywhere;

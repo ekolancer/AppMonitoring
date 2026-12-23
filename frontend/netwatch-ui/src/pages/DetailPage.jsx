@@ -118,6 +118,11 @@ function titleComparisonRows(comparison) {
   ];
 }
 
+const responseSizeFlags = {
+  increased: "Ukuran naik signifikan",
+  decreased: "Ukuran turun signifikan",
+};
+
 function responseSizeRows(http) {
   if (!http) return [];
   const rows = [];
@@ -142,6 +147,15 @@ function responseSizeRows(http) {
     if (Number.isFinite(http.max_response_size_bytes)) rows.push({
       label: "Maksimum respons", value: bytes(http.max_response_size_bytes),
     });
+  }
+  const comparison = http.response_size_comparison;
+  if (comparison?.status === "warming_up") {
+    rows.push({ label: "Acuan ukuran", value: `Menyiapkan acuan · ${comparison.sample_count}/3 sampel` });
+  } else if (comparison) {
+    rows.push({ label: "Perubahan ukuran", value: responseSizeFlags[comparison.status] ?? "Dalam variasi wajar" });
+    rows.push({ label: "Median ukuran sebelumnya", value: bytes(comparison.baseline_bytes) });
+    const sign = comparison.delta_bytes > 0 ? "+" : "";
+    rows.push({ label: "Selisih ukuran", value: sign + bytes(comparison.delta_bytes) });
   }
   return rows;
 }
@@ -1198,6 +1212,11 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                             ? "Offline"
                             : "Unknown"}
                       </MonitoringBadge>
+                      {responseSizeFlags[sample.http?.response_size_comparison?.status] && (
+                        <MonitoringBadge tone="amber" dot={false}>
+                          {responseSizeFlags[sample.http.response_size_comparison.status]}
+                        </MonitoringBadge>
+                      )}
                     </div>
                     <span
                       className={cn(

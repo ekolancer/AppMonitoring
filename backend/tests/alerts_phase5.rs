@@ -1440,3 +1440,92 @@ async fn title_comparison_is_persisted_without_raw_title_or_fingerprint() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn response_size_comparison_ignores_partial_and_preserves_http_status() {
+    let (admin, pool, schema, router, _, user_token) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at)
+         VALUES('timeline.example',clock_timestamp()) RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    for (seq, bytes, truncated, online, expected) in [
+        (1, Some(1024), false, true, Some("warming_up")),
+        (2, Some(1024), false, true, Some("warming_up")),
+        (3, Some(1024), false, true, Some("warming_up")),
+        (4, None, true, true, None),
+        (5, Some(1536), false, true, Some("increased")),
+        (6, Some(256), false, true, Some("decreased")),
+        (7, Some(4000), false, false, None),
+    ] {
+        let (fence, mut result, revision) = staged_job(&pool, did, seq, seq, online, 100.0).await;
+        result["http"]["response_size_actual_bytes"] = json!(bytes);
+        result["http"]["response_size_bytes"] = json!(bytes.unwrap_or(8000));
+        result["evidence"]["body_truncated"] = json!(truncated);
+        let result = app_mon_backend::history::commit_job(
+            &pool,
+            "timeline.example",
+            did,
+            1,
+            revision,
+            result,
+            fence,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            result["http"]["response_size_comparison"]["status"].as_str(),
+            expected
+        );
+        assert_eq!(result["http"]["online"], online);
+        if matches!(seq, 5 | 6) {
+            assert_eq!(
+                result["http"]["response_size_comparison"]["baseline_bytes"],
+                1024
+            );
+        }
+    }
+    let state: Value = sqlx::query_scalar(
+        "SELECT response_size_baseline FROM monitor_domain_state WHERE domain_id=$1",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(state["samples"], json!([1024, 1024, 1024, 1536, 256]));
+    let (status, history) = request(
+        &router,
+        "GET",
+        "/history?domain=timeline.example",
+        Some(&user_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{history}");
+    assert!(
+        history["results"][0]["http"]
+            .get("response_size_comparison")
+            .is_none()
+    );
+    assert_eq!(
+        history["results"][1]["http"]["response_size_comparison"]["delta_bytes"],
+        -768
+    );
+    assert_eq!(
+        history["results"][2]["http"]["response_size_comparison"]["delta_bytes"],
+        512
+    );
+    assert!(
+        history["results"][3]["http"]
+            .get("response_size_comparison")
+            .is_none()
+    );
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

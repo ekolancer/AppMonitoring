@@ -2006,6 +2006,10 @@ mod pipeline {
             assert_eq!(result["http"]["required_endpoint_failed"], false);
             assert_eq!(result["http"]["response_size_actual_bytes"], 2);
             assert_eq!(result["http"]["response_size_validation"], "matched");
+            assert_eq!(
+                result["http"]["response_size_comparison"],
+                json!({"status":"warming_up","sample_count":2})
+            );
             assert_eq!(result["evidence"]["timeout_seconds"], 2);
             assert_eq!(result["http"]["latency_threshold_ms"], 800);
             assert_eq!(result["ssl"]["warn_days"], 45);
@@ -2125,7 +2129,8 @@ mod pipeline {
                     (SELECT count(*) FROM check_commit_ledger),
                     (SELECT count(*) FROM monitor_dns_history),
                     (SELECT ssl_certificate_state FROM monitor_domain_state),
-                    (SELECT redirect_destination_state FROM monitor_domain_state)
+                    (SELECT redirect_destination_state FROM monitor_domain_state),
+                    (SELECT response_size_baseline FROM monitor_domain_state)
                 )",
                 )
                 .fetch_one(&pool)
@@ -2174,6 +2179,11 @@ mod pipeline {
             assert_eq!(view["result"]["endpoints"][0]["status"], "passed");
             assert_eq!(view["result"]["http"]["response_size_read_bytes"], 2);
             assert_eq!(view["result"]["http"]["response_size_actual_bytes"], 2);
+            assert!(
+                view["result"]["http"]
+                    .get("response_size_comparison")
+                    .is_none()
+            );
             assert_eq!(view["result"]["endpoints"][1]["error"], "JSON_CONTENT_TYPE");
             assert_eq!(read_routine_state().await.unwrap(), before);
             assert_eq!(state.monitoring.observation_health()["committed_total"], 2);
