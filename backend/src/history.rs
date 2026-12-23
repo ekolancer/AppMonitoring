@@ -601,14 +601,17 @@ async fn apply_incident_transition(
         .execute(&mut **tx).await.map_err(ApiError::storage_from)?;
         incidents.push((incident_id, true));
         transition = Some(("offline", default_severity));
-    } else if online && was_down {
-        let ids = sqlx::query_scalar::<_, Uuid>(
+    } else if online {
+        // The committed success resolves the persisted incident independently of alert controls.
+        let resolved = sqlx::query_scalar::<_, Uuid>(
             "UPDATE monitor_incidents SET resolved=true,resolved_at=$2,closing_generation=$3,closing_seq=$4
              WHERE domain_id=$1 AND NOT resolved RETURNING incident_id",
         ).bind(domain_id).bind(checked_at).bind(generation).bind(seq)
             .fetch_all(&mut **tx).await.map_err(ApiError::storage_from)?;
-        incidents.extend(ids.into_iter().map(|id| (id, false)));
-        transition = Some(("recovery", "info"));
+        if !resolved.is_empty() {
+            incidents.extend(resolved.into_iter().map(|id| (id, false)));
+            transition = Some(("recovery", "info"));
+        }
     }
     sqlx::query(
         "INSERT INTO alert_state(domain,domain_id,generation,last_applied_seq,last_status,consecutive_failures,

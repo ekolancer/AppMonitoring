@@ -1803,3 +1803,91 @@ async fn confirmed_incident_keeps_first_failure_evidence_and_every_observation()
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn committed_success_recovers_open_incident_even_with_stale_alert_state() {
+    let (admin, pool, schema, router, admin_token, user_token) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('timeline.example',clock_timestamp(),'critical') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 1, 1, false, 0.0).await;
+    let path = "/incidents?status=open";
+    let (_, open) = request(&router, "GET", path, Some(&user_token)).await;
+    assert_eq!(open["total"], 1);
+    let id = open["incidents"][0]["incident_id"].as_str().unwrap();
+    let evidence_path = format!("/incidents/{id}/evidence");
+    let (_, before) = request(&router, "GET", &evidence_path, Some(&admin_token)).await;
+
+    let (fence, result, revision) = staged_job(&pool, did, 2, 2, true, 100.0).await;
+    sqlx::query("UPDATE jobs SET diagnostic_only=true WHERE job_id=$1")
+        .bind(fence.job_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    app_mon_backend::history::commit_job(
+        &pool,
+        "timeline.example",
+        did,
+        1,
+        revision,
+        result,
+        fence,
+    )
+    .await
+    .unwrap();
+    let (_, open) = request(&router, "GET", path, Some(&user_token)).await;
+    assert_eq!(open["total"], 1);
+
+    sqlx::query("UPDATE alert_state SET alerted_offline=false WHERE domain_id=$1")
+        .bind(did)
+        .execute(&pool)
+        .await
+        .unwrap();
+    observed(&pool, did, 3, 3, true, 100.0).await;
+    observed(&pool, did, 4, 4, true, 100.0).await;
+    let (_, resolved) = request(
+        &router,
+        "GET",
+        "/incidents?status=resolved",
+        Some(&user_token),
+    )
+    .await;
+    assert_eq!(resolved["total"], 1);
+    assert_eq!(resolved["incidents"][0]["incident_id"], id);
+    assert_eq!(
+        resolved["incidents"][0]["resolved_at"],
+        "2026-11-27T00:03:00Z"
+    );
+    assert_eq!(resolved["incidents"][0]["duration_seconds"], 120.0);
+    let closing: (i64, i64) = sqlx::query_as(
+        "SELECT closing_generation,closing_seq FROM monitor_incidents WHERE domain_id=$1",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(closing, (1, 3));
+    let (status, after) = request(&router, "GET", &evidence_path, Some(&admin_token)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(before, after);
+    let recovery_events: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM alert_outbox WHERE domain_id=$1 AND event_type='recovery'",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(recovery_events, 1);
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
