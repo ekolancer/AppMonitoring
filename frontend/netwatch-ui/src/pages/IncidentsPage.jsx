@@ -16,7 +16,7 @@ const deliveryStatuses = {
   pending: { label: "Menunggu", color: "warning" },
   sent: { label: "Terkirim", color: "success" },
 };
-const eventLabels = { offline: "Gangguan HTTP", recovery: "Pemulihan" };
+const eventLabels = { offline: "Gangguan HTTP", recovery: "Pemulihan", downtime_reminder: "Pengingat downtime" };
 
 function Badge({ children, tone = "neutral" }) {
   return <span className="inc-badge" data-tone={tone}><span aria-hidden="true" />{children}</span>;
@@ -114,7 +114,7 @@ function timelineDetail({ kind, details }) {
     return [change, failureLabels[details.failure_kind], criticality].filter(Boolean).join(" · ");
   }
   if (kind === "alert") {
-    const types = { offline: "Gangguan HTTP", recovery: "Pemulihan", latency: "Latensi", flapping: "Flapping" };
+    const types = { ...eventLabels, latency: "Latensi", flapping: "Flapping" };
     const status = deliveryStatuses[details.status]?.label ?? (details.status === "sending" ? "Sedang dikirim" : null);
     return [types[details.type], status].filter(Boolean).join(" · ");
   }

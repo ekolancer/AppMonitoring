@@ -674,6 +674,7 @@ async fn apply_incident_transition(
             )
             .bind(incident_id).bind(checked_at).bind(generation).bind(seq)
             .execute(&mut **tx).await.map_err(ApiError::storage_from)?;
+            crate::incident_reminders::cancel_pending(tx, incident_id).await?;
             incidents.push((incident_id, false));
             transition = Some(("recovery", "info", incident_id));
         } else if online || incident.recovery_successes > 0 {

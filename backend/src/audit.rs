@@ -174,6 +174,7 @@ fn safe_config_value(field: &str, value: &Value) -> bool {
         | "alert_failure_threshold"
         | "alert_recovery_threshold"
         | "alert_offline_cooldown_mins"
+        | "incident_reminder_interval_mins"
         | "latency_alert_cooldown_mins"
         | "latency_spike_multiplier"
         | "latency_baseline_window"

@@ -3144,3 +3144,77 @@ async fn routine_alert_cooldowns_are_per_domain_and_type_with_paired_recovery() 
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn incident_recovery_cancels_queued_reminders_and_prevents_manual_requeue() {
+    let (admin, pool, schema, router, admin_token, operator) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('timeline.example',clock_timestamp(),'critical') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 1, 1, false, 0.0).await;
+    let incident: Uuid = sqlx::query_scalar(
+        "SELECT incident_id FROM monitor_incidents WHERE domain_id=$1 AND NOT resolved",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let pending: i32 = sqlx::query_scalar(
+        "INSERT INTO alert_outbox(domain,domain_id,event_type,payload,reminder_incident_id,lease_owner,lease_until)
+         VALUES('timeline.example',$1,'downtime_reminder','private-payload',$2,gen_random_uuid(),clock_timestamp()+interval '30 seconds')
+         RETURNING id",
+    ).bind(did).bind(incident).fetch_one(&pool).await.unwrap();
+    let failed: i32 = sqlx::query_scalar(
+        "INSERT INTO alert_outbox(domain,domain_id,event_type,payload,reminder_incident_id,status,terminal_reason)
+         VALUES('timeline.example',$1,'downtime_reminder','private-payload',$2,'failed','PROVIDER_REJECTED')
+         RETURNING id",
+    ).bind(did).bind(incident).fetch_one(&pool).await.unwrap();
+
+    observed(&pool, did, 2, 2, true, 10.0).await;
+    let cancelled: (String, String, Option<Uuid>) =
+        sqlx::query_as("SELECT status,terminal_reason,lease_owner FROM alert_outbox WHERE id=$1")
+            .bind(pending)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        cancelled,
+        ("cancelled".into(), "INCIDENT_RECOVERED".into(), None)
+    );
+    let (status, _) = request(
+        &router,
+        "POST",
+        &format!("/alerts/outbox/{failed}/retry"),
+        Some(&admin_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (_, result) = request(
+        &router,
+        "GET",
+        &format!("/incidents/{incident}/timeline"),
+        Some(&operator),
+    )
+    .await;
+    assert!(
+        result["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|event| event["details"]["type"] == "downtime_reminder"
+                && event["details"]["status"] == "cancelled")
+    );
+    assert!(!result.to_string().contains("private-payload"));
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

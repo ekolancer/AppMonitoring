@@ -907,6 +907,7 @@ pub async fn run(state: AppState) {
     tokio::join!(
         run_probes(&state),
         run_ssl_digest(&state),
+        crate::incident_reminders::run(&state),
         crate::incident_evidence::run_retention(&state)
     );
 }

@@ -23,6 +23,7 @@ const LATENCY_FIELDS = [
 const FLAP_FIELDS = [
   ["alert_failure_threshold", "Kegagalan sebelum offline", 1, 10000],
   ["alert_offline_cooldown_mins", "Jeda alert gangguan (menit)", 0, 10000],
+  ["incident_reminder_interval_mins", "Interval pengingat downtime (menit, 0 untuk nonaktif)", 0, 10000],
   ["alert_recovery_threshold", "Sukses beruntun sebelum pulih", 1, 10000],
   ["flap_threshold", "Perubahan status untuk flapping", 1, 10000],
   ["flap_window_mins", "Jendela flapping (menit)", 1, 10000],

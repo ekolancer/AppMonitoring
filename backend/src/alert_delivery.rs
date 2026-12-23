@@ -210,6 +210,16 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
     if !ready {
         return Ok(None);
     }
+    sqlx::query(
+        "UPDATE alert_outbox o SET status='cancelled',terminal_reason='INCIDENT_RECOVERED',
+            last_error_code=NULL,lease_owner=NULL,lease_until=NULL
+         FROM monitor_incidents i
+         WHERE o.reminder_incident_id=i.incident_id AND i.resolved
+            AND o.status='pending' AND o.dispatch_started_at IS NULL",
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?;
     let inflight:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM alert_outbox WHERE status='pending' AND import_hold=false AND lease_until>clock_timestamp())").fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
     if inflight {
         return Ok(None);
@@ -296,7 +306,10 @@ async fn begin_dispatch(pool: &PgPool, claim: &Claim) -> Result<bool, ApiError> 
     let result = sqlx::query(
         "UPDATE alert_outbox SET dispatch_started_at=clock_timestamp()
          WHERE id=$1 AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp()
-            AND status='pending' AND import_hold=false AND dispatch_started_at IS NULL",
+            AND status='pending' AND import_hold=false AND dispatch_started_at IS NULL
+            AND (reminder_incident_id IS NULL OR EXISTS (
+                SELECT 1 FROM monitor_incidents i WHERE i.incident_id=reminder_incident_id AND NOT i.resolved
+            ))",
     )
     .bind(claim.id)
     .bind(claim.owner)
@@ -906,6 +919,90 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(persisted, (interrupted.event, "sent".into()));
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn downtime_reminders_send_periodically_and_stop_at_recovery() {
+        use crate::incident_reminders::enqueue_due;
+        use chrono::{TimeDelta, Utc};
+        let (pool, admin, schema) = isolated().await;
+        let opened = Utc::now() - TimeDelta::hours(6);
+        let did: Uuid = sqlx::query_scalar(
+            "INSERT INTO monitored_domains(domain,added_at) VALUES('long-down.example',$1) RETURNING domain_id",
+        ).bind(opened).fetch_one(&pool).await.unwrap();
+        let incident: Uuid = sqlx::query_scalar(
+            "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,trigger_reason)
+             VALUES(gen_random_uuid(),$1,'long-down.example',1,1,$2,'HTTP unavailable') RETURNING incident_id",
+        ).bind(did).bind(opened).fetch_one(&pool).await.unwrap();
+        assert_eq!(
+            enqueue_due(&pool, Some(opened + TimeDelta::minutes(59)))
+                .await
+                .unwrap(),
+            0
+        );
+        let due = opened + TimeDelta::hours(1);
+        let (a, b) = tokio::join!(enqueue_due(&pool, Some(due)), enqueue_due(&pool, Some(due)));
+        assert_eq!(a.unwrap() + b.unwrap(), 1);
+
+        let delayed = opened + TimeDelta::hours(4);
+        assert_eq!(enqueue_due(&pool, Some(delayed)).await.unwrap(), 0);
+        ready(&pool).await;
+        let first = claim(&pool).await.unwrap().unwrap();
+        assert!(first.payload.contains("long-down.example"));
+        let receipt = ReceiptSink(std::sync::atomic::AtomicUsize::new(0));
+        let credentials = Credentials {
+            token: "fixture-token".into(),
+            chat: "fixture-chat".into(),
+        };
+        assert!(begin_dispatch(&pool, &first).await.unwrap());
+        let text = notification_text(&first.payload, &credentials, first.event);
+        assert!(
+            finish(&pool, &first, receipt.send(&credentials, &text).await)
+                .await
+                .unwrap()
+        );
+
+        assert_eq!(enqueue_due(&pool, Some(delayed)).await.unwrap(), 1);
+        assert_eq!(enqueue_due(&pool, Some(delayed)).await.unwrap(), 0);
+        ready(&pool).await;
+        let second = claim(&pool).await.unwrap().unwrap();
+        assert_ne!(first.event, second.event);
+        sqlx::query(
+            "UPDATE monitor_incidents SET resolved=true,resolved_at=$2 WHERE incident_id=$1",
+        )
+        .bind(incident)
+        .bind(delayed)
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert!(!begin_dispatch(&pool, &second).await.unwrap());
+        ready(&pool).await;
+        assert!(claim(&pool).await.unwrap().is_none());
+        assert_eq!(
+            enqueue_due(&pool, Some(delayed + TimeDelta::hours(1)))
+                .await
+                .unwrap(),
+            0
+        );
+        assert_eq!(receipt.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+        let states: Vec<(String, Option<String>)> = sqlx::query_as(
+            "SELECT status,terminal_reason FROM alert_outbox WHERE reminder_incident_id=$1 ORDER BY id",
+        ).bind(incident).fetch_all(&pool).await.unwrap();
+        assert_eq!(
+            states,
+            [
+                ("sent".into(), None),
+                ("cancelled".into(), Some("INCIDENT_RECOVERED".into()))
+            ]
+        );
+
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
             .execute(&admin)

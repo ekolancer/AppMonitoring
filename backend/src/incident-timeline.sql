@@ -31,13 +31,15 @@ WITH incident AS (
                'status',CASE WHEN a.status IN ('pending','sending','sent','failed','cancelled') THEN a.status END,
                'generation',a.generation,'observation_seq',a.source_seq) AS details
     FROM incident i JOIN alert_outbox a ON a.domain_id=i.domain_id
-    WHERE a.source_seq IS NOT NULL AND a.source_job_id IS NOT NULL
-      AND a.event_type IN ('offline','recovery','latency','flapping')
-      AND (a.generation,a.source_seq)>=(i.opening_generation,i.first_seq)
-      AND (NOT i.resolved OR (
-          (i.closing_seq IS NOT NULL AND (a.generation,a.source_seq)<=(i.closing_generation,i.closing_seq))
-          OR (i.closing_seq IS NULL AND a.created_at<=i.resolved_at)
-      ))
+    WHERE (a.reminder_incident_id=i.incident_id OR (
+        a.source_seq IS NOT NULL AND a.source_job_id IS NOT NULL
+        AND a.event_type IN ('offline','recovery','latency','flapping')
+        AND (a.generation,a.source_seq)>=(i.opening_generation,i.first_seq)
+        AND (NOT i.resolved OR (
+            (i.closing_seq IS NOT NULL AND (a.generation,a.source_seq)<=(i.closing_generation,i.closing_seq))
+            OR (i.closing_seq IS NULL AND a.created_at<=i.resolved_at)
+        ))
+    ))
       AND ($2::timestamptz IS NULL OR (a.created_at,4,a.id::bigint)>($2,$3,$4))
     ORDER BY a.created_at,a.id LIMIT $5
 ), notes AS (

@@ -64,9 +64,17 @@ async fn outbox(
         .await
         .map_err(|_| ApiError::storage())?;
     let rows=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,sent_at,next_attempt_at,last_error_code,terminal_reason,
-        (status='failed' AND terminal_reason IS DISTINCT FROM 'DELIVERY_UNCONFIRMED' AND dispatch_started_at IS NULL) AS retry_allowed FROM alert_outbox WHERE import_hold=false ORDER BY created_at DESC,id DESC LIMIT 100").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
+        (status='failed' AND terminal_reason IS DISTINCT FROM 'DELIVERY_UNCONFIRMED' AND dispatch_started_at IS NULL
+            AND (reminder_incident_id IS NULL OR (
+                EXISTS(SELECT 1 FROM monitor_incidents i WHERE i.incident_id=o.reminder_incident_id AND NOT i.resolved)
+                AND NOT EXISTS(SELECT 1 FROM alert_outbox p WHERE p.reminder_incident_id=o.reminder_incident_id AND p.status='pending')
+            ))) AS retry_allowed FROM alert_outbox o WHERE import_hold=false ORDER BY created_at DESC,id DESC LIMIT 100").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
     let failed=sqlx::query("SELECT id,domain,severity,event_type,status,attempts,created_at,sent_at,next_attempt_at,last_error_code,terminal_reason,
-        (status='failed' AND terminal_reason IS DISTINCT FROM 'DELIVERY_UNCONFIRMED' AND dispatch_started_at IS NULL) AS retry_allowed FROM alert_outbox WHERE import_hold=false AND status='failed' ORDER BY created_at DESC,id DESC LIMIT 20").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
+        (status='failed' AND terminal_reason IS DISTINCT FROM 'DELIVERY_UNCONFIRMED' AND dispatch_started_at IS NULL
+            AND (reminder_incident_id IS NULL OR (
+                EXISTS(SELECT 1 FROM monitor_incidents i WHERE i.incident_id=o.reminder_incident_id AND NOT i.resolved)
+                AND NOT EXISTS(SELECT 1 FROM alert_outbox p WHERE p.reminder_incident_id=o.reminder_incident_id AND p.status='pending')
+            ))) AS retry_allowed FROM alert_outbox o WHERE import_hold=false AND status='failed' ORDER BY created_at DESC,id DESC LIMIT 20").fetch_all(&state.pool).await.map_err(|_|ApiError::storage())?;
     let safe_code = |code: Option<String>| {
         code.map(|code| match code.as_str() {
             "INVALID_BOT_TOKEN"
@@ -82,6 +90,7 @@ async fn outbox(
             | "MESSAGE_TOO_LONG"
             | "DELIVERY_UNCONFIRMED"
             | "RETRY_EXHAUSTED"
+            | "INCIDENT_RECOVERED"
             | "SSL_RENEWAL_SUPERSEDED" => code,
             _ => "DELIVERY_ERROR".to_owned(),
         })
@@ -121,8 +130,21 @@ async fn retry(
 ) -> Result<Json<Value>, ApiError> {
     principal.require_admin()?;
     let mut tx = state.pool.begin().await.map_err(|_| ApiError::storage())?;
-    let changed=sqlx::query("UPDATE alert_outbox SET status='pending',attempts=0,next_attempt_at=clock_timestamp(),terminal_reason=NULL,last_error_code=NULL,lease_owner=NULL,lease_until=NULL WHERE id=$1 AND status='failed' AND import_hold=false
-        AND terminal_reason IS DISTINCT FROM 'DELIVERY_UNCONFIRMED' AND dispatch_started_at IS NULL").bind(id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    // Serialize reminder retries with scheduling and recovery of the same incident.
+    sqlx::query(
+        "SELECT i.incident_id FROM monitor_incidents i JOIN alert_outbox o
+            ON o.reminder_incident_id=i.incident_id WHERE o.id=$1 FOR UPDATE OF i",
+    )
+    .bind(id)
+    .execute(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?;
+    let changed=sqlx::query("UPDATE alert_outbox o SET status='pending',attempts=0,next_attempt_at=clock_timestamp(),terminal_reason=NULL,last_error_code=NULL,lease_owner=NULL,lease_until=NULL WHERE id=$1 AND status='failed' AND import_hold=false
+        AND terminal_reason IS DISTINCT FROM 'DELIVERY_UNCONFIRMED' AND dispatch_started_at IS NULL
+        AND (reminder_incident_id IS NULL OR (
+            EXISTS(SELECT 1 FROM monitor_incidents i WHERE i.incident_id=o.reminder_incident_id AND NOT i.resolved)
+            AND NOT EXISTS(SELECT 1 FROM alert_outbox p WHERE p.reminder_incident_id=o.reminder_incident_id AND p.status='pending')
+        ))").bind(id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
     if changed.rows_affected() != 1 {
         let uncertain: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM alert_outbox WHERE id=$1 AND NOT import_hold
