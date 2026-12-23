@@ -504,6 +504,7 @@ function DomainDetailPanel({
   const [httpCodes, setHttpCodes] = useState(savedHttpCodes);
   const [trackTitle, setTrackTitle] = useState(Array.isArray(domain.http_title_tracking));
   const [titlePatterns, setTitlePatterns] = useState(domain.http_title_tracking?.join("\n") ?? "");
+  const [stableSelectors, setStableSelectors] = useState((domain.stable_html_selectors ?? []).join("\n"));
   const savedEndpoints = (domain.monitoring_endpoints ?? [])
     .map(({ path, required }) => required ? `!${path}` : path).join("\n");
   const [endpointPaths, setEndpointPaths] = useState(savedEndpoints);
@@ -584,6 +585,14 @@ function DomainDetailPanel({
       }
       if (JSON.stringify(titleRules) !== JSON.stringify(domain.http_title_tracking ?? null)) {
         body.http_title_tracking = titleRules;
+      }
+      const selectors = stableSelectors.split(/\r?\n/u).map(value => value.trim()).filter(Boolean);
+      if (selectors.length > 3 || new Set(selectors).size !== selectors.length
+        || selectors.some(value => !/^[A-Za-z0-9.#_-]{1,128}$/u.test(value))) {
+        throw new Error("Gunakan maksimal tiga selektor HTML sederhana yang unik, seperti #pengumuman atau .status.");
+      }
+      if (JSON.stringify(selectors) !== JSON.stringify(domain.stable_html_selectors ?? [])) {
+        body.stable_html_selectors = selectors;
       }
       if (endpointPaths !== savedEndpoints || JSON.stringify(endpointRules) !== JSON.stringify(savedEndpointRules)) {
         const endpoints = endpointList;
@@ -703,6 +712,7 @@ function DomainDetailPanel({
     setHttpCodes(savedHttpCodes);
     setTrackTitle(Array.isArray(domain.http_title_tracking));
     setTitlePatterns(domain.http_title_tracking?.join("\n") ?? "");
+    setStableSelectors((domain.stable_html_selectors ?? []).join("\n"));
     setEndpointPaths(savedEndpoints);
     setEndpointRules(savedEndpointRules);
     setEditing(false);
@@ -997,6 +1007,21 @@ function DomainDetailPanel({
               <span>{Array.isArray(domain.http_title_tracking)
                 ? `Aktif · ${domain.http_title_tracking.length} pola pengecualian`
                 : "Nonaktif"}</span>
+            )}
+          </FieldRow>
+          <FieldRow icon={Globe} label="Elemen konten yang dipantau">
+            {editing ? (
+              <div>
+                <textarea className="dm-input" rows={3} aria-label="Elemen konten yang dipantau"
+                  aria-describedby="stable-selector-hint"
+                  value={stableSelectors} onChange={event => setStableSelectors(event.target.value)}
+                  placeholder={"#pengumuman\nh1.status"} />
+                <small id="stable-selector-hint">
+                  Maksimal tiga selektor tag, ID, atau kelas. Tulis satu per baris dan pilih tepat satu elemen untuk tiap selektor.
+                </small>
+              </div>
+            ) : (
+              <span>{domain.stable_html_selectors?.join(", ") || <Muted>—</Muted>}</span>
             )}
           </FieldRow>
           <FieldRow icon={Globe} label="URL akhir yang diharapkan">

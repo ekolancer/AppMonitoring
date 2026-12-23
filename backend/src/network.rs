@@ -804,14 +804,18 @@ impl NetworkChecker {
             let forbidden = policy["forbidden_http_keyword"].as_str();
             let expected_title = policy["expected_http_title"].as_str();
             let title_rules = crate::html_title::tracking_rules(&policy["http_title_tracking"]);
-            let mut title_body = (expected_title.is_some() || title_rules.is_some()).then(|| {
-                let content_type = response
-                    .headers()
-                    .get("content-type")
-                    .and_then(|value| value.to_str().ok())
-                    .map(str::to_owned);
-                (content_type, Vec::new())
-            });
+            let element_rules =
+                crate::html_elements::rules(&policy["stable_html_selectors"]).unwrap_or_default();
+            let track_elements = !element_rules.is_empty();
+            let mut html_body =
+                (expected_title.is_some() || title_rules.is_some() || track_elements).then(|| {
+                    let content_type = response
+                        .headers()
+                        .get("content-type")
+                        .and_then(|value| value.to_str().ok())
+                        .map(str::to_owned);
+                    (content_type, Vec::new())
+                });
             let overlap_bytes = required
                 .map_or(0, str::len)
                 .max(forbidden.map_or(0, str::len))
@@ -832,6 +836,14 @@ impl NetworkChecker {
             }
             if title_rules.is_some() {
                 result["http"]["title_comparison"] = json!({"status":"incomplete"});
+            }
+            if track_elements {
+                result["http"]["content_elements"] = json!(
+                    element_rules
+                        .iter()
+                        .map(|rule| json!({"selector":rule.selector,"status":"incomplete"}))
+                        .collect::<Vec<_>>()
+                );
             }
             if required.is_some() || forbidden.is_some() || expected_title.is_some() {
                 result["http"]["online"] = json!(false);
@@ -916,7 +928,7 @@ impl NetworkChecker {
                 }
                 result["evidence"]["encoded_bytes"] =
                     json!(count.load(Ordering::Relaxed).min(BODY_CAP));
-                if let Some((_, body)) = &mut title_body {
+                if let Some((_, body)) = &mut html_body {
                     body.extend_from_slice(&buffer[..searchable]);
                 }
                 let required_pending = required.filter(|_| !required_found);
@@ -968,27 +980,49 @@ impl NetworkChecker {
                 result["http"]["forbidden_keyword_validation"] = json!("clear");
             }
             let mut title_matches = true;
-            if let Some((content_type, body)) = title_body {
-                let actual = crate::html_title::extract(&body, content_type.as_deref());
-                if let Some(expected) = expected_title {
-                    let validation = match &actual {
-                        Ok(actual) => crate::html_title::matches_expected(actual, expected),
-                        Err(reason) => reason,
-                    };
-                    result["http"]["title_validation"] = json!(validation);
-                    title_matches = validation == "matched";
+            if let Some((content_type, body)) = html_body {
+                let document = crate::html_title::parse_document(&body, content_type.as_deref());
+                if track_elements {
+                    let mut observations = Vec::with_capacity(element_rules.len());
+                    let mut fingerprints = Vec::with_capacity(element_rules.len());
+                    for rule in element_rules {
+                        let sample = document
+                            .as_ref()
+                            .map_err(|reason| *reason)
+                            .and_then(|document| rule.fingerprint(document));
+                        let status = match &sample {
+                            Ok(_) => "observed",
+                            Err(reason) => reason,
+                        };
+                        observations.push(json!({"selector":rule.selector,"status":status}));
+                        fingerprints.push(sample.ok());
+                    }
+                    result["http"]["content_elements"] = json!(observations);
+                    result["_html_element_fingerprints"] = json!(fingerprints);
                 }
-                if let Some(rules) = title_rules {
-                    let stable =
-                        actual.and_then(|title| crate::html_title::fingerprint(&title, &rules));
-                    match stable {
-                        Ok(fingerprint) => {
-                            result["_title_fingerprint"] = json!(fingerprint);
-                            result["http"]["title_comparison"] = json!({"status":"observed"});
-                        }
-                        Err(reason) => {
-                            result["http"]["title_comparison"] = json!({"status":reason})
-                        }
+                if expected_title.is_some() || title_rules.is_some() {
+                    let actual = document
+                        .as_ref()
+                        .map_err(|reason| *reason)
+                        .and_then(crate::html_title::extract_title);
+                    if let Some(expected) = expected_title {
+                        let validation = match &actual {
+                            Ok(actual) => crate::html_title::matches_expected(actual, expected),
+                            Err(reason) => reason,
+                        };
+                        result["http"]["title_validation"] = json!(validation);
+                        title_matches = validation == "matched";
+                    }
+                    if let Some(rules) = title_rules {
+                        let stable =
+                            actual.and_then(|title| crate::html_title::fingerprint(&title, &rules));
+                        result["http"]["title_comparison"] = match stable {
+                            Ok(fingerprint) => {
+                                result["_title_fingerprint"] = json!(fingerprint);
+                                json!({"status":"observed"})
+                            }
+                            Err(reason) => json!({"status":reason}),
+                        };
                     }
                 }
             }
@@ -2858,6 +2892,52 @@ mod tests {
             let serialized = result.to_string();
             assert!(!serialized.contains(keyword));
             assert!(!serialized.contains(marker));
+            task.abort();
+        }
+    }
+
+    #[tokio::test]
+    async fn stable_elements_share_the_title_parse_and_skip_partial_responses() {
+        let body = "<title>Status</title><p id=notice>synthetic-private-element</p><p>synthetic-private-outside</p>";
+        for incomplete in [false, true] {
+            let length = body.len() + if incomplete { 10 } else { 0 };
+            let raw = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {length}\r\n\r\n{body}"
+            );
+            let (checker, requests, task) = fixture(raw.into_bytes(), true, false).await;
+            let mut policy = policy();
+            policy["stable_html_selectors"] = json!(["#notice", "footer"]);
+            policy["expected_http_title"] = json!("Status");
+            let result = checker
+                .check(
+                    "fixture.example",
+                    &policy,
+                    Duration::from_secs(3),
+                    443,
+                    CancellationToken::new(),
+                )
+                .await;
+            assert_eq!(requests.load(Ordering::SeqCst), 1);
+            assert!(!result.to_string().contains("synthetic-private"));
+            if incomplete {
+                assert_eq!(
+                    result["http"]["content_elements"][0]["status"],
+                    "incomplete"
+                );
+                assert!(result.get("_html_element_fingerprints").is_none());
+            } else {
+                assert_eq!(result["http"]["title_validation"], "matched");
+                assert_eq!(result["http"]["content_elements"][0]["status"], "observed");
+                assert_eq!(result["http"]["content_elements"][1]["status"], "missing");
+                assert_eq!(
+                    result["_html_element_fingerprints"][0]
+                        .as_str()
+                        .unwrap()
+                        .len(),
+                    64
+                );
+                assert!(result["_html_element_fingerprints"][1].is_null());
+            }
             task.abort();
         }
     }

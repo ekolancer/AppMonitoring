@@ -1529,3 +1529,73 @@ async fn response_size_comparison_ignores_partial_and_preserves_http_status() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn content_elements_keep_independent_baselines_and_hide_fingerprints() {
+    let (admin, pool, schema, router, _, user_token) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,stable_html_selectors)
+         VALUES('timeline.example',clock_timestamp(),'[\"#notice\",\"#status\"]') RETURNING domain_id",
+    ).fetch_one(&pool).await.unwrap();
+    for (seq, first, second, expected) in [
+        (1, Some("a"), Some("b"), ["baseline", "baseline"]),
+        (2, Some("a"), None, ["unchanged", "missing"]),
+        (3, Some("c"), Some("b"), ["changed", "unchanged"]),
+    ] {
+        let (fence, mut result, revision) = staged_job(&pool, did, seq, seq, true, 100.0).await;
+        let observed = |selector, value: Option<&str>| {
+            json!({
+                "selector":selector, "status":if value.is_some() {"observed"} else {"missing"}
+            })
+        };
+        result["http"]["content_elements"] =
+            json!([observed("#notice", first), observed("#status", second)]);
+        result["_html_element_fingerprints"] =
+            json!([first.map(|s| s.repeat(64)), second.map(|s| s.repeat(64))]);
+        let result = app_mon_backend::history::commit_job(
+            &pool,
+            "timeline.example",
+            did,
+            1,
+            revision,
+            result,
+            fence,
+        )
+        .await
+        .unwrap();
+        for (element, expected) in result["http"]["content_elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(expected)
+        {
+            assert_eq!(element["status"], expected);
+        }
+        assert_eq!(result["http"]["online"], true);
+        assert!(result.get("_html_element_fingerprints").is_none());
+    }
+    let (status, history) = request(
+        &router,
+        "GET",
+        "/history?domain=timeline.example",
+        Some(&user_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{history}");
+    assert_eq!(
+        history["results"][0]["http"]["content_elements"][0]["status"],
+        "changed"
+    );
+    assert_eq!(
+        history["results"][0]["http"]["content_elements"][0]["last_changed_at"],
+        history["results"][0]["checked_at"]
+    );
+    assert!(!history.to_string().contains(&"c".repeat(64)));
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

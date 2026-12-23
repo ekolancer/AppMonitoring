@@ -42,7 +42,7 @@ fn declared_encoding(body: &[u8]) -> Option<&'static Encoding> {
     })
 }
 
-fn normalize(title: &str) -> String {
+pub(crate) fn normalize(title: &str) -> String {
     title
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -51,7 +51,10 @@ fn normalize(title: &str) -> String {
         .collect()
 }
 
-pub(crate) fn extract(body: &[u8], content_type: Option<&str>) -> Result<String, &'static str> {
+pub(crate) fn parse_document(
+    body: &[u8],
+    content_type: Option<&str>,
+) -> Result<Html, &'static str> {
     let content_type = content_type.and_then(|value| value.parse::<mime::Mime>().ok());
     if content_type
         .as_ref()
@@ -77,7 +80,10 @@ pub(crate) fn extract(body: &[u8], content_type: Option<&str>) -> Result<String,
     if malformed {
         return Err("invalid_encoding");
     }
-    let document = Html::parse_document(&decoded);
+    Ok(Html::parse_document(&decoded))
+}
+
+pub(crate) fn extract_title(document: &Html) -> Result<String, &'static str> {
     let Some(title) = document.select(&TITLE).next() else {
         return Err("missing");
     };
@@ -179,7 +185,8 @@ mod tests {
     use super::*;
 
     fn validate(body: &[u8], content_type: Option<&str>, expected: &str) -> &'static str {
-        extract(body, content_type)
+        parse_document(body, content_type)
+            .and_then(|document| extract_title(&document))
             .map(|actual| matches_expected(&actual, expected))
             .unwrap_or_else(|error| error)
     }

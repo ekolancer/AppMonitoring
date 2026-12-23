@@ -636,6 +636,47 @@ async fn configuration_domain_permissions_revisions_encryption_and_lifecycle() {
     .await;
     assert_eq!(status, StatusCode::OK, "{cleared}");
     assert!(cleared["http_title_tracking"].is_null());
+    for invalid in [
+        json!(["#notice", "#notice"]),
+        json!(["a[href]"]),
+        json!(["a", "b", "c", "d"]),
+    ] {
+        let (status, _) = request(
+            &router,
+            "PUT",
+            "/monitor/domains/example.com",
+            Some(&admin_token),
+            Some(json!({"stable_html_selectors":invalid})),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let (status, configured_selectors) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"stable_html_selectors":["#notice","h1.status"]})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{configured_selectors}");
+    assert_eq!(
+        configured_selectors["stable_html_selectors"],
+        json!(["#notice", "h1.status"])
+    );
+    let (status, cleared) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/example.com",
+        Some(&admin_token),
+        Some(json!({"stable_html_selectors":[]})),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{cleared}");
+    assert_eq!(cleared["stable_html_selectors"], json!([]));
 
     for invalid in [
         "/health",

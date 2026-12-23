@@ -1422,7 +1422,7 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<Value,
     let lease_token = job["_lease_token"].as_i64().ok_or_else(ApiError::storage)?;
     let snapshot = state.configuration.snapshot().await;
     let revision = snapshot.revision;
-    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,accepted_http_status_codes,required_http_keyword,forbidden_http_keyword,expected_http_title,http_title_tracking,expected_http_final_url,monitoring_endpoints,min_response_size_bytes,max_response_size_bytes,p.ssl_warn_days_override,p.ssl_critical_days_override,retired_at IS NOT NULL AS retired FROM monitored_domains JOIN monitor_domain_profile_settings p USING(domain_id) WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
+    let current=sqlx::query("SELECT generation,is_active,in_use,allow_http_fallback,health_policy,accepted_http_status_codes,required_http_keyword,forbidden_http_keyword,expected_http_title,http_title_tracking,stable_html_selectors,expected_http_final_url,monitoring_endpoints,min_response_size_bytes,max_response_size_bytes,p.ssl_warn_days_override,p.ssl_critical_days_override,retired_at IS NOT NULL AS retired FROM monitored_domains JOIN monitor_domain_profile_settings p USING(domain_id) WHERE domain_id=$1").bind(domain_id).fetch_one(&state.pool).await.map_err(|_|ApiError::storage())?;
     if current.get::<i64, _>("generation") != generation
         || !current.get::<bool, _>("is_active")
         || current.get::<bool, _>("retired")
@@ -1456,6 +1456,7 @@ async fn execute_inner(state: &AppState, job: &Value, id: Uuid) -> Result<Value,
         json!(current.get::<Option<String>, _>("forbidden_http_keyword"));
     policy["expected_http_title"] = json!(current.get::<Option<String>, _>("expected_http_title"));
     policy["http_title_tracking"] = json!(current.get::<Option<Value>, _>("http_title_tracking"));
+    policy["stable_html_selectors"] = current.get::<Value, _>("stable_html_selectors");
     policy["expected_http_final_url"] =
         json!(current.get::<Option<String>, _>("expected_http_final_url"));
     policy["monitoring_endpoints"] = current.get::<Value, _>("monitoring_endpoints");
@@ -1876,7 +1877,7 @@ mod pipeline {
                 "/monitor/domains/fixture.example",
                 Some(token),
                 json!({"monitoring_profile":"api","scan_interval_override":120,"check_timeout_override":7,"accepted_http_status_codes":[200],
-                       "ssl_warn_days_override":45,"ssl_critical_days_override":10,"min_response_size_bytes":2,"max_response_size_bytes":2,
+                       "ssl_warn_days_override":45,"ssl_critical_days_override":10,"min_response_size_bytes":2,"max_response_size_bytes":2,"stable_html_selectors":["#notice"],
                        "monitoring_endpoints":[{"path":"/api/health","required":true},{"path":"/login","required":false,"json_validation":{"pointer":"/status","expected":"ok"}}]}),
             )
             .await;
@@ -2006,6 +2007,8 @@ mod pipeline {
             assert_eq!(result["http"]["required_endpoint_failed"], false);
             assert_eq!(result["http"]["response_size_actual_bytes"], 2);
             assert_eq!(result["http"]["response_size_validation"], "matched");
+            assert_eq!(result["http"]["content_elements"][0]["status"], "missing");
+            assert!(result.get("_html_element_fingerprints").is_none());
             assert_eq!(
                 result["http"]["response_size_comparison"],
                 json!({"status":"warming_up","sample_count":2})
@@ -2130,7 +2133,8 @@ mod pipeline {
                     (SELECT count(*) FROM monitor_dns_history),
                     (SELECT ssl_certificate_state FROM monitor_domain_state),
                     (SELECT redirect_destination_state FROM monitor_domain_state),
-                    (SELECT response_size_baseline FROM monitor_domain_state)
+                    (SELECT response_size_baseline FROM monitor_domain_state),
+                    (SELECT html_element_state FROM monitor_domain_state)
                 )",
                 )
                 .fetch_one(&pool)
@@ -2179,6 +2183,11 @@ mod pipeline {
             assert_eq!(view["result"]["endpoints"][0]["status"], "passed");
             assert_eq!(view["result"]["http"]["response_size_read_bytes"], 2);
             assert_eq!(view["result"]["http"]["response_size_actual_bytes"], 2);
+            assert_eq!(
+                view["result"]["http"]["content_elements"][0]["status"],
+                "missing"
+            );
+            assert!(view["result"].get("_html_element_fingerprints").is_none());
             assert!(
                 view["result"]["http"]
                     .get("response_size_comparison")

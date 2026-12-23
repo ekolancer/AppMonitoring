@@ -118,6 +118,30 @@ function titleComparisonRows(comparison) {
   ];
 }
 
+function contentElementRows(elements) {
+  return (elements ?? []).map(element => {
+    const status = {
+      baseline: "Acuan tersimpan",
+      observed: "Teks terbaca",
+      unchanged: "Teks tetap sama",
+      changed: "Teks berubah",
+      missing: "Elemen tidak ditemukan",
+      ambiguous: "Lebih dari satu elemen cocok",
+      empty: "Teks kosong",
+      incomplete: "Respons belum lengkap",
+      not_html: "Respons bukan HTML",
+      invalid_encoding: "Encoding tidak valid",
+      too_long: "Teks melebihi batas",
+    }[element.status];
+    return {
+      label: `Elemen ${element.selector}`,
+      value: element.last_changed_at
+        ? `${status} · Perubahan terakhir ${fmtDt(element.last_changed_at)} WIB`
+        : status,
+    };
+  });
+}
+
 const responseSizeFlags = {
   increased: "Ukuran naik signifikan",
   decreased: "Ukuran turun signifikan",
@@ -651,6 +675,7 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                   { label: "Status HTTP", value: diagnostic.result.http?.status_code },
                   ...responseSizeRows(diagnostic.result.http),
                   ...titleComparisonRows(diagnostic.result.http?.title_comparison),
+                  ...contentElementRows(diagnostic.result.http?.content_elements),
                   { label: "Hasil aplikasi", value: domainHealthLabels[domainHealth(diagnostic.result)] },
                   { label: "Origin respons terakhir", value: diagnostic.result.http?.final_url },
                   { label: "Rantai redirect", value: diagnostic.result.http?.redirect_chain?.join(" → ") },
@@ -932,6 +957,7 @@ export function DetailPage({ entry, onBack, onOpenAnalytics, onRecheck, canDiagn
                       },
                       ...responseSizeRows(dHttp),
                       ...titleComparisonRows(dHttp.title_comparison),
+                      ...contentElementRows(dHttp.content_elements),
                       {
                         label: "Jumlah pengalihan",
                         value:

@@ -17,6 +17,7 @@ export interface Domain {
   forbidden_http_keyword:string|null;
   expected_http_title:string|null;
   expected_http_final_url:string|null;
+  stable_html_selectors?:string[];
   http_title_tracking?:string[]|null;
   operational_note?:string|null; operational_note_updated_at?:string|null; operational_note_updated_by?:string|null;
   min_response_size_bytes?:number|null; max_response_size_bytes?:number|null;
@@ -53,7 +54,7 @@ export interface MonitoringResult {
   ssl_certificate_change?:{observed_at:string; identity:boolean; issuer:boolean; validity:boolean}|null;
   dns_comparison?:{a:DnsRecordComparison; aaaa:DnsRecordComparison};
   evidence?:{timings_ms?:NetworkTimings; [key:string]:unknown};
-  http:null|{online:boolean; status_code:number|null; status_mismatch?:boolean|null; title_comparison?:{status:"baseline"|"unchanged"|"changed"|"observed"|"incomplete"|"missing"|"not_html"|"invalid_encoding"|"too_long"|"excluded"; last_changed_at?:string|null}; response_size_actual_bytes?:number|null; response_size_comparison?:ResponseSizeComparison; response_size_read_bytes?:number|null; response_size_validation?:"matched"|"below_minimum"|"above_maximum"|"incomplete"|null; required_endpoint_failed?:boolean|null; keyword_validation?:"matched"|"missing"|"incomplete"; forbidden_keyword_validation?:"detected"|"clear"|"incomplete"; title_validation?:"matched"|"mismatch"|"missing"|"not_html"|"invalid_encoding"|"incomplete"; final_url_validation?:"matched"|"mismatch"|"incomplete"; redirect_chain?:string[]; accepted_status_codes?:number[]; latency_ms:number|null; latency_threshold_exceeded?:boolean|null; error?:string|null; [key:string]:unknown};
+  http:null|{online:boolean; status_code:number|null; status_mismatch?:boolean|null; content_elements?:{selector:string; status:"baseline"|"observed"|"unchanged"|"changed"|"missing"|"ambiguous"|"empty"|"incomplete"|"not_html"|"invalid_encoding"|"too_long"; last_changed_at?:string|null}[]; title_comparison?:{status:"baseline"|"unchanged"|"changed"|"observed"|"incomplete"|"missing"|"not_html"|"invalid_encoding"|"too_long"|"excluded"; last_changed_at?:string|null}; response_size_actual_bytes?:number|null; response_size_comparison?:ResponseSizeComparison; response_size_read_bytes?:number|null; response_size_validation?:"matched"|"below_minimum"|"above_maximum"|"incomplete"|null; required_endpoint_failed?:boolean|null; keyword_validation?:"matched"|"missing"|"incomplete"; forbidden_keyword_validation?:"detected"|"clear"|"incomplete"; title_validation?:"matched"|"mismatch"|"missing"|"not_html"|"invalid_encoding"|"incomplete"; final_url_validation?:"matched"|"mismatch"|"incomplete"; redirect_chain?:string[]; accepted_status_codes?:number[]; latency_ms:number|null; latency_threshold_exceeded?:boolean|null; error?:string|null; [key:string]:unknown};
   ssl:null|{valid:boolean; days_remaining:number|null; grade:string|null; [key:string]:unknown};
   error:string|null;
 }

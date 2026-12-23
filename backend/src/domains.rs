@@ -116,7 +116,7 @@ async fn list(
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let rows = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(d) || (to_jsonb(c) - 'domain_id') || (SELECT jsonb_build_object('metadata_revision',metadata_revision,'monitoring_endpoints',monitoring_endpoints,'min_response_size_bytes',min_response_size_bytes,'max_response_size_bytes',max_response_size_bytes,'operational_note',operational_note,'operational_note_updated_at',operational_note_updated_at,'operational_note_updated_by',operational_note_updated_by,'http_title_tracking',http_title_tracking) FROM monitored_domains WHERE domain_id=d.domain_id) FROM monitor_domain_metadata d JOIN monitor_domain_criticality c USING(domain_id) WHERE retired_at IS NULL AND managed=true ORDER BY domain LIMIT 1001",
+        "SELECT to_jsonb(d) || (to_jsonb(c) - 'domain_id') || (SELECT jsonb_build_object('metadata_revision',metadata_revision,'monitoring_endpoints',monitoring_endpoints,'min_response_size_bytes',min_response_size_bytes,'max_response_size_bytes',max_response_size_bytes,'operational_note',operational_note,'operational_note_updated_at',operational_note_updated_at,'operational_note_updated_by',operational_note_updated_by,'http_title_tracking',http_title_tracking,'stable_html_selectors',stable_html_selectors) FROM monitored_domains WHERE domain_id=d.domain_id) FROM monitor_domain_metadata d JOIN monitor_domain_criticality c USING(domain_id) WHERE retired_at IS NULL AND managed=true ORDER BY domain LIMIT 1001",
     )
     .fetch_all(&state.pool)
     .await
@@ -139,7 +139,7 @@ async fn detail(
 ) -> Result<Response, ApiError> {
     let host = canonicalize(&raw)?;
     let row = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(d) || (to_jsonb(c) - 'domain_id') || (SELECT jsonb_build_object('metadata_revision',metadata_revision,'monitoring_endpoints',monitoring_endpoints,'min_response_size_bytes',min_response_size_bytes,'max_response_size_bytes',max_response_size_bytes,'operational_note',operational_note,'operational_note_updated_at',operational_note_updated_at,'operational_note_updated_by',operational_note_updated_by,'http_title_tracking',http_title_tracking) FROM monitored_domains WHERE domain_id=d.domain_id) FROM monitor_domain_metadata d JOIN monitor_domain_criticality c USING(domain_id) WHERE domain=$1 AND retired_at IS NULL AND managed=true",
+        "SELECT to_jsonb(d) || (to_jsonb(c) - 'domain_id') || (SELECT jsonb_build_object('metadata_revision',metadata_revision,'monitoring_endpoints',monitoring_endpoints,'min_response_size_bytes',min_response_size_bytes,'max_response_size_bytes',max_response_size_bytes,'operational_note',operational_note,'operational_note_updated_at',operational_note_updated_at,'operational_note_updated_by',operational_note_updated_by,'http_title_tracking',http_title_tracking,'stable_html_selectors',stable_html_selectors) FROM monitored_domains WHERE domain_id=d.domain_id) FROM monitor_domain_metadata d JOIN monitor_domain_criticality c USING(domain_id) WHERE domain=$1 AND retired_at IS NULL AND managed=true",
     )
     .bind(&host)
     .fetch_optional(&state.pool)
@@ -354,6 +354,12 @@ fn validate_metadata(input: &Map<String, Value>) -> Result<(), ApiError> {
             }
             "required_http_keyword" | "forbidden_http_keyword" => 256,
             "expected_http_title" => 512,
+            "stable_html_selectors" => {
+                if crate::html_elements::rules(value).is_none() {
+                    return Err(ApiError::validation());
+                }
+                continue;
+            }
             "http_title_tracking" => {
                 if !value.is_null() && crate::html_title::tracking_rules(value).is_none() {
                     return Err(ApiError::validation());
@@ -562,6 +568,7 @@ async fn write_metadata(
         || before["forbidden_http_keyword"] != after["forbidden_http_keyword"]
         || before["expected_http_title"] != after["expected_http_title"]
         || before["http_title_tracking"] != after["http_title_tracking"]
+        || before["stable_html_selectors"] != after["stable_html_selectors"]
         || before["expected_http_final_url"] != after["expected_http_final_url"]
         || before["monitoring_endpoints"] != after["monitoring_endpoints"]
         || before["min_response_size_bytes"] != after["min_response_size_bytes"]
@@ -577,7 +584,7 @@ async fn write_metadata(
         operational_note=$34,
         operational_note_updated_at=CASE WHEN operational_note IS DISTINCT FROM $34 THEN clock_timestamp() ELSE operational_note_updated_at END,
         operational_note_updated_by=CASE WHEN operational_note IS DISTINCT FROM $34 THEN $35 ELSE operational_note_updated_by END,
-        http_title_tracking=$36 WHERE domain=$1")
+        http_title_tracking=$36,stable_html_selectors=$37 WHERE domain=$1")
         .bind(domain).bind(after["tags"].as_str().unwrap_or_default()).bind(after["unit_owner"].as_str()).bind(after["pic_name"].as_str()).bind(after["pic_contact"].as_str()).bind(after["description"].as_str()).bind(after["environment"].as_str()).bind(after["is_public"].as_bool().unwrap_or(true)).bind(after["is_active"].as_bool().unwrap_or(true)).bind(after["in_use"].as_bool().unwrap_or(true)).bind(after["service_type"].as_str()).bind(after["scan_interval_override"].as_i64().map(|v|v as i32)).bind(after["public_label"].as_str()).bind(i64::from(changed_generation)).bind(i64::from(changed_schedule)).bind(after["allow_http_fallback"].as_bool().unwrap_or(false)).bind(after["health_policy"].as_str().unwrap_or("legacy_lt500")).bind(accepted_codes).bind(after["required_http_keyword"].as_str()).bind(after["forbidden_http_keyword"].as_str()).bind(after["expected_http_title"].as_str()).bind(after["expected_http_final_url"].as_str())
         .bind(integer("check_timeout_override"))
         .bind(integer("latency_threshold_ms"))
@@ -593,6 +600,7 @@ async fn write_metadata(
         .bind(after["operational_note"].as_str())
         .bind(&principal.username)
         .bind(after.get("http_title_tracking").filter(|value| !value.is_null()))
+        .bind(&after["stable_html_selectors"])
         .execute(&mut *tx).await.map_err(ApiError::storage_from)?;
     if latency_changed || confirmations_changed {
         sqlx::query("UPDATE alert_state SET consecutive_anomalies=CASE WHEN $2 THEN 0 ELSE consecutive_anomalies END, consecutive_failures=CASE WHEN $3 THEN 0 ELSE consecutive_failures END, offline_since=CASE WHEN $3 AND NOT COALESCE(alerted_offline,false) THEN NULL ELSE offline_since END WHERE domain=$1")
@@ -618,7 +626,7 @@ async fn write_metadata(
     )
     .await?;
     let row = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(d) || (to_jsonb(c) - 'domain_id') || (SELECT jsonb_build_object('metadata_revision',metadata_revision,'monitoring_endpoints',monitoring_endpoints,'min_response_size_bytes',min_response_size_bytes,'max_response_size_bytes',max_response_size_bytes,'operational_note',operational_note,'operational_note_updated_at',operational_note_updated_at,'operational_note_updated_by',operational_note_updated_by,'http_title_tracking',http_title_tracking) FROM monitored_domains WHERE domain_id=d.domain_id) FROM monitor_domain_metadata d JOIN monitor_domain_criticality c USING(domain_id) WHERE domain=$1",
+        "SELECT to_jsonb(d) || (to_jsonb(c) - 'domain_id') || (SELECT jsonb_build_object('metadata_revision',metadata_revision,'monitoring_endpoints',monitoring_endpoints,'min_response_size_bytes',min_response_size_bytes,'max_response_size_bytes',max_response_size_bytes,'operational_note',operational_note,'operational_note_updated_at',operational_note_updated_at,'operational_note_updated_by',operational_note_updated_by,'http_title_tracking',http_title_tracking,'stable_html_selectors',stable_html_selectors) FROM monitored_domains WHERE domain_id=d.domain_id) FROM monitor_domain_metadata d JOIN monitor_domain_criticality c USING(domain_id) WHERE domain=$1",
     )
     .bind(domain)
     .fetch_one(&mut *tx)
