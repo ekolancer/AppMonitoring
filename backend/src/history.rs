@@ -640,8 +640,8 @@ async fn apply_incident_transition(
         sqlx::query(
             "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
                 opened_at,trigger_reason,severity,first_failed_at,first_failure_evidence,first_failure_evidence_expires_at,
-                failure_kind,opening_service_type)
-             VALUES($1,$2,$3,$4,$5,$6,'HTTP unavailable',$7,$8,$9,$10,$11,$12)",
+                failure_kind,opening_service_type,opening_failure_kind)
+             VALUES($1,$2,$3,$4,$5,$6,'HTTP unavailable',$7,$8,$9,$10,$11,$12,$11)",
         )
         .bind(incident_id).bind(domain_id).bind(domain).bind(generation).bind(seq).bind(checked_at)
         .bind(classification.severity).bind(first_failed_at).bind(&snapshot).bind(snapshot_expiry)

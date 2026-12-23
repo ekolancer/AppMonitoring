@@ -577,3 +577,14 @@ test('corrective action sends separate action and outcome to the incident endpoi
   };
   assert.deepEqual(await api.addIncidentCorrectiveAction(id, input), result);
 });
+
+test('incident recurrence loads prior episodes for the selected incident', async () => {
+  const id = '5e26c07b-2b3e-4224-b2a5-c5f7825261bb';
+  const result = { window_hours: 168, failure_kind: 'dns', previous_incidents: [], truncated: false };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, `/api/incidents/${id}/recurrence`);
+    assert.equal(options.method, 'GET');
+    return json(result);
+  };
+  assert.deepEqual(await api.getIncidentRecurrence(id), result);
+});

@@ -364,6 +364,50 @@ function IncidentCorrelations({ incidentId }) {
   );
 }
 
+function IncidentRecurrence({ incidentId }) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!attempt) return;
+    const controller = new AbortController();
+    setError(null);
+    api.getIncidentRecurrence(incidentId, { signal: controller.signal }).then(value => {
+      if (!controller.signal.aborted) setResult(value);
+    }).catch(failure => {
+      if (!controller.signal.aborted) setError(failure.message);
+    });
+    return () => controller.abort();
+  }, [attempt, incidentId]);
+
+  return (
+    <details className="inc-correlations" onToggle={event => {
+      if (event.currentTarget.open && !attempt) setAttempt(1);
+    }}>
+      <summary>Gangguan berulang</summary>
+      {error ? <p role="alert" className="inc-error">{error} <button type="button" className="inc-button"
+        onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
+        : !result ? <p role="status">Memuat riwayat gangguan berulang…</p>
+          : !result.failure_kind ? <p className="inc-muted">Jenis kegagalan belum tercatat.</p>
+          : <>
+            <p className="inc-muted">Insiden {failureLabels[result.failure_kind] ?? result.failure_kind} pada domain ini
+              dalam {result.window_hours} jam sebelum konfirmasi.</p>
+            {result.previous_incidents.length === 0 ? <p>Belum ada insiden sebelumnya dalam periode ini.</p>
+              : <ul className="inc-list inc-timeline">
+                {result.previous_incidents.map(incident => <li key={incident.incident_id}>
+                  <a className="inc-domain-link" href={`/incidents/${incident.incident_id}`}>
+                    Insiden <time dateTime={incident.opened_at}>{fmtDt(incident.opened_at)} WIB</time>
+                  </a>
+                  <span className="inc-muted">Pulih {fmtDt(incident.resolved_at)} WIB</span>
+                </li>)}
+              </ul>}
+            {result.truncated && <p className="inc-muted">Menampilkan {result.previous_incidents.length} insiden terakhir.</p>}
+          </>}
+    </details>
+  );
+}
+
 function IncidentTimeline({ incidentId, domain }) {
   const [page, setPage] = useState({ events: [], next_cursor: null });
   const [request, setRequest] = useState({ after: null });
@@ -401,6 +445,7 @@ function IncidentTimeline({ incidentId, domain }) {
     <>
       <Dialog.Title>Timeline insiden</Dialog.Title>
       <Dialog.Description className="inc-dialog-target">{domain ?? page.domain ?? incidentId}</Dialog.Description>
+      <IncidentRecurrence key={incidentId} incidentId={incidentId} />
       <IncidentCorrelations incidentId={incidentId} />
       {Number.isInteger(page.rca_revision) && <IncidentRca incidentId={incidentId} rca={page.rca}
         revision={page.rca_revision} onSaved={rca => setPage(previous =>
@@ -466,6 +511,7 @@ function IncidentTable({ incidents, onSelect, busy, onAcknowledge }) {
               <Badge tone={item.resolved ? "success" : item.acknowledged_at ? "warning" : "danger"}>
                 {item.resolved ? "Pulih" : item.acknowledged_at ? "Diakui" : "Terbuka"}
               </Badge>
+              {item.recurring && <small className="inc-secondary">Gangguan berulang</small>}
               {severityLabels[item.severity] && <small className="inc-secondary">Severity {severityLabels[item.severity]}</small>}
               {item.acknowledged_at && <>
                 <small className="inc-secondary">Diakui oleh {item.acknowledged_by}</small>

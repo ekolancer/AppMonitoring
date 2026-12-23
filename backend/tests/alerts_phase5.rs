@@ -3927,3 +3927,107 @@ async fn corrective_actions_record_results_and_author_without_approval() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn incident_recurrence_matches_prior_episodes_by_domain_kind_and_window() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at)
+         VALUES('repeat.example',now()),('other.example',now())",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let rows: Vec<(i64, uuid::Uuid)> = sqlx::query_as(
+        "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
+            opened_at,trigger_reason,resolved,resolved_at,failure_kind,opening_failure_kind)
+         SELECT gen_random_uuid(),d.domain_id,v.domain,1,v.seq,v.at::timestamptz,'HTTP unavailable',
+            v.seq<>7,CASE WHEN v.seq<>7 THEN v.at::timestamptz+interval '30 seconds' END,
+            CASE WHEN v.seq=7 THEN 'tls' ELSE v.kind END,v.kind
+         FROM (VALUES
+             ('repeat.example',1,'2026-11-20T00:59:59Z','dns'),
+             ('repeat.example',2,'2026-11-20T01:00:00Z','dns'),
+             ('repeat.example',3,'2026-11-26T01:00:00Z','dns'),
+             ('repeat.example',4,'2026-11-26T02:00:00Z','tls'),
+             ('repeat.example',5,'2026-11-26T03:00:00Z',NULL),
+             ('other.example', 6,'2026-11-26T03:00:00Z','dns'),
+             ('repeat.example',7,'2026-11-27T01:00:00Z','dns')
+         ) AS v(domain,seq,at,kind)
+         JOIN monitored_domains d ON d.domain=v.domain
+         RETURNING opening_seq,incident_id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let ids: std::collections::HashMap<_, _> = rows.into_iter().collect();
+    let current = ids[&7];
+    let path = format!("/incidents/{current}/recurrence");
+    assert_eq!(
+        request(&router, "GET", &path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, listed) = request(
+        &router,
+        "GET",
+        "/incidents?status=open&failure_kind=tls&limit=1",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(listed["total"], 1);
+    assert_eq!(listed["incidents"][0]["incident_id"], json!(current));
+    assert_eq!(listed["incidents"][0]["recurring"], true);
+
+    let (status, result) = request(&router, "GET", &path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(result["failure_kind"], "dns");
+    assert_eq!(result["window_hours"], 168);
+    assert_eq!(result["truncated"], false);
+    let prior = result["previous_incidents"].as_array().unwrap();
+    assert_eq!(prior.len(), 2);
+    assert_eq!(prior[0]["incident_id"], json!(ids[&3]));
+    assert_eq!(prior[1]["incident_id"], json!(ids[&2]));
+    for seq in [1, 4, 5, 6] {
+        let (status, result) = request(
+            &router,
+            "GET",
+            &format!("/incidents/{}/recurrence", ids[&seq]),
+            Some(&operator),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(result["previous_incidents"], json!([]));
+    }
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            &format!("/incidents/{}/recurrence", uuid::Uuid::new_v4()),
+            Some(&operator),
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    sqlx::query(
+        "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
+            opened_at,trigger_reason,resolved,resolved_at,failure_kind,opening_failure_kind)
+         SELECT gen_random_uuid(),domain_id,domain,1,seq,
+            opened_at-seq*interval '1 minute','HTTP unavailable',true,
+            opened_at-seq*interval '1 minute'+interval '30 seconds','dns','dns'
+         FROM monitor_incidents CROSS JOIN generate_series(10,30) AS seq WHERE incident_id=$1",
+    )
+    .bind(current)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (_, result) = request(&router, "GET", &path, Some(&operator)).await;
+    assert_eq!(result["truncated"], true);
+    assert_eq!(result["previous_incidents"].as_array().unwrap().len(), 20);
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+}

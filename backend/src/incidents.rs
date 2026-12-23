@@ -91,7 +91,7 @@ impl Filters {
 impl IncidentFilters {
     fn query(&self, select: &str) -> QueryBuilder<'_, Postgres> {
         let mut query = QueryBuilder::new(select);
-        query.push(" FROM monitor_incidents WHERE true");
+        query.push(" FROM monitor_incidents i WHERE true");
         if let Some(domain) = &self.domain {
             query.push(" AND domain=").push_bind(domain);
         }
@@ -123,6 +123,16 @@ impl IncidentFilters {
     }
 }
 
+const RECURRENCE_WINDOW_HOURS: i32 = 168;
+const RECURRENCE_LIMIT: usize = 20;
+const PRIOR_INCIDENT: &str = "
+    FROM monitor_incidents previous
+    WHERE previous.domain_id=i.domain_id
+        AND previous.opening_failure_kind=i.opening_failure_kind
+        AND previous.resolved AND previous.resolved_at<=i.opened_at
+        AND previous.opened_at<i.opened_at
+        AND previous.opened_at>=i.opened_at-make_interval(hours => ";
+
 async fn list(
     State(state): State<AppState>,
     _principal: Principal,
@@ -143,15 +153,25 @@ async fn load(pool: &PgPool, filters: Filters) -> Result<Value, ApiError> {
         .fetch_one(&mut *tx)
         .await
         .map_err(ApiError::storage_from)?;
-    let rows = filters.query(
-        "SELECT incident_id,domain,opened_at,first_failed_at,resolved_at,resolved,trigger_reason,severity,failure_kind,
+    let mut page = filters.query(
+        "WITH page AS MATERIALIZED (SELECT incident_id,domain_id,domain,opened_at,first_failed_at,resolved_at,resolved,trigger_reason,severity,failure_kind,opening_failure_kind,
             acknowledged_by_user_id,acknowledged_by,acknowledged_at,
             CASE WHEN resolved AND resolved_at>=opened_at
                 THEN EXTRACT(EPOCH FROM resolved_at-opened_at)::float8 END AS duration_seconds",
-    )
-    .push(" ORDER BY opened_at DESC,incident_id DESC LIMIT ").push_bind(filters.limit)
-    .push(" OFFSET ").push_bind(filters.offset)
-    .build().fetch_all(&mut *tx).await.map_err(ApiError::storage_from)?;
+    );
+    page.push(" ORDER BY opened_at DESC,incident_id DESC LIMIT ")
+        .push_bind(filters.limit)
+        .push(" OFFSET ")
+        .push_bind(filters.offset)
+        .push(") SELECT i.*, EXISTS(SELECT 1 ")
+        .push(PRIOR_INCIDENT)
+        .push_bind(RECURRENCE_WINDOW_HOURS)
+        .push(")) AS recurring FROM page i ORDER BY opened_at DESC,incident_id DESC");
+    let rows = page
+        .build()
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
     let incidents: Vec<Value> = rows.into_iter().map(|row| json!({
         "incident_id":row.get::<uuid::Uuid,_>("incident_id"),
         "domain":row.get::<String,_>("domain"),
@@ -163,6 +183,7 @@ async fn load(pool: &PgPool, filters: Filters) -> Result<Value, ApiError> {
         "trigger_reason":crate::redaction::text(&row.get::<String,_>("trigger_reason")),
         "severity":row.get::<String,_>("severity"),
         "failure_kind":row.get::<Option<String>,_>("failure_kind"),
+        "recurring":row.get::<bool,_>("recurring"),
         "acknowledged_by_user_id":row.get::<Option<uuid::Uuid>,_>("acknowledged_by_user_id"),
         "acknowledged_by":row.get::<Option<String>,_>("acknowledged_by"),
         "acknowledged_at":row.get::<Option<DateTime<Utc>>,_>("acknowledged_at"),
@@ -171,6 +192,43 @@ async fn load(pool: &PgPool, filters: Filters) -> Result<Value, ApiError> {
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(json!({"incidents":incidents,"total":total,"limit":filters.limit,"offset":filters.offset}))
 }
+async fn recurrence(
+    State(state): State<AppState>,
+    _principal: Principal,
+    Path(incident_id): Path<uuid::Uuid>,
+) -> Result<([(header::HeaderName, &'static str); 1], Json<Value>), ApiError> {
+    let mut query = QueryBuilder::<Postgres>::new(
+        "SELECT i.opening_failure_kind,
+            ARRAY(SELECT jsonb_build_object('incident_id',previous.incident_id,
+                'opened_at',previous.opened_at,'resolved_at',previous.resolved_at)",
+    );
+    query
+        .push(PRIOR_INCIDENT)
+        .push_bind(RECURRENCE_WINDOW_HOURS)
+        .push(") ORDER BY previous.opened_at DESC,previous.incident_id DESC LIMIT ")
+        .push_bind((RECURRENCE_LIMIT + 1) as i64)
+        .push(") AS previous_incidents FROM monitor_incidents i WHERE i.incident_id=")
+        .push_bind(incident_id);
+    let row = query
+        .build()
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(ApiError::storage_from)?
+        .ok_or_else(ApiError::not_found)?;
+    let mut previous = row.get::<Vec<Value>, _>("previous_incidents");
+    let truncated = previous.len() > RECURRENCE_LIMIT;
+    previous.truncate(RECURRENCE_LIMIT);
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(json!({
+            "window_hours":RECURRENCE_WINDOW_HOURS,
+            "failure_kind":row.get::<Option<String>,_>("opening_failure_kind"),
+            "previous_incidents":previous,
+            "truncated":truncated,
+        })),
+    ))
+}
+
 async fn first_failure_evidence(
     State(state): State<AppState>,
     principal: Principal,
@@ -582,6 +640,7 @@ pub fn router() -> Router<AppState> {
         )
         .route("/incidents/{incident_id}/acknowledge", post(acknowledge))
         .route("/incidents/{incident_id}/timeline", get(timeline))
+        .route("/incidents/{incident_id}/recurrence", get(recurrence))
         .route("/incidents/{incident_id}/notes", post(add_note))
         .route(
             "/incidents/{incident_id}/corrective-actions",
