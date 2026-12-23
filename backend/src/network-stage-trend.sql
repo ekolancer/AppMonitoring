@@ -4,17 +4,20 @@ WITH observations AS (
            COALESCE(failure_stage,evidence->>'failure_stage',
                result_json#>>'{evidence,failure_stage}') IS NOT DISTINCT FROM $5::text
            OR COALESCE(evidence->>'error_code',result_json#>>'{evidence,error_code}','')
-               = ANY($6::text[]) AS failed
+               = ANY($6::text[])
+           OR ($5::text='tls' AND COALESCE(evidence->'https_handshake_failed',
+               result_json#>'{evidence,https_handshake_failed}') IS NOT DISTINCT FROM 'true'::jsonb) AS failed
     FROM check_history
     WHERE domain=$1 AND (domain_id=$2 OR domain_id IS NULL)
       AND checked_at >= $3 AND checked_at < $4
 ), measurements AS (
-    SELECT day, failed, jsonb_typeof(timings)='object' OR failed AS recorded,
+    SELECT day, failed, jsonb_typeof(timings)='object' AS has_timings,
            CASE WHEN jsonb_typeof(timings->($7::text))='number'
                 THEN (timings->>($7::text))::numeric END AS duration_ms
     FROM observations
 ), daily AS (
-    SELECT day, count(*) AS observations, count(*) FILTER (WHERE recorded) AS evidence_count,
+    SELECT day, count(*) AS observations, count(*) FILTER (WHERE failed OR CASE WHEN $5::text='tls' THEN duration_ms>=0 ELSE has_timings END)
+               AS evidence_count,
            count(*) FILTER (WHERE failed) AS failure_count,
            count(*) FILTER (WHERE duration_ms>=0) AS duration_count,
            round(avg(duration_ms) FILTER (WHERE duration_ms>=0),4) AS avg_ms

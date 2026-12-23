@@ -128,6 +128,8 @@ const networkStages = {
     failure: "Kegagalan resolusi", getTrend: api.getDnsTrend },
   tcp: { label: "Koneksi TCP", title: "Tren koneksi TCP", metric: "Rata-rata TCP",
     failure: "Kegagalan koneksi", getTrend: api.getTcpTrend },
+  tls: { label: "Handshake TLS (HTTPS)", title: "Tren handshake TLS", metric: "Rata-rata TLS",
+    failure: "Kegagalan handshake", getTrend: api.getTlsTrend },
 };
 const networkStageOptions = Object.entries(networkStages).map(([value, { label }]) => ({ value, label }));
 
@@ -281,6 +283,7 @@ export function AnalyticsPage({ domains = [] }) {
         <li>P50, P95, dan P99 dihitung dari sampel latency HTTP mentah yang memenuhi syarat, dengan interpolasi linear. Sampel harus memiliki status online atau offline yang diketahui dan durasi terukur yang valid. Ringkasan bulanan mengikuti pengecualian maintenance SLA.</li>
         <li>Tren DNS memakai durasi tahap DNS yang tercatat pada pemeriksaan HTTP, termasuk waktu yang terukur pada pemeriksaan gagal. Jumlah kegagalan menghitung satu kegagalan resolusi HTTP per observasi, termasuk timeout DNS.</li>
         <li>Tren TCP memakai durasi koneksi yang terukur, termasuk pada pemeriksaan gagal. Jumlah kegagalan menghitung satu kegagalan koneksi TCP per observasi, termasuk timeout koneksi.</li>
+        <li>Tren TLS memakai durasi handshake HTTPS yang terukur. Kegagalan handshake tetap dihitung ketika pemeriksaan beralih ke HTTP, selama kegagalan tersebut tercatat.</li>
         <li>Anomali tampilan memakai baseline sampel online sebelumnya dengan median/MAD, multiplier, dan floor. Status alert memakai evaluator tersendiri.</li>
       </ul>
     </details>

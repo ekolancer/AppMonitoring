@@ -4463,3 +4463,78 @@ async fn tcp_trend_counts_connection_failures_and_keeps_unmeasured_days_distinct
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn tls_trend_counts_https_handshake_failures_even_after_http_fallback() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES
+            ('tls-trend.example','2026-10-01T00:00:00Z'),('other.example','2026-10-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,checked_at,failure_stage,evidence,result_json)
+         SELECT d.domain,d.domain_id,v.at::timestamptz,v.stage,v.evidence::jsonb,v.result::jsonb
+         FROM (VALUES
+             ('tls-trend.example','2026-10-31T16:59:59Z','tls',NULL,NULL),
+             ('tls-trend.example','2026-10-31T17:00:00Z',NULL,'{\"timings_ms\":{\"tls_ms\":20}}',NULL),
+             ('tls-trend.example','2026-11-01T16:59:59Z','tls','{\"timings_ms\":{\"tls_ms\":60},\"error_code\":\"TLS_TIMEOUT\",\"https_handshake_failed\":true}',NULL),
+             ('tls-trend.example','2026-11-01T17:00:00Z',NULL,NULL,'{\"evidence\":{\"error_code\":\"TLS_VERIFICATION_FAILED\"}}'),
+             ('tls-trend.example','2026-11-02T01:00:00Z',NULL,'{\"timings_ms\":{\"tls_ms\":40},\"https_handshake_failed\":true}','{\"http\":{\"online\":true,\"final_url\":\"http://tls-trend.example/\"}}'),
+             ('tls-trend.example','2026-11-02T02:00:00Z','connect','{\"timings_ms\":{\"tcp_ms\":12},\"error_code\":\"CONNECT_FAILED\"}',NULL),
+             ('tls-trend.example','2026-11-02T03:00:00Z',NULL,'{\"timings_ms\":{\"tls_ms\":null},\"ssl_failure_stage\":\"tls\",\"ssl_error_code\":\"TLS_TIMEOUT\"}',NULL),
+             ('tls-trend.example','2026-11-02T04:00:00Z',NULL,'{\"timings_ms\":{\"tls_ms\":null}}','{\"http\":{\"final_url\":\"http://tls-trend.example/\"}}'),
+             ('tls-trend.example','2026-11-03T01:00:00Z',NULL,NULL,NULL),
+             ('tls-trend.example','2026-11-04T01:00:00Z',NULL,'{\"timings_ms\":{\"tls_ms\":0}}',NULL),
+             ('tls-trend.example','2026-11-30T17:00:00Z','tls',NULL,NULL),
+             ('other.example','2026-11-02T01:00:00Z','tls',NULL,NULL)
+         ) v(domain,at,stage,evidence,result) JOIN monitored_domains d USING(domain)",
+    ).execute(&pool).await.unwrap();
+
+    let path = "/timeseries/TLS-TREND.EXAMPLE./tls?year=2026&month=11";
+    assert_eq!(
+        request(&router, "GET", path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, body) = request(&router, "GET", path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["domain"], "tls-trend.example");
+    assert_eq!(body["timezone"], "Asia/Jakarta");
+    assert_eq!(body["period_start"], "2026-10-31T17:00:00Z");
+    assert_eq!(body["period_end"], "2026-11-30T17:00:00Z");
+    assert_eq!(body["observations"], 9);
+    assert_eq!(body["evidence_count"], 5);
+    assert_eq!(body["failure_count"], 3);
+    assert_eq!(body["duration_count"], 4);
+    let days = body["days"].as_array().unwrap();
+    assert_eq!(days.len(), 30);
+    assert_eq!(days[0]["day"], "2026-11-01");
+    assert_eq!(days[0]["avg_ms"], 40.0);
+    assert_eq!(days[0]["failure_count"], 1);
+    assert_eq!(days[1]["avg_ms"], 40.0);
+    assert_eq!(days[1]["duration_count"], 1);
+    assert_eq!(days[1]["failure_count"], 2);
+    assert!(days[2]["avg_ms"].is_null() && days[2]["failure_count"].is_null());
+    assert_eq!(days[3]["avg_ms"], 0.0);
+    assert_eq!(days[3]["failure_count"], 0);
+    let (status, empty) = request(
+        &router,
+        "GET",
+        "/timeseries/tls-trend.example/tls?year=2026&month=9",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(empty["duration_count"], 0);
+    assert!(empty["failure_count"].is_null());
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

@@ -681,8 +681,12 @@ impl NetworkChecker {
                     .await
                 };
                 let tls = match handshake {
-                    Err(_) => return Err("TLS_TIMEOUT"),
+                    Err(_) => {
+                        result["evidence"]["https_handshake_failed"] = json!(true);
+                        return Err("TLS_TIMEOUT");
+                    }
                     Ok(Err(_)) => {
+                        result["evidence"]["https_handshake_failed"] = json!(true);
                         // This second socket is certificate-only: no HTTP request is ever sent.
                         if let Ok(metadata) = self.diagnostic(&plan, policy).await {
                             result["ssl"] = metadata;
@@ -3369,6 +3373,9 @@ mod tests {
             )
             .await;
         assert_eq!(result["http"]["status_code"], 404);
+        assert_eq!(result["evidence"]["https_handshake_failed"], true);
+        assert!(result["evidence"]["timings_ms"]["tls_ms"].is_number());
+        assert!(result["evidence"]["error_code"].is_null());
         assert_eq!(result["http"]["reachable"], true);
         assert_eq!(result["http"]["online"], false);
         assert_eq!(result["ssl"]["verified"], false);
@@ -3390,6 +3397,7 @@ mod tests {
             )
             .await;
         assert_eq!(result["http"]["error"], "HEADER_LIMIT_OR_PROTOCOL");
+        assert!(result["evidence"]["https_handshake_failed"].is_null());
         assert_eq!(result["ssl"]["verified"], true);
         assert_eq!(requests.load(Ordering::SeqCst), 1);
         task.abort();

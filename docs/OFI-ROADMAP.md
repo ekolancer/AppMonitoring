@@ -453,7 +453,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 - [x] **APP-59** Tampilkan latency P50, P95 dan P99 per domain dan periode beserta jumlah sampel.
 - [x] **APP-60** Tampilkan tren durasi DNS dan jumlah resolusi gagal.
 - [x] **APP-61** Tampilkan tren waktu koneksi TCP dan kegagalan koneksi.
-- [ ] **APP-62** Tampilkan tren TLS handshake dan kegagalan TLS untuk HTTPS.
+- [x] **APP-62** Tampilkan tren TLS handshake dan kegagalan TLS untuk HTTPS.
 - [ ] **APP-63** Tampilkan tren TTFB dengan definisi titik awal pengukuran yang konsisten.
 - [ ] **APP-71** Tetapkan target SLA per domain dan simpan periode berlakunya agar perubahan tidak menulis ulang laporan lama.
 - [ ] **APP-72** Hitung toleransi downtime tersisa dan tandai kelebihan terhadap target.
@@ -487,6 +487,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 **APP-60** Panel **Tren resolusi DNS** pada **SLA & time-series** mengikuti domain dan bulan laporan yang dipilih. Grafik dan tabel harian menampilkan rata-rata durasi DNS terukur, jumlah sampel durasi, dan jumlah observasi dengan kegagalan resolusi HTTP termasuk timeout DNS. Durasi terukur dari pemeriksaan gagal tetap dihitung. Kegagalan SSL terpisah, penolakan kebijakan, dan Quick Diagnostics tidak masuk hitungan kegagalan DNS. Hari tanpa bukti tidak diberi rata-rata atau angka kegagalan, dan panel menandai kemungkinan riwayat mentah terpotong oleh retensi. Pengelompokan hari memakai Asia/Jakarta dengan awal periode inklusif dan akhir eksklusif. Fixture API memverifikasi batas hari dan bulan WIB, timeout, pemisahan domain, nilai nol terukur, serta hari tanpa data.
 
 **APP-61** Pilih **Koneksi TCP** pada pemilih **Tahap jaringan** di **SLA & time-series**. Grafik dan tabel memakai domain dan bulan WIB yang sama dengan tren DNS. Rata-rata harian memakai durasi koneksi yang terukur, termasuk durasi pemeriksaan gagal. Timeout koneksi dan kegagalan koneksi HTTP utama dihitung sekali per observasi. Kegagalan DNS, TLS, kebijakan, serta probe SSL terpisah tidak dihitung sebagai kegagalan TCP. Hari tanpa bukti tidak diberi nilai rata-rata atau angka kegagalan. Fixture API memverifikasi batas hari dan bulan WIB, pemisahan DNS dan TCP, timeout, serta perbedaan antara nol dan data yang tidak tersedia.
+
+**APP-62** Pilih **Handshake TLS (HTTPS)** pada pemilih **Tahap jaringan** di **SLA & time-series**. Grafik dan tabel menampilkan rata-rata durasi handshake HTTPS, jumlah sampel durasi, dan jumlah kegagalan per hari untuk domain dan bulan WIB yang dipilih. Timeout dan kegagalan verifikasi handshake dihitung sekali per observasi. Pemeriksaan baru mencatat kegagalan HTTPS walaupun fallback HTTP berhasil. Riwayat lama memakai tahap atau kode kegagalan utama yang tersedia. Pemeriksaan HTTP tanpa handshake terukur dan probe SSL terpisah tidak menambah sampel atau kegagalan. Fixture lokal dan API memverifikasi fallback HTTP, deduplikasi timeout, batas WIB, serta pemisahan probe SSL dari handshake HTTPS utama.
 
 ### Verifikasi fase 5
 

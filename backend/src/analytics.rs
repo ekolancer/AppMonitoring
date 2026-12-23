@@ -769,6 +769,23 @@ async fn tcp_trend(
     .await
 }
 
+async fn tls_trend(
+    State(state): State<AppState>,
+    _: Principal,
+    Path(domain): Path<String>,
+    Query(query): Query<NetworkStageMonth>,
+) -> Result<Json<Value>, ApiError> {
+    network_stage_trend(
+        &state,
+        &domain,
+        query,
+        "tls",
+        &["TLS_TIMEOUT", "TLS_VERIFICATION_FAILED"],
+        "tls_ms",
+    )
+    .await
+}
+
 async fn network_stage_trend(
     state: &AppState,
     domain: &str,
@@ -992,6 +1009,7 @@ pub fn router() -> Router<AppState> {
         .route("/timeseries/{domain}/latency", get(latency))
         .route("/timeseries/{domain}/dns", get(dns_trend))
         .route("/timeseries/{domain}/tcp", get(tcp_trend))
+        .route("/timeseries/{domain}/tls", get(tls_trend))
         .route("/timeseries/{domain}/uptime", get(uptime))
         .route("/timeseries/{domain}/aggregated", get(aggregated))
         .route_layer(axum::middleware::from_fn(analytics_limit))
