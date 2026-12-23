@@ -8,7 +8,7 @@ use axum::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sqlx::{PgPool, Row};
+use sqlx::{PgPool, Postgres, QueryBuilder, Row};
 
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -16,11 +16,28 @@ struct Filters {
     domain: Option<String>,
     resolved: Option<bool>,
     status: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+    severity: Option<String>,
+    failure_kind: Option<String>,
     limit: Option<u32>,
     offset: Option<u32>,
 }
+
+struct IncidentFilters {
+    domain: Option<String>,
+    resolved: Option<bool>,
+    acknowledged: bool,
+    from: Option<DateTime<Utc>>,
+    to: Option<DateTime<Utc>>,
+    severity: Option<String>,
+    failure_kind: Option<String>,
+    limit: i64,
+    offset: i64,
+}
+
 impl Filters {
-    fn normalize(self) -> Result<(Option<String>, Option<bool>, i64, i64), ApiError> {
+    fn normalize(self) -> Result<IncidentFilters, ApiError> {
         let domain = self
             .domain
             .as_deref()
@@ -28,26 +45,84 @@ impl Filters {
             .transpose()?;
         let status = match self.status.as_deref() {
             None | Some("all") => None,
-            Some("open") => Some(false),
+            Some("open" | "acknowledged") => Some(false),
             Some("resolved") => Some(true),
             _ => return Err(ApiError::validation()),
         };
         if self.resolved.is_some() && status.is_some() && self.resolved != status {
             return Err(ApiError::validation());
         }
+        let parse_time = |value: String| {
+            DateTime::parse_from_rfc3339(&value)
+                .map(|parsed| parsed.with_timezone(&Utc))
+                .map_err(|_| ApiError::validation())
+        };
+        let from = self.from.map(parse_time).transpose()?;
+        let to = self.to.map(parse_time).transpose()?;
         let limit = self.limit.unwrap_or(50);
         let offset = self.offset.unwrap_or(0);
-        if !(1..=1000).contains(&limit) || offset > 100000 {
+        if from.zip(to).is_some_and(|(from, to)| from >= to)
+            || self
+                .severity
+                .as_deref()
+                .is_some_and(|value| !matches!(value, "critical" | "high" | "medium" | "low"))
+            || self.failure_kind.as_deref().is_some_and(|value| {
+                value != "unclassified" && !crate::incident_severity::FAILURE_KINDS.contains(&value)
+            })
+            || !(1..=1000).contains(&limit)
+            || offset > 100000
+        {
             return Err(ApiError::validation());
         }
-        Ok((
+        Ok(IncidentFilters {
             domain,
-            self.resolved.or(status),
-            i64::from(limit),
-            i64::from(offset),
-        ))
+            resolved: self.resolved.or(status),
+            acknowledged: self.status.as_deref() == Some("acknowledged"),
+            from,
+            to,
+            severity: self.severity,
+            failure_kind: self.failure_kind,
+            limit: i64::from(limit),
+            offset: i64::from(offset),
+        })
     }
 }
+
+impl IncidentFilters {
+    fn query(&self, select: &str) -> QueryBuilder<'_, Postgres> {
+        let mut query = QueryBuilder::new(select);
+        query.push(" FROM monitor_incidents WHERE true");
+        if let Some(domain) = &self.domain {
+            query.push(" AND domain=").push_bind(domain);
+        }
+        if let Some(resolved) = self.resolved {
+            query.push(" AND resolved=").push_bind(resolved);
+        }
+        if self.acknowledged {
+            query.push(" AND acknowledged_at IS NOT NULL");
+        }
+        if let Some(from) = self.from {
+            query.push(" AND opened_at>=").push_bind(from);
+        }
+        if let Some(to) = self.to {
+            query.push(" AND opened_at<").push_bind(to);
+        }
+        if let Some(severity) = &self.severity {
+            query.push(" AND severity=").push_bind(severity);
+        }
+        match self.failure_kind.as_deref() {
+            Some("unclassified") => {
+                query.push(" AND failure_kind IS NULL");
+            }
+            Some(kind) => {
+                query.push(" AND failure_kind=").push_bind(kind);
+            }
+            None => {}
+        }
+        query
+    }
+}
+
 async fn list(
     State(state): State<AppState>,
     _principal: Principal,
@@ -56,23 +131,27 @@ async fn list(
     Ok(Json(load(&state.pool, filters).await?))
 }
 async fn load(pool: &PgPool, filters: Filters) -> Result<Value, ApiError> {
-    let (domain, resolved, limit, offset) = filters.normalize()?;
-    let mut tx = pool.begin().await.map_err(|_| ApiError::storage())?;
+    let filters = filters.normalize()?;
+    let mut tx = pool.begin().await.map_err(ApiError::storage_from)?;
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::storage())?;
-    let total:i64=sqlx::query_scalar("SELECT count(*) FROM monitor_incidents WHERE ($1::text IS NULL OR domain=$1) AND ($2::bool IS NULL OR resolved=$2)").bind(&domain).bind(resolved).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
-    let rows = sqlx::query(
+        .map_err(ApiError::storage_from)?;
+    let total = filters
+        .query("SELECT count(*)")
+        .build_query_scalar::<i64>()
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    let rows = filters.query(
         "SELECT incident_id,domain,opened_at,first_failed_at,resolved_at,resolved,trigger_reason,severity,failure_kind,
             acknowledged_by_user_id,acknowledged_by,acknowledged_at,
             CASE WHEN resolved AND resolved_at>=opened_at
-                THEN EXTRACT(EPOCH FROM resolved_at-opened_at)::float8 END AS duration_seconds
-         FROM monitor_incidents WHERE ($1::text IS NULL OR domain=$1) AND ($2::bool IS NULL OR resolved=$2)
-         ORDER BY opened_at DESC,incident_id DESC LIMIT $3 OFFSET $4",
+                THEN EXTRACT(EPOCH FROM resolved_at-opened_at)::float8 END AS duration_seconds",
     )
-    .bind(domain).bind(resolved).bind(limit).bind(offset)
-    .fetch_all(&mut *tx).await.map_err(ApiError::storage_from)?;
+    .push(" ORDER BY opened_at DESC,incident_id DESC LIMIT ").push_bind(filters.limit)
+    .push(" OFFSET ").push_bind(filters.offset)
+    .build().fetch_all(&mut *tx).await.map_err(ApiError::storage_from)?;
     let incidents: Vec<Value> = rows.into_iter().map(|row| json!({
         "incident_id":row.get::<uuid::Uuid,_>("incident_id"),
         "domain":row.get::<String,_>("domain"),
@@ -90,7 +169,7 @@ async fn load(pool: &PgPool, filters: Filters) -> Result<Value, ApiError> {
         "duration_seconds":row.get::<Option<f64>,_>("duration_seconds"),
     })).collect();
     tx.commit().await.map_err(|_| ApiError::storage())?;
-    Ok(json!({"incidents":incidents,"total":total,"limit":limit,"offset":offset}))
+    Ok(json!({"incidents":incidents,"total":total,"limit":filters.limit,"offset":filters.offset}))
 }
 async fn first_failure_evidence(
     State(state): State<AppState>,
@@ -495,16 +574,16 @@ mod tests {
             .normalize()
             .is_err()
         );
-        assert_eq!(
-            Filters {
-                domain: Some("EXAMPLE.COM.".into()),
-                status: Some("open".into()),
-                ..Default::default()
-            }
-            .normalize()
-            .unwrap(),
-            (Some("example.com".into()), Some(false), 50, 0)
-        );
+        let filters = Filters {
+            domain: Some("EXAMPLE.COM.".into()),
+            status: Some("open".into()),
+            ..Default::default()
+        }
+        .normalize()
+        .unwrap();
+        assert_eq!(filters.domain.as_deref(), Some("example.com"));
+        assert_eq!(filters.resolved, Some(false));
+        assert_eq!((filters.limit, filters.offset), (50, 0));
     }
     #[tokio::test]
     #[ignore = "requires isolated phase3_ PostgreSQL database"]

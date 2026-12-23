@@ -1,5 +1,20 @@
 use serde_json::Value;
 
+pub(crate) const FAILURE_KINDS: &[&str] = &[
+    "forbidden_content",
+    "dns",
+    "connection",
+    "tls",
+    "timeout",
+    "policy",
+    "required_endpoint",
+    "http_server",
+    "http_status",
+    "application_validation",
+    "response_body",
+    "unavailable",
+];
+
 pub(crate) struct Classification {
     pub severity: &'static str,
     pub kind: &'static str,

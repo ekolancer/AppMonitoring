@@ -2703,3 +2703,124 @@ async fn incident_severity_tracks_criticality_and_failure_without_duplicate_chan
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn incident_history_combines_filters_before_pagination() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at)
+         VALUES('timeline.example',now()),('other.example',now())",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
+            opened_at,trigger_reason,resolved,resolved_at,severity,failure_kind,
+            acknowledged_by_user_id,acknowledged_by,acknowledged_at)
+         SELECT gen_random_uuid(),d.domain_id,v.domain,1,v.seq,v.at::timestamptz,'HTTP unavailable',
+            v.resolved,CASE WHEN v.resolved THEN v.at::timestamptz+interval '30 seconds' END,v.severity,v.kind,
+            CASE WHEN NOT v.resolved THEN u.user_id END,
+            CASE WHEN NOT v.resolved THEN u.username END,
+            CASE WHEN NOT v.resolved THEN v.at::timestamptz+interval '10 seconds' END
+         FROM (VALUES
+             ('timeline.example',1,'2026-11-27T01:00:00Z',true, 'high','dns'),
+             ('timeline.example',2,'2026-11-27T02:00:00Z',true, 'high','dns'),
+             ('timeline.example',3,'2026-11-27T03:00:00Z',true, 'high','dns'),
+             ('timeline.example',4,'2026-11-27T00:59:59Z',true,'high','dns'),
+             ('timeline.example',5,'2026-11-27T01:15:00Z',true, 'high','tls'),
+             ('timeline.example',6,'2026-11-27T01:20:00Z',true, 'low', 'dns'),
+             ('timeline.example',7,'2026-11-27T01:30:00Z',false,'high','dns'),
+             ('timeline.example',8,'2026-11-27T01:45:00Z',true, 'high',NULL),
+             ('other.example',   1,'2026-11-27T01:50:00Z',true, 'high','dns')
+         ) AS v(domain,seq,at,resolved,severity,kind)
+         JOIN monitored_domains d ON d.domain=v.domain CROSS JOIN users u WHERE u.username='reader'",
+    ).execute(&pool).await.unwrap();
+
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("domain", "TIMELINE.EXAMPLE.")
+        .append_pair("status", "resolved")
+        .append_pair("severity", "high")
+        .append_pair("failure_kind", "dns")
+        .append_pair("from", "2026-11-27T08:00:00+07:00")
+        .append_pair("to", "2026-11-27T10:00:00+07:00")
+        .append_pair("limit", "1")
+        .finish();
+    for (offset, expected) in [
+        (0, Some("2026-11-27T02:00:00Z")),
+        (1, Some("2026-11-27T01:00:00Z")),
+        (2, None),
+    ] {
+        let (status, page) = request(
+            &router,
+            "GET",
+            &format!("/incidents?{query}&offset={offset}"),
+            Some(&operator),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(page["total"], 2);
+        assert_eq!(page["offset"], offset);
+        let incidents = page["incidents"].as_array().unwrap();
+        if let Some(at) = expected {
+            assert_eq!(incidents.len(), 1);
+            assert_eq!(incidents[0]["confirmed_at"], at);
+            assert_eq!(incidents[0]["duration_seconds"], 30.0);
+        } else {
+            assert!(incidents.is_empty());
+        }
+    }
+    for (filter, count) in [
+        ("status=acknowledged", 1),
+        ("status=open", 1),
+        ("failure_kind=unclassified", 1),
+        ("severity=low", 1),
+        ("status=resolved", 8),
+        ("from=2026-11-27T03:01:00Z", 0),
+        ("to=2026-11-27T00:59:59Z", 0),
+    ] {
+        let (status, result) = request(
+            &router,
+            "GET",
+            &format!("/incidents?{filter}"),
+            Some(&operator),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(result["total"], count);
+    }
+    for invalid in [
+        "severity=urgent",
+        "failure_kind=unknown",
+        "from=not-a-date",
+        "from=2026-11-28T00:00:00Z&to=2026-11-27T00:00:00Z",
+        "from=2026-11-27T00:00:00Z&to=2026-11-27T00:00:00Z",
+        "status=acknowledged&resolved=true",
+    ] {
+        assert_eq!(
+            request(
+                &router,
+                "GET",
+                &format!("/incidents?{invalid}"),
+                Some(&operator)
+            )
+            .await
+            .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    assert_eq!(
+        request(&router, "GET", &format!("/incidents?{query}"), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

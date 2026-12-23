@@ -8,7 +8,8 @@ import { fmtDt, fmtSecs } from "../lib/helpers";
 import "./incidents.css";
 
 const PAGE_SIZE = 25;
-const filters = [["all", "Semua"], ["open", "Terbuka"], ["resolved", "Pulih"]];
+const filters = [["all", "Semua"], ["open", "Belum pulih"], ["acknowledged", "Diakui"], ["resolved", "Pulih"]];
+const wibTimestamp = value => value ? `${value}${value.length === 16 ? ":00" : ""}+07:00` : undefined;
 const deliveryStatuses = {
   cancelled: { label: "Dibatalkan", color: "neutral" },
   failed: { label: "Gagal", color: "danger" },
@@ -486,6 +487,7 @@ export function IncidentsPage({ onSelect }) {
   const { isAdmin } = useRole();
   const [domain, setDomain] = useState("");
   const [status, setStatus] = useState("all");
+  const [historyFilters, setHistoryFilters] = useState({ from: "", to: "", severity: "", failureKind: "" });
   const [offset, setOffset] = useState(0);
   const [revision, setRevision] = useState(0);
   const [data, setData] = useState(null);
@@ -497,21 +499,47 @@ export function IncidentsPage({ onSelect }) {
   const [actionError, setActionError] = useState(null);
   const [notice, setNotice] = useState(null);
   const refresh = () => setRevision(value => value + 1);
+  const invalidRange = Boolean(historyFilters.from && historyFilters.to && historyFilters.from >= historyFilters.to);
+
   useEffect(() => {
     const controller = new AbortController();
-    setData(null); setAlerts(null); setOutbox(null); setErrors({});
-    const target = domain.trim() || undefined;
+    setData(null);
+    setErrors(previous => ({ ...previous, incidents: null }));
+    if (!invalidRange) {
+      api.getIncidents(domain.trim() || undefined, {
+        signal: controller.signal, limit: PAGE_SIZE, offset, status,
+        from: wibTimestamp(historyFilters.from), to: wibTimestamp(historyFilters.to),
+        severity: historyFilters.severity || undefined, failureKind: historyFilters.failureKind || undefined,
+      }).then(value => {
+        if (!controller.signal.aborted) setData(value);
+      }).catch(error => {
+        if (!controller.signal.aborted) setErrors(previous => ({ ...previous, incidents: error.message }));
+      });
+    }
+    return () => controller.abort();
+  }, [domain, status, offset, revision, historyFilters, invalidRange]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setAlerts(null); setOutbox(null);
+    setErrors(previous => ({ ...previous, alerts: null, outbox: null }));
     const options = { signal: controller.signal };
     const observe = (key, promise, save) => promise.then(value => {
       if (!controller.signal.aborted) save(value);
     }).catch(error => {
       if (!controller.signal.aborted) setErrors(previous => ({ ...previous, [key]: error.message }));
     });
-    observe("incidents", api.getIncidents(target, { ...options, limit: PAGE_SIZE, offset, status }), setData);
-    observe("alerts", api.getAlertState(target, options), setAlerts);
+    observe("alerts", api.getAlertState(domain.trim() || undefined, options), setAlerts);
     observe("outbox", api.getOutbox(options), setOutbox);
     return () => controller.abort();
-  }, [domain, status, offset, revision]);
+  }, [domain, revision]);
+
+  function updateHistoryFilter(event) {
+    const { name, value } = event.target;
+    setHistoryFilters(previous => ({ ...previous, [name]: value }));
+    setOffset(0);
+  }
+
   async function action(key, operation, { allowOperator = false } = {}) {
     if ((!isAdmin && !allowOperator) || actionInFlight.current) return;
     actionInFlight.current = true;
@@ -560,10 +588,31 @@ export function IncidentsPage({ onSelect }) {
                   <span>{label}</span>
                 </label>)}</div>
               </fieldset>
+              <fieldset className="inc-time-filter">
+                <legend>Waktu konfirmasi (WIB)</legend>
+                <label>Mulai (inklusif)<input type="datetime-local" name="from" value={historyFilters.from}
+                  onChange={updateHistoryFilter} aria-invalid={invalidRange || undefined} /></label>
+                <label>Sebelum (eksklusif)<input type="datetime-local" name="to" value={historyFilters.to}
+                  onChange={updateHistoryFilter} aria-invalid={invalidRange || undefined} /></label>
+              </fieldset>
+              <label className="inc-select-filter">Severity
+                <select name="severity" value={historyFilters.severity} onChange={updateHistoryFilter}>
+                  <option value="">Semua tingkat</option>
+                  {Object.entries(severityLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+                </select>
+              </label>
+              <label className="inc-select-filter">Jenis gangguan
+                <select name="failureKind" value={historyFilters.failureKind} onChange={updateHistoryFilter}>
+                  <option value="">Semua jenis</option>
+                  {Object.entries(failureLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+                  <option value="unclassified">Belum diklasifikasikan</option>
+                </select>
+              </label>
             </div>
           </div>
 
-          {errors.incidents ? <p role="alert" className="inc-error">Insiden gagal dimuat: {errors.incidents}</p>
+          {invalidRange ? <p role="alert" className="inc-error">Waktu akhir harus setelah waktu mulai.</p>
+            : errors.incidents ? <p role="alert" className="inc-error">Insiden gagal dimuat: {errors.incidents}</p>
             : data === null ? <p role="status" className="inc-muted">Memuat insiden…</p>
             : incidents.length === 0 ? <p className="inc-muted">Tidak ada insiden pada filter dan halaman ini.</p>
             : <IncidentTable incidents={incidents} onSelect={onSelect} busy={busy}

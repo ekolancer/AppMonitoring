@@ -246,7 +246,10 @@ export const api = {
   getDomainLatencyHistory: (domain, { start, end }, options) =>
     apiRequest(`/history/latency-trend${query({ domain, start, end })}`, options),
   getDailySummary: (domain, year, options) => apiRequest(`/history/daily-summary${query({ domain, year })}`, options),
-  getIncidents: (domain, options = {}) => apiRequest(`/incidents${query({ domain, limit: options.limit ?? 100, offset: options.offset ?? 0, resolved: options.resolved, status: options.status })}`, options),
+  getIncidents: (domain, options = {}) => apiRequest(`/incidents${query({
+    domain, limit: options.limit ?? 100, offset: options.offset ?? 0, resolved: options.resolved, status: options.status,
+    from: options.from, to: options.to, severity: options.severity, failure_kind: options.failureKind,
+  })}`, options),
   getIncidentTimeline: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/timeline${query({ after: options.after, limit: options.limit })}`, options),
   addIncidentNote: (id, body, options = {}) => apiRequest(`/incidents/${enc(id)}/notes`, { ...options, method: "POST", body: { body } }),
   updateIncidentRca: (id, update, options = {}) => apiRequest(`/incidents/${enc(id)}/rca`, { ...options, method: "PUT", body: update }),

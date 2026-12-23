@@ -361,7 +361,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [x] **APP-28** Simpan catatan investigasi dengan waktu dan penulis.
 - [x] **APP-29** Sediakan kolom RCA opsional. Bedakan dugaan awal dari penyebab yang sudah diverifikasi.
 - [x] **APP-31** Tentukan severity berdasarkan kritikalitas dan jenis kegagalan. Catat perubahan severity.
-- [ ] **APP-32** Sediakan riwayat incident yang dapat difilter berdasarkan domain, waktu, status, severity dan jenis gangguan.
+- [x] **APP-32** Sediakan riwayat incident yang dapat difilter berdasarkan domain, waktu, status, severity dan jenis gangguan.
 - [x] **APP-36** Konfirmasi kegagalan beruntun sesuai profil dan simpan seluruh observasi mentah.
 - [x] **APP-37** Konfirmasi pemulihan beruntun dan uji penghitung saat hasil kembali gagal.
 - [ ] **APP-38** Deteksi flapping dari perubahan status dalam jendela waktu dan tandai Unstable sampai kondisi stabil.
@@ -402,6 +402,8 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 **APP-29** Operator dan Administrator dapat menambah, memperbarui, atau mengosongkan RCA dari **Lihat timeline**, termasuk setelah insiden pulih. Status **Dugaan awal** dan **Terverifikasi** dipilih secara eksplisit. Panel RCA menampilkan uraian, pengguna yang terakhir mengubahnya, dan waktu dalam WIB. Versi tertinggal menghasilkan konflik agar draf lama tidak menimpa perubahan yang sudah tersimpan. Audit mencatat aktor, revisi, dan perubahan status tanpa uraian RCA. Fixture memverifikasi RCA kosong, perubahan dugaan menjadi terverifikasi, atribusi, konflik revisi, penyimpanan tanpa perubahan, pengosongan, dan validasi input.
 
 **APP-31** Severity dimulai dari nilai bawaan kritikalitas domain. Kegagalan DNS, koneksi, TLS, dan deteksi konten terlarang menaikkan satu tingkat. Kegagalan validasi aplikasi, kegagalan endpoint wajib saat respons utama diterima, dan penolakan status HTTP di luar 5xx menurunkan satu tingkat. HTTP 5xx dan jenis lain mempertahankan nilai dasar. Rentang hasilnya Rendah hingga Kritis. Pemeriksaan rutin yang kembali gagal menilai ulang insiden terbuka. Timeline mencatat perubahan aktual beserta nilai sebelum dan sesudah, waktu, jenis kegagalan, kritikalitas domain, dan referensi observasi. Alert pembuka memakai severity awal dan riwayat perubahan tidak menambah notifikasi. Fixture memverifikasi perubahan kritikalitas serta jenis kegagalan, deduplikasi, paginasi timeline, dan pemulihan.
+
+**APP-32** Daftar insiden mendukung gabungan filter domain, waktu konfirmasi, status, severity terkini, dan jenis gangguan terkini. UI memakai WIB. API `GET /incidents` menerima `from` dan `to` dalam RFC 3339, dengan batas mulai inklusif dan batas akhir eksklusif. Status `open` tetap mencakup semua insiden yang belum pulih. Status `acknowledged` membatasi hasil pada insiden terbuka yang sudah diakui. Jenis `unclassified` menemukan catatan lama tanpa klasifikasi. Daftar dan total memakai filter dan snapshot yang sama. Fixture memverifikasi kombinasi filter, kedua batas waktu WIB, offset dan total, serta penolakan filter yang tidak valid.
 
 ### Verifikasi fase 4
 

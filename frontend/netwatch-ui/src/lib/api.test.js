@@ -480,3 +480,20 @@ test('incident RCA includes an explicit assessment and revision', async () => {
   await assert.rejects(api.updateIncidentRca(id, draft),
     error => error.status === 409 && error.code === 'INCIDENT_RCA_CONFLICT');
 });
+
+test('incident history encodes combined filters and preserves the page offset', async () => {
+  const filters = {
+    offset: 25, limit: 25, status: 'acknowledged', severity: 'high', failureKind: 'dns',
+    from: '2026-11-27T08:00:00+07:00', to: '2026-11-28T00:00:00+07:00',
+  };
+  globalThis.fetch = async url => {
+    const request = new URL(url, 'http://fixture.test');
+    assert.equal(request.pathname, '/api/incidents');
+    assert.deepEqual(Object.fromEntries(request.searchParams), {
+      domain: 'timeline.example', offset: '25', limit: '25', status: 'acknowledged',
+      severity: 'high', failure_kind: 'dns', from: filters.from, to: filters.to,
+    });
+    return json({ total: 27, incidents: [] });
+  };
+  assert.equal((await api.getIncidents('timeline.example', filters)).total, 27);
+});
