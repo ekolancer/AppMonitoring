@@ -72,6 +72,23 @@ function OperationsSummary({ data, outbox, errors }) {
   );
 }
 
+const severityLabels = { critical: "Kritis", high: "Tinggi", medium: "Sedang", low: "Rendah" };
+const failureLabels = {
+  forbidden_content: "Konten terlarang terdeteksi",
+  dns: "Kegagalan DNS",
+  connection: "Kegagalan koneksi",
+  tls: "Kegagalan TLS",
+  timeout: "Waktu pemeriksaan habis",
+  policy: "Kebijakan jaringan",
+  required_endpoint: "Endpoint wajib gagal",
+  http_server: "Kesalahan server HTTP",
+  http_status: "Status HTTP tidak sesuai",
+  application_validation: "Validasi aplikasi gagal",
+  response_body: "Pembacaan respons gagal",
+  unavailable: "HTTP tidak tersedia",
+};
+const criticalityLabels = { critical: "Kritis", high: "Tinggi", normal: "Normal", low: "Rendah" };
+
 const timelineLabels = {
   observation: "Observasi rutin",
   confirmed: "Insiden terkonfirmasi",
@@ -79,6 +96,7 @@ const timelineLabels = {
   recovered: "Insiden pulih",
   alert: "Alert",
   note: "Catatan investigasi",
+  severity_changed: "Severity berubah",
 };
 
 function timelineDetail({ kind, details }) {
@@ -88,6 +106,12 @@ function timelineDetail({ kind, details }) {
   }
   if (kind === "acknowledged") return details.actor;
   if (kind === "note") return details.author;
+  if (kind === "severity_changed") {
+    const change = `${severityLabels[details.previous_severity]} → ${severityLabels[details.severity]}`;
+    const criticality = details.domain_criticality
+      ? `Kritikalitas ${criticalityLabels[details.domain_criticality].toLowerCase()}` : null;
+    return [change, failureLabels[details.failure_kind], criticality].filter(Boolean).join(" · ");
+  }
   if (kind === "alert") {
     const types = { offline: "Gangguan HTTP", recovery: "Pemulihan", latency: "Latensi", flapping: "Flapping" };
     const status = deliveryStatuses[details.status]?.label ?? (details.status === "sending" ? "Sedang dikirim" : null);
@@ -302,7 +326,8 @@ function IncidentTable({ incidents, onSelect, busy, onAcknowledge }) {
           <tr key={item.incident_id} data-open={!item.resolved}>
             <th scope="row">
               {onSelect ? <button type="button" className="inc-domain-link" onClick={() => onSelect(item.domain)}>{item.domain}</button> : item.domain}
-              <small className="inc-secondary">{item.trigger_reason === "HTTP unavailable" ? "HTTP tidak tersedia" : item.trigger_reason}</small>
+              <small className="inc-secondary">{failureLabels[item.failure_kind] ??
+                (item.trigger_reason === "HTTP unavailable" ? "HTTP tidak tersedia" : item.trigger_reason)}</small>
               <Dialog.Root>
                 <Dialog.Trigger className="inc-button inc-timeline-trigger">Lihat timeline<span className="sr-only"> {item.domain}</span></Dialog.Trigger>
                 <Dialog.Portal>
@@ -317,6 +342,7 @@ function IncidentTable({ incidents, onSelect, busy, onAcknowledge }) {
               <Badge tone={item.resolved ? "success" : item.acknowledged_at ? "warning" : "danger"}>
                 {item.resolved ? "Pulih" : item.acknowledged_at ? "Diakui" : "Terbuka"}
               </Badge>
+              {severityLabels[item.severity] && <small className="inc-secondary">Severity {severityLabels[item.severity]}</small>}
               {item.acknowledged_at && <>
                 <small className="inc-secondary">Diakui oleh {item.acknowledged_by}</small>
                 <small className="inc-secondary">{fmtDt(item.acknowledged_at)} WIB</small>

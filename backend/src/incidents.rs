@@ -64,7 +64,7 @@ async fn load(pool: &PgPool, filters: Filters) -> Result<Value, ApiError> {
         .map_err(|_| ApiError::storage())?;
     let total:i64=sqlx::query_scalar("SELECT count(*) FROM monitor_incidents WHERE ($1::text IS NULL OR domain=$1) AND ($2::bool IS NULL OR resolved=$2)").bind(&domain).bind(resolved).fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;
     let rows = sqlx::query(
-        "SELECT incident_id,domain,opened_at,first_failed_at,resolved_at,resolved,trigger_reason,severity,
+        "SELECT incident_id,domain,opened_at,first_failed_at,resolved_at,resolved,trigger_reason,severity,failure_kind,
             acknowledged_by_user_id,acknowledged_by,acknowledged_at,
             CASE WHEN resolved AND resolved_at>=opened_at
                 THEN EXTRACT(EPOCH FROM resolved_at-opened_at)::float8 END AS duration_seconds
@@ -83,6 +83,7 @@ async fn load(pool: &PgPool, filters: Filters) -> Result<Value, ApiError> {
         "resolved":row.get::<bool,_>("resolved"),
         "trigger_reason":crate::redaction::text(&row.get::<String,_>("trigger_reason")),
         "severity":row.get::<String,_>("severity"),
+        "failure_kind":row.get::<Option<String>,_>("failure_kind"),
         "acknowledged_by_user_id":row.get::<Option<uuid::Uuid>,_>("acknowledged_by_user_id"),
         "acknowledged_by":row.get::<Option<String>,_>("acknowledged_by"),
         "acknowledged_at":row.get::<Option<DateTime<Utc>>,_>("acknowledged_at"),
@@ -382,7 +383,7 @@ async fn timeline(
             let cursor: TimelineCursor =
                 serde_json::from_str(after).map_err(|_| ApiError::validation())?;
             match (cursor.rank, cursor.position) {
-                (0 | 4 | 5, 1..) | (1..=3, 0) => Ok(cursor),
+                (0 | 4 | 5 | 6, 1..) | (1..=3, 0) => Ok(cursor),
                 _ => Err(ApiError::validation()),
             }
         })

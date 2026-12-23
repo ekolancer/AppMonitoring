@@ -2586,3 +2586,120 @@ async fn incident_rca_distinguishes_draft_and_verified_with_revision_control() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn incident_severity_tracks_criticality_and_failure_without_duplicate_changes() {
+    let (admin, pool, schema, router, _, user_token) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile,criticality)
+         VALUES('timeline.example',clock_timestamp(),'critical','high') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    for seq in 1..=6 {
+        if seq == 2 {
+            sqlx::query("UPDATE monitored_domains SET criticality='critical' WHERE domain_id=$1")
+                .bind(did)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        if seq == 5 {
+            sqlx::query("UPDATE monitored_domains SET criticality='high' WHERE domain_id=$1")
+                .bind(did)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let (fence, mut result, revision) = staged_job(&pool, did, seq, seq, false, 0.0).await;
+        match seq {
+            1 | 2 => {
+                result["http"]["status_code"] = json!(200);
+                result["http"]["keyword_validation"] = json!("missing");
+            }
+            3 | 4 => {
+                result["http"]["status_code"] = Value::Null;
+                result["evidence"]["failure_stage"] = json!("dns");
+            }
+            _ => {}
+        }
+        app_mon_backend::history::commit_job(
+            &pool,
+            "timeline.example",
+            did,
+            1,
+            revision,
+            result,
+            fence,
+        )
+        .await
+        .unwrap();
+    }
+    observed(&pool, did, 7, 7, true, 10.0).await;
+    let (_, list) = request(&router, "GET", "/incidents", Some(&user_token)).await;
+    assert_eq!(list["total"], 1);
+    let incident = &list["incidents"][0];
+    assert_eq!(incident["resolved"], true);
+    assert_eq!(incident["severity"], "high");
+    assert_eq!(incident["failure_kind"], "http_server");
+
+    let alerts: Vec<(String, String)> = sqlx::query_as(
+        "SELECT event_type,severity FROM alert_outbox WHERE domain_id=$1 ORDER BY source_seq",
+    )
+    .bind(did)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        alerts,
+        vec![
+            ("offline".into(), "medium".into()),
+            ("recovery".into(), "info".into())
+        ]
+    );
+
+    let id = incident["incident_id"].as_str().unwrap();
+    let path = format!("/incidents/{id}/timeline");
+    let (status, timeline) = request(&router, "GET", &path, Some(&user_token)).await;
+    assert_eq!(status, StatusCode::OK);
+    let changes: Vec<_> = timeline["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["kind"] == "severity_changed")
+        .collect();
+    assert_eq!(changes.len(), 3);
+    for (event, (seq, old, new, kind, criticality)) in changes.iter().zip([
+        (2, "medium", "high", "application_validation", "critical"),
+        (3, "high", "critical", "dns", "critical"),
+        (5, "critical", "high", "http_server", "high"),
+    ]) {
+        assert_eq!(event["details"]["observation_seq"], seq);
+        assert_eq!(event["details"]["previous_severity"], old);
+        assert_eq!(event["details"]["severity"], new);
+        assert_eq!(event["details"]["failure_kind"], kind);
+        assert_eq!(event["details"]["domain_criticality"], criticality);
+    }
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("after", changes[0]["id"].as_str().unwrap())
+        .finish();
+    let (status, next) = request(
+        &router,
+        "GET",
+        &format!("{path}?{query}"),
+        Some(&user_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(next["events"][0]["details"]["observation_seq"], 3);
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
