@@ -470,10 +470,17 @@ async fn apply_incident_transition(
         .map(|v| v.with_timezone(&Utc))
         .ok_or_else(ApiError::storage)?;
     let online = result["http"]["online"].as_bool().unwrap_or(false);
-    let state=sqlx::query("SELECT domain_id,generation,offline_since,first_failure_evidence,first_failure_evidence_expires_at,alerted_offline,consecutive_failures,last_status,status_change_count,flap_window_start,flap_last_alert_at,is_flapping,muted_until,muted_until_resolved FROM alert_state WHERE domain=$1 FOR UPDATE").bind(domain).fetch_optional(&mut **tx).await.map_err(ApiError::storage_from)?;
-    let was_down = state
-        .as_ref()
-        .is_some_and(|r| r.get::<Option<bool>, _>("alerted_offline").unwrap_or(false));
+    let state=sqlx::query("SELECT domain_id,generation,offline_since,first_failure_evidence,first_failure_evidence_expires_at,consecutive_failures,last_status,status_change_count,flap_window_start,flap_last_alert_at,is_flapping,muted_until,muted_until_resolved FROM alert_state WHERE domain=$1 FOR UPDATE").bind(domain).fetch_optional(&mut **tx).await.map_err(ApiError::storage_from)?;
+    // The domain row is already locked by commit_inner, so this streak belongs to one episode.
+    let open_incident: Option<(Uuid, i32, Option<i64>, DateTime<Utc>)> = sqlx::query_as(
+        "SELECT incident_id,recovery_successes,recovery_generation,COALESCE(first_failed_at,opened_at)
+         FROM monitor_incidents WHERE domain_id=$1 AND NOT resolved",
+    )
+    .bind(domain_id)
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(ApiError::storage_from)?;
+    let was_down = open_incident.is_some();
     let same_generation = state.as_ref().filter(|row| {
         row.get::<Option<Uuid>, _>("domain_id") == Some(domain_id)
             && row.get::<i64, _>("generation") == generation
@@ -520,7 +527,7 @@ async fn apply_incident_transition(
         .unwrap_or(1),
     }
     .max(1);
-    let config=sqlx::query_scalar::<_,Value>("SELECT COALESCE(jsonb_object_agg(key,value::jsonb),'{}'::jsonb) FROM app_config WHERE key=ANY(ARRAY['flap_threshold','flap_window_mins','flap_cooldown_mins','flap_alert_enabled','alerts_maintenance_until']::text[])").fetch_one(&mut **tx).await.map_err(ApiError::storage_from)?;
+    let config=sqlx::query_scalar::<_,Value>("SELECT COALESCE(jsonb_object_agg(key,value::jsonb),'{}'::jsonb) FROM app_config WHERE key=ANY(ARRAY['flap_threshold','flap_window_mins','flap_cooldown_mins','flap_alert_enabled','alerts_maintenance_until','alert_recovery_threshold']::text[])").fetch_one(&mut **tx).await.map_err(ApiError::storage_from)?;
     let flap_need = config["flap_threshold"].as_i64().unwrap_or(4).max(2) as i32;
     let flap_window = config["flap_window_mins"].as_i64().unwrap_or(15).max(1);
     let flap_cooldown = config["flap_cooldown_mins"].as_i64().unwrap_or(30).max(1);
@@ -545,7 +552,20 @@ async fn apply_incident_transition(
     if flips >= flap_need {
         flapping = true;
     }
-    let is_down = !online && (was_down || count >= threshold);
+    let previous_successes = open_incident
+        .filter(|(_, _, streak_generation, _)| *streak_generation == Some(generation))
+        .map_or(0, |(_, streak, _, _)| streak);
+    let recovery_successes = if online && was_down {
+        previous_successes.saturating_add(1)
+    } else {
+        0
+    };
+    let recovery_threshold = config["alert_recovery_threshold"]
+        .as_i64()
+        .unwrap_or(1)
+        .max(1);
+    let recovered = was_down && i64::from(recovery_successes) >= recovery_threshold;
+    let is_down = (was_down && !recovered) || (!online && count >= threshold);
     let muted =
         muted_until.is_some_and(|until| checked_at < until) || (mute_until_resolved && is_down);
     let maintenance = config["alerts_maintenance_until"]
@@ -555,14 +575,14 @@ async fn apply_incident_transition(
     let suppress_individual = flapping && flap_enabled;
     let mut transition: Option<(&str, &str)> = None;
     let mut incidents = Vec::new();
-    let first_failed_at = (!online).then(|| {
-        let previous = if was_down {
-            state.as_ref()
-        } else {
-            same_generation.filter(|_| failures > 0)
-        };
-        previous
-            .and_then(|row| row.get::<Option<DateTime<Utc>>, _>("offline_since"))
+    let first_failed_at = (is_down || !online).then(|| {
+        open_incident
+            .map(|(_, _, _, first_failed)| first_failed)
+            .or_else(|| {
+                same_generation
+                    .filter(|_| failures > 0)
+                    .and_then(|row| row.get::<Option<DateTime<Utc>>, _>("offline_since"))
+            })
             .unwrap_or(checked_at)
     });
     let now = Utc::now();
@@ -601,16 +621,27 @@ async fn apply_incident_transition(
         .execute(&mut **tx).await.map_err(ApiError::storage_from)?;
         incidents.push((incident_id, true));
         transition = Some(("offline", default_severity));
-    } else if online {
-        // The committed success resolves the persisted incident independently of alert controls.
-        let resolved = sqlx::query_scalar::<_, Uuid>(
-            "UPDATE monitor_incidents SET resolved=true,resolved_at=$2,closing_generation=$3,closing_seq=$4
-             WHERE domain_id=$1 AND NOT resolved RETURNING incident_id",
-        ).bind(domain_id).bind(checked_at).bind(generation).bind(seq)
-            .fetch_all(&mut **tx).await.map_err(ApiError::storage_from)?;
-        if !resolved.is_empty() {
-            incidents.extend(resolved.into_iter().map(|id| (id, false)));
+    } else if let Some((incident_id, stored_successes, _, _)) = open_incident {
+        if recovered {
+            sqlx::query(
+                "UPDATE monitor_incidents SET resolved=true,resolved_at=$2,closing_generation=$3,
+                    closing_seq=$4,recovery_successes=0,recovery_generation=NULL WHERE incident_id=$1",
+            )
+            .bind(incident_id).bind(checked_at).bind(generation).bind(seq)
+            .execute(&mut **tx).await.map_err(ApiError::storage_from)?;
+            incidents.push((incident_id, false));
             transition = Some(("recovery", "info"));
+        } else if online || stored_successes > 0 {
+            sqlx::query(
+                "UPDATE monitor_incidents SET recovery_successes=$2,recovery_generation=$3
+                 WHERE incident_id=$1",
+            )
+            .bind(incident_id)
+            .bind(recovery_successes)
+            .bind(online.then_some(generation))
+            .execute(&mut **tx)
+            .await
+            .map_err(ApiError::storage_from)?;
         }
     }
     sqlx::query(
@@ -674,7 +705,7 @@ async fn apply_incident_transition(
                 .map_err(ApiError::storage_from)?;
         }
     }
-    if online && was_down {
+    if recovered {
         sqlx::query(
             "UPDATE alert_state SET recovered_at=$2,muted_until_resolved=false WHERE domain=$1",
         )

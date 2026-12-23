@@ -419,6 +419,7 @@ pub fn validate_settings(settings: &Map<String, Value>) -> Result<(), ApiError> 
     for key in [
         "telegram_digest_threshold",
         "alert_failure_threshold",
+        "alert_recovery_threshold",
         "latency_baseline_window",
         "latency_anomaly_consecutive",
         "flap_threshold",

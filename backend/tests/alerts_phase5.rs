@@ -1891,3 +1891,75 @@ async fn committed_success_recovers_open_incident_even_with_stale_alert_state() 
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn failed_routine_check_resets_incident_recovery_confirmation() {
+    let (admin, pool, schema, router, admin_token, user_token) = isolated().await;
+    let (_, config) = request(&router, "GET", "/config", Some(&admin_token)).await;
+    assert_eq!(config["settings"]["alert_recovery_threshold"], 1);
+    let revision = config["revision"].as_i64().unwrap();
+    for (threshold, expected_status) in [(0, StatusCode::UNPROCESSABLE_ENTITY), (2, StatusCode::OK)]
+    {
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PATCH")
+                    .uri("/config")
+                    .header("authorization", format!("Bearer {admin_token}"))
+                    .header("if-match", format!("\"{revision}\""))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"settings":{"alert_recovery_threshold":threshold}}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), expected_status);
+    }
+
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('timeline.example',clock_timestamp(),'critical') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 1, 1, false, 0.0).await;
+    for (seq, online, expected_streak) in [(2, true, 1), (3, false, 0), (4, true, 1)] {
+        observed(&pool, did, seq, seq, online, 100.0).await;
+        let state: (bool, i32, bool, bool) = sqlx::query_as(
+            "SELECT i.resolved,i.recovery_successes,a.alerted_offline,a.recovered_at IS NULL
+             FROM monitor_incidents i JOIN alert_state a USING(domain_id) WHERE i.domain_id=$1",
+        )
+        .bind(did)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(state, (false, expected_streak, true, true));
+    }
+    let recovery_count = || {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM alert_outbox WHERE domain_id=$1 AND event_type='recovery'",
+        )
+        .bind(did)
+        .fetch_one(&pool)
+    };
+    assert_eq!(recovery_count().await.unwrap(), 0);
+    observed(&pool, did, 5, 5, true, 100.0).await;
+    observed(&pool, did, 6, 6, true, 100.0).await;
+    let (_, list) = request(&router, "GET", "/incidents", Some(&user_token)).await;
+    assert_eq!(list["total"], 1);
+    assert_eq!(list["incidents"][0]["resolved"], true);
+    assert_eq!(list["incidents"][0]["resolved_at"], "2026-11-27T00:05:00Z");
+    assert_eq!(recovery_count().await.unwrap(), 1);
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

@@ -363,7 +363,7 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - [ ] **APP-31** Tentukan severity berdasarkan kritikalitas dan jenis kegagalan. Catat perubahan severity.
 - [ ] **APP-32** Sediakan riwayat incident yang dapat difilter berdasarkan domain, waktu, status, severity dan jenis gangguan.
 - [x] **APP-36** Konfirmasi kegagalan beruntun sesuai profil dan simpan seluruh observasi mentah.
-- [ ] **APP-37** Konfirmasi pemulihan beruntun dan uji penghitung saat hasil kembali gagal.
+- [x] **APP-37** Konfirmasi pemulihan beruntun dan uji penghitung saat hasil kembali gagal.
 - [ ] **APP-38** Deteksi flapping dari perubahan status dalam jendela waktu dan tandai Unstable sampai kondisi stabil.
 - [ ] **APP-39** Deduplikasi notifikasi berdasarkan kejadian dan transisi, termasuk setelah retry atau restart.
 - [ ] **APP-40** Terapkan cooldown per domain dan jenis alert tanpa menahan pemberitahuan recovery penting.
@@ -389,7 +389,9 @@ Mulai dari [Incident](../backend/src/incidents.rs), [aturan alert](../backend/sr
 - **Optimize** APP-24 dan APP-36 mencatat waktu kegagalan pertama dan waktu konfirmasi secara terpisah. Hasil sukses mereset rangkaian kegagalan yang belum terkonfirmasi. Konfirmasi dan penyimpanan riwayat berjalan dalam transaksi yang sama. Daftar insiden menampilkan kedua waktu dalam WIB. Fixture profil API memverifikasi konfirmasi pada kegagalan kedua, reset oleh hasil sukses, satu insiden meski kegagalan berlanjut, dan penyimpanan semua observasi.
 - **Extend** APP-99 menyimpan snapshot terpilih dari observasi gagal pertama selama 30 hari sejak direkam. Administrator dapat mengambilnya melalui `GET /incidents/{incident_id}/evidence`. Redirect disimpan sebagai origin dan header hanya menggunakan representasi aman. Cookie, token, dan isi respons penuh dikecualikan. Fixture memverifikasi akses admin, ketersediaan setelah pulih, penolakan akses saat kedaluwarsa, dan penghapusan data yang kedaluwarsa. Insiden historis yang belum memiliki snapshot tetap tersedia dalam daftar.
 
-**APP-25** Pemeriksaan rutin pertama yang sukses dan tercatat memulihkan insiden terbuka tanpa tindakan operator, termasuk saat status alert tertinggal. Quick Diagnostics berada di luar alur pemulihan. Waktu pulih dan referensi observasi dicatat sekali. Fixture memverifikasi waktu dan durasi pada API, bukti awal yang tetap tersedia, serta satu notifikasi pemulihan meski pemeriksaan sukses berlanjut. Konfirmasi pemulihan beruntun dilacak di APP-37.
+**APP-25** Dengan ambang pemulihan bawaan, pemeriksaan rutin pertama yang sukses dan tercatat memulihkan insiden terbuka tanpa tindakan operator, termasuk saat status alert tertinggal. Quick Diagnostics berada di luar alur pemulihan. Waktu pulih dan referensi observasi dicatat sekali. Fixture memverifikasi waktu dan durasi pada API, bukti awal yang tetap tersedia, serta satu notifikasi pemulihan meski pemeriksaan sukses berlanjut.
+
+**APP-37** Administrator dapat mengatur jumlah sukses beruntun sebelum pulih melalui Pengaturan Alert. Nilai bawaan satu mempertahankan pemulihan APP-25. Penghitung disimpan per insiden dan generasi domain, lalu kembali ke nol jika pemeriksaan rutin gagal. Waktu pulih dan notifikasi mengikuti pemeriksaan yang memenuhi ambang. Fixture dengan ambang dua memverifikasi urutan sukses, gagal, sukses, sukses, termasuk status insiden yang tetap terbuka hingga sukses terakhir dan satu notifikasi pemulihan.
 
 ### Verifikasi fase 4
 

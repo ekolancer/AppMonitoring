@@ -172,6 +172,7 @@ fn safe_config_value(field: &str, value: &Value) -> bool {
         | "ssl_critical_days"
         | "telegram_digest_threshold"
         | "alert_failure_threshold"
+        | "alert_recovery_threshold"
         | "latency_spike_multiplier"
         | "latency_baseline_window"
         | "latency_mad_k"
