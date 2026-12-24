@@ -5364,3 +5364,100 @@ async fn incident_pdf_uses_authorized_timeline_without_restricted_evidence() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn historical_latency_baseline_matches_wib_weekday_hour_and_requires_coverage() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at,generation) VALUES
+            ('baseline.example','2026-10-01T00:00:00Z',2),('other.example','2026-10-01T00:00:00Z',2)",
+    ).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_lifecycle_events
+            (domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+         SELECT domain_id,2,'2026-11-01T00:00:00Z',true,true,false,60,'fixture' FROM monitored_domains",
+    ).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms)
+         SELECT d.domain,d.domain_id,v.generation,v.at::timestamptz,v.online,v.ms
+         FROM (VALUES
+            ('baseline.example',2,'2026-12-14T03:00:00Z',true,9999),
+            ('baseline.example',2,'2026-12-14T02:59:59Z',true,9999),
+            ('baseline.example',2,'2026-12-14T04:00:00Z',true,9999),
+            ('baseline.example',2,'2026-12-15T03:00:00Z',true,9999),
+            ('baseline.example',1,'2026-12-07T03:55:00Z',true,9999),
+            ('baseline.example',2,'2026-12-07T03:56:00Z',false,9999),
+            ('baseline.example',2,'2026-12-14T03:50:00Z',true,9999),
+            ('baseline.example',2,'2026-12-21T03:00:00Z',true,9999),
+            ('other.example',2,'2026-12-07T03:58:00Z',true,9999)
+         ) v(domain,generation,at,online,ms) JOIN monitored_domains d USING(domain)",
+    ).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms)
+         SELECT domain,domain_id,2,'2026-11-30T03:00:00Z'::timestamptz
+                +week*interval '1 week'+sample*interval '10 minutes',true,(week*4+sample+1)*10
+         FROM monitored_domains CROSS JOIN generate_series(0,2) week CROSS JOIN generate_series(0,3) sample
+         WHERE domain='baseline.example'",
+    ).execute(&pool).await.unwrap();
+    let maintenance: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitor_maintenance_schedules(id,scope,target,reason,mute,exclude_sla,recurrence,created_by)
+         VALUES(gen_random_uuid(),'domain','baseline.example','fixture',false,true,'once','fixture') RETURNING id",
+    ).fetch_one(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_maintenance_targets(schedule_id,domain_id)
+         SELECT $1,domain_id FROM monitored_domains WHERE domain='baseline.example'",
+    )
+    .bind(maintenance)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_maintenance_windows(schedule_id,starts_at,ends_at)
+         VALUES($1,'2026-12-14T03:45:00Z','2026-12-14T04:00:00Z')",
+    )
+    .bind(maintenance)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let path = "/timeseries/BASELINE.EXAMPLE./latency/baseline?at=2026-12-21T10:30:00%2B07:00";
+    assert_eq!(
+        request(&router, "GET", path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, baseline) = request(&router, "GET", path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(baseline["timezone"], "Asia/Jakarta");
+    assert_eq!(baseline["weekday"], 0);
+    assert_eq!(baseline["hour"], 10);
+    assert_eq!(baseline["status"], "ready");
+    assert_eq!(baseline["median_ms"], 65.0);
+    assert_eq!(baseline["sample_count"], 12);
+    assert_eq!(baseline["comparable_days"], 3);
+
+    let (_, insufficient) = request(
+        &router,
+        "GET",
+        "/timeseries/baseline.example/latency/baseline?at=2026-12-07T03:30:00Z",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(insufficient["status"], "insufficient");
+    assert_eq!(insufficient["sample_count"], 4);
+    assert!(insufficient["median_ms"].is_null());
+    let (_, wrong_hour) = request(
+        &router,
+        "GET",
+        "/timeseries/baseline.example/latency/baseline?at=2026-12-21T05:00:00Z",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(wrong_hour["sample_count"], 0);
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

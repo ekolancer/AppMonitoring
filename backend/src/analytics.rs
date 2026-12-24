@@ -1119,6 +1119,70 @@ async fn latency(
         json!({"domain":domain,"window":format!("{}h",q.hours.unwrap_or(24)),"period_start":start,"period_end":end,"timezone":"Asia/Jakarta","latency_sample_count":stats["latency_sample_count"],"sample_identity_complete":stats["sample_identity_complete"],"duplicate_timestamp_count":stats["duplicate_timestamp_count"],"conflicting_timestamp_count":stats["conflicting_timestamp_count"],"quality_reasons":stats["quality_reasons"],"points":points,"avg_ms":stats["avg_latency_ms"],"p50_ms":stats["p50_latency_ms"],"p95_ms":stats["p95_latency_ms"],"p99_ms":stats["p99_latency_ms"],"spike_count":spikes,"baseline_ms":baseline_ms,"anomalies":anomalies,"anomalies_truncated":spikes>50,"anomaly_method":config.settings.get("latency_anomaly_method").cloned().unwrap_or(json!("mad")),"anomaly_semantics":"preceding eligible online samples within generation; F5 median/MAD or multiplier; display only, no sustained/grace delivery claim","point_resolution":if group>1{"grouped mean; no exact percentile from points"}else{"raw"}}),
     ))
 }
+const HISTORICAL_WEEKS: i32 = 8;
+const HISTORICAL_MIN_SAMPLES: i64 = 10;
+const HISTORICAL_MIN_DAYS: i64 = 3;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BaselineQuery {
+    at: Option<DateTime<Utc>>,
+}
+
+async fn historical_baseline(
+    State(state): State<AppState>,
+    _: Principal,
+    Path(domain): Path<String>,
+    Query(query): Query<BaselineQuery>,
+) -> Result<Json<Value>, ApiError> {
+    use chrono::Timelike;
+    let domain = canonicalize(&domain)?;
+    let now = Utc::now();
+    let at = query.at.unwrap_or(now);
+    if at > now || at.year() < 1970 {
+        return Err(ApiError::validation());
+    }
+    let local = at.with_timezone(&Jakarta);
+    let hour_start = local
+        .with_minute(0)
+        .and_then(|time| time.with_second(0))
+        .and_then(|time| time.with_nanosecond(0))
+        .ok_or_else(ApiError::validation)?;
+    let row = sqlx::query(include_str!("historical-latency-baseline.sql"))
+        .bind(&domain)
+        .bind(at)
+        .bind(hour_start.with_timezone(&Utc))
+        .bind(HISTORICAL_WEEKS)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(ApiError::storage_from)?
+        .ok_or_else(ApiError::not_found)?;
+    let sample_count: i64 = row.get("sample_count");
+    let comparable_days: i64 = row.get("comparable_days");
+    let eligible: Option<bool> = row.get("eligible");
+    let status = match eligible {
+        None => "lifecycle_unknown",
+        Some(false) => "inactive",
+        Some(true)
+            if sample_count < HISTORICAL_MIN_SAMPLES || comparable_days < HISTORICAL_MIN_DAYS =>
+        {
+            "insufficient"
+        }
+        Some(true) => "ready",
+    };
+    let median = row
+        .get::<Option<f64>, _>("median_ms")
+        .filter(|_| status == "ready")
+        .map(rounded);
+    Ok(Json(json!({
+        "domain":domain,"timezone":"Asia/Jakarta","reference_at":at,"hour_start":hour_start,
+        "weekday":local.weekday().num_days_from_monday(),"hour":local.hour(),
+        "lookback_weeks":HISTORICAL_WEEKS,"minimum_samples":HISTORICAL_MIN_SAMPLES,
+        "minimum_comparable_days":HISTORICAL_MIN_DAYS,"sample_count":sample_count,
+        "comparable_days":comparable_days,"median_ms":median,"status":status,
+    })))
+}
+
 fn display_anomaly(
     value: f64,
     baseline: &[f64],
@@ -1461,6 +1525,10 @@ pub fn router() -> Router<AppState> {
         .route("/sla/{domain}/incidents", get(incident_list))
         .route("/sla/{domain}/compare", get(compare_sla))
         .route("/timeseries/{domain}/latency", get(latency))
+        .route(
+            "/timeseries/{domain}/latency/baseline",
+            get(historical_baseline),
+        )
         .route("/timeseries/{domain}/dns", get(dns_trend))
         .route("/timeseries/{domain}/tcp", get(tcp_trend))
         .route("/timeseries/{domain}/tls", get(tls_trend))

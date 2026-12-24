@@ -329,6 +329,9 @@ export const api = {
   getTtfbTrend: (domain, year, month, options = {}) => apiRequest(
     `/timeseries/${enc(domain)}/ttfb${query({ year, month })}`, options,
   ),
+  getHistoricalLatencyBaseline: (domain, at, options = {}) => apiRequest(
+    `/timeseries/${enc(domain)}/latency/baseline${query({ at })}`, options,
+  ),
   getLatencyTrend: (domain, options = {}) => apiRequest(`/timeseries/${enc(domain)}/latency${query({ start: options.start, end: options.end, bucket_minutes: options.bucket_minutes, hours: options.hours })}`, options),
   getUptimeWindows: (domain, options = {}) => apiRequest(`/timeseries/${enc(domain)}/uptime${query({ start: options.start, end: options.end })}`, options),
   getAggregated: (domain, options = {}) => apiRequest(`/timeseries/${enc(domain)}/aggregated${query({ start: options.start, end: options.end, bucket_minutes: options.bucket_minutes, hours: options.hours, source: options.source })}`, options),

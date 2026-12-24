@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { jakartaMonth } from "../lib/period";
+import { jakartaMonth, wibTimestamp } from "../lib/period";
 import { api } from "../lib/api";
 import { useRole } from "../context/AuthContext";
 import { Activity, AlertCircle } from "lucide-react";
@@ -354,6 +354,61 @@ function SlaComparison({ domain, period, reload }) {
   </details>;
 }
 
+const baselineHour = new Intl.DateTimeFormat("id-ID", {
+  weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta",
+});
+const baselineMessages = {
+  inactive: "Domain tidak aktif pada waktu acuan.",
+  lifecycle_unknown: "Riwayat status domain pada waktu acuan belum tersedia.",
+  insufficient: "Sampel dari hari dan jam yang sebanding belum cukup.",
+};
+
+function HistoricalLatencyBaseline({ domain }) {
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [request, setRequest] = useState({ at: undefined });
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    api.getHistoricalLatencyBaseline(domain, request.at, { signal: controller.signal }).then(data => {
+      if (!controller.signal.aborted) setResult({ domain, request, data });
+    }).catch(error => {
+      if (!controller.signal.aborted) setResult({ domain, request, error: error.message });
+    });
+    return () => controller.abort();
+  }, [open, domain, request]);
+
+  const current = result?.domain === domain && result.request === request ? result : null;
+  const data = current?.data;
+  return <details className="sla-panel" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Baseline historis latency · {domain}</summary>
+    <form className="sla-target-form" onSubmit={event => {
+      event.preventDefault();
+      setRequest({ at: wibTimestamp(input) });
+    }}>
+      <label>Waktu acuan (WIB)
+        <input type="datetime-local" value={input} onChange={event => setInput(event.target.value)} />
+      </label>
+      <small className="sla-muted">Kosongkan untuk memakai waktu saat ini.</small>
+      <button type="submit" className="nw-btn-secondary">Tampilkan baseline</button>
+    </form>
+    {open && (current?.error ? <p role="alert">{current.error}</p>
+      : !data ? <p role="status">Memuat baseline historis…</p>
+      : <>
+        <p>{baselineHour.format(new Date(data.hour_start))} WIB · Acuan {fmtTargetTime(data.reference_at)} WIB</p>
+        <dl className="sla-latency-metrics">
+          <div><dt>Median latency historis</dt><dd>{number(data.median_ms, " ms")}</dd></div>
+          <div><dt>Sampel dan hari sebanding</dt><dd>{data.sample_count} sampel · {data.comparable_days} hari</dd></div>
+        </dl>
+        {baselineMessages[data.status] && <p className="sla-muted">{baselineMessages[data.status]}</p>}
+        <p className="sla-muted">Hari dan jam yang sama dalam {data.lookback_weeks} minggu sebelumnya.
+          Diperlukan {data.minimum_samples} sampel online dari sedikitnya {data.minimum_comparable_days} hari dalam generasi pemantauan yang sama.</p>
+      </>)}
+  </details>;
+}
+
 function SeriesSummary({ domain, latency, windows }) {
   return (
     <section className="sla-panel sla-series" aria-labelledby="sla-series-title">
@@ -546,6 +601,7 @@ export function AnalyticsPage({ domains = [] }) {
         row={selectedReport} isAdmin={isAdmin} onSaved={() => setReload(value => value + 1)} />}
       {selectedReport && <ObservationCoverage row={selectedReport} period={period} />}
       {domain && <SlaComparison key={domain} domain={domain} period={period} reload={reload} />}
+      {domain && <HistoricalLatencyBaseline key={domain} domain={domain} />}
       {!domain ? <p className="sla-muted">Pilih domain untuk melihat latency, anomali, dan ketersediaan.</p>
         : seriesError ? <p role="alert">{seriesError} <button className="underline" onClick={() => setReload(v => v + 1)}>Coba lagi</button></p>
         : series?.domain !== domain ? <p role="status">Memuat time-series…</p> : <>

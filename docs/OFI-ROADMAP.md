@@ -466,7 +466,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 
 - [x] **APP-34** Hitung MTTR dan MTTA dengan definisi awal dan akhir yang terlihat. Laporkan incident tanpa acknowledge secara terpisah.
 - [x] **APP-35** Ekspor laporan incident beserta timeline dan catatan yang boleh diakses pengguna.
-- [ ] **APP-64** Bangun baseline historis per domain untuk jam dan hari sebanding dengan syarat minimum sampel.
+- [x] **APP-64** Bangun baseline historis per domain untuk jam dan hari sebanding dengan syarat minimum sampel.
 - [ ] **APP-65** Deteksi anomali melalui statistik lokal seperti median bergerak dan deviasi absolut median. Uji tingkat alarm palsu.
 - [ ] **APP-66** Urutkan stabilitas berdasarkan downtime, frekuensi incident, P95 dan waktu pulih dengan syarat cakupan data.
 - [ ] **APP-67** Tampilkan skor kesehatan dengan bobot dan kontribusi tiap komponen. Status Down aktif tetap terlihat.
@@ -507,6 +507,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 **APP-34** MTTR merata-ratakan durasi insiden pulih yang beririsan dengan bulan laporan, dari waktu konfirmasi atau mulai yang tercatat untuk impor hingga pulih, dengan durasi dipotong pada batas bulan WIB. MTTA merata-ratakan waktu dari konfirmasi sampai acknowledge pertama untuk insiden yang dikonfirmasi pada bulan itu dan diakui sebelum batas akhir. Insiden tanpa acknowledge pada batas akhir serta catatan dengan status acknowledge yang belum diketahui dilaporkan terpisah. Keduanya tidak menambah sampel MTTA. Analitik domain menampilkan status acknowledge per insiden dan PDF rinci memuat nilai serta jumlah sampel. Fixture memverifikasi MTTR 115 detik dari 6 sampel, MTTA 60 detik dari 2 sampel, dan pemisahan catatan tanpa acknowledge dari catatan impor.
 
 **APP-35** Operator dan Administrator dapat memilih **Unduh laporan PDF** dari timeline insiden. Ekspor memakai snapshot dan urutan timeline yang sama, termasuk observasi, alert, acknowledge, pemulihan, catatan investigasi, tindakan korektif, penanda perubahan, dan RCA berlabel. PDF memakai WIB, menyamarkan data sensitif, dan tidak mengambil snapshot bukti khusus Administrator. Ekspor yang melampaui kapasitas mengembalikan galat ukuran sehingga pengguna tidak menerima laporan yang tampak lengkap tetapi terpotong. Fixture memverifikasi akses kedua peran, penolakan tanpa sesi, isolasi insiden dan bukti terbatas, catatan panjang, serta batas ekspor.
+
+**APP-64** Panel **Baseline historis latency** memilih hari dan jam WIB yang sama dari delapan minggu sebelum waktu acuan. Median ditampilkan jika tersedia sedikitnya 10 sampel online terukur dari tiga tanggal sebanding dalam generasi pemantauan yang sama. Pemantauan nonaktif dan maintenance yang ditandai untuk SLA dikecualikan. Timestamp ganda memakai observasi terakhir. Panel menampilkan jumlah sampel dan hari sebanding, serta menandai baseline yang belum cukup. Baseline ini tersedia terpisah dari evaluator alert dan baseline bergulir. Fixture memverifikasi median 65 ms dari 12 sampel pada tiga tanggal, serta nilai kosong ketika sampel belum cukup.
 
 ### Verifikasi fase 5
 

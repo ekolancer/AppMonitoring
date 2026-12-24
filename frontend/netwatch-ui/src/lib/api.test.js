@@ -673,3 +673,12 @@ test('incident exports take an incident ID and return a PDF', async () => {
   };
   assert.equal((await api.exportIncidentsPdf(id)).type, 'application/pdf');
 });
+
+test('historical latency baseline encodes the WIB reference timestamp', async () => {
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/timeseries/latency.example/latency/baseline?at=2026-12-21T10%3A30%3A00%2B07%3A00');
+    assert.equal(options.method, 'GET');
+    return json({ status: 'insufficient', sample_count: 4, median_ms: null });
+  };
+  assert.equal((await api.getHistoricalLatencyBaseline('latency.example', '2026-12-21T10:30:00+07:00')).sample_count, 4);
+});
