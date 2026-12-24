@@ -462,7 +462,7 @@ async fn sla(
             let gap_preview = &gaps[..gaps.len().min(5)];
             let gap_count = v["no_data_period_count"].as_u64().unwrap_or(0);
             let needed = if include=="sla" { 1 } else {
-                let metrics = if include=="all" { 18 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
+                let metrics = if include=="all" { 23 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
                 metrics + v["incidents"].as_array().map_or(0, |incidents| incidents.len().max(1))
             };
             if rows.len().checked_add(needed).is_none_or(|count| count > MAX_ROWS) { return Err(size_error()); }
@@ -472,6 +472,15 @@ async fn sla(
                 if include=="all" {
                     for (key,label,decimals) in [("uptime_pct","Known samples uptime %",2),("coverage_pct","Time coverage %",2),("availability_time_pct","Time availability %",2),("mttr_secs","MTTR seconds",1),("mtbf_secs","MTBF seconds",1),("total_checks","Samples",0)] {
                         rows.push(vec![d.clone(),label.into(),metric(&v,key,decimals)]);
+                    }
+                    for (key, label, decimals) in [
+                        ("mttr_sample_count", "MTTR samples", 0),
+                        ("mtta_secs", "MTTA seconds", 4),
+                        ("mtta_sample_count", "MTTA samples", 0),
+                        ("unacknowledged_incident_count", "Without acknowledge", 0),
+                        ("unknown_acknowledgement_count", "Acknowledge unknown", 0),
+                    ] {
+                        rows.push(vec![d.clone(), label.into(), metric(&v, key, decimals)]);
                     }
                     for (key, label) in [
                         ("observed_secs", "Observed seconds"),
@@ -567,7 +576,7 @@ async fn sla(
     } else {
         vec![("Domain", 27), ("Metric / incident", 22), ("Value", 50)]
     };
-    render("Laporan SLA Bulanan",vec![format!("Period: {} to {} (UTC half-open); month boundary Asia/Jakarta",start.format("%Y-%m-%d %H:%M"),end.format("%Y-%m-%d %H:%M")),"Uptime: known sample ratio. Coverage and availability use time; unknown is not healthy.".into(),"MTTR: resolved overlap repair duration. MTBF: known-up eligible seconds / incident onsets.".into(),"Null is unknown. Partial marks incomplete lifecycle, sample identity or incident provenance; see API quality flags.".into()],columns,rows,now,"attachment; filename=\"AppMon-SLA.pdf\"").await
+    render("Laporan SLA Bulanan",vec![format!("Period: {} to {} (UTC half-open); month boundary Asia/Jakarta",start.format("%Y-%m-%d %H:%M"),end.format("%Y-%m-%d %H:%M")),"Uptime: known sample ratio. Coverage and availability use time; unknown is not healthy.".into(),"MTTR: confirmation to recovery, clipped to period. MTBF: known-up seconds / incident onsets.".into(),"MTTA: confirmation to first acknowledge. Both events must fall within the period.".into(),"Unknown and partial values reflect data quality. See API quality flags.".into()],columns,rows,now,"attachment; filename=\"AppMon-SLA.pdf\"").await
 }
 fn sla_target(v: &Value, key: &str) -> String {
     if v[key].is_null() {

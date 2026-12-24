@@ -5130,3 +5130,84 @@ async fn monthly_incident_recap_clips_durations_and_reports_only_verified_causes
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn monthly_repair_and_acknowledgement_metrics_use_explicit_period_boundaries() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES('response.example','2026-10-01T00:00:00Z')",
+    ).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
+            opened_at,trigger_reason,resolved,resolved_at,acknowledged_at,acknowledged_by_user_id,acknowledged_by)
+         SELECT gen_random_uuid(),domain_id,domain,1,v.seq,v.opened::timestamptz,'fixture',true,v.closed::timestamptz,
+            v.ack::timestamptz,CASE WHEN v.ack IS NOT NULL THEN gen_random_uuid() END,
+            CASE WHEN v.ack IS NOT NULL THEN 'fixture' END
+         FROM monitored_domains CROSS JOIN (VALUES
+             (1,'2026-10-31T16:55:00Z','2026-10-31T17:02:00Z','2026-10-31T16:56:00Z'),
+             (2,'2026-10-31T17:05:00Z','2026-10-31T17:06:30Z','2026-10-31T17:05:30Z'),
+             (3,'2026-10-31T17:10:00Z','2026-10-31T17:12:00Z','2026-10-31T17:11:30Z'),
+             (4,'2026-11-30T16:58:00Z','2026-11-30T17:01:00Z','2026-11-30T17:00:00Z'),
+             (5,'2026-11-20T00:00:00Z','2026-11-20T00:03:00Z',NULL)
+         ) v(seq,opened,closed,ack) WHERE domain='response.example'",
+    ).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO incidents(domain,started_at,resolved,resolved_at,trigger_reason)
+         VALUES('response.example','2026-11-03T00:00:00Z',true,'2026-11-03T00:01:00Z','legacy')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (status, report) = request(
+        &router,
+        "GET",
+        "/sla/response.example?year=2026&month=11",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(report["mttr_secs"], 115.0);
+    assert_eq!(report["mttr_sample_count"], 6);
+    assert_eq!(report["mtta_secs"], 60.0);
+    assert_eq!(report["mtta_sample_count"], 2);
+    assert_eq!(report["unacknowledged_incident_count"], 2);
+    assert_eq!(report["unknown_acknowledgement_count"], 1);
+    let last = report["incidents"].as_array().unwrap().last().unwrap();
+    assert_eq!(last["acknowledgement_status"], "unacknowledged");
+    assert!(last["acknowledgement_secs"].is_null());
+    let (_, following) = request(
+        &router,
+        "GET",
+        "/sla/response.example?year=2026&month=12",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(
+        following["incidents"][0]["acknowledgement_status"],
+        "acknowledged"
+    );
+    assert!(following["mtta_secs"].is_null());
+    assert_eq!(following["mtta_sample_count"], 0);
+    let pdf = router
+        .clone()
+        .oneshot(
+            Request::get("/report/sla/pdf?domain=response.example&year=2026&month=11&include=all")
+                .header("authorization", format!("Bearer {operator}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pdf.status(), StatusCode::OK);
+    let bytes = to_bytes(pdf.into_body(), 1_048_576).await.unwrap();
+    let content = String::from_utf8_lossy(&bytes);
+    assert!(content.contains("MTTA seconds") && content.contains("60.0000"));
+    assert!(content.contains("Without acknowledge") && content.contains("Acknowledge unknown"));
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

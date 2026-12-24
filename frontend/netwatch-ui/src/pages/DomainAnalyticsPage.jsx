@@ -132,6 +132,12 @@ function MonthlyIncidentRecap({ groups }) {
   </section>;
 }
 
+function acknowledgementLabel(incident) {
+  if (incident.acknowledgement_status === "acknowledged") return `${time(incident.acknowledged_at)} WIB`;
+  if (incident.acknowledgement_status === "unacknowledged") return "Tanpa acknowledge pada periode ini";
+  return "Belum diketahui";
+}
+
 function IncidentDrawer({ incident, open, onClose, onRestoreFocus, domain }) {
   return <Dialog.Root open={open} onOpenChange={open => { if (!open) onClose(); }}>
     <Dialog.Portal>
@@ -149,6 +155,7 @@ function IncidentDrawer({ incident, open, onClose, onRestoreFocus, domain }) {
             <section className="da-drawer-section"><h3>Kronologi</h3>
               <ol className="da-timeline">
                 <li><strong>Gangguan mulai</strong><span>{time(incident.started_at)} WIB</span></li>
+                <li><strong>Acknowledge</strong><span>{acknowledgementLabel(incident)}</span></li>
                 <li><strong>{incident.resolved ? "Layanan pulih" : "Belum pulih"}</strong><span>{incident.resolved_at ? time(incident.resolved_at) + " WIB" : "Gangguan masih berlangsung"}</span></li>
               </ol>
             </section>
@@ -239,7 +246,10 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
             ["Uptime sampel", percent(data?.uptime_pct), "Pemeriksaan berhasil", null],
             ["Coverage", percent(data?.coverage_pct), "Cakupan waktu pemantauan", null],
             ["Downtime", duration(data?.downtime_secs), "Total durasi gangguan", CircleAlert],
-            ["MTTR", duration(data?.mttr_secs), "Rata-rata waktu pemulihan", Clock3],
+            ["MTTR", duration(data?.mttr_secs), "Konfirmasi sampai pulih, dipotong pada batas bulan", Clock3],
+            ["MTTA", duration(data?.mtta_secs), "Konfirmasi sampai acknowledge pertama dalam bulan", null],
+            ["Tanpa acknowledge", data?.unacknowledged_incident_count ?? "—",
+              data ? `${data.unknown_acknowledgement_count ?? 0} catatan dengan status belum diketahui` : "", null],
             ["MTBF", duration(data?.mtbf_secs), "Rata-rata waktu antar gangguan", null],
           ].map(([label, value, note, Icon]) => <div key={label} className="da-card">
             <dt>{label}{Icon && <Icon size={16} aria-hidden="true" />}</dt>
@@ -268,12 +278,13 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
         <section className="da-incidents">
           <header className="da-table-title"><h2>Rincian gangguan</h2><span>{!current ? "Memuat…" : current.error ? "Data belum tersedia" : incidents.length + " insiden tercatat"}</span></header>
           <table className="da-table">
-            <thead><tr>{["Mulai", "Pulih", "Durasi dalam periode", "Status", "Severity", "Penyebab terverifikasi", "Rincian"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
-            <tbody>{!incidents.length && <tr><td colSpan={7}>{!current ? "Memuat daftar insiden…" : current.error ? "Daftar insiden gagal dimuat." : "Tidak ada insiden tercatat pada periode ini."}</td></tr>}{incidents.slice(offset, offset + pageSize).map(item => <tr key={item.id}>
+            <thead><tr>{["Mulai", "Pulih", "Durasi dalam periode", "Status", "Severity", "Acknowledge", "Penyebab terverifikasi", "Rincian"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+            <tbody>{!incidents.length && <tr><td colSpan={8}>{!current ? "Memuat daftar insiden…" : current.error ? "Daftar insiden gagal dimuat." : "Tidak ada insiden tercatat pada periode ini."}</td></tr>}{incidents.slice(offset, offset + pageSize).map(item => <tr key={item.id}>
               <td data-label="Mulai">{time(item.started_at)}</td><td data-label="Pulih">{time(item.resolved_at)}</td>
               <td data-label="Durasi">{duration(item.monthly_duration_secs)}</td>
               <td data-label="Status"><span className="da-state" data-resolved={item.resolved}>{item.resolved ? "Pulih" : "Aktif"}</span></td>
               <td data-label="Severity">{severityLabel(item.severity)}</td>
+              <td data-label="Acknowledge">{acknowledgementLabel(item)}</td>
               <td data-label="Penyebab terverifikasi">{item.known_cause || "Belum diketahui"}</td>
               <td><button type="button" className="da-action" aria-label={"Detail insiden " + time(item.started_at)} onClick={event => showIncident(item, event)}>Detail<ArrowUpRight size={15} aria-hidden="true" /></button></td>
             </tr>)}</tbody>

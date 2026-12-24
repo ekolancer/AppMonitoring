@@ -414,13 +414,13 @@ async fn load_on(
     let rows = sqlx::query(
         "SELECT incident_id::text AS id,opened_at,resolved_at,resolved,trigger_reason,
                 'monitoring'::text AS source,severity,
-                CASE WHEN rca_status='verified' THEN rca_body END AS known_cause,
+                CASE WHEN rca_status='verified' THEN rca_body END AS known_cause,acknowledged_at,
                 CASE WHEN resolved AND resolved_at>=opened_at
                      THEN floor(extract(epoch FROM resolved_at-opened_at))::bigint END AS duration_secs
          FROM monitor_incidents WHERE domain_id=$1 AND opened_at<$3 AND (resolved_at IS NULL OR resolved_at>$2)
          UNION ALL
          SELECT 'legacy-'||id::text,started_at,resolved_at,resolved,COALESCE(trigger_reason,'Imported incident'),
-                'legacy_import',NULL,NULL,duration_secs::bigint
+                'legacy_import',NULL,NULL,NULL,duration_secs::bigint
          FROM incidents WHERE domain=$4 AND started_at<$3 AND (resolved_at IS NULL OR resolved_at>$2)
          ORDER BY opened_at,id LIMIT $5",
     )
@@ -437,6 +437,7 @@ async fn load_on(
             "trigger_reason":crate::redaction::text(&row.get::<String,_>("trigger_reason")),
             "source":row.get::<String,_>("source"),"severity":row.get::<Option<String>,_>("severity"),
             "known_cause":cause.as_deref().map(crate::redaction::text),
+            "acknowledged_at":row.get::<Option<DateTime<Utc>>,_>("acknowledged_at"),
             "duration_secs":row.get::<Option<i64>,_>("duration_secs"),
         })
     }).collect();
@@ -641,9 +642,37 @@ pub async fn sla_report(
     tx.commit().await.map_err(ApiError::storage_from)?;
     Ok(report)
 }
+fn acknowledgement(
+    incident: &Value,
+    opened: DateTime<Utc>,
+    recovered: Option<DateTime<Utc>>,
+    end: DateTime<Utc>,
+) -> (&'static str, Option<f64>) {
+    if incident["source"] == "legacy_import" {
+        return ("unknown", None);
+    }
+    let Some(value) = incident["acknowledged_at"].as_str() else {
+        return ("unacknowledged", None);
+    };
+    let Ok(ack) = value.parse::<DateTime<Utc>>() else {
+        return ("unknown", None);
+    };
+    if ack < opened || recovered.is_some_and(|at| ack > at) {
+        ("unknown", None)
+    } else if ack >= end {
+        ("unacknowledged", None)
+    } else {
+        ("acknowledged", Some(seconds(opened, ack)))
+    }
+}
+
 fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> Value {
     let mut result = summarize_adjusted(&d.samples, &d.lives, start, end, &d.sla_exclusions, true);
     let mut repairs = Vec::new();
+    let mut acknowledgement_secs = 0.0;
+    let mut acknowledged = 0;
+    let mut unacknowledged = 0;
+    let mut unknown_acknowledgement = 0;
     let mut started = 0;
     let mut open = 0;
     let mut incidents = Vec::new();
@@ -687,6 +716,19 @@ fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> V
         inc["monthly_duration_secs"] =
             json!(understood.then(|| rounded(inc["overlap_secs"].as_f64().unwrap())));
 
+        let (ack_status, ack_duration) = acknowledgement(&inc, a, b, end);
+        inc["acknowledgement_status"] = json!(ack_status);
+        inc["acknowledgement_secs"] = json!(ack_duration.map(rounded));
+        if a >= start {
+            match (ack_status, ack_duration) {
+                ("acknowledged", Some(duration)) => {
+                    acknowledged += 1;
+                    acknowledgement_secs += duration;
+                }
+                ("unacknowledged", _) => unacknowledged += 1,
+                _ => unknown_acknowledgement += 1,
+            }
+        }
         incidents.push(inc);
     }
     let incident_summary: Vec<_> = [
@@ -748,6 +790,23 @@ fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> V
         ),
     );
     object.insert(
+        "mttr_sample_count".into(),
+        json!(incident_complete.then_some(repairs.len())),
+    );
+    object.insert(
+        "mtta_secs".into(),
+        json!((acknowledged > 0).then(|| rounded(acknowledgement_secs / f64::from(acknowledged)))),
+    );
+    object.insert("mtta_sample_count".into(), json!(acknowledged));
+    object.insert(
+        "unacknowledged_incident_count".into(),
+        json!(unacknowledged),
+    );
+    object.insert(
+        "unknown_acknowledgement_count".into(),
+        json!(unknown_acknowledgement),
+    );
+    object.insert(
         "mtbf_secs".into(),
         json!((incident_complete && started > 0).then(|| rounded(known_up / started as f64))),
     );
@@ -777,7 +836,7 @@ fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> V
         "completeness".into(),
         json!(if complete { "complete" } else { "partial" }),
     );
-    object.insert("method".into(),json!({"uptime":"eligible stored-row ratio; duplicate timestamps retained and diagnosed","timestamp_ties":"ordered by checked_at then history id; preceding equal-time rows hold zero duration; final id supplies held state","incident_identity":"legacy/runtime episodes are not merged or guessed; ambiguous exact metrics suppressed; reconciliation required before cutover","duration":"eligible lifecycle intersection; hold at most 2 effective intervals","sla_maintenance":"merge and subtract marked half-open windows from availability and exclude samples taken in them; incident wall-clock history is retained","mttr":"resolved overlapping incident wall-clock clipped to period","mtbf":"known_up_seconds / incident starts in period","rounding_decimals":4,"percentile":"continuous linear interpolation","raw_retention_boundary":d.raw_removed_before,"lifecycle_history_complete":d.lives.first().is_some_and(|l|l.at<=start)}));
+    object.insert("method".into(),json!({"uptime":"eligible stored-row ratio; duplicate timestamps retained and diagnosed","timestamp_ties":"ordered by checked_at then history id; preceding equal-time rows hold zero duration; final id supplies held state","incident_identity":"legacy/runtime episodes are not merged or guessed; ambiguous exact metrics suppressed; reconciliation required before cutover","duration":"eligible lifecycle intersection; hold at most 2 effective intervals","sla_maintenance":"merge and subtract marked half-open windows from availability and exclude samples taken in them; incident wall-clock history is retained","mttr":"resolved overlapping incident wall-clock from confirmation (legacy: recorded start) to recovery, clipped to period","mtta":"from confirmation to first acknowledgement before exclusive period end, for runtime incidents confirmed during period; unacknowledged and unknown excluded","mtbf":"known_up_seconds / incident starts in period","rounding_decimals":4,"percentile":"continuous linear interpolation","raw_retention_boundary":d.raw_removed_before,"lifecycle_history_complete":d.lives.first().is_some_and(|l|l.at<=start)}));
     result
 }
 #[derive(Default, Deserialize)]

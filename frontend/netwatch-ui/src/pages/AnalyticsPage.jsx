@@ -82,7 +82,7 @@ function MonthlySla({ records, domain, onDomainChange }) {
       {records.length === 0 ? <p className="sla-muted">Belum ada domain terkelola.</p> : (
         <div className="sla-table-scroll" role="region" aria-label="Tabel perbandingan SLA" tabIndex={0}>
           <table className="sla-monthly-table">
-            <thead><tr>{["Domain", "Target SLA", "Availability", "Coverage", "Uptime sampel", "Downtime", "Toleransi downtime", "MTTR", "MTBF",
+            <thead><tr>{["Domain", "Target SLA", "Availability", "Coverage", "Uptime sampel", "Downtime", "Toleransi downtime", "MTTR", "MTTA", "Tanpa acknowledge", "MTBF",
               ...latencyPercentiles.map(label => `${label} (ms)`), "Sampel latency"].map(label =>
               <th scope="col" key={label}>{label}</th>,
             )}</tr></thead>
@@ -108,6 +108,10 @@ function MonthlySla({ records, domain, onDomainChange }) {
                 <td className={row.downtime_secs > 0 ? "sla-downtime" : undefined}>{number(row.downtime_secs, " s")}</td>
                 <td><DowntimeTolerance value={row.downtime_tolerance} /></td>
                 <td>{number(row.mttr_secs, " s")}</td>
+                <td>{number(row.mtta_secs, " s")}</td>
+                <td>{number(row.unacknowledged_incident_count)}
+                  {row.unknown_acknowledgement_count > 0 && <small className="sla-quality-note">{row.unknown_acknowledgement_count} tidak diketahui</small>}
+                </td>
                 <td>{number(row.mtbf_secs, " s")}</td>
                 {latencyPercentiles.map(label => <td key={label}>{number(row[`${label.toLowerCase()}_latency_ms`])}</td>)}
                 <td>{number(row.latency_sample_count)}</td>
@@ -558,7 +562,9 @@ export function AnalyticsPage({ domains = [] }) {
         <li>Uptime adalah persentase sampel online di antara sampel yang statusnya diketahui. Sampel <i>unknown</i> dan waktu <i>paused</i> tidak dihitung sebagai uptime.</li>
         <li>Availability adalah persentase waktu online dari waktu terpantau. Coverage adalah persentase waktu terpantau dari waktu yang memenuhi syarat.</li>
         <li>Toleransi downtime adalah jumlah waktu yang memenuhi syarat di setiap rentang target dikalikan persentase downtime yang diizinkan. Pada bulan berjalan, hitungan memakai periode hingga waktu laporan dan mengurangi downtime yang sudah teramati.</li>
-        <li>MTTR memakai insiden yang sudah selesai dengan durasi dibatasi pada periode laporan. MTBF membagi waktu terpantau online dengan jumlah insiden yang dimulai dalam periode laporan.</li>
+        <li>MTTR merata-ratakan waktu sejak konfirmasi hingga pulih pada insiden yang sudah selesai, dengan durasi dipotong pada batas laporan. Catatan impor memakai waktu mulai yang tercatat.</li>
+        <li>MTTA merata-ratakan waktu sejak konfirmasi hingga acknowledge pertama untuk insiden terkonfirmasi pada bulan itu dan diakui sebelum batas akhirnya. Insiden tanpa acknowledge dan catatan yang statusnya belum diketahui dilaporkan terpisah.</li>
+        <li>MTBF membagi waktu terpantau online dengan jumlah insiden yang dimulai dalam periode laporan.</li>
         <li>P50, P95, dan P99 dihitung dari sampel latency HTTP mentah yang memenuhi syarat, dengan interpolasi linear. Sampel harus memiliki status online atau offline yang diketahui dan durasi terukur yang valid. Ringkasan bulanan mengikuti pengecualian maintenance SLA.</li>
         <li>Tren DNS memakai durasi tahap DNS yang tercatat pada pemeriksaan HTTP, termasuk waktu yang terukur pada pemeriksaan gagal. Jumlah kegagalan menghitung satu kegagalan resolusi HTTP per observasi, termasuk timeout DNS.</li>
         <li>Tren TCP memakai durasi koneksi yang terukur, termasuk pada pemeriksaan gagal. Jumlah kegagalan menghitung satu kegagalan koneksi TCP per observasi, termasuk timeout koneksi.</li>

@@ -464,7 +464,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 
 ### Fase 5 · P2
 
-- [ ] **APP-34** Hitung MTTR dan MTTA dengan definisi awal dan akhir yang terlihat. Laporkan incident tanpa acknowledge secara terpisah.
+- [x] **APP-34** Hitung MTTR dan MTTA dengan definisi awal dan akhir yang terlihat. Laporkan incident tanpa acknowledge secara terpisah.
 - [ ] **APP-35** Ekspor laporan incident beserta timeline dan catatan yang boleh diakses pengguna.
 - [ ] **APP-64** Bangun baseline historis per domain untuk jam dan hari sebanding dengan syarat minimum sampel.
 - [ ] **APP-65** Deteksi anomali melalui statistik lokal seperti median bergerak dan deviasi absolut median. Uji tingkat alarm palsu.
@@ -503,6 +503,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 **APP-77** Panel **Bandingkan periode SLA** membandingkan bulan laporan dengan bulan pembanding yang dipilih untuk domain yang sama. Kedua hasil dihitung menggunakan aturan dan snapshot basis data yang sama. Panel menampilkan batas WIB, target historis per rentang, cakupan, availability, waktu tanpa data, downtime, dan maintenance yang dikecualikan. Selisih availability dan cakupan dinyatakan sebagai nilai bulan laporan dikurangi bulan pembanding dalam poin persentase. Jika salah satu nilai kosong, selisih tidak dihitung. Bulan berjalan berhenti pada waktu laporan. Fixture memverifikasi target historis yang berbeda, pembatasan maintenance, cakupan 100% dan 75% dengan selisih −25 poin, serta selisih kosong bila data pembanding tidak tersedia.
 
 **APP-80** Analitik domain menampilkan rekap catatan insiden bulanan menurut severity, durasi dalam bulan WIB, dan jumlah catatan dengan penyebab terverifikasi. Tabel rincian menampilkan RCA terverifikasi sebagai penyebab, sementara pemicu teramati tetap tersedia pada detail insiden. Durasi lintas bulan dipotong pada batas laporan. Durasi catatan impor yang tidak dapat dipastikan dan severity yang belum tercatat ditampilkan sebagai belum diketahui. Penjumlahan durasi per catatan dapat mencakup waktu yang sama pada catatan tumpang tindih. PDF insiden menampilkan severity, durasi dalam periode, dan cuplikan penyebab terverifikasi. Fixture memverifikasi insiden 420 detik dengan 120 detik dalam bulan laporan, pemisahan domain, dan penyebab terverifikasi di API serta PDF.
+
+**APP-34** MTTR merata-ratakan durasi insiden pulih yang beririsan dengan bulan laporan, dari waktu konfirmasi atau mulai yang tercatat untuk impor hingga pulih, dengan durasi dipotong pada batas bulan WIB. MTTA merata-ratakan waktu dari konfirmasi sampai acknowledge pertama untuk insiden yang dikonfirmasi pada bulan itu dan diakui sebelum batas akhir. Insiden tanpa acknowledge pada batas akhir serta catatan dengan status acknowledge yang belum diketahui dilaporkan terpisah. Keduanya tidak menambah sampel MTTA. Analitik domain menampilkan status acknowledge per insiden dan PDF rinci memuat nilai serta jumlah sampel. Fixture memverifikasi MTTR 115 detik dari 6 sampel, MTTA 60 detik dari 2 sampel, dan pemisahan catatan tanpa acknowledge dari catatan impor.
 
 ### Verifikasi fase 5
 
