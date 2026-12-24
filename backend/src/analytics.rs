@@ -743,6 +743,42 @@ pub async fn monthly_sla_report_on(
     sla_report_with_projection(conn, domain, start, end, Some(period_end)).await
 }
 
+struct SlaInputs {
+    data: Data,
+    maintenance: Vec<SlaMaintenanceSource>,
+    calendars: Vec<crate::sla_calendars::Period>,
+    maintenance_secs: f64,
+}
+
+async fn load_sla_inputs(
+    conn: &mut PgConnection,
+    domain: &str,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Result<SlaInputs, ApiError> {
+    let mut data = load_on(conn, domain, start, end).await?;
+    let maintenance = sla_maintenance_sources(conn, domain, start, end).await?;
+    let maintenance_exclusions = merge_sla_exclusions(&maintenance);
+    let calendars = crate::sla_calendars::periods(conn, domain, start, end).await?;
+    let calendar_exclusions = crate::sla_calendars::exclusions(&calendars)?;
+    let maintenance_secs = eligible_windows(&data.lives, start, end)
+        .map(|(start, end)| {
+            seconds(start, end) - included_seconds(start, end, &maintenance_exclusions)
+        })
+        .sum();
+    data.sla_exclusions = merge_exclusion_windows(
+        maintenance_exclusions
+            .into_iter()
+            .chain(calendar_exclusions),
+    );
+    Ok(SlaInputs {
+        data,
+        maintenance,
+        calendars,
+        maintenance_secs,
+    })
+}
+
 async fn sla_report_with_projection(
     conn: &mut PgConnection,
     domain: &str,
@@ -751,21 +787,12 @@ async fn sla_report_with_projection(
     period_end: Option<DateTime<Utc>>,
 ) -> Result<Value, ApiError> {
     let domain = canonicalize(domain)?;
-    let mut d = load_on(conn, &domain, start, end).await?;
-    let maintenance = sla_maintenance_sources(conn, &domain, start, end).await?;
-    let maintenance_exclusions = merge_sla_exclusions(&maintenance);
-    let calendars = crate::sla_calendars::periods(conn, &domain, start, end).await?;
-    let calendar_exclusions = crate::sla_calendars::exclusions(&calendars)?;
-    let maintenance_secs: f64 = eligible_windows(&d.lives, start, end)
-        .map(|(start, end)| {
-            seconds(start, end) - included_seconds(start, end, &maintenance_exclusions)
-        })
-        .sum();
-    d.sla_exclusions = merge_exclusion_windows(
-        maintenance_exclusions
-            .into_iter()
-            .chain(calendar_exclusions),
-    );
+    let SlaInputs {
+        data: d,
+        maintenance,
+        calendars,
+        maintenance_secs,
+    } = load_sla_inputs(conn, &domain, start, end).await?;
     let mut result = report(&domain, &d, start, end);
     let excluded_secs = result["maintenance_excluded_secs"].as_f64().unwrap_or(0.0);
     result["maintenance_excluded_secs"] = json!(rounded(maintenance_secs));
@@ -1090,6 +1117,113 @@ fn metric_change(pair: Option<(f64, f64)>) -> Value {
         "relative_pct":pair.filter(|(before,_)| *before != 0.0)
             .map(|(before,after)| rounded((after-before)/before*100.0)),
     })
+}
+
+fn performance_window(data: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> Value {
+    // Include the same held observations used by the monthly SLA at bucket boundaries.
+    let first = data
+        .samples
+        .partition_point(|sample| sample.at < start - Duration::days(2));
+    let last = data.samples.partition_point(|sample| sample.at < end);
+    let mut stats = summarize_adjusted(
+        &data.samples[first..last],
+        &data.lives,
+        start,
+        end,
+        &data.sla_exclusions,
+        false,
+    );
+    let retained = data.raw_removed_before.is_none_or(|cutoff| cutoff <= start);
+    let lifecycle_known = data.lives.first().is_some_and(|life| life.at <= start);
+    stats["source_complete"] =
+        json!(retained && lifecycle_known && stats["sample_identity_complete"] == true);
+    stats["period_start"] = json!(start);
+    stats["period_end"] = json!(end);
+    stats
+}
+
+fn performance_changes(before: &Value, after: &Value) -> Value {
+    let complete = before["source_complete"] == true && after["source_complete"] == true;
+    let enough_latency = [before, after]
+        .iter()
+        .all(|stats| stats["latency_sample_count"].as_u64().unwrap_or(0) >= 5);
+    let enough_coverage = [before, after].iter().all(|stats| {
+        stats["coverage_pct"]
+            .as_f64()
+            .is_some_and(|pct| pct >= 80.0)
+    });
+    json!([
+        performance_change(
+            "p95_latency_ms",
+            before,
+            after,
+            complete && enough_latency,
+            |baseline| (baseline * 0.20).max(25.0)
+        ),
+        performance_change(
+            "availability_time_pct",
+            before,
+            after,
+            complete && enough_coverage,
+            |_| 1.0
+        ),
+        performance_change("coverage_pct", before, after, complete, |_| 5.0),
+    ])
+}
+
+fn performance_change(
+    key: &str,
+    before: &Value,
+    after: &Value,
+    qualified: bool,
+    threshold: impl FnOnce(f64) -> f64,
+) -> Value {
+    let pair = before[key].as_f64().zip(after[key].as_f64());
+    let change = metric_change(pair.filter(|_| qualified));
+    let significant = pair
+        .filter(|_| qualified)
+        .zip(change["absolute"].as_f64())
+        .map(|((baseline, _), delta)| delta.abs() >= threshold(baseline));
+    json!({
+        "metric":key, "baseline":before[key], "current":after[key],
+        "absolute":change["absolute"], "relative_pct":change["relative_pct"],
+        "significant":significant,
+    })
+}
+
+pub(crate) async fn performance_report(
+    conn: &mut PgConnection,
+    domain: &str,
+    year: Option<i32>,
+    month: Option<u32>,
+    now: DateTime<Utc>,
+) -> Result<Value, ApiError> {
+    use chrono::Months;
+    let (start, end) = month_period(year, month, now)?;
+    let baseline_start = start
+        .checked_sub_months(Months::new(1))
+        .ok_or_else(ApiError::validation)?;
+    let span = (end - start).min(start - baseline_start);
+    let baseline_end = baseline_start + span;
+    let input = load_sla_inputs(conn, domain, start, end).await?;
+    let summary = performance_window(&input.data, start, end);
+    let comparison = performance_window(&input.data, start, start + span);
+    let mut days = Vec::new();
+    let mut day = start;
+    while day < end {
+        let next = (day + Duration::days(1)).min(end);
+        let mut stats = performance_window(&input.data, day, next);
+        stats["date"] = json!(day.with_timezone(&Jakarta).date_naive());
+        days.push(stats);
+        day = next;
+    }
+    drop(input);
+    let baseline = load_sla_inputs(conn, domain, baseline_start, baseline_end).await?;
+    let baseline = performance_window(&baseline.data, baseline_start, baseline_end);
+    Ok(json!({
+        "domain":domain,"summary":summary,"days":days,"baseline":baseline,"comparison":comparison,
+        "changes":performance_changes(&baseline,&comparison),
+    }))
 }
 
 async fn compare_sla(

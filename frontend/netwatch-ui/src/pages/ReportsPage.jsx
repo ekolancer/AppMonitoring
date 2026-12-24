@@ -12,6 +12,7 @@ const reports = [
   { kind: "WebShield", tone: "blue", category: "Keamanan & Temuan", icon: Shield, scope: "Semua temuan", description: "Temuan tersimpan dan keputusan operator." },
   { kind: "Monitoring", tone: "green", category: "Uptime & Performa", icon: Activity, scope: "Ikuti filter domain", description: "100 observasi terbaru sesuai filter domain." },
   { kind: "SLA", tone: "amber", category: "Ketersediaan & Insiden", icon: Clock3, scope: "Ikuti domain & bulan", description: "Metrik dan insiden pada bulan yang dipilih. Data kosong tetap berstatus tidak diketahui." },
+  { kind: "Performa", tone: "blue", category: "Performa aplikasi", icon: Activity, scope: "Pilih satu domain & bulan", description: "Tren harian, persentil latensi, dan perubahan penting terhadap bulan sebelumnya." },
   { kind: "SSL", tone: "red", category: "Sertifikat & TLS", icon: LockKeyhole, scope: "Semua domain", description: "Domain dengan TLS tidak valid atau sertifikat yang berakhir dalam 30 hari." },
 ];
 const months = Array.from({ length: 12 }, (_, month) =>
@@ -25,13 +26,13 @@ function ReportMonth({ value, onChange, disabled }) {
   const validYear = /^\d{4,}$/.test(draftYear) && Number.isSafeInteger(Number(draftYear)) && Number(draftYear) > 0;
   return <Dialog.Root open={open} onOpenChange={next => { if (next) setDraftYear(year); setOpen(next); }}>
       <Dialog.Trigger className="data-control report-filter" disabled={disabled} aria-labelledby="report-month-label report-month-value">
-        <span id="report-month-label" className="report-filter-label"><CalendarDays size={17} aria-hidden="true" />Bulan SLA · WIB</span>
+        <span id="report-month-label" className="report-filter-label"><CalendarDays size={17} aria-hidden="true" />Bulan laporan · WIB</span>
         <span id="report-month-value" className="report-filter-value">{months[Number(month) - 1]} {year}</span><ChevronDown size={16} aria-hidden="true" />
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="data-overlay" />
         <Dialog.Content className="data-dialog space-y-4">
-          <Dialog.Title>Pilih bulan SLA</Dialog.Title>
+          <Dialog.Title>Pilih bulan laporan</Dialog.Title>
           <Dialog.Description className="data-muted">Tentukan bulan laporan dalam zona waktu Asia/Jakarta.</Dialog.Description>
           <label className="data-field"><span>Tahun</span>
             <input className="data-control" inputMode="numeric" value={draftYear} onChange={event => setDraftYear(event.target.value)} />
@@ -62,7 +63,14 @@ export function ReportsPage({ domains = [] }) {
     setPending(kind); setError(""); setSuccess("");
     try {
       const [year, month] = period.split("-").map(Number);
-      const blob = kind === "WebShield" ? await wsApi.generateReport() : kind === "SLA" ? await api.exportSlaPdf(year, month, domain) : kind === "SSL" ? await api.exportSslCriticalPdf() : await api.exportPdf(domain);
+      const loaders = {
+        WebShield: () => wsApi.generateReport(),
+        Monitoring: () => api.exportPdf(domain),
+        SLA: () => api.exportSlaPdf(year, month, domain),
+        Performa: () => api.exportPerformancePdf(year, month, domain),
+        SSL: () => api.exportSslCriticalPdf(),
+      };
+      const blob = await loaders[kind]();
       saveDownload(blob, `AppMon-${kind}.pdf`); setSuccess(`Laporan ${kind} siap diunduh.`);
     } catch (e) { setError(e.message); } finally { setPending(""); }
   }
@@ -85,7 +93,7 @@ export function ReportsPage({ domains = [] }) {
       <section className="report-scope" aria-labelledby="report-scope">
         <div className="report-scope-title">
           <FileSearch size={25} aria-hidden="true" />
-          <div><h2 id="report-scope">Cakupan laporan</h2><p className="data-muted">Filter domain berlaku untuk Monitoring dan SLA.</p></div>
+          <div><h2 id="report-scope">Cakupan laporan</h2><p className="data-muted">Filter domain berlaku untuk Monitoring, SLA, dan Performa.</p></div>
         </div>
         <div className="report-filters">
           <DataSelect label="Domain laporan" inlineIcon={Globe2} options={domainOptions} value={domain ? "domain:" + domain : "all"}
@@ -112,7 +120,7 @@ export function ReportsPage({ domains = [] }) {
               </div>
             </div>
             <p className="report-badge report-accent report-card-scope"><span className="sr-only">Cakupan: </span>{scope}</p>
-            <button className="data-action report-download" type="button" disabled={!!pending} onClick={() => download(kind)}>
+            <button className="data-action report-download" type="button" disabled={!!pending || (kind === "Performa" && !domain)} onClick={() => download(kind)}>
               <Download size={16} aria-hidden="true" />{pending === kind ? "Menyiapkan…" : `Unduh PDF ${kind}`}
             </button>
           </li>)}

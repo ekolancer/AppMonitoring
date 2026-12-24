@@ -656,6 +656,151 @@ async fn sla_pdf(
     };
     render_pdf("Laporan SLA Bulanan",vec![format!("Period: {} to {} (UTC half-open); month boundary Asia/Jakarta",start.format("%Y-%m-%d %H:%M"),end.format("%Y-%m-%d %H:%M")),"Uptime: known sample ratio. Coverage and availability use time; unknown is not healthy.".into(),"MTTR: confirmation to recovery, clipped to period. MTBF: known-up seconds / incident onsets.".into(),"MTTA: confirmation to first acknowledge. Both events must fall within the period.".into(),"Unknown and partial values reflect data quality. See API quality flags.".into()],columns,rows,now).await
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PerformanceFilter {
+    domain: String,
+    year: Option<i32>,
+    month: Option<u32>,
+}
+
+async fn performance(
+    State(app): State<AppState>,
+    principal: Principal,
+    Query(filter): Query<PerformanceFilter>,
+) -> Result<Response, ApiError> {
+    let domain = crate::domains::canonicalize(&filter.domain)?;
+    let now = Utc::now();
+    let _rate = app
+        .operations
+        .admit(crate::rate_limit::Operation::Report, principal.user_id, 1)?;
+    let _permit = QUERY.clone().try_acquire_owned().map_err(|_| busy())?;
+    let data = tokio::time::timeout(std::time::Duration::from_secs(25), async {
+        let mut tx = app.pool.begin().await.map_err(ApiError::storage_from)?;
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            .execute(&mut *tx)
+            .await
+            .map_err(ApiError::storage_from)?;
+        let data =
+            crate::analytics::performance_report(&mut tx, &domain, filter.year, filter.month, now)
+                .await?;
+        tx.commit().await.map_err(ApiError::storage_from)?;
+        Ok::<_, ApiError>(data)
+    })
+    .await
+    .map_err(|_| {
+        ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "REPORT_TIMEOUT",
+            "Report data collection timed out",
+        )
+    })??;
+    let summary = &data["summary"];
+    let mut rows = Vec::new();
+    for (key, label) in [
+        ("availability_time_pct", "Availability %"),
+        ("coverage_pct", "Cakupan observasi %"),
+        ("p50_latency_ms", "Latency P50 ms"),
+        ("p95_latency_ms", "Latency P95 ms"),
+        ("p99_latency_ms", "Latency P99 ms"),
+        ("latency_sample_count", "Sampel latency"),
+    ] {
+        rows.push(vec![
+            "Ringkasan".into(),
+            label.into(),
+            metric(summary, key, if key.ends_with("count") { 0 } else { 4 }),
+        ]);
+    }
+    let comparison = &data["comparison"];
+    let baseline = &data["baseline"];
+    rows.push(vec![
+        "Perbandingan".into(),
+        "Periode setara WIB".into(),
+        format!(
+            "{} vs {}",
+            performance_period(baseline),
+            performance_period(comparison)
+        ),
+    ]);
+    let labels = ["Latency P95 (ms)", "Availability (pp)", "Cakupan (pp)"];
+    if let Some(changes) = data["changes"].as_array() {
+        for (change, label) in changes.iter().zip(labels) {
+            let detail = if change["significant"].is_null() {
+                format!(
+                    "{} -> {} | data pembanding tidak cukup",
+                    metric(change, "baseline", 4),
+                    metric(change, "current", 4)
+                )
+            } else {
+                let significance = if change["significant"] == true {
+                    "PENTING"
+                } else {
+                    "Di bawah ambang"
+                };
+                format!(
+                    "{} -> {} | delta {} | {}% relatif | {significance}",
+                    metric(change, "baseline", 4),
+                    metric(change, "current", 4),
+                    metric(change, "absolute", 4),
+                    metric(change, "relative_pct", 4)
+                )
+            };
+            rows.push(vec!["Perubahan".into(), label.into(), detail]);
+        }
+    }
+    if let Some(days) = data["days"].as_array() {
+        for day in days {
+            let quality = if day["source_complete"] == true {
+                ""
+            } else {
+                " | sumber parsial"
+            };
+            let detail = format!(
+                "P50 {} / P95 {} / P99 {} ms | n={} | Availability {}% | Cakupan {}%{quality}",
+                metric(day, "p50_latency_ms", 4),
+                metric(day, "p95_latency_ms", 4),
+                metric(day, "p99_latency_ms", 4),
+                metric(day, "latency_sample_count", 0),
+                metric(day, "availability_time_pct", 4),
+                metric(day, "coverage_pct", 4)
+            );
+            rows.push(vec![
+                "Tren harian".into(),
+                day["date"].as_str().unwrap_or("unknown").into(),
+                detail,
+            ]);
+        }
+    }
+    render(
+        "Laporan Performa Aplikasi",
+        vec![
+            format!("Domain {domain} | {} WIB",performance_period(summary)),
+            "Tren harian dan persentil memakai sampel SLA. Kalender dan pengecualian maintenance berlaku.".into(),
+            "Ambang penting: P95 max(25 ms, 20% baseline), availability 1 pp, dan cakupan 5 pp.".into(),
+            "P95 perlu 5 sampel dan availability perlu cakupan 80% pada masing-masing periode. Perubahan bersifat deskriptif.".into(),
+            if summary["source_complete"]==true { "Unknown menandai metrik yang tidak terukur.".into() }
+            else { "Sumber parsial. Riwayat lifecycle, retensi raw, atau timestamp ganda membatasi perbandingan.".into() },
+        ],
+        vec![("Bagian", 14), ("Metrik / tanggal WIB", 21), ("Hasil", 67)],
+        rows, now, "attachment; filename=\"AppMon-Performa.pdf\"",
+    ).await
+}
+
+fn performance_period(stats: &Value) -> String {
+    let wib = |key: &str| {
+        stats[key]
+            .as_str()
+            .and_then(|text| text.parse::<DateTime<Utc>>().ok())
+            .map(|at| {
+                at.with_timezone(&chrono_tz::Asia::Jakarta)
+                    .format("%Y-%m-%d %H:%M")
+                    .to_string()
+            })
+            .unwrap_or_else(|| "unknown".into())
+    };
+    format!("{} - {}", wib("period_start"), wib("period_end"))
+}
+
 fn sla_target(v: &Value, key: &str) -> String {
     if v[key].is_null() {
         "Unset".into()
@@ -856,6 +1001,7 @@ pub fn router() -> Router<AppState> {
         .route("/report/pdf", get(monitoring))
         .route("/report/ssl-critical/pdf", get(ssl))
         .route("/report/sla/pdf", get(sla))
+        .route("/report/performance/pdf", get(performance))
         .route("/report/incidents/{incident_id}/pdf", get(incident_pdf))
 }
 

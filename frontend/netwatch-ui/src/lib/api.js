@@ -321,6 +321,10 @@ export const api = {
     throw new ApiError("Terlalu banyak domain untuk satu tampilan SLA.", { code: "ANALYTICS_LIMIT" });
   },
   exportSlaPdf: (year, month, domain, options = {}) => apiRequest(`/report/sla/pdf${query({ year, month, domain })}`, { ...options, responseType: "pdf", timeoutMs: 30000 }),
+  exportPerformancePdf: (year, month, domain, options = {}) => apiRequest(
+    `/report/performance/pdf${query({ year, month, domain })}`,
+    { ...options, responseType: "pdf", timeoutMs: 35000 },
+  ),
   exportIncidentsPdf: (id, options = {}) => apiRequest(`/report/incidents/${enc(id)}/pdf`, {
     ...options, responseType: "pdf", timeoutMs: 35000,
   }),

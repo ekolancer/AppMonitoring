@@ -6018,3 +6018,108 @@ async fn phase5_sla_reconciles_netwatch_and_runtime_history_with_pdf() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn application_performance_pdf_reuses_percentiles_and_marks_important_changes() {
+    let (admin, pool, schema, router, _, reader) = isolated().await;
+    sqlx::raw_sql(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES('performance.example','2026-09-30 17:00Z'),
+             ('empty.example','2026-09-30 17:00Z');
+         INSERT INTO monitor_lifecycle_events
+           (domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+         SELECT domain_id,1,'2026-09-30 17:00Z',true,true,false,60,'fixture' FROM monitored_domains;
+         INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms)
+         SELECT domain,domain_id,1,start_at+make_interval(mins=>n),true,n*step
+         FROM monitored_domains CROSS JOIN generate_series(1,5) n
+         CROSS JOIN (VALUES ('2026-09-30 17:00Z'::timestamptz,10),('2026-10-31 17:00Z',20)) v(start_at,step)
+         WHERE domain='performance.example';
+         INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms)
+         SELECT domain,domain_id,1,checked_at,true,10000
+         FROM monitored_domains CROSS JOIN (VALUES ('2026-10-30 17:00Z'::timestamptz),('2026-11-30 17:00Z')) v(checked_at)
+         WHERE domain='performance.example';",
+    ).execute(&pool).await.unwrap();
+
+    let query = "/report/performance/pdf?domain=performance.example&year=2026&month=11";
+    let (_, sla) = request(
+        &router,
+        "GET",
+        "/sla/performance.example?year=2026&month=11",
+        Some(&reader),
+    )
+    .await;
+    assert_eq!(sla["p95_latency_ms"], 96.0);
+    assert_eq!(sla["p99_latency_ms"], 99.2);
+    assert_eq!(sla["latency_sample_count"], 5);
+    let download = |path: &str, token: Option<&str>| {
+        let mut builder = Request::get(path);
+        if let Some(token) = token {
+            builder = builder.header("authorization", format!("Bearer {token}"));
+        }
+        router.clone().oneshot(builder.body(Body::empty()).unwrap())
+    };
+    assert_eq!(
+        download(query, None).await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let pdf = download(query, Some(&reader)).await.unwrap();
+    assert_eq!(pdf.status(), StatusCode::OK);
+    assert_eq!(pdf.headers()["content-type"], "application/pdf");
+    let pdf = to_bytes(pdf.into_body(), 2_097_152).await.unwrap();
+    let content = String::from_utf8_lossy(&pdf);
+    for (label, value) in [
+        ("Latency P50 ms", "60.0000"),
+        ("Latency P95 ms", "96.0000"),
+        ("Latency P99 ms", "99.2000"),
+        ("48.0000 -> 96.0000", "PENTING"),
+        ("2026-11-01", "P95 96.0000"),
+        ("2026-11-02", "P95 unknown"),
+        ("Availability", "data pembanding tidak cukup"),
+    ] {
+        assert!(
+            content
+                .lines()
+                .any(|line| line.contains(label) && line.contains(value)),
+            "{label} {value}"
+        );
+    }
+    let empty = download(
+        "/report/performance/pdf?domain=empty.example&year=2026&month=11",
+        Some(&reader),
+    )
+    .await
+    .unwrap();
+    assert_eq!(empty.status(), StatusCode::OK);
+    let empty = to_bytes(empty.into_body(), 2_097_152).await.unwrap();
+    assert!(
+        String::from_utf8_lossy(&empty)
+            .lines()
+            .any(|line| line.contains("Latency P95 ms") && line.contains("unknown"))
+    );
+    for (path, status) in [
+        (
+            "/report/performance/pdf?year=2026&month=11",
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            "/report/performance/pdf?domain=performance.example&year=2026&month=13",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            "/report/performance/pdf?domain=unregistered.example&year=2026&month=11",
+            StatusCode::NOT_FOUND,
+        ),
+    ] {
+        assert_eq!(
+            download(path, Some(&reader)).await.unwrap().status(),
+            status
+        );
+    }
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

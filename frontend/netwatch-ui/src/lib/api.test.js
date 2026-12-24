@@ -721,3 +721,13 @@ test('SLA calendar preserves date-specific closures and the reviewed revision', 
   assert.equal(calls[1].options.method, 'PUT');
   assert.deepEqual(JSON.parse(calls[1].options.body), { calendar, expected_revision: current.revision });
 });
+
+test('application performance PDF requests a single domain and reporting month', async () => {
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/report/performance/pdf?year=2026&month=11&domain=performance.example');
+    assert.equal(options.method ?? 'GET', 'GET');
+    return new Response('%PDF-fixture', { headers: { 'content-type': 'application/pdf' } });
+  };
+  const pdf = await api.exportPerformancePdf(2026, 11, 'performance.example');
+  assert.equal(await pdf.text(), '%PDF-fixture');
+});
