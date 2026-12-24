@@ -273,6 +273,25 @@ function SlaTargetEditor({ domain, onSaved }) {
   );
 }
 
+function ErrorBudget({ budget }) {
+  if (!budget) return null;
+  const partial = budget.partial_observations;
+  return <section className="sla-target-periods" aria-labelledby="sla-error-budget-title">
+    <h3 id="sla-error-budget-title">Error budget periode SLA</h3>
+    <dl className="sla-latency-metrics">
+      <div><dt>{partial ? "Terpakai minimum" : "Terpakai"}</dt><dd>{number(budget.used_secs, " s")}
+        {budget.used_pct != null && <> · {number(budget.used_pct, "%")}</>}</dd></div>
+      <div><dt>{partial ? "Sisa maksimum" : "Sisa"}</dt><dd>{number(budget.remaining_secs, " s")}</dd></div>
+      <div><dt>{partial ? "Burn rate minimum" : "Burn rate"}</dt><dd>{number(budget.burn_rate, "×")}</dd></div>
+      <div><dt>{partial ? "Laju downtime minimum" : "Laju downtime"}</dt><dd>{number(budget.used_secs_per_eligible_hour, " s/jam")}</dd></div>
+    </dl>
+    <p className="sla-muted">Burn rate membagi downtime teramati dengan toleransi yang berlaku hingga akhir periode laporan.
+      Laju downtime memakai jam yang memenuhi syarat SLA sebagai penyebut.</p>
+    {budget.allowed_secs === 0 && <p className="sla-muted">Target memberi toleransi nol sehingga burn rate tidak tersedia.</p>}
+    {partial && <p className="sla-muted">Sebagian waktu belum teramati. Pemakaian dan laju adalah batas minimum, sedangkan sisa adalah batas maksimum.</p>}
+  </section>;
+}
+
 function SlaTargetPeriods({ domain, period, row, isAdmin, onSaved }) {
   return (
     <section className="sla-panel" aria-labelledby="sla-target-title">
@@ -285,6 +304,7 @@ function SlaTargetPeriods({ domain, period, row, isAdmin, onSaved }) {
         </dd>)}
       </dl>}
       {row && <DowntimeTolerance value={row.downtime_tolerance} detail />}
+      {row && <ErrorBudget budget={row.error_budget} />}
       {isAdmin && <SlaTargetEditor key={domain} domain={domain} onSaved={onSaved} />}
     </section>
   );

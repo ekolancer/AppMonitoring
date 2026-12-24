@@ -462,7 +462,7 @@ async fn sla(
             let gap_preview = &gaps[..gaps.len().min(5)];
             let gap_count = v["no_data_period_count"].as_u64().unwrap_or(0);
             let needed = if include=="sla" { 1 } else {
-                let metrics = if include=="all" { 23 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
+                let metrics = if include=="all" { 28 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
                 metrics + v["incidents"].as_array().map_or(0, |incidents| incidents.len().max(1))
             };
             if rows.len().checked_add(needed).is_none_or(|count| count > MAX_ROWS) { return Err(size_error()); }
@@ -523,6 +523,17 @@ async fn sla(
                         ("excess_secs", if limited { "Min excess s" } else { "Excess downtime s" }),
                     ] {
                         rows.push(vec![d.clone(), label.into(), metric(tolerance, key, 4)]);
+                    }
+                    let budget = &v["error_budget"];
+                    let partial = budget["partial_observations"] == true;
+                    for (key,label) in [
+                        ("used_secs", if partial { "Min budget used s" } else { "Budget used s" }),
+                        ("remaining_secs", if partial { "Max budget left s" } else { "Budget left s" }),
+                        ("used_pct", if partial { "Min budget used %" } else { "Budget used %" }),
+                        ("burn_rate", if partial { "Min budget burn x" } else { "Budget burn x" }),
+                        ("used_secs_per_eligible_hour", if partial { "Min downtime s/hour" } else { "Downtime s/hour" }),
+                    ] {
+                        rows.push(vec![d.clone(),label.into(),metric(budget,key,4)]);
                     }
                     rows.push(vec![d.clone(), "Tolerance status".into(), tolerance["status"]
                         .as_str().unwrap_or("unavailable").into()]);

@@ -4905,6 +4905,14 @@ async fn downtime_tolerance_weights_target_periods_and_flags_confirmed_excess() 
     assert_eq!(report["maintenance_excluded_secs"], 120.0);
     assert_eq!(report["downtime_secs"], 120.0);
     assert_eq!(
+        report["error_budget"],
+        json!({
+            "allowed_secs":72.0,"used_secs":120.0,"remaining_secs":0.0,"used_pct":166.6667,
+            "burn_rate":1.6667,"used_secs_per_eligible_hour":900.0,"partial_observations":false,
+            "status":"exceeded","reason":null
+        })
+    );
+    assert_eq!(
         report["downtime_tolerance"],
         json!({
             "status":"exceeded","reason":null,"allowed_secs":72.0,"remaining_secs":0.0,"excess_secs":48.0
@@ -4930,6 +4938,11 @@ async fn downtime_tolerance_weights_target_periods_and_flags_confirmed_excess() 
     assert_eq!(exact["downtime_tolerance"]["status"], "at_limit");
     assert_eq!(exact["downtime_tolerance"]["allowed_secs"], 0.0);
     assert_eq!(exact["downtime_tolerance"]["excess_secs"], 0.0);
+    assert_eq!(exact["error_budget"]["used_secs"], 0.0);
+    assert!(exact["error_budget"]["burn_rate"].is_null());
+    assert!(exact["error_budget"]["used_pct"].is_null());
+    assert!(unset["error_budget"]["used_secs"].is_null());
+    assert!(unset["error_budget"]["remaining_secs"].is_null());
 
     let pdf = router
         .clone()
@@ -4949,6 +4962,8 @@ async fn downtime_tolerance_weights_target_periods_and_flags_confirmed_excess() 
             && content.contains("Healthy seconds")
             && content.contains("Down seconds")
     );
+    assert!(content.contains("Budget used s") && content.contains("Budget left s"));
+    assert!(content.contains("Budget burn x") && content.contains("1.6667"));
     assert!(content.contains("Allowed downtime s") && content.contains("72.0000"));
     assert!(
         content.contains("Excess downtime s")
@@ -4973,6 +4988,14 @@ async fn downtime_tolerance_weights_target_periods_and_flags_confirmed_excess() 
         .unwrap();
     let (_, uncertain) = request(&router, "GET", path, Some(&operator)).await;
     assert_eq!(uncertain["unknown_secs"], 120.0);
+    assert_eq!(uncertain["error_budget"]["partial_observations"], true);
+    assert_eq!(uncertain["error_budget"]["used_secs"], 60.0);
+    assert_eq!(uncertain["error_budget"]["remaining_secs"], 12.0);
+    assert_eq!(uncertain["error_budget"]["burn_rate"], 0.8333);
+    assert_eq!(
+        uncertain["error_budget"]["used_secs_per_eligible_hour"],
+        450.0
+    );
     assert_eq!(uncertain["observed_secs"], 360.0);
     assert_eq!(uncertain["coverage_pct"], 75.0);
     assert_eq!(

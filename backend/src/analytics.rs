@@ -537,6 +537,32 @@ fn downtime_tolerance(
     })
 }
 
+fn error_budget(report: &Value, tolerance: &Value) -> Value {
+    let allowed = tolerance["allowed_secs"].as_f64();
+    let remaining = tolerance["remaining_secs"].as_f64();
+    let observed = report["observed_secs"]
+        .as_f64()
+        .is_some_and(|secs| secs > 0.0);
+    let used = remaining
+        .filter(|_| observed)
+        .and_then(|_| report["downtime_secs"].as_f64());
+    let eligible = report["eligible_secs"].as_f64().filter(|secs| *secs > 0.0);
+    let burn_rate = used
+        .zip(allowed.filter(|secs| *secs > 0.0))
+        .map(|(used, allowed)| used / allowed);
+    json!({
+        "allowed_secs":allowed,
+        "used_secs":used,
+        "remaining_secs":remaining,
+        "used_pct":burn_rate.map(|rate| rounded(rate*100.0)),
+        "burn_rate":burn_rate.map(rounded),
+        "used_secs_per_eligible_hour":used.zip(eligible).map(|(used, eligible)| rounded(3600.0*used/eligible)),
+        "partial_observations":tolerance["reason"]=="incomplete_observations",
+        "status":tolerance["status"],
+        "reason":tolerance["reason"],
+    })
+}
+
 #[derive(serde::Serialize, sqlx::FromRow)]
 struct SlaMaintenanceSource {
     schedule_id: uuid::Uuid,
@@ -616,7 +642,9 @@ pub async fn sla_report_on(
     } else {
         None
     });
-    result["downtime_tolerance"] = downtime_tolerance(&d, &targets, start, end, &result);
+    let tolerance = downtime_tolerance(&d, &targets, start, end, &result);
+    result["error_budget"] = error_budget(&result, &tolerance);
+    result["downtime_tolerance"] = tolerance;
     result["sla_target_periods"] = json!(targets);
     result["sla_maintenance_policy"] = json!({
         "version":crate::maintenance::SLA_POLICY_VERSION,
