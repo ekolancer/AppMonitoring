@@ -33,6 +33,7 @@ pub mod incidents;
 pub mod monitor_status;
 mod notifications;
 
+mod scheduled_reports;
 mod sla_calendars;
 mod sla_targets;
 mod latency_anomaly;

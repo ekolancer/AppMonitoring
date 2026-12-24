@@ -32,6 +32,12 @@ struct Claim {
     attempt: i32,
     event: Uuid,
     payload: String,
+    document: Option<ReportDocument>,
+}
+
+struct ReportDocument {
+    month: chrono::NaiveDate,
+    pdf: Vec<u8>,
 }
 #[derive(Debug, PartialEq)]
 enum Delivery {
@@ -42,6 +48,14 @@ enum Delivery {
 }
 trait Transport {
     async fn send(&self, credentials: &Credentials, text: &str) -> Delivery;
+    async fn send_document(
+        &self,
+        _credentials: &Credentials,
+        _text: &str,
+        _document: &ReportDocument,
+    ) -> Delivery {
+        Delivery::Failed("REPORT_DOCUMENT_UNAVAILABLE")
+    }
 }
 struct Telegram;
 impl Transport for Telegram {
@@ -53,12 +67,32 @@ impl Transport for Telegram {
         }
         #[cfg(not(test))]
         {
-            send_telegram(credentials, text).await
+            send_telegram(credentials, text, None).await
+        }
+    }
+    async fn send_document(
+        &self,
+        credentials: &Credentials,
+        text: &str,
+        document: &ReportDocument,
+    ) -> Delivery {
+        #[cfg(test)]
+        {
+            let _ = (credentials, text, document);
+            Delivery::Failed("LIVE_PROVIDER_DISABLED_IN_TESTS")
+        }
+        #[cfg(not(test))]
+        {
+            send_telegram(credentials, text, Some(document)).await
         }
     }
 }
 #[cfg(not(test))]
-async fn send_telegram(credentials: &Credentials, text: &str) -> Delivery {
+async fn send_telegram(
+    credentials: &Credentials,
+    text: &str,
+    document: Option<&ReportDocument>,
+) -> Delivery {
     // Destination, TLS identity and port are fixed; no proxy or redirect path exists.
     if !credentials
         .token
@@ -90,8 +124,18 @@ async fn send_telegram(credentials: &Credentials, text: &str) -> Delivery {
         Ok(Err(())) => return Delivery::Retry("TRANSPORT_ERROR", None),
         Err(_) => return Delivery::Retry("PROVIDER_TIMEOUT", None),
     };
-    let path = format!("/bot{}/sendMessage", credentials.token);
-    match tokio::time::timeout_at(deadline, exchange(tls, &path, &credentials.chat, text)).await {
+    let method = if document.is_some() {
+        "sendDocument"
+    } else {
+        "sendMessage"
+    };
+    let path = format!("/bot{}/{method}", credentials.token);
+    match tokio::time::timeout_at(
+        deadline,
+        exchange(tls, &path, &credentials.chat, text, document),
+    )
+    .await
+    {
         Ok(Ok(delivery)) => delivery,
         Ok(Err(())) => Delivery::Unconfirmed("TRANSPORT_ERROR"),
         Err(_) => Delivery::Unconfirmed("PROVIDER_TIMEOUT"),
@@ -104,7 +148,38 @@ impl Drop for Connection {
         self.0.abort();
     }
 }
-async fn exchange<T>(io: T, path: &str, chat: &str, text: &str) -> Result<Delivery, ()>
+fn telegram_body(
+    chat: &str,
+    text: &str,
+    document: Option<&ReportDocument>,
+) -> Result<(String, Bytes), ()> {
+    let Some(document) = document else {
+        let body = serde_json::to_vec(&json!({"chat_id":chat,"text":text})).map_err(|_| ())?;
+        return Ok(("application/json".into(), Bytes::from(body)));
+    };
+    let boundary = format!("appmon-{}", Uuid::new_v4().simple());
+    let month = document.month.format("%Y-%m");
+    let mut body = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"chat_id\"\r\n\r\n{chat}\r\n\
+         --{boundary}\r\nContent-Disposition: form-data; name=\"caption\"\r\n\r\n{text}\r\n\
+         --{boundary}\r\nContent-Disposition: form-data; name=\"document\"; filename=\"AppMon-SLA-{month}.pdf\"\r\n\
+         Content-Type: application/pdf\r\n\r\n"
+    ).into_bytes();
+    body.extend_from_slice(&document.pdf);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    Ok((
+        format!("multipart/form-data; boundary={boundary}"),
+        Bytes::from(body),
+    ))
+}
+
+async fn exchange<T>(
+    io: T,
+    path: &str,
+    chat: &str,
+    text: &str,
+    document: Option<&ReportDocument>,
+) -> Result<Delivery, ()>
 where
     T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
@@ -117,13 +192,13 @@ where
     let _guard = Connection(tokio::spawn(async move {
         let _ = connection.await;
     }));
-    let body = serde_json::to_vec(&json!({"chat_id":chat,"text":text})).map_err(|_| ())?;
+    let (content_type, body) = telegram_body(chat, text, document)?;
     let request = Request::builder()
         .method("POST")
         .uri(path)
         .header("host", "api.telegram.org")
-        .header("content-type", "application/json")
-        .body(Full::new(Bytes::from(body)))
+        .header("content-type", content_type)
+        .body(Full::new(body))
         .map_err(|_| ())?;
     let response = sender.send_request(request).await.map_err(|_| ())?;
     let status = response.status().as_u16();
@@ -230,7 +305,7 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
              UPDATE alert_outbox SET status='failed',
                 terminal_reason=CASE WHEN dispatch_started_at IS NOT NULL THEN 'DELIVERY_UNCONFIRMED' ELSE 'RETRY_EXHAUSTED' END,
                 last_error_code=CASE WHEN dispatch_started_at IS NOT NULL THEN 'DELIVERY_UNCONFIRMED' ELSE last_error_code END,
-                lease_owner=NULL,lease_until=NULL
+                lease_owner=NULL,lease_until=NULL,report_pdf=NULL
              WHERE id IN (SELECT id FROM alert_outbox WHERE status='pending' AND import_hold=false
                  AND (dispatch_started_at IS NOT NULL OR attempts>=8)
                  AND (lease_until IS NULL OR lease_until<=clock_timestamp())
@@ -242,7 +317,9 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
          FROM expired e WHERE a.outbox_id=e.id AND a.lease_token=e.lease_token
             AND a.status='started' AND e.terminal_reason='DELIVERY_UNCONFIRMED'",
     ).execute(&mut *tx).await.map_err(ApiError::storage_from)?;
-    let row=sqlx::query("SELECT id,domain,event_type,payload,event_id,lease_token,attempts,destination_chat_id,transition_incident_id,source_observed_at,severity,(SELECT payload FROM alert_jobs j WHERE j.id=o.alert_job_id AND j.kind='bot_command') AS subject FROM alert_outbox o WHERE status='pending' AND import_hold=false AND dispatch_started_at IS NULL AND attempts<8 AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) AND (o.alert_job_id IS NOT NULL OR (
+    let row=sqlx::query("SELECT id,domain,event_type,payload,event_id,lease_token,attempts,destination_chat_id,transition_incident_id,source_observed_at,severity,report_month,report_pdf,(SELECT payload FROM alert_jobs j WHERE j.id=o.alert_job_id AND j.kind='bot_command') AS subject FROM alert_outbox o WHERE status='pending' AND import_hold=false AND dispatch_started_at IS NULL AND attempts<8
+        AND (report_month IS NULL OR (report_pdf IS NOT NULL AND scheduled_sla_report_delivery_enabled()))
+        AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) AND (o.alert_job_id IS NOT NULL OR (
         NOT maintenance_mutes(o.domain_id,statement_timestamp()) AND NOT EXISTS (
             SELECT 1 FROM alert_outbox member WHERE member.grouped_into_outbox_id=o.id
               AND maintenance_mutes(member.domain_id,statement_timestamp())
@@ -329,6 +406,10 @@ async fn claim(pool: &PgPool) -> Result<Option<Claim>, ApiError> {
         attempt,
         event,
         payload,
+        document: row
+            .get::<Option<chrono::NaiveDate>, _>("report_month")
+            .zip(row.get::<Option<Vec<u8>>, _>("report_pdf"))
+            .map(|(month, pdf)| ReportDocument { month, pdf }),
     }))
 }
 async fn begin_dispatch(pool: &PgPool, claim: &Claim) -> Result<bool, ApiError> {
@@ -337,6 +418,7 @@ async fn begin_dispatch(pool: &PgPool, claim: &Claim) -> Result<bool, ApiError> 
              UPDATE alert_outbox SET dispatch_started_at=clock_timestamp()
              WHERE id=$1 AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp()
                 AND status='pending' AND import_hold=false AND dispatch_started_at IS NULL
+                AND (report_month IS NULL OR (report_pdf IS NOT NULL AND scheduled_sla_report_delivery_enabled()))
                 AND (alert_job_id IS NOT NULL OR (
                     NOT maintenance_mutes(domain_id,statement_timestamp()) AND NOT EXISTS (
                         SELECT 1 FROM alert_outbox member WHERE member.grouped_into_outbox_id=alert_outbox.id
@@ -387,7 +469,7 @@ async fn finish(pool: &PgPool, claim: &Claim, outcome: Delivery) -> Result<bool,
         .execute(&mut *tx)
         .await
         .map_err(|_| ApiError::storage())?;
-    let row=sqlx::query("UPDATE alert_outbox SET status=$4,last_error_code=$5,terminal_reason=$6,sent_provider_id=$7,sent_at=CASE WHEN $4='sent' THEN clock_timestamp() ELSE sent_at END,next_attempt_at=clock_timestamp()+make_interval(secs=>$8),dispatch_started_at=CASE WHEN $6::text='DELIVERY_UNCONFIRMED' THEN dispatch_started_at END,lease_owner=NULL,lease_until=NULL WHERE id=$1 AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp() AND status='pending' AND import_hold=false RETURNING alert_job_id").bind(claim.id).bind(claim.owner).bind(claim.fence).bind(status).bind(code).bind(reason).bind(provider).bind(delay as f64).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
+    let row=sqlx::query("UPDATE alert_outbox SET status=$4,last_error_code=$5,terminal_reason=$6,sent_provider_id=$7,sent_at=CASE WHEN $4='sent' THEN clock_timestamp() ELSE sent_at END,next_attempt_at=clock_timestamp()+make_interval(secs=>$8),dispatch_started_at=CASE WHEN $6::text='DELIVERY_UNCONFIRMED' THEN dispatch_started_at END,report_pdf=CASE WHEN $4='pending' THEN report_pdf END,lease_owner=NULL,lease_until=NULL WHERE id=$1 AND lease_owner=$2 AND lease_token=$3 AND lease_until>clock_timestamp() AND status='pending' AND import_hold=false RETURNING alert_job_id").bind(claim.id).bind(claim.owner).bind(claim.fence).bind(status).bind(code).bind(reason).bind(provider).bind(delay as f64).fetch_optional(&mut *tx).await.map_err(|_|ApiError::storage())?;
     if row.is_none() {
         return Ok(false);
     }
@@ -465,17 +547,25 @@ async fn process_next(state: &AppState, transport: &impl Transport) -> Result<bo
         credentials.chat = chat.clone();
     }
     let text = notification_text(&claim.payload, &credentials, claim.event);
-    if text.encode_utf16().count() > 4000 {
+    let max_text = if claim.document.is_some() { 1024 } else { 4000 };
+    if text.encode_utf16().count() > max_text {
         return finish(&state.pool, &claim, Delivery::Failed("MESSAGE_TOO_LONG")).await;
     }
     if state.cancel.is_cancelled() || !begin_dispatch(&state.pool, &claim).await? {
         release_unsent_claim(&state.pool, &claim).await?;
         return Ok(false);
     }
+    let send = async {
+        if let Some(document) = &claim.document {
+            transport.send_document(&credentials, &text, document).await
+        } else {
+            transport.send(&credentials, &text).await
+        }
+    };
     let outcome = tokio::select! {
         biased;
         _=state.cancel.cancelled()=>return Ok(false),
-        outcome=tokio::time::timeout(SEND_TIMEOUT,transport.send(&credentials,&text))=>outcome.unwrap_or(Delivery::Unconfirmed("PROVIDER_TIMEOUT")),
+        outcome=tokio::time::timeout(SEND_TIMEOUT,send)=>outcome.unwrap_or(Delivery::Unconfirmed("PROVIDER_TIMEOUT")),
     };
     finish(&state.pool, &claim, outcome).await
 }
@@ -594,7 +684,7 @@ mod tests {
             let listener=tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();let addr=listener.local_addr().unwrap();
             let server=tokio::spawn(async move{let(mut stream,_)=listener.accept().await.unwrap();let mut data=[0u8;8192];let n=stream.read(&mut data).await.unwrap();let request=String::from_utf8_lossy(&data[..n]);assert!(request.contains("chat_id"));assert!(request.contains("event:test"));let _=stream.write_all(response.as_bytes()).await;});
             let tcp=TcpStream::connect(addr).await.unwrap();
-            let result=tokio::time::timeout(Duration::from_secs(2),exchange(tcp,"/mock/sendMessage","fixture-chat","message [event:test]")).await.unwrap().unwrap();
+            let result=tokio::time::timeout(Duration::from_secs(2),exchange(tcp,"/mock/sendMessage","fixture-chat","message [event:test]",None)).await.unwrap().unwrap();
             assert_eq!(result,expected);server.await.unwrap();
         }
     }
@@ -765,7 +855,8 @@ mod tests {
                     fence: first.fence,
                     attempt: 1,
                     event: first.event,
-                    payload: String::new()
+                    payload: String::new(),
+                    document: None,
                 },
                 Delivery::Sent(None)
             )
@@ -897,6 +988,212 @@ mod tests {
             std::future::pending().await
         }
     }
+    #[test]
+    fn telegram_document_uses_multipart_with_unchanged_pdf_bytes() {
+        let document = ReportDocument {
+            month: chrono::NaiveDate::from_ymd_opt(2026, 10, 1).unwrap(),
+            pdf: b"%PDF-1.4\n%fixture\xFE\xFF\n".to_vec(),
+        };
+        let (content_type, body) = telegram_body("-123", "Ringkasan SLA", Some(&document)).unwrap();
+        let boundary = content_type
+            .strip_prefix("multipart/form-data; boundary=")
+            .unwrap();
+        assert!(body.starts_with(format!("--{boundary}\r\n").as_bytes()));
+        assert!(body.ends_with(format!("\r\n--{boundary}--\r\n").as_bytes()));
+        assert!(
+            body.windows(document.pdf.len())
+                .any(|part| part == document.pdf)
+        );
+        let text = String::from_utf8_lossy(&body);
+        assert!(text.contains("name=\"chat_id\"\r\n\r\n-123"));
+        assert!(text.contains("name=\"caption\"\r\n\r\nRingkasan SLA"));
+        assert!(text.contains("name=\"document\"; filename=\"AppMon-SLA-2026-10.pdf\"\r\nContent-Type: application/pdf"));
+    }
+
+    struct ReportSink {
+        calls: std::sync::atomic::AtomicUsize,
+        cancel_after_accept: Option<tokio_util::sync::CancellationToken>,
+    }
+
+    impl Transport for ReportSink {
+        async fn send(&self, _: &Credentials, _: &str) -> Delivery {
+            panic!("scheduled PDF must use document delivery");
+        }
+
+        async fn send_document(
+            &self,
+            credentials: &Credentials,
+            caption: &str,
+            document: &ReportDocument,
+        ) -> Delivery {
+            assert_eq!(credentials.chat, "-9012345678");
+            assert!(caption.contains("[event:"));
+            assert!(document.pdf.starts_with(b"%PDF-"));
+            assert!(String::from_utf8_lossy(&document.pdf).contains("reports.example"));
+            let attempt = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if let Some(cancel) = &self.cancel_after_accept {
+                cancel.cancel();
+                return std::future::pending().await;
+            }
+            if attempt == 0 {
+                Delivery::Retry("PROVIDER_RATE_LIMIT", Some(1))
+            } else {
+                Delivery::Sent(Some("fixture-document-receipt".into()))
+            }
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "requires isolated phase3_ PostgreSQL database"]
+    async fn scheduled_sla_pdf_records_generation_failure_and_deduplicates_document_delivery() {
+        use crate::scheduled_reports::{enqueue, generate_next};
+        use std::sync::atomic::Ordering::SeqCst;
+        let (pool, admin, schema) = isolated().await;
+        let auth = Arc::new(
+            crate::auth::AuthService::new(crate::auth::AuthOptions {
+                signing_keys: std::collections::BTreeMap::from([("test".into(), vec![17; 32])]),
+                active_kid: "test".into(),
+                issuer: "test".into(),
+                audience: "test".into(),
+                argon2_enabled: false,
+                ttl_seconds: 3600,
+            })
+            .unwrap(),
+        );
+        let configuration = Arc::new(
+            crate::configuration::ConfigurationService::new([23; 32], "test".into()).unwrap(),
+        );
+        let state = AppState::new(pool.clone(), auth.clone(), configuration.clone());
+        let restarted = AppState::new(pool.clone(), auth, configuration.clone());
+        let at = |s: &str| s.parse::<chrono::DateTime<chrono::Utc>>().unwrap();
+        let due = at("2026-09-01T00:00:00Z");
+        assert!(!enqueue(&state, due).await.unwrap());
+        sqlx::raw_sql(
+            "INSERT INTO app_config(key,value) VALUES ('telegram_alerts_enabled','true'),('telegram_monthly_sla_pdf_enabled','true')
+             ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value;
+             INSERT INTO monitored_domains(domain,added_at) VALUES ('reports.example','2026-07-01T00:00:00Z')",
+        ).execute(&pool).await.unwrap();
+        assert!(
+            !enqueue(&state, due - chrono::Duration::seconds(1))
+                .await
+                .unwrap()
+        );
+        let (a, b) = tokio::join!(enqueue(&state, due), enqueue(&restarted, due));
+        assert_ne!(a.unwrap(), b.unwrap());
+        let pending: (chrono::NaiveDate,String) = sqlx::query_as(
+            "SELECT report_month,last_error_code FROM alert_outbox WHERE event_type='monthly_sla_pdf'"
+        ).fetch_one(&pool).await.unwrap();
+        assert_eq!(pending.0.to_string(), "2026-08-01");
+        assert_eq!(pending.1, "REPORT_TELEGRAM_UNAVAILABLE");
+        for (key, secret) in [
+            ("telegram_bot_token", "fixture-bot-token"),
+            ("telegram_chat_id", "-9012345678"),
+        ] {
+            sqlx::query("INSERT INTO app_config(key,value) VALUES($1,$2)")
+                .bind(key)
+                .bind(configuration.encrypt_secret(key, secret).unwrap())
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+
+        ready(&pool).await;
+        assert!(claim(&pool).await.unwrap().is_none());
+        let (a, b) = tokio::join!(generate_next(&state, due), generate_next(&restarted, due));
+        assert_ne!(a.unwrap(), b.unwrap());
+        let sink = ReportSink {
+            calls: Default::default(),
+            cancel_after_accept: None,
+        };
+        assert!(process_next(&state, &sink).await.unwrap());
+        let before_retry: (String, Vec<u8>) =
+            sqlx::query_as("SELECT status,report_pdf FROM alert_outbox")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(before_retry.0, "pending");
+        assert!(before_retry.1.starts_with(b"%PDF-"));
+        ready(&pool).await;
+        assert!(process_next(&restarted, &sink).await.unwrap());
+        assert!(
+            !enqueue(&restarted, due + chrono::Duration::days(2))
+                .await
+                .unwrap()
+        );
+        ready(&pool).await;
+        assert!(!process_next(&restarted, &sink).await.unwrap());
+        assert_eq!(sink.calls.load(SeqCst), 2);
+        let delivered: (String, Option<String>, bool) =
+            sqlx::query_as("SELECT status,sent_provider_id,report_pdf IS NULL FROM alert_outbox")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            delivered,
+            ("sent".into(), Some("fixture-document-receipt".into()), true)
+        );
+
+        let next = at("2026-10-01T00:00:00Z");
+        assert!(enqueue(&state, next).await.unwrap());
+        assert!(generate_next(&state, next).await.unwrap());
+        let interrupted = ReportSink {
+            calls: Default::default(),
+            cancel_after_accept: Some(state.cancel.clone()),
+        };
+        ready(&pool).await;
+        assert!(!process_next(&state, &interrupted).await.unwrap());
+        assert_eq!(interrupted.calls.load(SeqCst), 1);
+        sqlx::query("UPDATE alert_outbox SET lease_until=clock_timestamp()-interval '1 second' WHERE status='pending'")
+            .execute(&pool).await.unwrap();
+        ready(&pool).await;
+        assert!(!process_next(&restarted, &sink).await.unwrap());
+        assert_eq!(sink.calls.load(SeqCst), 2);
+        assert_eq!(
+            sqlx::query_scalar::<_, String>(
+                "SELECT terminal_reason FROM alert_outbox WHERE report_month='2026-09-01'"
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+            "DELIVERY_UNCONFIRMED"
+        );
+
+        let last = at("2026-11-01T00:00:00Z");
+        assert!(enqueue(&restarted, last).await.unwrap());
+        sqlx::query(
+            "INSERT INTO monitored_domains(domain,added_at)
+                     SELECT 'overflow-'||n||'.example',now() FROM generate_series(1,100) n",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert!(generate_next(&restarted, last).await.unwrap());
+        let failed: (String, String, String) = sqlx::query_as(
+            "SELECT o.status,o.terminal_reason,a.error_code FROM alert_outbox o
+             JOIN alert_delivery_attempts a ON a.outbox_id=o.id WHERE o.report_month='2026-10-01'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            failed,
+            (
+                "failed".into(),
+                "REPORT_GENERATION_LIMIT".into(),
+                "REPORT_GENERATION_LIMIT".into()
+            )
+        );
+        ready(&pool).await;
+        assert!(!process_next(&restarted, &sink).await.unwrap());
+        assert_eq!(sink.calls.load(SeqCst), 2);
+        pool.close().await;
+        sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+    }
+
     struct ReceiptSink(std::sync::atomic::AtomicUsize);
     impl Transport for ReceiptSink {
         async fn send(&self, _credentials: &Credentials, text: &str) -> Delivery {

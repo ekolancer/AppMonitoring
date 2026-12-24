@@ -58,7 +58,7 @@ async fn list(
     )
     .bind(&query.channel).fetch_one(&mut *tx).await.map_err(ApiError::storage_from)?;
     let rows = sqlx::query(
-        "SELECT o.id,o.channel,o.domain,o.event_type,o.status,o.created_at,o.sent_at,o.next_attempt_at,
+        "SELECT o.id,o.channel,o.domain,o.event_type,o.status,o.created_at,o.sent_at,o.next_attempt_at,o.report_month,
             o.grouped_into_outbox_id,o.legacy_attempt_count,o.last_error_code,o.terminal_reason,
             (SELECT count(*) FROM alert_delivery_attempts a WHERE a.outbox_id=o.id) AS recorded_attempts
          FROM alert_outbox o WHERE NOT o.import_hold AND ($1::text IS NULL OR o.channel=$1)
@@ -72,6 +72,7 @@ async fn list(
         json!({
             "id":row.get::<i32,_>("id"),"channel":row.get::<String,_>("channel"),
             "domain":row.get::<String,_>("domain"),"event_type":row.get::<Option<String>,_>("event_type"),
+            "report_month":row.get::<Option<chrono::NaiveDate>,_>("report_month"),
             "status":row.get::<String,_>("status"),"created_at":row.get::<DateTime<Utc>,_>("created_at"),
             "sent_at":row.get::<Option<DateTime<Utc>>,_>("sent_at"),
             "next_attempt_at":row.get::<DateTime<Utc>,_>("next_attempt_at"),

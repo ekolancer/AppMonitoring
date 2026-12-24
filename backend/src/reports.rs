@@ -246,33 +246,13 @@ fn pdf(
 }
 pub(crate) async fn render(
     title: &'static str,
-    mut scope: Vec<String>,
+    scope: Vec<String>,
     columns: Vec<(&'static str, usize)>,
-    mut rows: Vec<Vec<String>>,
+    rows: Vec<Vec<String>>,
     generated: DateTime<Utc>,
     filename: &'static str,
 ) -> Result<Response, ApiError> {
-    crate::storage_capacity::admit_workspace()?;
-    let permit = RENDER.clone().try_acquire_owned().map_err(|_| busy())?;
-    let worker = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        for cell in scope.iter_mut().chain(rows.iter_mut().flatten()) {
-            if let std::borrow::Cow::Owned(safe) = crate::redaction::text(cell) {
-                *cell = safe;
-            }
-        }
-        pdf(title, &scope, &columns, &rows, generated)
-    });
-    let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), worker)
-        .await
-        .map_err(|_| {
-            ApiError::new(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "REPORT_TIMEOUT",
-                "Report rendering timed out",
-            )
-        })?
-        .map_err(|_| ApiError::storage())??;
+    let bytes = render_pdf(title, scope, columns, rows, generated).await?;
     Ok((
         [
             (header::CONTENT_TYPE, "application/pdf"),
@@ -284,6 +264,37 @@ pub(crate) async fn render(
     )
         .into_response())
 }
+
+async fn render_pdf(
+    title: &'static str,
+    mut scope: Vec<String>,
+    columns: Vec<(&'static str, usize)>,
+    mut rows: Vec<Vec<String>>,
+    generated: DateTime<Utc>,
+) -> Result<Vec<u8>, ApiError> {
+    crate::storage_capacity::admit_workspace()?;
+    let permit = RENDER.clone().try_acquire_owned().map_err(|_| busy())?;
+    let worker = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        for cell in scope.iter_mut().chain(rows.iter_mut().flatten()) {
+            if let std::borrow::Cow::Owned(safe) = crate::redaction::text(cell) {
+                *cell = safe;
+            }
+        }
+        pdf(title, &scope, &columns, &rows, generated)
+    });
+    tokio::time::timeout(std::time::Duration::from_secs(5), worker)
+        .await
+        .map_err(|_| {
+            ApiError::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "REPORT_TIMEOUT",
+                "Report rendering timed out",
+            )
+        })?
+        .map_err(|_| ApiError::storage())?
+}
+
 fn nullable<T: ToString>(value: Option<T>) -> String {
     value
         .map(|v| v.to_string())
@@ -433,6 +444,41 @@ async fn sla(
     let _rate = app
         .operations
         .admit(crate::rate_limit::Operation::Report, principal.user_id, 1)?;
+    let bytes = sla_pdf(&app, domain, include, start, end, now).await?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/pdf"),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"AppMon-SLA.pdf\"",
+            ),
+            (header::CACHE_CONTROL, "no-store"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        bytes,
+    )
+        .into_response())
+}
+
+pub(crate) async fn scheduled_sla_pdf(
+    app: &AppState,
+    month: chrono::NaiveDate,
+    now: DateTime<Utc>,
+) -> Result<Vec<u8>, ApiError> {
+    use chrono::Datelike;
+    let (start, end) =
+        crate::analytics::month_period(Some(month.year()), Some(month.month()), now)?;
+    sla_pdf(app, None, "sla", start, end, now).await
+}
+
+async fn sla_pdf(
+    app: &AppState,
+    domain: Option<String>,
+    include: &str,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+    now: DateTime<Utc>,
+) -> Result<Vec<u8>, ApiError> {
     let _permit = QUERY.clone().try_acquire_owned().map_err(|_| busy())?;
     let rows = tokio::time::timeout(std::time::Duration::from_secs(30), async {
         let mut tx = app.pool.begin().await.map_err(|_| ApiError::storage())?;
@@ -604,7 +650,7 @@ async fn sla(
     } else {
         vec![("Domain", 27), ("Metric / incident", 22), ("Value", 50)]
     };
-    render("Laporan SLA Bulanan",vec![format!("Period: {} to {} (UTC half-open); month boundary Asia/Jakarta",start.format("%Y-%m-%d %H:%M"),end.format("%Y-%m-%d %H:%M")),"Uptime: known sample ratio. Coverage and availability use time; unknown is not healthy.".into(),"MTTR: confirmation to recovery, clipped to period. MTBF: known-up seconds / incident onsets.".into(),"MTTA: confirmation to first acknowledge. Both events must fall within the period.".into(),"Unknown and partial values reflect data quality. See API quality flags.".into()],columns,rows,now,"attachment; filename=\"AppMon-SLA.pdf\"").await
+    render_pdf("Laporan SLA Bulanan",vec![format!("Period: {} to {} (UTC half-open); month boundary Asia/Jakarta",start.format("%Y-%m-%d %H:%M"),end.format("%Y-%m-%d %H:%M")),"Uptime: known sample ratio. Coverage and availability use time; unknown is not healthy.".into(),"MTTR: confirmation to recovery, clipped to period. MTBF: known-up seconds / incident onsets.".into(),"MTTA: confirmation to first acknowledge. Both events must fall within the period.".into(),"Unknown and partial values reflect data quality. See API quality flags.".into()],columns,rows,now).await
 }
 fn sla_target(v: &Value, key: &str) -> String {
     if v[key].is_null() {

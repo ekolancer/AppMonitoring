@@ -23,7 +23,7 @@ const deliveryStatuses = {
 };
 const eventLabels = { offline: "Gangguan HTTP", recovery: "Pemulihan", downtime_reminder: "Pengingat downtime",
   latency: "Latensi", flapping: "Flapping", ssl_digest: "Pengingat SSL", daily_summary: "Ringkasan harian AppMon",
-  weekly_summary: "Ringkasan mingguan AppMon", monthly_summary: "Ringkasan bulanan AppMon" };
+  weekly_summary: "Ringkasan mingguan AppMon", monthly_summary: "Ringkasan bulanan AppMon", monthly_sla_pdf: "Laporan SLA bulanan (PDF)" };
 
 function Badge({ children, tone = "neutral" }) {
   return <span className="inc-badge" data-tone={tone}><span aria-hidden="true" />{children}</span>;

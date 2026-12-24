@@ -67,6 +67,12 @@ pub(crate) fn safe_delivery_code(code: Option<String>) -> Option<String> {
         | "PROVIDER_INVALID_RESPONSE"
         | "BOT_DESTINATION_REVOKED"
         | "MESSAGE_TOO_LONG"
+        | "REPORT_SCHEDULE_DISABLED"
+        | "REPORT_TELEGRAM_UNAVAILABLE"
+        | "REPORT_GENERATION_LIMIT"
+        | "REPORT_GENERATION_TIMEOUT"
+        | "REPORT_GENERATION_FAILED"
+        | "REPORT_DOCUMENT_UNAVAILABLE"
         | "DELIVERY_UNCONFIRMED"
         | "RETRY_EXHAUSTED"
         | "INCIDENT_RECOVERED"
@@ -141,7 +147,7 @@ async fn retry(
     .execute(&mut *tx)
     .await
     .map_err(ApiError::storage_from)?;
-    let changed=sqlx::query("UPDATE alert_outbox o SET status='pending',attempts=0,next_attempt_at=clock_timestamp(),terminal_reason=NULL,last_error_code=NULL,lease_owner=NULL,lease_until=NULL WHERE id=$1 AND status='failed' AND import_hold=false
+    let changed=sqlx::query("UPDATE alert_outbox o SET status='pending',attempts=0,report_generation_attempts=0,next_attempt_at=clock_timestamp(),terminal_reason=NULL,last_error_code=NULL,lease_owner=NULL,lease_until=NULL WHERE id=$1 AND status='failed' AND import_hold=false
         AND terminal_reason IS DISTINCT FROM 'DELIVERY_UNCONFIRMED' AND dispatch_started_at IS NULL
         AND (reminder_incident_id IS NULL OR (
             EXISTS(SELECT 1 FROM monitor_incidents i WHERE i.incident_id=o.reminder_incident_id AND NOT i.resolved)

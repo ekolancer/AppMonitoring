@@ -20,6 +20,12 @@ const reasons = {
   PROVIDER_REJECTED: "Pesan ditolak penyedia",
   PROVIDER_INVALID_RESPONSE: "Respons penyedia tidak valid",
   BOT_DESTINATION_REVOKED: "Izin tujuan sudah dicabut",
+  REPORT_SCHEDULE_DISABLED: "Jadwal PDF dinonaktifkan",
+  REPORT_TELEGRAM_UNAVAILABLE: "Pengiriman Telegram atau kredensial belum tersedia",
+  REPORT_GENERATION_LIMIT: "Laporan melampaui batas ukuran atau jumlah data",
+  REPORT_GENERATION_TIMEOUT: "Pembuatan PDF melampaui waktu tunggu",
+  REPORT_GENERATION_FAILED: "Pembuatan PDF gagal",
+  REPORT_DOCUMENT_UNAVAILABLE: "Layanan pengiriman dokumen tidak tersedia",
   MESSAGE_TOO_LONG: "Pesan melampaui batas panjang",
   RETRY_EXHAUSTED: "Batas percobaan tercapai",
   INCIDENT_RECOVERED: "Insiden sudah pulih",
@@ -113,7 +119,7 @@ export function DeliveryHistory({ revision, eventLabels }) {
                 <th scope="col">Waktu (WIB)</th><th scope="col">Status</th><th scope="col">Keterangan</th></tr></thead>
               <tbody>{data.items.map(item => <tr key={item.id}>
                 <th scope="row">#{item.id} · {item.domain}
-                  <small className="inc-secondary">{eventLabels[item.event_type] ?? "Notifikasi"}</small>
+                  <small className="inc-secondary">{eventLabels[item.event_type] ?? "Notifikasi"}{item.report_month && ` · ${item.report_month.slice(0, 7)} WIB`}</small>
                 </th>
                 <td>{item.channel === "telegram" ? "Telegram" : item.channel}</td>
                 <td>

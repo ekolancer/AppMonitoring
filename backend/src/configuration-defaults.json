@@ -35,6 +35,7 @@
   "telegram_daily_summary_enabled": false,
   "telegram_weekly_summary_enabled": false,
   "telegram_monthly_summary_enabled": false,
+  "telegram_monthly_sla_pdf_enabled": false,
   "telegram_digest_threshold": 3,
   "alert_failure_threshold": 1,
   "alert_recovery_threshold": 1,
