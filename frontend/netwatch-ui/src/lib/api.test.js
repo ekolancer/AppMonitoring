@@ -702,3 +702,22 @@ test('deployment comparison is scoped to the incident marker and selected hours'
   };
   assert.equal((await api.compareIncidentDeployment(id, '42', 6)).interpretation, 'descriptive_only');
 });
+
+test('SLA calendar preserves date-specific closures and the reviewed revision', async () => {
+  const calls = [];
+  const calendar = {
+    timezone: 'Asia/Jakarta', weekdays: [1, 2, 3, 4, 5],
+    hours: { open_minute: 540, close_minute: 1020 },
+    exceptions: { '2026-12-25': null },
+  };
+  const current = { revision: 'fixture-revision', calendar };
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return json({ current });
+  };
+  assert.deepEqual(await api.getSlaCalendar('calendar.example'), { current });
+  await api.updateSlaCalendar('calendar.example', { calendar, expected_revision: current.revision });
+  assert.deepEqual(calls.map(call => call.url), Array(2).fill('/api/sla/calendar.example/calendar'));
+  assert.equal(calls[1].options.method, 'PUT');
+  assert.deepEqual(JSON.parse(calls[1].options.body), { calendar, expected_revision: current.revision });
+});

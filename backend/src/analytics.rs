@@ -693,14 +693,27 @@ async fn sla_maintenance_sources(
 }
 
 fn merge_sla_exclusions(sources: &[SlaMaintenanceSource]) -> Vec<ExcludedWindow> {
+    merge_exclusion_windows(
+        sources
+            .iter()
+            .filter(|window| window.exclude_sla)
+            .map(|window| (window.period_start, window.period_end)),
+    )
+}
+
+fn merge_exclusion_windows(
+    windows: impl IntoIterator<Item = ExcludedWindow>,
+) -> Vec<ExcludedWindow> {
+    let mut windows: Vec<_> = windows.into_iter().collect();
+    windows.sort_unstable();
     let mut merged: Vec<ExcludedWindow> = Vec::new();
-    for window in sources.iter().filter(|window| window.exclude_sla) {
+    for (start, end) in windows {
         if let Some(last) = merged.last_mut()
-            && window.period_start <= last.1
+            && start <= last.1
         {
-            last.1 = last.1.max(window.period_end);
+            last.1 = last.1.max(end);
         } else {
-            merged.push((window.period_start, window.period_end));
+            merged.push((start, end));
         }
     }
     merged
@@ -740,8 +753,30 @@ async fn sla_report_with_projection(
     let domain = canonicalize(domain)?;
     let mut d = load_on(conn, &domain, start, end).await?;
     let maintenance = sla_maintenance_sources(conn, &domain, start, end).await?;
-    d.sla_exclusions = merge_sla_exclusions(&maintenance);
+    let maintenance_exclusions = merge_sla_exclusions(&maintenance);
+    let calendars = crate::sla_calendars::periods(conn, &domain, start, end).await?;
+    let calendar_exclusions = crate::sla_calendars::exclusions(&calendars)?;
+    let maintenance_secs: f64 = eligible_windows(&d.lives, start, end)
+        .map(|(start, end)| {
+            seconds(start, end) - included_seconds(start, end, &maintenance_exclusions)
+        })
+        .sum();
+    d.sla_exclusions = merge_exclusion_windows(
+        maintenance_exclusions
+            .into_iter()
+            .chain(calendar_exclusions),
+    );
     let mut result = report(&domain, &d, start, end);
+    let excluded_secs = result["maintenance_excluded_secs"].as_f64().unwrap_or(0.0);
+    result["maintenance_excluded_secs"] = json!(rounded(maintenance_secs));
+    result["calendar_excluded_secs"] = json!(rounded((excluded_secs - maintenance_secs).max(0.0)));
+    result["sla_calendar_policy"] = json!({
+        "version":"operating_hours_v1",
+        "default":"24/7",
+        "period_count":calendars.len(),
+        "periods":calendars.iter().take(20).collect::<Vec<_>>(),
+        "periods_truncated":calendars.len()>20,
+    });
     let targets = crate::sla_targets::periods(conn, &domain, start, end).await?;
     if targets.len() > EVENT_CAP as usize {
         return Err(bound_error());
@@ -759,7 +794,13 @@ async fn sla_report_with_projection(
             .and_then(|target| target.target_pct)
             .filter(|_| d.lives.last().is_some_and(|life| life.eligible));
         let future_exclusions = if end < period_end && future_target.is_some() {
-            merge_sla_exclusions(&sla_maintenance_sources(conn, &domain, end, period_end).await?)
+            let maintenance = sla_maintenance_sources(conn, &domain, end, period_end).await?;
+            let calendars = crate::sla_calendars::periods(conn, &domain, end, period_end).await?;
+            merge_exclusion_windows(
+                merge_sla_exclusions(&maintenance)
+                    .into_iter()
+                    .chain(crate::sla_calendars::exclusions(&calendars)?),
+            )
         } else {
             vec![]
         };
@@ -1123,6 +1164,7 @@ async fn compare_sla(
             "known_down_secs",
             "unknown_secs",
             "maintenance_excluded_secs",
+            "calendar_excluded_secs",
             "completeness",
             "quality_reasons",
         ] {
@@ -1818,6 +1860,7 @@ pub fn router() -> Router<AppState> {
         .route("/timeseries/{domain}/aggregated", get(aggregated))
         .route_layer(axum::middleware::from_fn(analytics_limit))
         .merge(crate::sla_targets::router())
+        .merge(crate::sla_calendars::router())
         .route(
             "/timeseries/refresh",
             post(refresh).layer(axum::middleware::from_fn(analytics_deadline)),

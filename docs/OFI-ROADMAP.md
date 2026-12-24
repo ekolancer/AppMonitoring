@@ -474,7 +474,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 - [x] **APP-70** Bandingkan latency, availability, error dan incident sebelum serta sesudah deployment tanpa menyimpulkan sebab otomatis.
 - [x] **APP-73** Tampilkan error budget terpakai dan tersisa beserta laju pemakaian pada periode SLA.
 - [x] **APP-74** Estimasikan risiko pelanggaran SLA berdasarkan tren, sisa periode dan kecukupan data.
-- [ ] **APP-78** Tambahkan kalender jam operasional dengan zona waktu, akhir pekan dan pengecualian hari tertentu.
+- [x] **APP-78** Tambahkan kalender jam operasional dengan zona waktu, akhir pekan dan pengecualian hari tertentu.
 - [ ] **APP-79** Jadwalkan pembuatan dan pengiriman laporan PDF atau Excel. Catat kegagalan dan cegah pengiriman ganda.
 - [ ] **APP-81** Buat laporan performa aplikasi dengan tren, persentil dan perubahan penting.
 - [ ] **APP-82** Sediakan rentang tanggal kustom dengan validasi batas, zona waktu dan ekspor konsisten.
@@ -523,6 +523,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 **APP-73** Panel **Target SLA** dan PDF rinci menampilkan error budget terpakai dan tersisa, persentase pemakaian, burn rate, serta laju downtime per jam yang memenuhi syarat. Burn rate adalah downtime teramati dibagi toleransi APP-72 dalam periode laporan yang sama. Toleransi nol menghasilkan burn rate dan persentase kosong. Untuk observasi parsial, pemakaian dan laju adalah batas minimum, sedangkan sisa adalah batas maksimum. Ketika tidak ada pengamatan atau hasil observasi bertentangan, angka pemakaian dan laju tidak ditampilkan. Fixture memverifikasi 120 detik terpakai dari 72 detik toleransi, sisa nol, burn rate 1,6667×, dan hasil pada observasi parsial.
 
 **APP-74** Panel **Target SLA** dan PDF rinci menampilkan risiko pelampauan error budget bulanan dan perkiraan waktu habis. Proyeksi meneruskan laju downtime per jam yang memenuhi syarat hingga akhir bulan WIB, dengan asumsi domain tetap aktif dan target terakhir tetap berlaku. Budget akhir bulan menjumlahkan toleransi historis dan toleransi waktu tersisa setelah mengurangi maintenance terjadwal yang ditandai untuk SLA. Perkiraan waktu memerlukan observasi lengkap selama minimal satu jam dan dua pemeriksaan. Peringatan pelampauan tetap muncul jika downtime teramati sudah melebihi proyeksi budget akhir bulan. Fixture memverifikasi waktu habis dengan jeda maintenance, data tidak cukup, toleransi nol, dan periode tertutup.
+
+**APP-78** Admin dapat mengatur kalender SLA per domain pada panel **Target SLA**. Kalender memakai zona waktu IANA dan satu rentang jam lokal untuk hari mingguan yang dipilih, termasuk akhir pekan bila diperlukan. Pengecualian tanggal lokal dapat menutup hari atau mengganti jamnya. Pada transisi DST, batas lokal yang hilang maju ke menit valid berikutnya. Jika jam berulang, pembukaan memakai kejadian pertama dan penutupan memakai kejadian terakhir. Kalender default berlaku 24/7. Revisi efektif sejak disimpan, sehingga laporan lama mempertahankan kebijakan saat observasi. Waktu di luar kalender dikurangi dari waktu yang memenuhi syarat SLA dan proyeksi error budget. Laporan memisahkan detik di luar jam operasional dari maintenance dan menghitung irisan satu kali. Fixture memverifikasi DST, hari tutup dan pembukaan akhir pekan, perubahan jam pada tanggal tertentu, irisan maintenance, serta laporan historis setelah kalender dikembalikan ke 24/7.
 
 ### Verifikasi fase 5
 

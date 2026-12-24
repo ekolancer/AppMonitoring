@@ -5659,3 +5659,142 @@ async fn deployment_comparison_aligns_windows_without_inferring_causation() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn sla_calendar_applies_date_exceptions_without_rewriting_previous_months() {
+    use chrono::{DateTime, Utc};
+    let (admin, pool, schema, router, owner, reader) = isolated().await;
+    let month: DateTime<Utc> = "2026-10-31T17:00:00Z".parse().unwrap();
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES('calendar.example',$1) RETURNING domain_id",
+    ).bind(month).fetch_one(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_lifecycle_events
+           (domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+         VALUES ($1,1,$2,true,false,false,60,'fixture'),
+                ($1,1,'2026-11-02 13:00Z',true,true,false,60,'fixture'),
+                ($1,1,'2026-11-02 17:00Z',true,false,false,60,'fixture')",
+    )
+    .bind(id)
+    .bind(month)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let calendar = json!({
+        "timezone":"America/New_York","weekdays":[1,2,3,4,5],
+        "hours":{"open_minute":540,"close_minute":660},
+        "exceptions":{"2026-11-02":{"open_minute":570,"close_minute":630}}
+    });
+    let revision: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitor_sla_calendar_versions(domain_id,calendar,effective_from,author_user_id)
+         VALUES ($1,$2,$3,gen_random_uuid()) RETURNING revision",
+    ).bind(id).bind(&calendar).bind(month).fetch_one(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_sla_target_versions(domain_id,target_ppm,effective_from,author_user_id)
+         VALUES ($1,990000,$2,gen_random_uuid())",
+    ).bind(id).bind(month).execute(&pool).await.unwrap();
+    let maintenance: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitor_maintenance_schedules(id,scope,target,reason,mute,exclude_sla,recurrence,created_by)
+         VALUES(gen_random_uuid(),'domain','calendar.example','Fixture overlap',false,true,'once','fixture')
+         RETURNING id",
+    ).fetch_one(&pool).await.unwrap();
+    sqlx::query("INSERT INTO monitor_maintenance_targets(schedule_id,domain_id) VALUES ($1,$2)")
+        .bind(maintenance)
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_maintenance_windows(schedule_id,starts_at,ends_at)
+                 VALUES ($1,'2026-11-02 14:15Z','2026-11-02 14:45Z')",
+    )
+    .bind(maintenance)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online)
+         SELECT 'calendar.example',$1,1,checked_at,
+                checked_at >= '2026-11-02 15:00Z'::timestamptz AND checked_at < '2026-11-02 15:30Z'::timestamptz
+         FROM generate_series('2026-11-02 13:00Z'::timestamptz,'2026-11-02 16:59Z'::timestamptz,
+                              interval '1 minute') checked_at",
+    ).bind(id).execute(&pool).await.unwrap();
+
+    let path = "/sla/calendar.example?year=2026&month=11";
+    let (status, report) = request(&router, "GET", path, Some(&reader)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(report["eligible_secs"], 2700.0);
+    assert_eq!(report["downtime_secs"], 900.0);
+    assert_eq!(report["unknown_secs"], 0.0);
+    assert_eq!(report["maintenance_excluded_secs"], 1800.0);
+    assert_eq!(report["calendar_excluded_secs"], 9900.0);
+    assert_eq!(report["downtime_tolerance"]["allowed_secs"], 27.0);
+    assert_eq!(
+        report["sla_calendar_policy"]["periods"][0]["calendar"],
+        calendar
+    );
+    let config_path = "/sla/calendar.example/calendar";
+    let (status, config) = request(&router, "GET", config_path, Some(&reader)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(config["current"]["revision"], json!(revision));
+    let put = |token: &str, body: Value| {
+        let request = Request::put(config_path)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {token}"))
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        router.clone().oneshot(request)
+    };
+    assert_eq!(
+        put(
+            &reader,
+            json!({"calendar":null,"expected_revision":revision})
+        )
+        .await
+        .unwrap()
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+    let mut invalid = calendar.clone();
+    invalid["timezone"] = json!("Invalid/Zone");
+    assert_eq!(
+        put(
+            &owner,
+            json!({"calendar":invalid,"expected_revision":revision})
+        )
+        .await
+        .unwrap()
+        .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        put(
+            &owner,
+            json!({"calendar":null,"expected_revision":revision})
+        )
+        .await
+        .unwrap()
+        .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        put(
+            &owner,
+            json!({"calendar":calendar,"expected_revision":revision})
+        )
+        .await
+        .unwrap()
+        .status(),
+        StatusCode::CONFLICT
+    );
+    let (_, after) = request(&router, "GET", path, Some(&reader)).await;
+    assert_eq!(report, after);
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

@@ -6,6 +6,7 @@ import { useRole } from "../context/AuthContext";
 import { Activity, AlertCircle } from "lucide-react";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnalyticsMonthPicker, AnalyticsSelect } from "../components/AnalyticsFilters";
+import SlaCalendar from "../components/SlaCalendar";
 import "../analytics.css";
 
 import { domainHealthLabels } from "../lib/helpers";
@@ -289,7 +290,7 @@ function ErrorBudgetProjection({ projection }) {
         ? "Proyeksi membutuhkan observasi lengkap selama minimal satu jam dan dua pemeriksaan."
         : "Proyeksi membutuhkan SLA aktif dan data pemakaian yang dapat dihitung."}</p>
       : <p className="sla-muted">Estimasi berlaku hingga {fmtTargetTime(projection.period_end)} WIB.
-        Proyeksi mengasumsikan domain tetap aktif dengan laju downtime dan target SLA saat ini. Maintenance yang ditandai untuk SLA dikecualikan.</p>}
+        Proyeksi mengasumsikan domain tetap aktif dengan laju downtime dan target SLA saat ini. Kalender SLA dan pengecualian maintenance tetap berlaku.</p>}
   </div>;
 }
 
@@ -327,6 +328,7 @@ function SlaTargetPeriods({ domain, period, row, isAdmin, onSaved }) {
       {row && <DowntimeTolerance value={row.downtime_tolerance} detail />}
       {row && <ErrorBudget budget={row.error_budget} projection={row.error_budget_projection} />}
       {isAdmin && <SlaTargetEditor key={domain} domain={domain} onSaved={onSaved} />}
+      <SlaCalendar domain={domain} row={row} isAdmin={isAdmin} onSaved={onSaved} formatTime={fmtTargetTime} />
     </section>
   );
 }
@@ -420,6 +422,7 @@ function SlaComparison({ domain, period, reload }) {
     ["Waktu tanpa data", "unknown_secs", " s"],
     ["Downtime teramati", "known_down_secs", " s"],
     ["Maintenance dikecualikan", "maintenance_excluded_secs", " s"],
+    ["Di luar jam operasional", "calendar_excluded_secs", " s"],
     ...(equalDuration ? [
       ["P50 latency", "p50_latency_ms", " ms"],
       ["P95 latency", "p95_latency_ms", " ms"],

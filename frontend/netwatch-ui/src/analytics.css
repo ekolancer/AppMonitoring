@@ -195,3 +195,8 @@
 
 .sla-tolerance { display: grid; gap: 3px; min-width: 118px; }
 .sla-target-periods + .sla-tolerance { margin-top: 12px; }
+
+.sla-calendar-fields { display: grid; gap: 10px; margin-top: 10px; }
+.sla-calendar-fields > button { justify-self: start; }
+.sla-calendar-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.sla-calendar-row label { display: inline-flex; align-items: center; gap: 6px; }

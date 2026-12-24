@@ -462,7 +462,7 @@ async fn sla(
             let gap_preview = &gaps[..gaps.len().min(5)];
             let gap_count = v["no_data_period_count"].as_u64().unwrap_or(0);
             let needed = if include=="sla" { 1 } else {
-                let metrics = if include=="all" { 30 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
+                let metrics = if include=="all" { 32 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
                 metrics + v["incidents"].as_array().map_or(0, |incidents| incidents.len().max(1))
             };
             if rows.len().checked_add(needed).is_none_or(|count| count > MAX_ROWS) { return Err(size_error()); }
@@ -502,6 +502,10 @@ async fn sla(
                     }
                     let policy = &v["sla_maintenance_policy"];
                     rows.push(vec![d.clone(), "Excluded maintenance s".into(), metric(&v, "maintenance_excluded_secs", 4)]);
+                    rows.push(vec![d.clone(), "Outside operating hours s".into(), metric(&v, "calendar_excluded_secs", 4)]);
+                    rows.push(vec![d.clone(), "SLA calendar policy".into(), format!(
+                        "{} | {} revisions | default 24/7", v["sla_calendar_policy"]["version"].as_str().unwrap_or("unknown"),
+                        v["sla_calendar_policy"]["period_count"])]);
                     rows.push(vec![d.clone(), "SLA maintenance policy".into(), format!(
                         "{} | {} of {} source windows marked",
                         policy["version"].as_str().unwrap_or("unknown"),

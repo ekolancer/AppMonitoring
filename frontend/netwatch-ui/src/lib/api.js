@@ -301,6 +301,10 @@ export const api = {
   updateSlaTarget: (domain, change, options = {}) => apiRequest(`/sla/${enc(domain)}/target`, {
     ...options, method: "PUT", body: change,
   }),
+  getSlaCalendar: (domain, options = {}) => apiRequest(`/sla/${enc(domain)}/calendar`, options),
+  updateSlaCalendar: (domain, change, options = {}) => apiRequest(`/sla/${enc(domain)}/calendar`, {
+    ...options, method: "PUT", body: change,
+  }),
   getAllSLA: async (year, month, options = {}) => {
     const domains = [];
     let offset = 0;
