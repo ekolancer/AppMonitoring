@@ -527,7 +527,7 @@ async fn sla_pdf(
             let gap_preview = &gaps[..gaps.len().min(5)];
             let gap_count = v["no_data_period_count"].as_u64().unwrap_or(0);
             let needed = if include=="sla" { 1 } else {
-                let metrics = if include=="all" { 36 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
+                let metrics = if include=="all" { 46 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
                 metrics + v["incidents"].as_array().map_or(0, |incidents| incidents.len().max(1))
             };
             if rows.len().checked_add(needed).is_none_or(|count| count > MAX_ROWS) { return Err(size_error()); }
@@ -538,6 +538,7 @@ async fn sla_pdf(
                     for (key,label,decimals) in [("uptime_pct","Known samples uptime %",4),("coverage_pct","Time coverage %",4),("availability_time_pct","Time availability %",4),("mttr_secs","MTTR seconds",4),("mtbf_secs","MTBF seconds",4),("total_checks","Samples",0)] {
                         rows.push(vec![d.clone(),label.into(),metric(&v,key,decimals)]);
                     }
+                    rows.extend(http_distribution_rows(&v, &d));
                     for (key, label, decimals) in [
                         ("p50_latency_ms", "Latency P50 ms", 4),
                         ("p95_latency_ms", "Latency P95 ms", 4),
@@ -762,6 +763,7 @@ async fn performance(
             metric(summary, key, if key.ends_with("count") { 0 } else { 4 }),
         ]);
     }
+    rows.extend(http_distribution_rows(summary, "Distribusi HTTP"));
     let comparison = &data["comparison"];
     let baseline = &data["baseline"];
     rows.push(vec![
@@ -861,6 +863,47 @@ fn sla_target(v: &Value, key: &str) -> String {
         metric(v, key, 4)
     }
 }
+fn http_distribution_rows(report: &Value, section: &str) -> Vec<Vec<String>> {
+    let distribution = &report["http_response_distribution"];
+    let mut rows = vec![vec![
+        section.into(),
+        "Sampel HTTP".into(),
+        format!(
+            "{} | persentase dari seluruh sampel SLA",
+            metric(distribution, "sample_count", 0)
+        ),
+    ]];
+    for (key, label) in [
+        ("http_2xx", "HTTP 2xx"),
+        ("http_3xx", "HTTP 3xx"),
+        ("http_4xx", "HTTP 4xx"),
+        ("http_5xx", "HTTP 5xx"),
+        ("timeout", "Timeout tanpa status"),
+        ("no_response", "Tanpa respons lain"),
+        ("other_http_status", "Status HTTP lain"),
+        ("unknown", "Hasil tidak diketahui"),
+    ] {
+        let category = &distribution["categories"][key];
+        let percent = category["pct"]
+            .as_f64()
+            .map_or_else(|| "unknown".into(), |pct| format!("{pct:.4}%"));
+        rows.push(vec![
+            section.into(),
+            label.into(),
+            format!("{} | {percent}", metric(category, "count", 0)),
+        ]);
+    }
+    rows.push(vec![
+        section.into(),
+        "Timeout dengan status".into(),
+        format!(
+            "{} | sudah termasuk dalam kelompok status HTTP",
+            metric(distribution, "timeouts_with_status", 0)
+        ),
+    ]);
+    rows
+}
+
 fn metric(v: &Value, key: &str, decimals: usize) -> String {
     v.get(key)
         .and_then(Value::as_f64)

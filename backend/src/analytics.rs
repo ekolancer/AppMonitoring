@@ -141,12 +141,101 @@ struct Life {
     interval: i64,
     generation: i64,
 }
+#[derive(Clone, Copy, Debug)]
+enum HttpSample {
+    Success,
+    Redirect,
+    ClientError,
+    ServerError,
+    Timeout,
+    NoResponse,
+    OtherStatus,
+    Unknown,
+}
+
+const HTTP_SAMPLE_KEYS: [&str; 8] = [
+    "http_2xx",
+    "http_3xx",
+    "http_4xx",
+    "http_5xx",
+    "timeout",
+    "no_response",
+    "other_http_status",
+    "unknown",
+];
+
+#[derive(Clone, Copy, Debug)]
+struct HttpObservation {
+    category: HttpSample,
+    timeout_with_status: bool,
+}
+
+impl HttpObservation {
+    fn classify(status: Option<i32>, error_code: Option<&str>, failed: bool) -> Self {
+        let timeout = matches!(
+            error_code,
+            Some(
+                "DNS_TIMEOUT"
+                    | "CONNECT_TIMEOUT"
+                    | "TLS_TIMEOUT"
+                    | "HEADER_TIMEOUT"
+                    | "BODY_TIMEOUT"
+                    | "DEADLINE_EXCEEDED"
+                    | "Request timed out"
+            )
+        );
+        let category = match status {
+            Some(200..=299) => HttpSample::Success,
+            Some(300..=399) => HttpSample::Redirect,
+            Some(400..=499) => HttpSample::ClientError,
+            Some(500..=599) => HttpSample::ServerError,
+            Some(100..=199) => HttpSample::OtherStatus,
+            _ if timeout => HttpSample::Timeout,
+            _ if error_code == Some("CANCELLED") => HttpSample::Unknown,
+            _ if failed || error_code.is_some() => HttpSample::NoResponse,
+            _ => HttpSample::Unknown,
+        };
+        Self {
+            category,
+            timeout_with_status: timeout && status.is_some_and(|code| (100..600).contains(&code)),
+        }
+    }
+}
+
+#[derive(Default)]
+struct HttpDistribution {
+    counts: [u64; HTTP_SAMPLE_KEYS.len()],
+    timeouts_with_status: u64,
+}
+impl HttpDistribution {
+    fn add(&mut self, observation: HttpObservation) {
+        self.counts[observation.category as usize] += 1;
+        self.timeouts_with_status += u64::from(observation.timeout_with_status);
+    }
+
+    fn public(&self) -> Value {
+        let total: u64 = self.counts.iter().sum();
+        let categories: serde_json::Map<_, _> = HTTP_SAMPLE_KEYS
+            .into_iter()
+            .zip(self.counts)
+            .map(|(key, count)| {
+                (
+                    key.to_owned(),
+                    json!({"count":count,"pct":ratio(count as f64,total as f64)}),
+                )
+            })
+            .collect();
+        json!({"sample_count":total,"categories":categories,"timeouts_with_status":self.timeouts_with_status})
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Sample {
     at: DateTime<Utc>,
     online: Option<bool>,
     latency: Option<f64>,
     generation: Option<i64>,
+    http_observation: Option<HttpObservation>,
 }
 fn life_at(lives: &[Life], at: DateTime<Utc>) -> Option<usize> {
     let n = lives.partition_point(|l| l.at <= at);
@@ -343,6 +432,7 @@ fn summarize_adjusted(
     let mut downs = 0usize;
     let mut unknowns = 0usize;
     let mut latencies = Vec::new();
+    let mut http_distribution = HttpDistribution::default();
     for (begin, stop) in eligible_windows(lives, start, end) {
         let included = included_seconds(begin, stop, excluded);
         eligible += included;
@@ -369,6 +459,9 @@ fn summarize_adjusted(
         let next = excluded.partition_point(|(_, stop)| *stop <= s.at);
         if s.at >= start && s.at < end && excluded.get(next).is_none_or(|(begin, _)| s.at < *begin)
         {
+            if let Some(observation) = s.http_observation {
+                http_distribution.add(observation);
+            }
             match s.online {
                 Some(true) => ups += 1,
                 Some(false) => downs += 1,
@@ -414,6 +507,7 @@ fn summarize_adjusted(
         quality_reasons.push("conflicting_observation_timestamps");
     }
     let mut result = json!({"sample_identity_complete":duplicate==0,"duplicate_timestamp_count":duplicate,"conflicting_timestamp_count":conflicting,"quality_reasons":quality_reasons,"total_checks":ups+downs,"online_checks":ups,"offline_checks":downs,"unknown_checks":unknowns,"raw_checks":samples.iter().filter(|s|s.at>=start&&s.at<end).count(),"uptime_pct":ratio(ups as f64,(ups+downs) as f64),"availability_time_pct":ratio(up,up+down),"coverage_pct":ratio(up+down,eligible),"known_up_secs":rounded(up),"known_down_secs":rounded(down),"downtime_secs":rounded(down),"eligible_secs":rounded(eligible),"maintenance_excluded_secs":rounded(excluded_eligible),"unknown_secs":rounded((eligible-up-down).max(0.0)),"latency_sample_count":n,"avg_latency_ms":avg.map(rounded),"p95_latency_ms":percentile(&latencies,0.95).map(rounded),"p50_latency_ms":percentile(&latencies,0.5).map(rounded),"p99_latency_ms":percentile(&latencies,0.99).map(rounded)});
+    result["http_response_distribution"] = http_distribution.public();
     if let Some(mut gaps) = gaps {
         gaps.record(lives, excluded, covered_until, end);
         result["observed_secs"] = json!(rounded(up + down));
@@ -447,6 +541,7 @@ async fn load_on(
     domain: &str,
     start: DateTime<Utc>,
     end: DateTime<Utc>,
+    include_http_distribution: bool,
 ) -> Result<Data, ApiError> {
     if start >= end || (end - start) > Duration::days(400) {
         return Err(ApiError::validation());
@@ -460,17 +555,39 @@ async fn load_on(
     .await
     .map_err(|_| ApiError::storage())?;
     let id = id.ok_or_else(ApiError::not_found)?;
-    let rows=sqlx::query("SELECT checked_at,http_online,http_latency_ms,generation FROM check_history WHERE domain=$1 AND checked_at>=$2 AND checked_at<$3 ORDER BY checked_at,id LIMIT $4").bind(domain).bind(start-Duration::days(2)).bind(end).bind(SAMPLE_CAP+1).fetch_all(&mut *conn).await.map_err(|_|ApiError::storage())?;
+    let rows = sqlx::query(
+        "SELECT checked_at,http_online,http_latency_ms,generation,http_status_code,
+                CASE WHEN $5 THEN COALESCE(
+                    NULLIF(evidence->>'error_code',''), NULLIF(result_json#>>'{evidence,error_code}',''),
+                    CASE WHEN http_error='Request timed out' THEN http_error END
+                ) END AS primary_error_code,
+                CASE WHEN $5 THEN NULLIF(btrim(http_error),'') IS NOT NULL ELSE false END AS has_http_error
+         FROM check_history WHERE domain=$1 AND checked_at>=$2 AND checked_at<$3
+         ORDER BY checked_at,id LIMIT $4",
+    )
+    .bind(domain).bind(start-Duration::days(2)).bind(end).bind(SAMPLE_CAP+1)
+    .bind(include_http_distribution).fetch_all(&mut *conn).await.map_err(ApiError::storage_from)?;
     if rows.len() > SAMPLE_CAP as usize {
         return Err(bound_error());
     }
     let samples = rows
         .into_iter()
-        .map(|r| Sample {
-            at: r.get("checked_at"),
-            online: r.get("http_online"),
-            latency: r.get("http_latency_ms"),
-            generation: r.get("generation"),
+        .map(|r| {
+            let online: Option<bool> = r.get("http_online");
+            let http_observation = include_http_distribution.then(|| {
+                HttpObservation::classify(
+                    r.get("http_status_code"),
+                    r.get("primary_error_code"),
+                    online == Some(false) || r.get::<bool, _>("has_http_error"),
+                )
+            });
+            Sample {
+                at: r.get("checked_at"),
+                online,
+                latency: r.get("http_latency_ms"),
+                generation: r.get("generation"),
+                http_observation,
+            }
         })
         .collect();
     let rows=sqlx::query("SELECT effective_at,is_active AND in_use AND NOT retired AS eligible,COALESCE(interval_seconds,60)::bigint AS interval_seconds,generation FROM monitor_lifecycle_events WHERE domain_id=$1 AND effective_at<$2 ORDER BY effective_at,id LIMIT $3").bind(id).bind(end).bind(EVENT_CAP+1).fetch_all(&mut *conn).await.map_err(|_|ApiError::storage())?;
@@ -536,7 +653,7 @@ async fn load(
         .execute(&mut *tx)
         .await
         .map_err(|_| ApiError::storage())?;
-    let d = load_on(&mut tx, domain, start, end).await?;
+    let d = load_on(&mut tx, domain, start, end, false).await?;
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(d)
 }
@@ -831,7 +948,7 @@ async fn load_sla_inputs(
     start: DateTime<Utc>,
     end: DateTime<Utc>,
 ) -> Result<SlaInputs, ApiError> {
-    let mut data = load_on(conn, domain, start, end).await?;
+    let mut data = load_on(conn, domain, start, end, true).await?;
     let maintenance = sla_maintenance_sources(conn, domain, start, end).await?;
     let maintenance_exclusions = merge_sla_exclusions(&maintenance);
     let calendars = crate::sla_calendars::periods(conn, domain, start, end).await?;
@@ -2267,6 +2384,7 @@ mod tests {
             online,
             latency,
             generation: Some(generation),
+            http_observation: None,
         }
     }
     #[test]

@@ -105,6 +105,46 @@ const incidentSeverity = {
 };
 const severityLabel = value => incidentSeverity[value] ?? "Belum diketahui";
 
+const httpResponseGroups = [
+  ["http_2xx", "HTTP 2xx"],
+  ["http_3xx", "HTTP 3xx"],
+  ["http_4xx", "HTTP 4xx"],
+  ["http_5xx", "HTTP 5xx"],
+  ["timeout", "Timeout tanpa status"],
+  ["no_response", "Kegagalan tanpa respons lain"],
+  ["other_http_status", "Status HTTP lain"],
+  ["unknown", "Hasil tidak diketahui"],
+];
+
+function HttpResponseDistribution({ data }) {
+  const distribution = data?.http_response_distribution;
+  if (!distribution) return null;
+  return <section className="da-incidents" aria-labelledby="domain-http-distribution">
+    <header className="da-table-title">
+      <h2 id="domain-http-distribution">Distribusi respons HTTP</h2>
+      <span>{numberFormat.format(distribution.sample_count)} sampel pemeriksaan</span>
+    </header>
+    {distribution.sample_count === 0 ? <p className="da-notice">Tidak ada sampel pemeriksaan pada periode ini.</p> : <>
+      <table className="da-table">
+        <thead><tr><th scope="col">Hasil pemeriksaan</th><th scope="col">Sampel</th><th scope="col">Persentase</th></tr></thead>
+        <tbody>{httpResponseGroups.map(([key, label]) => {
+          const group = distribution.categories[key];
+          return <tr key={key}>
+            <td data-label="Hasil">{label}</td>
+            <td data-label="Sampel">{numberFormat.format(group.count)}</td>
+            <td data-label="Persentase">{percent(group.pct)}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+      <p className="da-notice">Persentase dihitung dari seluruh sampel yang memenuhi syarat SLA.
+        {distribution.timeouts_with_status > 0 && ` ${numberFormat.format(distribution.timeouts_with_status)} timeout dengan status tercatat sudah termasuk dalam kelompok status HTTP.`}
+      </p>
+    </>}
+    {data.quality_reasons?.includes("raw_history_retention_boundary") &&
+      <p className="da-notice">Retensi dapat membatasi riwayat mentah yang tersedia pada periode ini.</p>}
+  </section>;
+}
+
 function MonthlyIncidentRecap({ groups, custom }) {
   if (!groups?.length) return null;
   return <section className="da-incidents" aria-labelledby="monthly-incident-recap">
@@ -276,6 +316,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
               </button>)}</div><p>Pilih batang untuk membuka detail insiden.</p></> : <p className="da-chart-message">{!current ? "Memuat insiden…" : current.error ? "Insiden belum tersedia." : incidents.length ? "Durasi insiden belum diketahui." : "Tidak ada insiden tercatat pada periode ini."}</p>}
           </section>
         </div>
+        <HttpResponseDistribution data={data} />
         <MonthlyIncidentRecap groups={data?.incident_summary_by_severity} custom={Boolean(range)} />
         <section className="da-incidents">
           <header className="da-table-title"><h2>Rincian gangguan</h2><span>{!current ? "Memuat…" : current.error ? "Data belum tersedia" : incidents.length + " insiden tercatat"}</span></header>

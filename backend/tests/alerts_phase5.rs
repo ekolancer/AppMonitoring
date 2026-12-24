@@ -6172,3 +6172,159 @@ async fn application_performance_pdf_reuses_percentiles_and_marks_important_chan
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn http_distribution_partitions_eligible_samples_and_matches_pdf_exports() {
+    use chrono::{DateTime, Utc};
+    let (admin, pool, schema, router, _, reader) = isolated().await;
+    let start: DateTime<Utc> = "2026-10-31T17:00:00Z".parse().unwrap();
+    sqlx::query("INSERT INTO monitored_domains(domain,added_at) VALUES ('responses.example',$1),('empty.example',$1)")
+        .bind(start).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_lifecycle_events
+                 (domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+                 SELECT domain_id,1,$1,true,true,false,60,'fixture' FROM monitored_domains",
+    )
+    .bind(start)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let maintenance: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitor_maintenance_schedules(id,scope,target,reason,mute,exclude_sla,recurrence,created_by)
+         VALUES(gen_random_uuid(),'domain','responses.example','Distribution fixture',false,true,'once','fixture')
+         RETURNING id",
+    ).fetch_one(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_maintenance_targets(schedule_id,domain_id)
+                 SELECT $1,domain_id FROM monitored_domains WHERE domain='responses.example'",
+    )
+    .bind(maintenance)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO monitor_maintenance_windows(schedule_id,starts_at,ends_at)
+                 VALUES ($1,$2::timestamptz+interval '6 minutes',$2::timestamptz+interval '7 minutes')")
+        .bind(maintenance).bind(start).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_status_code,http_error,evidence,result_json)
+         SELECT domain,domain_id,v.generation,$1::timestamptz+make_interval(mins=>n),online,status,legacy_error,
+                CASE WHEN primary_code IS NOT NULL THEN jsonb_build_object('error_code',primary_code) END,
+                payload::jsonb
+         FROM monitored_domains CROSS JOIN (VALUES
+             (0,1,true,200,NULL,'BODY_TIMEOUT',NULL),
+             (1,1,true,302,NULL,NULL,NULL),
+             (2,1,true,404,NULL,NULL,NULL),
+             (3,1,false,504,NULL,'DEADLINE_EXCEEDED',NULL),
+             (4,1,false,NULL,NULL,'HEADER_TIMEOUT',NULL),
+             (5,NULL,false,NULL,'Request timed out',NULL,NULL),
+             (6,1,true,201,NULL,NULL,NULL),
+             (7,1,false,NULL,NULL,'DNS_RESOLUTION_FAILED',NULL),
+             (8,1,false,NULL,NULL,NULL,'{\"evidence\":{\"error_code\":\"TLS_VERIFICATION_FAILED\"}}'),
+             (9,1,true,101,NULL,NULL,NULL),
+             (10,1,NULL,NULL,NULL,NULL,NULL),
+             (11,1,false,NULL,NULL,'CANCELLED',NULL),
+             (12,0,false,503,NULL,NULL,NULL),
+             (13,1,true,204,NULL,NULL,'{\"endpoints\":[{\"error\":\"ENDPOINT_TIMEOUT\"}]}'),
+             (14,NULL,false,NULL,'opaque fixture error',NULL,NULL),
+             (1440,1,true,200,NULL,NULL,NULL)
+         ) v(n,generation,online,status,legacy_error,primary_code,payload) WHERE domain='responses.example'",
+    ).bind(start).execute(&pool).await.unwrap();
+
+    let range = "start_date=2026-11-01&end_date=2026-11-01";
+    let (status, report) = request(
+        &router,
+        "GET",
+        &format!("/sla/responses.example?{range}"),
+        Some(&reader),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let distribution = &report["http_response_distribution"];
+    assert_eq!(distribution["sample_count"], 13);
+    assert_eq!(distribution["timeouts_with_status"], 2);
+    let categories = &distribution["categories"];
+    for (key, count) in [
+        ("http_2xx", 2),
+        ("http_3xx", 1),
+        ("http_4xx", 1),
+        ("http_5xx", 1),
+        ("timeout", 2),
+        ("no_response", 3),
+        ("other_http_status", 1),
+        ("unknown", 2),
+    ] {
+        assert_eq!(categories[key]["count"], count, "{key}");
+    }
+    assert_eq!(categories["no_response"]["pct"], 23.0769);
+    let (_, empty) = request(
+        &router,
+        "GET",
+        &format!("/sla/empty.example?{range}"),
+        Some(&reader),
+    )
+    .await;
+    assert_eq!(empty["http_response_distribution"]["sample_count"], 0);
+    assert!(empty["http_response_distribution"]["categories"]["http_2xx"]["pct"].is_null());
+    let (_, month) = request(
+        &router,
+        "GET",
+        "/sla/responses.example?year=2026&month=11",
+        Some(&reader),
+    )
+    .await;
+    assert_eq!(month["http_response_distribution"]["sample_count"], 14);
+    for endpoint in ["sla", "performance"] {
+        let response = router
+            .clone()
+            .oneshot(
+                Request::get(format!(
+                    "/report/{endpoint}/pdf?domain=responses.example&{range}"
+                ))
+                .header("authorization", format!("Bearer {reader}"))
+                .body(Body::empty())
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{endpoint}");
+        let bytes = to_bytes(response.into_body(), 2_097_152).await.unwrap();
+        let content = String::from_utf8_lossy(&bytes);
+        for (label, value) in [
+            ("Sampel HTTP", "13 |"),
+            ("HTTP 4xx", "1 | 7.6923%"),
+            ("Timeout tanpa status", "2 | 15.3846%"),
+            ("Tanpa respons lain", "3 | 23.0769%"),
+            ("Timeout dengan status", "2 |"),
+        ] {
+            assert!(
+                content
+                    .lines()
+                    .any(|line| line.contains(label) && line.contains(value)),
+                "{endpoint}: {label}"
+            );
+        }
+        assert!(!content.contains("opaque fixture error"), "{endpoint}");
+    }
+
+    if let Some(output) = std::env::var_os("APP_MON_PHASE5_FIXTURE_OUTPUT") {
+        let output = std::path::PathBuf::from(output);
+        std::fs::write(
+            output.join("http-response.json"),
+            serde_json::to_vec(&report).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            output.join("http-response-empty.json"),
+            serde_json::to_vec(&empty).unwrap(),
+        )
+        .unwrap();
+    }
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
