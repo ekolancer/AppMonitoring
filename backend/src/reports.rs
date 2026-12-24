@@ -524,7 +524,18 @@ async fn sla(
                 }
                 if let Some(incidents)=v["incidents"].as_array() {
                     for inc in incidents {
-                        rows.push(vec![d.clone(),format!("Incident {}",inc["id"].as_str().unwrap_or("unknown")),format!("start={} | resolved={} | completed repair seconds={} | overlap seconds={} | reason={}",inc["started_at"].as_str().unwrap_or("unknown"),inc["resolved_at"].as_str().unwrap_or("open"),metric(inc,"duration_secs",1),metric(inc,"overlap_secs",1),inc["trigger_reason"].as_str().unwrap_or("unknown"))]);
+                        let cause = inc["known_cause"].as_str().unwrap_or("unknown");
+                        let mut chars = cause.chars();
+                        let mut preview: String = chars.by_ref().take(160).collect();
+                        if chars.next().is_some() {
+                            preview.push_str(" [truncated]");
+                        }
+                        rows.push(vec![d.clone(),format!("Incident {}",inc["id"].as_str().unwrap_or("unknown")),format!(
+                            "Verified cause: {preview} | severity={} | overlap seconds={} | start={} | resolved={} | completed repair seconds={} | trigger={}",
+                            inc["severity"].as_str().unwrap_or("unknown"),metric(inc,"monthly_duration_secs",4),
+                            inc["started_at"].as_str().unwrap_or("unknown"),inc["resolved_at"].as_str().unwrap_or("open"),
+                            metric(inc,"duration_secs",1),inc["trigger_reason"].as_str().unwrap_or("unknown")
+                        )]);
                     }
                     if incidents.is_empty(){rows.push(vec![d.clone(),"Incidents".into(),"No matching incidents".into()]);}
                 }

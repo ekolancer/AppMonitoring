@@ -411,11 +411,35 @@ async fn load_on(
             generation: r.get("generation"),
         })
         .collect();
-    let rows=sqlx::query("SELECT incident_id::text AS id,opened_at,resolved_at,resolved,trigger_reason,'monitoring'::text AS source,CASE WHEN resolved AND resolved_at>=opened_at THEN floor(extract(epoch FROM resolved_at-opened_at))::bigint ELSE NULL END AS duration_secs FROM monitor_incidents WHERE domain_id=$1 AND opened_at<$3 AND (resolved_at IS NULL OR resolved_at>$2) UNION ALL SELECT 'legacy-'||id::text,started_at,resolved_at,resolved,COALESCE(trigger_reason,'Imported incident'),'legacy_import'::text,duration_secs::bigint FROM incidents WHERE domain=$4 AND started_at<$3 AND (resolved_at IS NULL OR resolved_at>$2) ORDER BY opened_at LIMIT $5").bind(id).bind(start).bind(end).bind(domain).bind(EVENT_CAP+1).fetch_all(&mut *conn).await.map_err(|_|ApiError::storage())?;
+    let rows = sqlx::query(
+        "SELECT incident_id::text AS id,opened_at,resolved_at,resolved,trigger_reason,
+                'monitoring'::text AS source,severity,
+                CASE WHEN rca_status='verified' THEN rca_body END AS known_cause,
+                CASE WHEN resolved AND resolved_at>=opened_at
+                     THEN floor(extract(epoch FROM resolved_at-opened_at))::bigint END AS duration_secs
+         FROM monitor_incidents WHERE domain_id=$1 AND opened_at<$3 AND (resolved_at IS NULL OR resolved_at>$2)
+         UNION ALL
+         SELECT 'legacy-'||id::text,started_at,resolved_at,resolved,COALESCE(trigger_reason,'Imported incident'),
+                'legacy_import',NULL,NULL,duration_secs::bigint
+         FROM incidents WHERE domain=$4 AND started_at<$3 AND (resolved_at IS NULL OR resolved_at>$2)
+         ORDER BY opened_at,id LIMIT $5",
+    )
+    .bind(id).bind(start).bind(end).bind(domain).bind(EVENT_CAP+1)
+    .fetch_all(&mut *conn).await.map_err(ApiError::storage_from)?;
     if rows.len() > EVENT_CAP as usize {
         return Err(bound_error());
     }
-    let incidents=rows.into_iter().map(|r|json!({"id":r.get::<String,_>("id"),"domain":domain,"started_at":r.get::<DateTime<Utc>,_>("opened_at"),"resolved_at":r.get::<Option<DateTime<Utc>>,_>("resolved_at"),"resolved":r.get::<bool,_>("resolved"),"trigger_reason":crate::redaction::text(&r.get::<String,_>("trigger_reason")),"source":r.get::<String,_>("source"),"duration_secs":r.get::<Option<i64>,_>("duration_secs")})).collect();
+    let incidents = rows.into_iter().map(|row| {
+        let cause: Option<String> = row.get("known_cause");
+        json!({
+            "id":row.get::<String,_>("id"),"domain":domain,"started_at":row.get::<DateTime<Utc>,_>("opened_at"),
+            "resolved_at":row.get::<Option<DateTime<Utc>>,_>("resolved_at"),"resolved":row.get::<bool,_>("resolved"),
+            "trigger_reason":crate::redaction::text(&row.get::<String,_>("trigger_reason")),
+            "source":row.get::<String,_>("source"),"severity":row.get::<Option<String>,_>("severity"),
+            "known_cause":cause.as_deref().map(crate::redaction::text),
+            "duration_secs":row.get::<Option<i64>,_>("duration_secs"),
+        })
+    }).collect();
     let raw_removed_before:Option<DateTime<Utc>>=sqlx::query_scalar("SELECT CASE WHEN raw_retention_days IS NULL THEN raw_removed_before ELSE GREATEST(raw_removed_before,clock_timestamp()-make_interval(days=>raw_retention_days)) END FROM analytics_storage_state WHERE singleton").fetch_one(&mut *conn).await.map_err(|_|ApiError::storage())?;
     Ok(Data {
         samples,
@@ -657,8 +681,44 @@ fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> V
         }
         inc["duration_secs"] = json!(b.map(|b| seconds(a, b)));
         inc["overlap_secs"] = json!(seconds(a.max(start), b.unwrap_or(end).min(end)));
+        let understood = (inc["resolved"] == true) == b.is_some()
+            && b.is_none_or(|b| b >= a)
+            && (inc["source"] != "legacy_import" || b.is_some());
+        inc["monthly_duration_secs"] =
+            json!(understood.then(|| rounded(inc["overlap_secs"].as_f64().unwrap())));
+
         incidents.push(inc);
     }
+    let incident_summary: Vec<_> = [
+        Some("critical"),
+        Some("high"),
+        Some("medium"),
+        Some("low"),
+        None,
+    ]
+    .into_iter()
+    .filter_map(|severity| {
+        let records = incidents
+            .iter()
+            .filter(|inc| inc["severity"].as_str() == severity);
+        let (mut count, mut with_duration, mut duration, mut with_cause) = (0, 0, 0.0, 0);
+        for incident in records {
+            count += 1;
+            with_cause += usize::from(incident["known_cause"].is_string());
+            if let Some(value) = incident["monthly_duration_secs"].as_f64() {
+                with_duration += 1;
+                duration += value;
+            }
+        }
+        (count > 0).then(|| {
+            json!({
+                "severity":severity,"count":count,"with_known_cause":with_cause,
+                "unknown_duration_count":count-with_duration,
+                "duration_secs":(with_duration>0).then(|| rounded(duration)),
+            })
+        })
+    })
+    .collect();
     let incident_reasons = incident_quality(&incidents, end);
     let incident_complete = incident_reasons.is_empty();
     let mut quality_reasons: Vec<Value> = result["quality_reasons"]
@@ -709,6 +769,10 @@ fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> V
         json!(incident_complete.then_some(open)),
     );
     object.insert("incidents".into(), json!(incidents));
+    object.insert(
+        "incident_summary_by_severity".into(),
+        json!(incident_summary),
+    );
     object.insert(
         "completeness".into(),
         json!(if complete { "complete" } else { "partial" }),

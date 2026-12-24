@@ -460,7 +460,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 - [x] **APP-75** Laporkan cakupan observasi dan periode tanpa data secara terpisah dari waktu sehat maupun down.
 - [x] **APP-76** Kecualikan hanya maintenance yang ditandai untuk SLA. Gabungkan interval tumpang tindih dan simpan jejak kebijakan.
 - [x] **APP-77** Bandingkan SLA antarperiode dengan target, cakupan dan aturan perhitungan yang terlihat.
-- [ ] **APP-80** Rekap incident bulanan per domain, severity, durasi dan penyebab yang diketahui.
+- [x] **APP-80** Rekap incident bulanan per domain, severity, durasi dan penyebab yang diketahui.
 
 ### Fase 5 · P2
 
@@ -501,6 +501,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 **APP-76** SLA hanya mengecualikan kejadian maintenance dengan opsi **Kecualikan dari SLA**. Opsi mute berdiri sendiri. Interval dipotong pada batas laporan dan interval yang tumpang tindih atau bersinggungan digabung sebelum menghitung waktu dikecualikan. API dan panel **Cakupan observasi** menautkan hasil ke ID jadwal dan kejadian, waktu, pembuat, serta keputusan pengecualian tiap sumber. Jejak memakai jadwal, keanggotaan domain, dan jendela yang sudah tersimpan. Audit pembuatan jadwal juga mencatat versi aturan, rentang jadwal, pengulangan, dan opsi SLA. Fixture memverifikasi bahwa mute saja tetap dihitung dan dua jendela yang bertumpang tindih menghasilkan satu pengecualian berdurasi 180 detik.
 
 **APP-77** Panel **Bandingkan periode SLA** membandingkan bulan laporan dengan bulan pembanding yang dipilih untuk domain yang sama. Kedua hasil dihitung menggunakan aturan dan snapshot basis data yang sama. Panel menampilkan batas WIB, target historis per rentang, cakupan, availability, waktu tanpa data, downtime, dan maintenance yang dikecualikan. Selisih availability dan cakupan dinyatakan sebagai nilai bulan laporan dikurangi bulan pembanding dalam poin persentase. Jika salah satu nilai kosong, selisih tidak dihitung. Bulan berjalan berhenti pada waktu laporan. Fixture memverifikasi target historis yang berbeda, pembatasan maintenance, cakupan 100% dan 75% dengan selisih −25 poin, serta selisih kosong bila data pembanding tidak tersedia.
+
+**APP-80** Analitik domain menampilkan rekap catatan insiden bulanan menurut severity, durasi dalam bulan WIB, dan jumlah catatan dengan penyebab terverifikasi. Tabel rincian menampilkan RCA terverifikasi sebagai penyebab, sementara pemicu teramati tetap tersedia pada detail insiden. Durasi lintas bulan dipotong pada batas laporan. Durasi catatan impor yang tidak dapat dipastikan dan severity yang belum tercatat ditampilkan sebagai belum diketahui. Penjumlahan durasi per catatan dapat mencakup waktu yang sama pada catatan tumpang tindih. PDF insiden menampilkan severity, durasi dalam periode, dan cuplikan penyebab terverifikasi. Fixture memverifikasi insiden 420 detik dengan 120 detik dalam bulan laporan, pemisahan domain, dan penyebab terverifikasi di API serta PDF.
 
 ### Verifikasi fase 5
 

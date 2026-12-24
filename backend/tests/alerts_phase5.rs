@@ -5048,3 +5048,85 @@ async fn downtime_tolerance_weights_target_periods_and_flags_confirmed_excess() 
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn monthly_incident_recap_clips_durations_and_reports_only_verified_causes() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES
+            ('recap.example','2026-10-01T00:00:00Z'),('other.example','2026-10-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
+            opened_at,trigger_reason,resolved,resolved_at,severity,
+            rca_status,rca_body,rca_updated_by_user_id,rca_updated_by,rca_updated_at)
+         SELECT gen_random_uuid(),d.domain_id,d.domain,1,v.seq,v.opened::timestamptz,
+            'Observed trigger only',v.closed IS NOT NULL,v.closed::timestamptz,v.severity,
+            v.rca_status,v.cause,gen_random_uuid(),'owner',now()
+         FROM (VALUES
+             ('recap.example',1,'2026-10-31T16:55:00Z','2026-10-31T17:02:00Z','high','verified','Verified database outage'),
+             ('recap.example',2,'2026-11-30T16:58:00Z',NULL,'low','suspected','Unconfirmed private theory'),
+             ('other.example',1,'2026-11-29T01:00:00Z',NULL,'critical','verified','Other domain cause')
+         ) v(domain,seq,opened,closed,severity,rca_status,cause) JOIN monitored_domains d USING(domain)",
+    ).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO incidents(domain,started_at,resolved,trigger_reason)
+         VALUES('recap.example','2026-11-20T00:00:00Z',false,'legacy trigger only')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (status, report) = request(
+        &router,
+        "GET",
+        "/sla/recap.example?year=2026&month=11",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        report["incident_summary_by_severity"],
+        json!([
+            {"severity":"high","count":1,"with_known_cause":1,"unknown_duration_count":0,"duration_secs":120.0},
+            {"severity":"low","count":1,"with_known_cause":0,"unknown_duration_count":0,"duration_secs":120.0},
+            {"severity":null,"count":1,"with_known_cause":0,"unknown_duration_count":1,"duration_secs":null},
+        ])
+    );
+    assert_eq!(report["incidents"][0]["duration_secs"], 420.0);
+    assert_eq!(
+        report["incidents"][0]["known_cause"],
+        "Verified database outage"
+    );
+    assert!(report["incidents"][1]["monthly_duration_secs"].is_null());
+    assert!(!report.to_string().contains("Unconfirmed private theory"));
+    assert!(!report.to_string().contains("Other domain cause"));
+    let pdf = router
+        .clone()
+        .oneshot(
+            Request::get(
+                "/report/sla/pdf?domain=recap.example&year=2026&month=11&include=incidents",
+            )
+            .header("authorization", format!("Bearer {operator}"))
+            .body(Body::empty())
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pdf.status(), StatusCode::OK);
+    let bytes = to_bytes(pdf.into_body(), 1_048_576).await.unwrap();
+    let content = String::from_utf8_lossy(&bytes);
+    assert!(
+        content.contains("Verified database outage")
+            && !content.contains("Unconfirmed private theory")
+    );
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

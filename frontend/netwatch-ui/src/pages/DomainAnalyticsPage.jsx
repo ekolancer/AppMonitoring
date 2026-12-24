@@ -107,6 +107,31 @@ function AvailabilityTrend({ domain, start, end, incidents, reportError }) {
   </section>;
 }
 
+const incidentSeverity = {
+  critical: "Kritis", high: "Tinggi", medium: "Sedang", low: "Rendah",
+};
+const severityLabel = value => incidentSeverity[value] ?? "Belum diketahui";
+
+function MonthlyIncidentRecap({ groups }) {
+  if (!groups?.length) return null;
+  return <section className="da-incidents" aria-labelledby="monthly-incident-recap">
+    <header className="da-table-title"><h2 id="monthly-incident-recap">Rekap insiden bulanan</h2></header>
+    <table className="da-table">
+      <thead><tr>{["Severity", "Catatan insiden", "Durasi dalam bulan", "Durasi belum diketahui", "Penyebab terverifikasi"].map(label =>
+        <th scope="col" key={label}>{label}</th>,
+      )}</tr></thead>
+      <tbody>{groups.map(group => <tr key={group.severity ?? "unknown"}>
+        <td data-label="Severity">{severityLabel(group.severity)}</td>
+        <td data-label="Catatan insiden">{group.count}</td>
+        <td data-label="Durasi dalam bulan">{duration(group.duration_secs)}</td>
+        <td data-label="Durasi belum diketahui">{group.unknown_duration_count}</td>
+        <td data-label="Penyebab terverifikasi">{group.with_known_cause}</td>
+      </tr>)}</tbody>
+    </table>
+    <p className="da-notice">Durasi dihitung per catatan dan dipotong pada batas bulan WIB. Catatan yang tumpang tindih dapat mencakup waktu yang sama.</p>
+  </section>;
+}
+
 function IncidentDrawer({ incident, open, onClose, onRestoreFocus, domain }) {
   return <Dialog.Root open={open} onOpenChange={open => { if (!open) onClose(); }}>
     <Dialog.Portal>
@@ -120,13 +145,14 @@ function IncidentDrawer({ incident, open, onClose, onRestoreFocus, domain }) {
         <div className="da-drawer-body">
           {incident && <>
             <span className="da-state" data-resolved={incident.resolved}>{incident.resolved ? "Pulih" : "Aktif"}</span>
-            <div className="da-drawer-duration"><span>Durasi dalam periode</span><strong>{duration(incident.overlap_secs)}</strong></div>
+            <div className="da-drawer-duration"><span>Durasi dalam periode</span><strong>{duration(incident.monthly_duration_secs)}</strong></div>
             <section className="da-drawer-section"><h3>Kronologi</h3>
               <ol className="da-timeline">
                 <li><strong>Gangguan mulai</strong><span>{time(incident.started_at)} WIB</span></li>
                 <li><strong>{incident.resolved ? "Layanan pulih" : "Belum pulih"}</strong><span>{incident.resolved_at ? time(incident.resolved_at) + " WIB" : "Gangguan masih berlangsung"}</span></li>
               </ol>
             </section>
+            <section className="da-evidence"><h3>Penyebab terverifikasi</h3><p>{incident.known_cause || "Belum diketahui"}</p></section>
             <section className="da-evidence"><h3>Pemicu teramati</h3><p>{incident.trigger_reason || "Belum tercatat"}</p></section>
           </>}
         </div>
@@ -174,8 +200,8 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
   const current = result?.month === month && result.reload === reload ? result : null;
   const data = current?.data;
   const incidents = [...(data?.incidents ?? [])].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
-  const plot = incidents.slice(0, 6).reverse();
-  const maxDuration = Math.max(1, ...plot.map(item => item.overlap_secs ?? 0));
+  const plot = incidents.filter(item => item.monthly_duration_secs != null).slice(0, 6).reverse();
+  const maxDuration = Math.max(1, ...plot.map(item => item.monthly_duration_secs ?? 0));
   function selectMonth(value) {
     setMonth(value);
     setOffset(0);
@@ -228,25 +254,27 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
           <AvailabilityTrend key={month + ":" + reload} domain={domain} start={data?.period_start} end={data?.period_end} incidents={incidents} reportError={current?.error} />
           <section className="da-plot">
             <h2>Kapan gangguan terjadi?</h2>
-            {plot.length ? <><p>{plot.length < incidents.length ? "Enam gangguan terbaru" : incidents.length + " insiden"} · Durasi per kejadian</p>
+            {plot.length ? <><p>{plot.length + " insiden dengan durasi tercatat"} · Durasi per kejadian</p>
               <div className="da-bars">{plot.map(item => <button type="button" key={item.id}
                 aria-label={"Buka insiden " + time(item.started_at) + " WIB"}
                 className="da-bar" onClick={event => showIncident(item, event)}>
-                <span>{duration(item.overlap_secs)}</span><span aria-hidden="true" className="da-bar-track">
-                  <span style={{ "--da-bar-size": 100 * (item.overlap_secs ?? 0) / maxDuration + "%" }} />
+                <span>{duration(item.monthly_duration_secs)}</span><span aria-hidden="true" className="da-bar-track">
+                  <span style={{ "--da-bar-size": 100 * (item.monthly_duration_secs ?? 0) / maxDuration + "%" }} />
                 </span><span>{time(item.started_at)}</span>
-              </button>)}</div><p>Pilih batang untuk membuka detail insiden.</p></> : <p className="da-chart-message">{!current ? "Memuat insiden…" : current.error ? "Insiden belum tersedia." : "Tidak ada insiden tercatat pada periode ini."}</p>}
+              </button>)}</div><p>Pilih batang untuk membuka detail insiden.</p></> : <p className="da-chart-message">{!current ? "Memuat insiden…" : current.error ? "Insiden belum tersedia." : incidents.length ? "Durasi insiden belum diketahui." : "Tidak ada insiden tercatat pada periode ini."}</p>}
           </section>
         </div>
+        <MonthlyIncidentRecap groups={data?.incident_summary_by_severity} />
         <section className="da-incidents">
           <header className="da-table-title"><h2>Rincian gangguan</h2><span>{!current ? "Memuat…" : current.error ? "Data belum tersedia" : incidents.length + " insiden tercatat"}</span></header>
           <table className="da-table">
-            <thead><tr>{["Mulai", "Pulih", "Durasi dalam periode", "Status", "Pemicu", "Rincian"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
-            <tbody>{!incidents.length && <tr><td colSpan={6}>{!current ? "Memuat daftar insiden…" : current.error ? "Daftar insiden gagal dimuat." : "Tidak ada insiden tercatat pada periode ini."}</td></tr>}{incidents.slice(offset, offset + pageSize).map(item => <tr key={item.id}>
+            <thead><tr>{["Mulai", "Pulih", "Durasi dalam periode", "Status", "Severity", "Penyebab terverifikasi", "Rincian"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+            <tbody>{!incidents.length && <tr><td colSpan={7}>{!current ? "Memuat daftar insiden…" : current.error ? "Daftar insiden gagal dimuat." : "Tidak ada insiden tercatat pada periode ini."}</td></tr>}{incidents.slice(offset, offset + pageSize).map(item => <tr key={item.id}>
               <td data-label="Mulai">{time(item.started_at)}</td><td data-label="Pulih">{time(item.resolved_at)}</td>
-              <td data-label="Durasi">{duration(item.overlap_secs)}</td>
+              <td data-label="Durasi">{duration(item.monthly_duration_secs)}</td>
               <td data-label="Status"><span className="da-state" data-resolved={item.resolved}>{item.resolved ? "Pulih" : "Aktif"}</span></td>
-              <td data-label="Pemicu">{item.trigger_reason || "Belum tercatat"}</td>
+              <td data-label="Severity">{severityLabel(item.severity)}</td>
+              <td data-label="Penyebab terverifikasi">{item.known_cause || "Belum diketahui"}</td>
               <td><button type="button" className="da-action" aria-label={"Detail insiden " + time(item.started_at)} onClick={event => showIncident(item, event)}>Detail<ArrowUpRight size={15} aria-hidden="true" /></button></td>
             </tr>)}</tbody>
           </table>
