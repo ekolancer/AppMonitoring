@@ -3,6 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Activity, ArrowLeft, ArrowUpRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, CircleAlert, Clock3, Download, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { saveDownload } from "../lib/download";
+import { DomainHourlyHeatmap } from "../components/DomainHourlyHeatmap";
 import { AnalyticsMonthPicker, ReportDateRangePicker } from "../components/AnalyticsFilters";
 import { api } from "../lib/api";
 import { jakartaMonth } from "../lib/period";
@@ -235,7 +236,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
   useEffect(() => {
     const controller = new AbortController();
     const [year, monthNumber] = month.split("-").map(Number);
-    api.getSLA(domain, year, monthNumber, { signal: controller.signal, range }).then(
+    api.getSLA(domain, year, monthNumber, { signal: controller.signal, range, heatmap: true }).then(
       data => { if (!controller.signal.aborted) setResult({ selection, reload, data }); },
       error => { if (!controller.signal.aborted) setResult({ selection, reload, error: error.message }); },
     );
@@ -316,6 +317,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
               </button>)}</div><p>Pilih batang untuk membuka detail insiden.</p></> : <p className="da-chart-message">{!current ? "Memuat insiden…" : current.error ? "Insiden belum tersedia." : incidents.length ? "Durasi insiden belum diketahui." : "Tidak ada insiden tercatat pada periode ini."}</p>}
           </section>
         </div>
+        <DomainHourlyHeatmap heatmap={data?.hourly_heatmap} />
         <HttpResponseDistribution data={data} />
         <MonthlyIncidentRecap groups={data?.incident_summary_by_severity} custom={Boolean(range)} />
         <section className="da-incidents">

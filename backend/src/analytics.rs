@@ -414,6 +414,42 @@ impl CoverageGaps {
     }
 }
 
+fn hold_boundaries(lives: &[Life], end: DateTime<Utc>) -> Vec<DateTime<Utc>> {
+    let mut next_boundary = vec![end; lives.len()];
+    for i in (0..lives.len().saturating_sub(1)).rev() {
+        next_boundary[i] = if lives[i + 1].eligible != lives[i].eligible
+            || lives[i + 1].generation != lives[i].generation
+        {
+            lives[i + 1].at
+        } else {
+            next_boundary[i + 1]
+        };
+    }
+    next_boundary
+}
+
+fn held_until(
+    sample: &Sample,
+    next: Option<&Sample>,
+    life: &Life,
+    boundary: DateTime<Utc>,
+) -> DateTime<Utc> {
+    next.map_or(boundary, |sample| sample.at)
+        .min(boundary)
+        .min(sample.at + Duration::seconds(life.interval * 2))
+}
+
+fn inside_exclusion(at: DateTime<Utc>, exclusions: &[ExcludedWindow]) -> bool {
+    let index = exclusions.partition_point(|(_, stop)| *stop <= at);
+    exclusions.get(index).is_some_and(|(begin, _)| *begin <= at)
+}
+
+fn sample_latency(sample: &Sample) -> Option<f64> {
+    sample
+        .latency
+        .filter(|v| sample.online.is_some() && v.is_finite() && *v >= 0.0)
+}
+
 fn summarize_adjusted(
     samples: &[Sample],
     lives: &[Life],
@@ -438,16 +474,7 @@ fn summarize_adjusted(
         eligible += included;
         excluded_eligible += seconds(begin, stop) - included;
     }
-    let mut next_boundary = vec![end; lives.len()];
-    for i in (0..lives.len().saturating_sub(1)).rev() {
-        next_boundary[i] = if lives[i + 1].eligible != lives[i].eligible
-            || lives[i + 1].generation != lives[i].generation
-        {
-            lives[i + 1].at
-        } else {
-            next_boundary[i + 1]
-        };
-    }
+    let next_boundary = hold_boundaries(lives, end);
     for (i, s) in samples.iter().enumerate() {
         let Some(li) = life_at(lives, s.at) else {
             continue;
@@ -456,9 +483,7 @@ fn summarize_adjusted(
         if !valid_sample(s, life) {
             continue;
         }
-        let next = excluded.partition_point(|(_, stop)| *stop <= s.at);
-        if s.at >= start && s.at < end && excluded.get(next).is_none_or(|(begin, _)| s.at < *begin)
-        {
+        if s.at >= start && s.at < end && !inside_exclusion(s.at, excluded) {
             if let Some(observation) = s.http_observation {
                 http_distribution.add(observation);
             }
@@ -467,19 +492,11 @@ fn summarize_adjusted(
                 Some(false) => downs += 1,
                 None => unknowns += 1,
             }
-            if let Some(v) = s
-                .latency
-                .filter(|v| s.online.is_some() && v.is_finite() && *v >= 0.0)
-            {
+            if let Some(v) = sample_latency(s) {
                 latencies.push(v)
             }
         }
-        let stop = samples
-            .get(i + 1)
-            .map_or(end, |n| n.at)
-            .min(s.at + Duration::seconds(life.interval * 2))
-            .min(end);
-        let stop = stop.min(next_boundary[li]);
+        let stop = held_until(s, samples.get(i + 1), life, end.min(next_boundary[li]));
         let begin = s.at.max(start);
         let duration = included_seconds(begin, stop, excluded);
         if let Some(gaps) = &mut gaps
@@ -917,7 +934,7 @@ pub async fn sla_report_on(
     start: DateTime<Utc>,
     end: DateTime<Utc>,
 ) -> Result<Value, ApiError> {
-    sla_report_with_projection(conn, domain, start, end, None).await
+    sla_report_with_projection(conn, domain, start, end, None, false).await
 }
 
 pub async fn monthly_sla_report_on(
@@ -926,13 +943,25 @@ pub async fn monthly_sla_report_on(
     start: DateTime<Utc>,
     end: DateTime<Utc>,
 ) -> Result<Value, ApiError> {
+    sla_report_with_projection(
+        conn,
+        domain,
+        start,
+        end,
+        Some(report_month_end(start)?),
+        false,
+    )
+    .await
+}
+
+fn report_month_end(start: DateTime<Utc>) -> Result<DateTime<Utc>, ApiError> {
     let local = start.with_timezone(&Jakarta);
     let (_, period_end) = month_period(
         Some(local.year()),
         Some(local.month()),
         start + Duration::days(32),
     )?;
-    sla_report_with_projection(conn, domain, start, end, Some(period_end)).await
+    Ok(period_end)
 }
 
 struct SlaInputs {
@@ -977,6 +1006,7 @@ async fn sla_report_with_projection(
     start: DateTime<Utc>,
     end: DateTime<Utc>,
     period_end: Option<DateTime<Utc>>,
+    include_heatmap: bool,
 ) -> Result<Value, ApiError> {
     let domain = canonicalize(domain)?;
     let SlaInputs {
@@ -986,6 +1016,15 @@ async fn sla_report_with_projection(
         maintenance_secs,
     } = load_sla_inputs(conn, &domain, start, end).await?;
     let mut result = report(&domain, &d, start, end);
+    if include_heatmap {
+        result["hourly_heatmap"] = hourly_heatmap(
+            &d,
+            start,
+            end,
+            result["incident_metrics_complete"] == true
+                && result["conflicting_timestamp_count"] == 0,
+        );
+    }
     let excluded_secs = result["maintenance_excluded_secs"].as_f64().unwrap_or(0.0);
     result["maintenance_excluded_secs"] = json!(rounded(maintenance_secs));
     result["calendar_excluded_secs"] = json!(rounded((excluded_secs - maintenance_secs).max(0.0)));
@@ -1265,6 +1304,8 @@ struct DomainSlaPeriod {
     start_date: Option<String>,
     end_date: Option<String>,
     as_of: Option<DateTime<Utc>>,
+    #[serde(default)]
+    heatmap: bool,
     // These historically had no effect on the single-domain response.
     #[serde(rename = "limit")]
     _limit: Option<i64>,
@@ -1291,7 +1332,17 @@ async fn one(
         .execute(&mut *tx)
         .await
         .map_err(ApiError::storage_from)?;
-    let report = sla_for_period(&mut tx, &domain, period).await?;
+    let report = if q.heatmap {
+        let month_end = if period.custom {
+            None
+        } else {
+            Some(report_month_end(period.start)?)
+        };
+        sla_report_with_projection(&mut tx, &domain, period.start, period.end, month_end, true)
+            .await?
+    } else {
+        sla_for_period(&mut tx, &domain, period).await?
+    };
     tx.commit().await.map_err(ApiError::storage_from)?;
     Ok(Json(report))
 }
@@ -1331,6 +1382,123 @@ fn metric_change(pair: Option<(f64, f64)>) -> Value {
         "relative_pct":pair.filter(|(before,_)| *before != 0.0)
             .map(|(before,after)| rounded((after-before)/before*100.0)),
     })
+}
+
+#[derive(Default)]
+struct HeatmapCell {
+    eligible_secs: f64,
+    observed_secs: f64,
+    latency: Vec<f64>,
+    incident_records: u32,
+}
+
+// Report periods start at WIB midnight; every bucket has a stable local hour.
+fn hour_slices(
+    anchor: DateTime<Utc>,
+    from: DateTime<Utc>,
+    to: DateTime<Utc>,
+) -> impl Iterator<Item = (usize, DateTime<Utc>, DateTime<Utc>)> {
+    let first = (from - anchor).num_hours().max(0);
+    (first..)
+        .map(move |index| {
+            let hour = anchor + Duration::hours(index);
+            (
+                index as usize,
+                from.max(hour),
+                to.min(hour + Duration::hours(1)),
+            )
+        })
+        .take_while(|(_, begin, end)| begin < end)
+}
+
+fn hourly_heatmap(
+    data: &Data,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+    incident_metrics_complete: bool,
+) -> Value {
+    use chrono::Timelike;
+    let mut cells: Vec<_> = hour_slices(start, start, end)
+        .map(|_| HeatmapCell::default())
+        .collect();
+    let exclusions = &data.sla_exclusions;
+    for (from, to) in eligible_windows(&data.lives, start, end) {
+        for (index, a, b) in hour_slices(start, from, to) {
+            cells[index].eligible_secs += included_seconds(a, b, exclusions);
+        }
+    }
+    let boundaries = hold_boundaries(&data.lives, end);
+    for (index, sample) in data.samples.iter().enumerate() {
+        let Some(life_index) = life_at(&data.lives, sample.at) else {
+            continue;
+        };
+        let life = &data.lives[life_index];
+        if !valid_sample(sample, life) || sample.online.is_none() {
+            continue;
+        }
+        if start <= sample.at
+            && sample.at < end
+            && !inside_exclusion(sample.at, exclusions)
+            && let Some(latency) = sample_latency(sample)
+        {
+            cells[(sample.at - start).num_hours() as usize]
+                .latency
+                .push(latency);
+        }
+        let stop = held_until(
+            sample,
+            data.samples.get(index + 1),
+            life,
+            boundaries[life_index].min(end),
+        );
+        for (index, a, b) in hour_slices(start, sample.at.max(start), stop) {
+            cells[index].observed_secs += included_seconds(a, b, exclusions);
+        }
+    }
+    for incident in &data.incidents {
+        let Some(opened) = incident["started_at"]
+            .as_str()
+            .and_then(|at| at.parse::<DateTime<Utc>>().ok())
+        else {
+            continue;
+        };
+        let resolved = incident["resolved_at"]
+            .as_str()
+            .and_then(|at| at.parse::<DateTime<Utc>>().ok());
+        let stop = match (
+            incident["resolved"].as_bool(),
+            resolved,
+            incident["source"].as_str(),
+        ) {
+            (Some(true), Some(at), _) if at > opened => Some(at),
+            (Some(false), None, Some("monitoring")) => Some(end),
+            _ => None,
+        };
+        if let Some(stop) = stop {
+            for (index, _, _) in hour_slices(start, opened.max(start), stop.min(end)) {
+                cells[index].incident_records += 1;
+            }
+        } else if start <= opened && opened < end {
+            // A legacy open or malformed interval establishes the start, not its duration.
+            cells[(opened - start).num_hours() as usize].incident_records += 1;
+        }
+    }
+    let cells: Vec<_> = cells.into_iter().enumerate().map(|(index, mut cell)| {
+        let at = start + Duration::hours(index as i64);
+        let local = at.with_timezone(&Jakarta);
+        let full_coverage = cell.eligible_secs > 0.0 && cell.observed_secs + 0.000001 >= cell.eligible_secs
+            && data.raw_removed_before.is_none_or(|cutoff| cutoff <= at)
+                && data.lives.first().is_some_and(|life| life.at <= at);
+        let incident_count = (cell.incident_records > 0 || (full_coverage && incident_metrics_complete))
+            .then_some(cell.incident_records);
+        cell.latency.sort_by(f64::total_cmp);
+        json!({
+            "date":local.date_naive(),"hour":local.hour(),"incident_count":incident_count,
+            "eligible_secs":rounded(cell.eligible_secs),"observed_secs":rounded(cell.observed_secs),
+            "p95_latency_ms":percentile(&cell.latency,0.95).map(rounded),"latency_sample_count":cell.latency.len(),
+        })
+    }).collect();
+    json!({"timezone":"Asia/Jakarta","incident_metrics_complete":incident_metrics_complete,"cells":cells})
 }
 
 fn performance_window(data: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> Value {

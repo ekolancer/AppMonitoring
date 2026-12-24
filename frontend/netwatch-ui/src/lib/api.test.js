@@ -755,3 +755,20 @@ test('custom SLA and performance requests share calendar dates and pin the displ
   }
   assert.equal(calls[1].searchParams.get('as_of'), cutoff);
 });
+
+test('SLA heatmap is opt-in and follows the domain detail reporting range', async () => {
+  const calls = [];
+  globalThis.fetch = async url => {
+    calls.push(new URL(url, 'https://fixture.invalid'));
+    return new Response(JSON.stringify({}), { headers: { 'content-type': 'application/json' } });
+  };
+  await api.getSLA('heatmap.example', 2026, 11);
+  await api.getSLA('heatmap.example', 2026, 11, {
+    heatmap: true, range: { startDate: '2026-10-31', endDate: '2026-11-01' },
+  });
+  assert.equal(calls[0].searchParams.get('heatmap'), null);
+  assert.equal(calls[1].searchParams.get('heatmap'), 'true');
+  assert.equal(calls[1].searchParams.get('start_date'), '2026-10-31');
+  assert.equal(calls[1].searchParams.get('end_date'), '2026-11-01');
+  assert.equal(calls[1].searchParams.get('month'), null);
+});

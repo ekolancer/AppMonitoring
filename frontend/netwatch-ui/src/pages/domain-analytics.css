@@ -107,3 +107,21 @@
 .da-plot{min-height:276px}
 .da-bars{min-height:9.4rem}
 @media(max-width:760px){.da-table td[colspan]{grid-column:1/-1}}
+
+.da-heatmap-controls{display:flex;gap:.4rem;flex-wrap:wrap}
+.da-heatmap-controls [aria-pressed=true]{outline:2px solid var(--nw-primary);outline-offset:-2px}
+.da-heatmap .da-notice{padding:0 1rem .65rem}
+.da-heatmap-scroll{overflow:auto;max-height:25rem}
+.da-heatmap-scroll:focus-visible{outline:2px solid var(--nw-primary);outline-offset:-2px}
+.da-heatmap-table{border-spacing:2px;width:100%;text-align:center;font-variant-numeric:tabular-nums;font-size:.75rem;white-space:nowrap;--da-heat-accent:#ef818b}
+.da-heatmap-table[data-metric=p95_latency_ms]{--da-heat-accent:#58aaff}
+.da-heatmap-table :is(th,td){padding:.4rem .5rem;min-width:2.75rem}
+.da-heatmap-table th{background:var(--nw-surface);color:var(--nw-text-secondary);font-weight:600}
+.da-heatmap-table thead th{position:sticky;top:0;z-index:2}
+.da-heatmap-table tr th:first-child{position:sticky;left:0;text-align:left}
+.da-heatmap-table tbody th{z-index:1}
+.da-heatmap-table thead th:first-child{z-index:3}
+.da-heatmap-table td{border-radius:.25rem;background:var(--nw-surface);color:var(--nw-text)}
+.da-heatmap-table td[data-state=measured]{background:color-mix(in srgb,var(--da-heat-accent) var(--da-heat-strength,0%),var(--nw-surface-2))}
+.da-heatmap-table td:is([data-state=unknown],[data-state=outside]){color:var(--nw-text-secondary)}
+.da-heatmap-table td[data-state=outside]{background:transparent}

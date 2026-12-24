@@ -6328,3 +6328,126 @@ async fn http_distribution_partitions_eligible_samples_and_matches_pdf_exports()
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn hourly_heatmap_distinguishes_observed_zero_from_unknown_and_counts_incident_overlap() {
+    use chrono::{DateTime, Utc};
+    let (admin, pool, schema, router, _, reader) = isolated().await;
+    let start: DateTime<Utc> = "2026-10-30T17:00:00Z".parse().unwrap();
+    let domain_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES ('heatmap.example',$1) RETURNING domain_id",
+    ).bind(start).fetch_one(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_lifecycle_events
+         (domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+         VALUES($1,1,$2,true,true,false,3600,'fixture')",
+    )
+    .bind(domain_id)
+    .bind(start)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms)
+         SELECT 'heatmap.example',$1,1,$2::timestamptz+make_interval(mins=>minute),online,latency
+         FROM (VALUES(0,true,0.0),(75,false,100.0),(102,true,999.0),(105,false,300.0),(120,NULL,700.0)) sample(minute,online,latency)",
+    ).bind(domain_id).bind(start).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
+           opened_at,trigger_reason,resolved,resolved_at)
+         VALUES(gen_random_uuid(),$1,'heatmap.example',1,1,$2::timestamptz+interval '75 minutes',
+            'fixture hour boundary',true,$2::timestamptz+interval '120 minutes')",
+    )
+    .bind(domain_id)
+    .bind(start)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO incidents(domain,started_at,resolved,resolved_at,trigger_reason)
+         VALUES('heatmap.example',$1::timestamptz+interval '23 hours 40 minutes',
+            true,$1::timestamptz+interval '24 hours 20 minutes','fixture imported midnight')",
+    )
+    .bind(start)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let schedule: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitor_maintenance_schedules(id,scope,target,reason,mute,exclude_sla,recurrence,created_by)
+         VALUES(gen_random_uuid(),'domain','heatmap.example','fixture',false,true,'once','fixture') RETURNING id",
+    ).fetch_one(&pool).await.unwrap();
+    sqlx::query("INSERT INTO monitor_maintenance_targets(schedule_id,domain_id) VALUES($1,$2)")
+        .bind(schedule)
+        .bind(domain_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_maintenance_windows(schedule_id,starts_at,ends_at)
+         VALUES($1,$2::timestamptz+interval '100 minutes',$2::timestamptz+interval '104 minutes')",
+    )
+    .bind(schedule)
+    .bind(start)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let path = "/sla/heatmap.example?start_date=2026-10-31&end_date=2026-11-01";
+    let (status, summary) = request(&router, "GET", path, Some(&reader)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(summary.get("hourly_heatmap").is_none());
+    let with_heatmap = format!("{path}&heatmap=true");
+    let (status, report) = request(&router, "GET", &with_heatmap, Some(&reader)).await;
+    assert_eq!(status, StatusCode::OK);
+    let mut without_heatmap = report.clone();
+    without_heatmap
+        .as_object_mut()
+        .unwrap()
+        .remove("hourly_heatmap");
+    assert_eq!(summary, without_heatmap);
+    let heatmap = &report["hourly_heatmap"];
+    assert_eq!(heatmap["timezone"], "Asia/Jakarta");
+    let cells = heatmap["cells"].as_array().unwrap();
+    assert_eq!(cells.len(), 48);
+    assert_eq!(
+        cells[0],
+        json!({
+            "date":"2026-10-31", "hour":0, "incident_count":0, "eligible_secs":3600.0,
+            "observed_secs":3600.0, "p95_latency_ms":0.0, "latency_sample_count":1
+        })
+    );
+    assert_eq!(cells[1]["incident_count"], 1);
+    assert_eq!(cells[1]["eligible_secs"], 3360.0);
+    assert_eq!(cells[1]["observed_secs"], 3360.0);
+    assert_eq!(cells[1]["p95_latency_ms"], 290.0);
+    assert_eq!(cells[1]["latency_sample_count"], 2);
+    assert!(cells[2]["incident_count"].is_null());
+    assert!(cells[2]["p95_latency_ms"].is_null());
+    assert_eq!(cells[2]["observed_secs"], 0.0);
+    assert_eq!(cells[23]["incident_count"], 1);
+    assert_eq!(cells[23]["observed_secs"], 0.0);
+    assert_eq!(cells[24]["date"], "2026-11-01");
+    assert_eq!(cells[24]["hour"], 0);
+    assert_eq!(cells[24]["incident_count"], 1);
+    assert!(cells[25]["incident_count"].is_null());
+
+    sqlx::query("UPDATE analytics_storage_state SET raw_removed_before=$1::timestamptz+interval '30 minutes'")
+        .bind(start).execute(&pool).await.unwrap();
+    let (_, partial) = request(&router, "GET", &with_heatmap, Some(&reader)).await;
+    assert!(partial["hourly_heatmap"]["cells"][0]["incident_count"].is_null());
+    assert_eq!(partial["hourly_heatmap"]["cells"][1]["incident_count"], 1);
+    if let Some(output) = std::env::var_os("APP_MON_PHASE5_FIXTURE_OUTPUT") {
+        std::fs::write(
+            std::path::PathBuf::from(output).join("hourly-heatmap.json"),
+            serde_json::to_vec(&report).unwrap(),
+        )
+        .unwrap();
+    }
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
