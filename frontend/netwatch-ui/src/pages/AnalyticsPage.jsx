@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { jakartaMonth } from "../lib/period";
 import { api } from "../lib/api";
+import { useRole } from "../context/AuthContext";
 import { Activity, AlertCircle } from "lucide-react";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnalyticsMonthPicker, AnalyticsSelect } from "../components/AnalyticsFilters";
@@ -47,7 +48,7 @@ function MonthlySla({ records, domain, onDomainChange }) {
       {records.length === 0 ? <p className="sla-muted">Belum ada domain terkelola.</p> : (
         <div className="sla-table-scroll" role="region" aria-label="Tabel perbandingan SLA" tabIndex={0}>
           <table className="sla-monthly-table">
-            <thead><tr>{["Domain", "Availability", "Coverage", "Uptime sampel", "Downtime", "MTTR", "MTBF",
+            <thead><tr>{["Domain", "Target SLA", "Availability", "Coverage", "Uptime sampel", "Downtime", "MTTR", "MTBF",
               ...latencyPercentiles.map(label => `${label} (ms)`), "Sampel latency"].map(label =>
               <th scope="col" key={label}>{label}</th>,
             )}</tr></thead>
@@ -58,6 +59,7 @@ function MonthlySla({ records, domain, onDomainChange }) {
                     {row.domain}
                   </button>
                 </th>
+                <td>{row.sla_target_periods?.length > 1 ? "Bervariasi" : slaTargetLabel(row.sla_target_pct)}</td>
                 <td><MetricBar value={row.availability_time_pct} /></td>
                 <td>
                   <MetricBar coverage value={row.coverage_pct} partial={row.completeness === "partial"} />
@@ -78,6 +80,98 @@ function MonthlySla({ records, domain, onDomainChange }) {
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+const slaTargetLabel = value => value == null ? "Belum ditetapkan" : number(value, "%");
+const targetTime = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Jakarta",
+});
+const fmtTargetTime = value => targetTime.format(new Date(value));
+
+function SlaTargetEditor({ domain, onSaved }) {
+  const [current, setCurrent] = useState(undefined);
+  const [target, setTarget] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [error, setError] = useState(null);
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    api.getSlaTarget(domain, { signal: controller.signal }).then(response => {
+      if (controller.signal.aborted) return;
+      setCurrent(response.current);
+      setTarget(response.current?.target_pct ?? "");
+    }).catch(failure => {
+      if (!controller.signal.aborted) setError(failure.message);
+    });
+    return () => controller.abort();
+  }, [attempt, domain]);
+
+  async function save(event) {
+    event.preventDefault();
+    if (inFlight.current || current === undefined) return;
+    inFlight.current = true;
+    setSaving(true);
+    setSaved(false);
+    setError(null);
+    try {
+      const response = await api.updateSlaTarget(domain, {
+        target_pct: Number(target), expected_revision: current?.revision ?? null,
+      });
+      setCurrent(response.current);
+      setTarget(response.current.target_pct);
+      setSaved(true);
+      onSaved();
+    } catch (failure) {
+      setError(failure.message);
+      if (failure.code === "SLA_TARGET_CHANGED") {
+        setCurrent(undefined);
+      }
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="sla-target-form" onSubmit={save}>
+      {current !== undefined && <>
+        <p>Target saat ini <strong>{slaTargetLabel(current?.target_pct)}</strong>
+          {current && <> · Berlaku sejak {fmtTargetTime(current.effective_from)} WIB</>}</p>
+        <label>Target baru (%)
+          <input className="sla-target-input" type="number" min="0.0001" max="100" step="0.0001"
+            value={target} required disabled={saving} onChange={event => setTarget(event.target.value)} />
+        </label>
+        <button type="submit" className="nw-btn-secondary" disabled={saving || Number(target) === current?.target_pct}>
+          {saving ? "Menyimpan…" : "Simpan target"}
+        </button>
+        <small className="sla-muted">Target baru berlaku sejak disimpan.</small>
+      </>}
+      {current === undefined && !error && <p role="status">Memuat target saat ini…</p>}
+      {error && <p role="alert">{error} {current === undefined && <button type="button" className="underline" onClick={() => {
+        setError(null);
+        setAttempt(value => value + 1);
+      }}>Muat ulang target</button>}</p>}
+      {saved && <p role="status">Target SLA tersimpan.</p>}
+    </form>
+  );
+}
+
+function SlaTargetPeriods({ domain, period, row, isAdmin, onSaved }) {
+  return (
+    <section className="sla-panel" aria-labelledby="sla-target-title">
+      <h2 id="sla-target-title">Target SLA · {domain}</h2>
+      {row && <dl className="sla-target-periods">
+        <dt>Periode laporan {period} WIB</dt>
+        {row.sla_target_periods?.map(item => <dd key={item.period_start}>
+          <strong>{slaTargetLabel(item.target_pct)}</strong>
+          <span>{fmtTargetTime(item.period_start)} – {fmtTargetTime(item.period_end)} WIB</span>
+        </dd>)}
+      </dl>}
+      {isAdmin && <SlaTargetEditor key={domain} domain={domain} onSaved={onSaved} />}
     </section>
   );
 }
@@ -210,6 +304,7 @@ function NetworkStageTrend({ domain, period }) {
 }
 
 export function AnalyticsPage({ domains = [] }) {
+  const { isAdmin } = useRole();
   const [period, setPeriod] = useState(jakartaMonth);
   const [domain, setDomain] = useState("");
   const [snapshot, setSnapshot] = useState(null);
@@ -268,6 +363,8 @@ export function AnalyticsPage({ domains = [] }) {
           onChange={value => setDomain(value === "none" ? "" : value.slice("domain:".length))} options={domainOptions} />
         <AnalyticsSelect label="Sumber bucket" value={source} onChange={setSource} options={sourceOptions} />
       </div>
+      {domain && <SlaTargetPeriods domain={domain} period={period}
+        row={records.find(item => item.domain === domain)} isAdmin={isAdmin} onSaved={() => setReload(value => value + 1)} />}
       {!domain ? <p className="sla-muted">Pilih domain untuk melihat latency, anomali, dan ketersediaan.</p>
         : seriesError ? <p role="alert">{seriesError} <button className="underline" onClick={() => setReload(v => v + 1)}>Coba lagi</button></p>
         : series?.domain !== domain ? <p role="status">Memuat time-series…</p> : <>

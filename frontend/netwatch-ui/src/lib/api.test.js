@@ -641,3 +641,16 @@ test('TTFB trend loads measurements for the selected domain and month', async ()
   };
   assert.deepEqual(await api.getTtfbTrend('ttfb.example', 2026, 11), result);
 });
+
+test('setting an SLA target sends the last reviewed revision with the percentage', async () => {
+  const domain = 'sla.example';
+  const change = { target_pct: 99.95, expected_revision: null };
+  const result = { domain, current: { revision: 'fixture', target_pct: 99.95, effective_from: '2026-12-01T00:00:00Z' } };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/sla/sla.example/target');
+    assert.equal(options.method, 'PUT');
+    assert.deepEqual(JSON.parse(options.body), change);
+    return json(result);
+  };
+  assert.deepEqual(await api.updateSlaTarget(domain, change), result);
+});

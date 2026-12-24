@@ -33,6 +33,7 @@ pub mod incidents;
 pub mod monitor_status;
 mod notifications;
 
+mod sla_targets;
 pub mod analytics;
 pub mod backup;
 pub mod reports;

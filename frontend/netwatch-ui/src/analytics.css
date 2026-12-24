@@ -186,3 +186,9 @@
   .sla-series-latency { padding: 0 0 14px; border-right: 0; border-bottom: 1px solid var(--sla-line); }
   .sla-latency-metrics { max-width: 360px; }
 }
+
+.sla-target-form, .sla-target-periods { display: grid; gap: 8px; margin-top: 12px; }
+.sla-target-form label, .sla-target-periods dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sla-target-form button { justify-self: start; }
+.sla-target-input { width: 9rem; max-width: 100%; padding: 6px 10px; border: 1px solid var(--nw-border); border-radius: 6px; }
+.sla-target-periods :is(dt, span) { color: var(--nw-text-secondary); }

@@ -455,7 +455,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 - [x] **APP-61** Tampilkan tren waktu koneksi TCP dan kegagalan koneksi.
 - [x] **APP-62** Tampilkan tren TLS handshake dan kegagalan TLS untuk HTTPS.
 - [x] **APP-63** Tampilkan tren TTFB dengan definisi titik awal pengukuran yang konsisten.
-- [ ] **APP-71** Tetapkan target SLA per domain dan simpan periode berlakunya agar perubahan tidak menulis ulang laporan lama.
+- [x] **APP-71** Tetapkan target SLA per domain dan simpan periode berlakunya agar perubahan tidak menulis ulang laporan lama.
 - [ ] **APP-72** Hitung toleransi downtime tersisa dan tandai kelebihan terhadap target.
 - [ ] **APP-75** Laporkan cakupan observasi dan periode tanpa data secara terpisah dari waktu sehat maupun down.
 - [ ] **APP-76** Kecualikan hanya maintenance yang ditandai untuk SLA. Gabungkan interval tumpang tindih dan simpan jejak kebijakan.
@@ -491,6 +491,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 **APP-62** Pilih **Handshake TLS (HTTPS)** pada pemilih **Tahap jaringan** di **SLA & time-series**. Grafik dan tabel menampilkan rata-rata durasi handshake HTTPS, jumlah sampel durasi, dan jumlah kegagalan per hari untuk domain dan bulan WIB yang dipilih. Timeout dan kegagalan verifikasi handshake dihitung sekali per observasi. Pemeriksaan baru mencatat kegagalan HTTPS walaupun fallback HTTP berhasil. Riwayat lama memakai tahap atau kode kegagalan utama yang tersedia. Pemeriksaan HTTP tanpa handshake terukur dan probe SSL terpisah tidak menambah sampel atau kegagalan. Fixture lokal dan API memverifikasi fallback HTTP, deduplikasi timeout, batas WIB, serta pemisahan probe SSL dari handshake HTTPS utama.
 
 **APP-63** Pilih **TTFB** pada pemilih **Tahap jaringan** di **SLA & time-series**. Grafik dan tabel menampilkan rata-rata harian serta jumlah sampel untuk domain dan bulan WIB yang dipilih. Definisi pada panel mengikuti APP-11. Pengukuran dimulai saat pengiriman permintaan HTTP dimulai setelah koneksi siap dan berakhir saat byte pertama respons diterima. Durasi yang terukur dijumlahkan per pemeriksaan jika ada pengalihan, percobaan ulang, atau fallback. Data lama tanpa pengukuran, percobaan tanpa byte respons, serta hari kosong tidak menghasilkan nilai atau nol pengganti. Fixture lokal membedakan byte pertama dari selesainya header. Fixture API memverifikasi batas WIB, pemisahan domain, dan rata-rata yang hanya memakai sampel TTFB terukur.
+
+**APP-71** Administrator dapat menetapkan target SLA per domain di **SLA & time-series**. Target menerima 0,0001–100 persen dengan maksimal empat desimal dan mulai berlaku saat disimpan menurut waktu server. Setiap perubahan menambahkan revisi dan catatan audit. Jika dua Administrator menyimpan dari revisi yang sama, permintaan kedua harus memuat ulang target sebelum menyimpan. Laporan membagi periode menjadi interval target dengan awal inklusif dan akhir eksklusif, termasuk bagian yang belum memiliki target. Tabel bulanan menandai periode dengan beberapa interval dan panel domain menampilkan rentangnya dalam WIB. PDF rinci memakai periode target yang sama. Fixture memverifikasi hak akses, presisi input, perubahan bersamaan, periode historis yang tetap sama, dan target di PDF.
 
 ### Verifikasi fase 5
 

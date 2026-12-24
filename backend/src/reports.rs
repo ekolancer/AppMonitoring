@@ -457,17 +457,27 @@ async fn sla(
         let mut rows = Vec::new();
         for d in domains {
             let v = crate::analytics::sla_report_on(&mut tx, &d, start, end).await?;
+            let targets = v["sla_target_periods"].as_array().map(Vec::as_slice).unwrap_or_default();
             let needed = if include=="sla" { 1 } else {
-                let metrics = if include=="all" { 7 + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
+                let metrics = if include=="all" { 7 + targets.len() + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
                 metrics + v["incidents"].as_array().map_or(0, |incidents| incidents.len().max(1))
             };
             if rows.len().checked_add(needed).is_none_or(|count| count > MAX_ROWS) { return Err(size_error()); }
             if include=="sla" {
-                rows.push(vec![if v["completeness"] == "partial" { format!("{d} [partial]") } else { d },metric(&v,"uptime_pct",2),metric(&v,"coverage_pct",2),metric(&v,"availability_time_pct",2),metric(&v,"mttr_secs",1),metric(&v,"mtbf_secs",1),metric(&v,"total_checks",0)]);
+                rows.push(vec![if v["completeness"] == "partial" { format!("{d} [partial]") } else { d },metric(&v,"uptime_pct",2),metric(&v,"coverage_pct",2),metric(&v,"availability_time_pct",2),metric(&v,"mttr_secs",1),metric(&v,"mtbf_secs",1),metric(&v,"total_checks",0),if targets.len() > 1 { "Mixed".into() } else { sla_target(&v, "sla_target_pct") }]);
             } else {
                 if include=="all" {
                     for (key,label,decimals) in [("uptime_pct","Known samples uptime %",2),("coverage_pct","Time coverage %",2),("availability_time_pct","Time availability %",2),("mttr_secs","MTTR seconds",1),("mtbf_secs","MTBF seconds",1),("total_checks","Samples",0)] {
                         rows.push(vec![d.clone(),label.into(),metric(&v,key,decimals)]);
+                    }
+                    for period in targets {
+                        rows.push(vec![
+                            d.clone(), "SLA target %".into(),
+                            format!("{} | {} to {}",
+                                sla_target(period, "target_pct"),
+                                period["period_start"].as_str().unwrap_or("unknown"),
+                                period["period_end"].as_str().unwrap_or("unknown")),
+                        ]);
                     }
                     rows.push(vec![d.clone(),"Source completeness".into(),v["completeness"].as_str().unwrap_or("unknown").to_owned()]);
                     if v["incident_metrics_complete"] == false { rows.push(vec![d.clone(), "Incident quality".into(), "Legacy episode reconciliation required; derived metrics unknown".into()]); }
@@ -503,11 +513,19 @@ async fn sla(
             ("MTTR s", 10),
             ("MTBF s", 10),
             ("Samples", 8),
+            ("Target %", 9),
         ]
     } else {
         vec![("Domain", 27), ("Metric / incident", 22), ("Value", 50)]
     };
     render("Laporan SLA Bulanan",vec![format!("Period: {} to {} (UTC half-open); month boundary Asia/Jakarta",start.format("%Y-%m-%d %H:%M"),end.format("%Y-%m-%d %H:%M")),"Uptime: known sample ratio. Coverage and availability use time; unknown is not healthy.".into(),"MTTR: resolved overlap repair duration. MTBF: known-up eligible seconds / incident onsets.".into(),"Null is unknown. Partial marks incomplete lifecycle, sample identity or incident provenance; see API quality flags.".into()],columns,rows,now,"attachment; filename=\"AppMon-SLA.pdf\"").await
+}
+fn sla_target(v: &Value, key: &str) -> String {
+    if v[key].is_null() {
+        "Unset".into()
+    } else {
+        metric(v, key, 4)
+    }
 }
 fn metric(v: &Value, key: &str, decimals: usize) -> String {
     v.get(key)

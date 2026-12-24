@@ -4601,3 +4601,183 @@ async fn ttfb_trend_preserves_measured_values_and_missing_samples_in_wib() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn sla_target_revisions_preserve_prior_periods_and_reject_concurrent_overwrites() {
+    use chrono::{Datelike, Duration, Months, Utc};
+    let (admin, pool, schema, router, administrator, operator) = isolated().await;
+    let domain_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES('target.example',now()) RETURNING domain_id",
+    ).fetch_one(&pool).await.unwrap();
+    let path = "/sla/TARGET.EXAMPLE./target";
+    let put = |token: String, body: Value| {
+        let router = router.clone();
+        async move {
+            let response = router
+                .oneshot(
+                    Request::put(path)
+                        .header("content-type", "application/json")
+                        .header("authorization", format!("Bearer {token}"))
+                        .body(Body::from(body.to_string()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            let status = response.status();
+            let bytes = to_bytes(response.into_body(), 1_048_576).await.unwrap();
+            (status, serde_json::from_slice::<Value>(&bytes).unwrap())
+        }
+    };
+    let (status, unset) = request(&router, "GET", path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(unset["current"].is_null());
+    assert_eq!(
+        put(operator.clone(), json!({"target_pct":99.95})).await.0,
+        StatusCode::FORBIDDEN
+    );
+    for invalid in [0.0, 100.01, 99.99999] {
+        assert_eq!(
+            put(administrator.clone(), json!({"target_pct":invalid}))
+                .await
+                .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    let (status, original) = put(administrator.clone(), json!({"target_pct":99.95})).await;
+    assert_eq!(status, StatusCode::OK);
+    let first_effective: chrono::DateTime<Utc> = original["current"]["effective_from"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let first = app_mon_backend::analytics::sla_report(
+        &pool,
+        "target.example",
+        first_effective - Duration::seconds(1),
+        first_effective,
+    )
+    .await
+    .unwrap();
+    assert!(first["sla_target_pct"].is_null());
+    assert_eq!(first["sla_target_periods"].as_array().unwrap().len(), 1);
+    assert!(first["sla_target_periods"][0]["target_pct"].is_null());
+
+    let now = Utc::now();
+    let previous_month = now
+        .with_timezone(&chrono_tz::Asia::Jakarta)
+        .date_naive()
+        .checked_sub_months(Months::new(1))
+        .unwrap();
+    let (start, end) = app_mon_backend::analytics::month_period(
+        Some(previous_month.year()),
+        Some(previous_month.month()),
+        now,
+    )
+    .unwrap();
+    let pivot = start + Duration::days(10);
+    sqlx::query(
+        "INSERT INTO monitor_sla_target_versions(domain_id,target_ppm,effective_from,author_user_id)
+         VALUES($1,999000,$2,gen_random_uuid()),($1,999500,$3,gen_random_uuid())",
+    ).bind(domain_id).bind(start-Duration::days(1)).bind(pivot).execute(&pool).await.unwrap();
+    let report_path = format!(
+        "/sla/target.example?year={}&month={}",
+        previous_month.year(),
+        previous_month.month()
+    );
+    let (status, before) = request(&router, "GET", &report_path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(before["sla_target_pct"].is_null());
+    assert_eq!(
+        before["sla_target_periods"],
+        json!([
+            {"target_pct":99.9,"period_start":start,"period_end":pivot},
+            {"target_pct":99.95,"period_start":pivot,"period_end":end}
+        ])
+    );
+
+    let revision = &original["current"]["revision"];
+    let unchanged = put(
+        administrator.clone(),
+        json!({"target_pct":99.95,"expected_revision":revision}),
+    )
+    .await;
+    assert_eq!(unchanged.0, StatusCode::OK);
+    assert_eq!(unchanged.1, original);
+    let (a, b) = tokio::join!(
+        put(
+            administrator.clone(),
+            json!({"target_pct":99.99,"expected_revision":revision})
+        ),
+        put(
+            administrator.clone(),
+            json!({"target_pct":99.75,"expected_revision":revision})
+        ),
+    );
+    let ((won, updated), (lost, conflict)) = if a.0 == StatusCode::OK {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    assert_eq!(won, StatusCode::OK);
+    assert_eq!(lost, StatusCode::CONFLICT);
+    assert_eq!(conflict["code"], "SLA_TARGET_CHANGED");
+    let effective: chrono::DateTime<Utc> = updated["current"]["effective_from"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(effective > first_effective);
+    let split = app_mon_backend::analytics::sla_report(
+        &pool,
+        "target.example",
+        first_effective,
+        effective + Duration::microseconds(1),
+    )
+    .await
+    .unwrap();
+    assert_eq!(split["sla_target_periods"][0]["target_pct"], 99.95);
+    assert_eq!(
+        split["sla_target_periods"][0]["period_end"],
+        updated["current"]["effective_from"]
+    );
+    assert_eq!(
+        split["sla_target_periods"][1]["target_pct"],
+        updated["current"]["target_pct"]
+    );
+    let (_, after) = request(&router, "GET", &report_path, Some(&operator)).await;
+    assert_eq!(after["sla_target_periods"], before["sla_target_periods"]);
+    let count: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit_events WHERE object_id='target.example' AND action='sla.target.update'",
+    ).fetch_one(&pool).await.unwrap();
+    assert_eq!(count, 2);
+    let pdf = router
+        .clone()
+        .oneshot(
+            Request::get(format!(
+                "/report/sla/pdf?domain=target.example&year={}&month={}&include=all",
+                previous_month.year(),
+                previous_month.month(),
+            ))
+            .header("authorization", format!("Bearer {operator}"))
+            .body(Body::empty())
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pdf.status(), StatusCode::OK);
+    let bytes = to_bytes(pdf.into_body(), 1_048_576).await.unwrap();
+    let content = String::from_utf8_lossy(&bytes);
+    assert!(
+        content.contains("SLA target %")
+            && content.contains("99.9000")
+            && content.contains("99.9500")
+    );
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

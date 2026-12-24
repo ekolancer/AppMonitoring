@@ -376,7 +376,18 @@ pub async fn sla_report_on(
 ) -> Result<Value, ApiError> {
     let domain = canonicalize(domain)?;
     let d = load_on(conn, &domain, start, end).await?;
-    Ok(report(&domain, &d, start, end))
+    let mut result = report(&domain, &d, start, end);
+    let targets = crate::sla_targets::periods(conn, &domain, start, end).await?;
+    if targets.len() > EVENT_CAP as usize {
+        return Err(bound_error());
+    }
+    result["sla_target_pct"] = json!(if targets.len() == 1 {
+        targets[0].target_pct
+    } else {
+        None
+    });
+    result["sla_target_periods"] = json!(targets);
+    Ok(result)
 }
 pub async fn sla_report(
     pool: &PgPool,
@@ -384,9 +395,14 @@ pub async fn sla_report(
     start: DateTime<Utc>,
     end: DateTime<Utc>,
 ) -> Result<Value, ApiError> {
-    let domain = canonicalize(domain)?;
-    let d = load(pool, &domain, start, end).await?;
-    Ok(report(&domain, &d, start, end))
+    let mut tx = pool.begin().await.map_err(ApiError::storage_from)?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    let report = sla_report_on(&mut tx, domain, start, end).await?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok(report)
 }
 fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> Value {
     let mut result = summarize_adjusted(&d.samples, &d.lives, start, end, &d.sla_exclusions);
@@ -1024,6 +1040,7 @@ pub fn router() -> Router<AppState> {
         .route("/timeseries/{domain}/uptime", get(uptime))
         .route("/timeseries/{domain}/aggregated", get(aggregated))
         .route_layer(axum::middleware::from_fn(analytics_limit))
+        .merge(crate::sla_targets::router())
         .route(
             "/timeseries/refresh",
             post(refresh).layer(axum::middleware::from_fn(analytics_deadline)),
