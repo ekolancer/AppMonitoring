@@ -292,6 +292,9 @@ export const api = {
   },
   triggerSslDigest: (options) => submit("/alerts/ssl-digest/trigger", {}, options),
   getSLA: (domain, year, month, options = {}) => apiRequest(`/sla/${enc(domain)}${query({ year, month })}`, options),
+  compareSla: (domain, baseline, period, options = {}) => apiRequest(
+    `/sla/${enc(domain)}/compare${query({ baseline, period })}`, options,
+  ),
   getSlaTarget: (domain, options = {}) => apiRequest(`/sla/${enc(domain)}/target`, options),
   updateSlaTarget: (domain, change, options = {}) => apiRequest(`/sla/${enc(domain)}/target`, {
     ...options, method: "PUT", body: change,

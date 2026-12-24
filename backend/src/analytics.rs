@@ -733,6 +733,97 @@ async fn one(
     let (a, b) = month_period(q.year, q.month, Utc::now())?;
     Ok(Json(sla_report(&s.pool, &domain, a, b).await?))
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ComparisonMonths {
+    baseline: String,
+    period: String,
+}
+
+fn comparison_period(
+    month: &str,
+    now: DateTime<Utc>,
+) -> Result<(DateTime<Utc>, DateTime<Utc>), ApiError> {
+    let (year, month) = month.split_once('-').ok_or_else(ApiError::validation)?;
+    if year.len() != 4
+        || month.len() != 2
+        || !year
+            .bytes()
+            .chain(month.bytes())
+            .all(|b| b.is_ascii_digit())
+    {
+        return Err(ApiError::validation());
+    }
+    month_period(
+        Some(year.parse().map_err(|_| ApiError::validation())?),
+        Some(month.parse().map_err(|_| ApiError::validation())?),
+        now,
+    )
+}
+
+async fn compare_sla(
+    State(state): State<AppState>,
+    _: Principal,
+    Path(domain): Path<String>,
+    Query(query): Query<ComparisonMonths>,
+) -> Result<Json<Value>, ApiError> {
+    let domain = canonicalize(&domain)?;
+    let now = Utc::now();
+    let (a, b) = comparison_period(&query.baseline, now)?;
+    let (c, d) = comparison_period(&query.period, now)?;
+    if a == c {
+        return Err(ApiError::validation());
+    }
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    let baseline = sla_report_on(&mut tx, &domain, a, b).await?;
+    let period = sla_report_on(&mut tx, &domain, c, d).await?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+
+    let difference = |key: &str| {
+        baseline[key]
+            .as_f64()
+            .zip(period[key].as_f64())
+            .map(|(before, after)| rounded(after - before))
+    };
+    let projection = |report: &Value| {
+        let mut result = serde_json::Map::new();
+        for key in [
+            "period_start",
+            "period_end",
+            "sla_target_periods",
+            "coverage_pct",
+            "availability_time_pct",
+            "eligible_secs",
+            "observed_secs",
+            "known_up_secs",
+            "known_down_secs",
+            "unknown_secs",
+            "maintenance_excluded_secs",
+            "completeness",
+            "quality_reasons",
+        ] {
+            result.insert(key.into(), report[key].clone());
+        }
+        result
+    };
+    Ok(Json(json!({
+        "domain":domain,"timezone":"Asia/Jakarta",
+        "baseline":projection(&baseline),"period":projection(&period),
+        "delta":{"availability_pp":difference("availability_time_pct"),"coverage_pp":difference("coverage_pct")},
+        "method":{
+            "coverage":"known time / eligible time",
+            "availability":"known healthy time / known time",
+            "duration":period["method"]["duration"],
+            "maintenance":period["method"]["sla_maintenance"],
+            "rounding_decimals":period["method"]["rounding_decimals"],
+        },
+    })))
+}
+
 async fn all(
     State(s): State<AppState>,
     _: Principal,
@@ -1245,6 +1336,7 @@ pub fn router() -> Router<AppState> {
         .route("/sla", get(all))
         .route("/sla/{domain}", get(one))
         .route("/sla/{domain}/incidents", get(incident_list))
+        .route("/sla/{domain}/compare", get(compare_sla))
         .route("/timeseries/{domain}/latency", get(latency))
         .route("/timeseries/{domain}/dns", get(dns_trend))
         .route("/timeseries/{domain}/tcp", get(tcp_trend))

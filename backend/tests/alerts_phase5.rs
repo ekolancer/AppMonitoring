@@ -4972,6 +4972,75 @@ async fn downtime_tolerance_weights_target_periods_and_flags_confirmed_excess() 
     );
     assert_eq!(uncertain["downtime_tolerance"]["remaining_secs"], 12.0);
 
+    let prior = "2026-09-30T17:00:00Z".parse::<DateTime<Utc>>().unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_lifecycle_events
+            (domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+         SELECT domain_id,1,$1::timestamptz,true,true,false,60,'fixture' FROM monitored_domains WHERE domain='budget.example'
+         UNION ALL SELECT domain_id,1,$1::timestamptz+interval '2 minutes',true,false,false,60,'fixture'
+         FROM monitored_domains WHERE domain='budget.example'",
+    ).bind(prior).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_sla_target_versions(domain_id,target_ppm,effective_from,author_user_id)
+         SELECT domain_id,950000,$1,gen_random_uuid() FROM monitored_domains WHERE domain='budget.example'",
+    ).bind(prior).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online)
+         SELECT domain,domain_id,1,$1,true FROM monitored_domains WHERE domain='budget.example'",
+    )
+    .bind(prior)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let compare = "/sla/budget.example/compare?baseline=2026-10&period=2026-11";
+    let (status, comparison) = request(&router, "GET", compare, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(comparison["timezone"], "Asia/Jakarta");
+    assert_eq!(comparison["baseline"]["period_start"], json!(prior));
+    assert_eq!(comparison["baseline"]["coverage_pct"], 100.0);
+    assert_eq!(
+        comparison["baseline"]["sla_target_periods"][0]["target_pct"],
+        95.0
+    );
+    assert_eq!(comparison["period"]["coverage_pct"], 75.0);
+    assert_eq!(
+        comparison["period"]["sla_target_periods"],
+        uncertain["sla_target_periods"]
+    );
+    assert_eq!(comparison["period"]["maintenance_excluded_secs"], 120.0);
+    assert_eq!(
+        comparison["delta"],
+        json!({"availability_pp":-16.6667,"coverage_pp":-25.0})
+    );
+    assert_eq!(
+        comparison["method"]["coverage"],
+        "known time / eligible time"
+    );
+    let (_, empty) = request(
+        &router,
+        "GET",
+        "/sla/budget.example/compare?baseline=2026-09&period=2026-11",
+        Some(&operator),
+    )
+    .await;
+    assert!(empty["baseline"]["coverage_pct"].is_null());
+    assert!(empty["delta"]["coverage_pp"].is_null() && empty["delta"]["availability_pp"].is_null());
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            "/sla/budget.example/compare?baseline=2026-11&period=2026-11",
+            Some(&operator)
+        )
+        .await
+        .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        request(&router, "GET", compare, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)

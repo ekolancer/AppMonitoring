@@ -266,6 +266,90 @@ function ObservationCoverage({ row, period }) {
   </section>;
 }
 
+function previousMonth(period) {
+  const [year, month] = period.split("-").map(Number);
+  if (month > 1) return `${year}-${String(month - 1).padStart(2, "0")}`;
+  return year > 1970 ? `${year - 1}-12` : period;
+}
+
+function SlaComparison({ domain, period, reload }) {
+  const [open, setOpen] = useState(false);
+  const [chosenBaseline, setBaseline] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState(null);
+  const baseline = chosenBaseline ?? previousMonth(period);
+  useEffect(() => {
+    if (!open || baseline === period) return;
+    const controller = new AbortController();
+    api.compareSla(domain, baseline, period, { signal: controller.signal }).then(data => {
+      if (!controller.signal.aborted) setResult({ domain, baseline, period, reload, attempt, data });
+    }).catch(error => {
+      if (!controller.signal.aborted) setResult({ domain, baseline, period, reload, attempt, error: error.message });
+    });
+    return () => controller.abort();
+  }, [domain, baseline, period, reload, attempt, open]);
+
+  const active = result?.domain === domain && result.baseline === baseline && result.period === period
+    && result.reload === reload && result.attempt === attempt ? result : null;
+  const data = active?.data;
+  const windows = data ? [data.baseline, data.period] : [];
+  const metrics = [
+    ["Availability", "availability_time_pct", "%", data?.delta.availability_pp],
+    ["Cakupan observasi", "coverage_pct", "%", data?.delta.coverage_pp],
+    ["Waktu teramati", "observed_secs", " s"],
+    ["Waktu memenuhi syarat", "eligible_secs", " s"],
+    ["Waktu tanpa data", "unknown_secs", " s"],
+    ["Downtime teramati", "known_down_secs", " s"],
+    ["Maintenance dikecualikan", "maintenance_excluded_secs", " s"],
+  ];
+  return <details className="sla-panel" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Bandingkan periode SLA · {domain}</summary>
+    <AnalyticsMonthPicker label="Bulan pembanding · WIB" value={baseline} onChange={setBaseline} />
+    {baseline === period ? <p className="sla-muted">Pilih bulan pembanding yang berbeda.</p>
+      : active?.error ? <p role="alert">{active.error} <button type="button" className="underline"
+        onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
+      : !data ? <p role="status">Memuat perbandingan SLA…</p>
+      : <>
+        <div className="sla-table-scroll" role="region" aria-label="Perbandingan SLA antarperiode" tabIndex={0}>
+          <table className="w-full text-sm">
+            <thead><tr>
+              <th scope="col" className={cell}>Metrik</th>
+              <th scope="col" className={cell}>Pembanding {baseline}</th>
+              <th scope="col" className={cell}>Laporan {period}</th>
+              <th scope="col" className={cell}>Selisih (poin persentase)</th>
+            </tr></thead>
+            <tbody>
+              <tr><th scope="row" className={cell}>Rentang WIB</th>{windows.map(window =>
+                <td className={cell} key={window.period_start}>{fmtTargetTime(window.period_start)} – {fmtTargetTime(window.period_end)}</td>
+              )}<td /></tr>
+              {metrics.map(([label, key, unit, delta]) => <tr key={key}>
+                <th scope="row" className={cell}>{label}</th>
+                {windows.map(window => <td className={cell} key={window.period_start}>{number(window[key], unit)}</td>)}
+                <td className={cell}>{delta == null ? "—" : `${delta > 0 ? "+" : ""}${number(delta)}`}</td>
+              </tr>)}
+              <tr><th scope="row" className={cell}>Target SLA</th>{windows.map(window =>
+                <td className={cell} key={window.period_start}><ul>{window.sla_target_periods.map(target =>
+                  <li key={target.period_start}>{slaTargetLabel(target.target_pct)}
+                    {window.sla_target_periods.length > 1 && <> · {fmtTargetTime(target.period_start)} – {fmtTargetTime(target.period_end)} WIB</>}
+                  </li>
+                )}</ul></td>
+              )}<td /></tr>
+              <tr><th scope="row" className={cell}>Kelengkapan riwayat</th>{windows.map(window =>
+                <td className={cell} key={window.period_start}>{window.completeness === "partial" ? "Parsial" : "Lengkap"}</td>
+              )}<td /></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul className="sla-muted">
+          <li>Cakupan membagi waktu dengan status diketahui dengan waktu yang memenuhi syarat SLA.</li>
+          <li>Availability membagi waktu sehat dengan waktu yang statusnya diketahui.</li>
+          <li>Jeda dan maintenance yang ditandai untuk SLA dikeluarkan. Status observasi berlaku paling lama dua interval pemeriksaan.</li>
+          <li>Batas akhir rentang tidak termasuk. Bulan berjalan dihitung sampai waktu laporan.</li>
+        </ul>
+      </>}
+  </details>;
+}
+
 function SeriesSummary({ domain, latency, windows }) {
   return (
     <section className="sla-panel sla-series" aria-labelledby="sla-series-title">
@@ -457,6 +541,7 @@ export function AnalyticsPage({ domains = [] }) {
       {domain && <SlaTargetPeriods domain={domain} period={period}
         row={selectedReport} isAdmin={isAdmin} onSaved={() => setReload(value => value + 1)} />}
       {selectedReport && <ObservationCoverage row={selectedReport} period={period} />}
+      {domain && <SlaComparison key={domain} domain={domain} period={period} reload={reload} />}
       {!domain ? <p className="sla-muted">Pilih domain untuk melihat latency, anomali, dan ketersediaan.</p>
         : seriesError ? <p role="alert">{seriesError} <button className="underline" onClick={() => setReload(v => v + 1)}>Coba lagi</button></p>
         : series?.domain !== domain ? <p role="status">Memuat time-series…</p> : <>

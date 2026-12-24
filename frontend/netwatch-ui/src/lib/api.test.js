@@ -654,3 +654,13 @@ test('setting an SLA target sends the last reviewed revision with the percentage
   };
   assert.deepEqual(await api.updateSlaTarget(domain, change), result);
 });
+
+test('SLA comparison sends explicit baseline and report months', async () => {
+  const result = { domain: 'sla.example', delta: { coverage_pp: -25 } };
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/sla/sla.example/compare?baseline=2026-10&period=2026-11');
+    assert.equal(options.method, 'GET');
+    return json(result);
+  };
+  assert.deepEqual(await api.compareSla('sla.example', '2026-10', '2026-11'), result);
+});

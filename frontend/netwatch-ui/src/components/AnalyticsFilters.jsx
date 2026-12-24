@@ -41,7 +41,7 @@ export function AnalyticsSelect({ label, value, onChange, options }) {
   );
 }
 
-export function AnalyticsMonthPicker({ value, onChange }) {
+export function AnalyticsMonthPicker({ value, onChange, label = "Bulan laporan · WIB" }) {
   const [selectedYear, selectedMonth] = value.split("-");
   const [year, setYear] = useState(selectedYear);
   const [open, setOpen] = useState(false);
@@ -53,9 +53,9 @@ export function AnalyticsMonthPicker({ value, onChange }) {
 
   return (
     <div className="sla-filter">
-      <span>Bulan laporan · WIB</span>
+      <span>{label}</span>
       <Dialog.Root open={open} onOpenChange={changeOpen}>
-        <Dialog.Trigger className="sla-filter-trigger">
+        <Dialog.Trigger className="sla-filter-trigger" aria-label={label}>
           <CalendarDays size={16} aria-hidden="true" />
           <span className="sla-filter-value">{monthNames[Number(selectedMonth) - 1]} {selectedYear}</span>
           <ChevronDown size={15} aria-hidden="true" />
