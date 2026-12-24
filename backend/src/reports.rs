@@ -1,7 +1,7 @@
 use crate::{app::AppState, auth::Principal, error::ApiError};
 use axum::{
     Router,
-    extract::{Query, State},
+    extract::{Path, Query, State},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
     routing::get,
@@ -592,11 +592,193 @@ fn metric(v: &Value, key: &str, decimals: usize) -> String {
         .map(|v| format!("{v:.decimals$}"))
         .unwrap_or_else(|| "unknown".into())
 }
+fn incident_time(at: DateTime<Utc>) -> String {
+    at.with_timezone(&chrono_tz::Asia::Jakarta)
+        .format("%Y-%m-%d %H:%M:%S")
+        .to_string()
+}
+
+fn incident_event(kind: &str, details: &Value) -> (&'static str, String) {
+    let text = |key: &str| details[key].as_str().unwrap_or("—");
+    match kind {
+        "observation" => (
+            "Observasi",
+            format!(
+                "Status: {} | HTTP: {} | Urutan: {}",
+                match details["online"].as_bool() {
+                    Some(true) => "sukses",
+                    Some(false) => "gagal",
+                    None => "belum diketahui",
+                },
+                nullable(details["status_code"].as_u64()),
+                nullable(details["observation_seq"].as_u64())
+            ),
+        ),
+        "confirmed" => ("Konfirmasi", String::new()),
+        "acknowledged" => ("Acknowledge", text("actor").into()),
+        "recovered" => ("Pulih", String::new()),
+        "alert" => ("Alert", format!("{} | {}", text("type"), text("status"))),
+        "note" => (
+            "Investigasi",
+            format!("{} | {}", text("author"), text("body")),
+        ),
+        "severity_changed" => (
+            "Severity",
+            format!(
+                "{} -> {} | {}",
+                text("previous_severity"),
+                text("severity"),
+                text("failure_kind")
+            ),
+        ),
+        "corrective_action" => (
+            "Korektif",
+            format!(
+                "{} | Tindakan: {} | Hasil: {}",
+                text("author"),
+                text("action"),
+                text("outcome")
+            ),
+        ),
+        "change_marker" => (
+            "Perubahan",
+            format!(
+                "{} | {} | Versi: {} | {}",
+                text("author"),
+                text("change_kind"),
+                text("version"),
+                text("note")
+            ),
+        ),
+        _ => ("Timeline", String::new()),
+    }
+}
+
+fn append_incident_row(
+    rows: &mut Vec<Vec<String>>,
+    at: String,
+    label: &str,
+    detail: &str,
+) -> Result<(), ApiError> {
+    // Chunk only after redaction, so text at a chunk boundary cannot evade masking.
+    let chunks = wrapped(&crate::redaction::text(detail), 68 * 16);
+    if rows.len() + chunks.len() > MAX_ROWS {
+        return Err(size_error());
+    }
+    for (index, chunk) in chunks.into_iter().enumerate() {
+        rows.push(vec![
+            if index == 0 {
+                at.clone()
+            } else {
+                String::new()
+            },
+            if index == 0 { label } else { "Lanjutan" }.into(),
+            chunk,
+        ]);
+    }
+    Ok(())
+}
+
+async fn incident_pdf(
+    State(app): State<AppState>,
+    principal: Principal,
+    Path(incident_id): Path<uuid::Uuid>,
+) -> Result<Response, ApiError> {
+    let _rate = app
+        .operations
+        .admit(crate::rate_limit::Operation::Report, principal.user_id, 1)?;
+    let permit = QUERY.clone().try_acquire_owned().map_err(|_| busy())?;
+    let (incident, events) = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let mut tx = app.pool.begin().await.map_err(ApiError::storage_from)?;
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            .execute(&mut *tx)
+            .await
+            .map_err(ApiError::storage_from)?;
+        let report =
+            crate::incidents::incident_report_rows(&mut tx, incident_id, MAX_ROWS as i64 + 1)
+                .await?;
+        tx.commit().await.map_err(ApiError::storage_from)?;
+        Ok::<_, ApiError>(report)
+    })
+    .await
+    .map_err(|_| {
+        ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "REPORT_TIMEOUT",
+            "Report data collection timed out",
+        )
+    })??;
+    drop(permit);
+    if events.len() > MAX_ROWS {
+        return Err(size_error());
+    }
+
+    let domain: String = incident.get("domain");
+    let severity: String = incident.get("severity");
+    let resolved: bool = incident.get("resolved");
+    let opened = incident_time(incident.get("opened_at"));
+    let first_failed = incident
+        .get::<Option<DateTime<Utc>>, _>("first_failed_at")
+        .map(incident_time);
+    let recovered = incident
+        .get::<Option<DateTime<Utc>>, _>("resolved_at")
+        .map(incident_time);
+    let mut rows = Vec::new();
+    append_incident_row(
+        &mut rows,
+        opened,
+        "Ringkasan",
+        &format!(
+            "Domain: {domain} | Severity: {severity} | Status: {} | Gagal pertama: {} | Pulih: {}",
+            if resolved { "pulih" } else { "terbuka" },
+            nullable(first_failed),
+            nullable(recovered),
+        ),
+    )?;
+    if let Some(status) = incident.get::<Option<String>, _>("rca_status") {
+        let author: Option<String> = incident.get("rca_updated_by");
+        let body: Option<String> = incident.get("rca_body");
+        let at = incident
+            .get::<Option<DateTime<Utc>>, _>("rca_updated_at")
+            .map(incident_time);
+        let status = if status == "verified" {
+            "Terverifikasi"
+        } else {
+            "Dugaan awal"
+        };
+        append_incident_row(
+            &mut rows,
+            nullable(at),
+            "RCA",
+            &format!("{status} | {} | {}", nullable(author), nullable(body)),
+        )?;
+    }
+    for event in events {
+        let kind: String = event.get("kind");
+        let details: Value = event.get("details");
+        let (label, detail) = incident_event(&kind, &details);
+        append_incident_row(&mut rows, incident_time(event.get("at")), label, &detail)?;
+    }
+    render(
+        "Laporan Insiden",
+        vec![
+            format!("Insiden {incident_id}"),
+            "Timeline Insiden | Waktu Asia/Jakarta (WIB)".into(),
+        ],
+        vec![("Waktu WIB", 19), ("Kejadian", 14), ("Rincian", 68)],
+        rows,
+        Utc::now(),
+        "attachment; filename=\"AppMon-Insiden.pdf\"",
+    )
+    .await
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/report/pdf", get(monitoring))
         .route("/report/ssl-critical/pdf", get(ssl))
         .route("/report/sla/pdf", get(sla))
+        .route("/report/incidents/{incident_id}/pdf", get(incident_pdf))
 }
 
 #[cfg(test)]

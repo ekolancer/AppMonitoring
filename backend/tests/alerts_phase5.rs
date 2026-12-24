@@ -5211,3 +5211,156 @@ async fn monthly_repair_and_acknowledgement_metrics_use_explicit_period_boundari
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn incident_pdf_uses_authorized_timeline_without_restricted_evidence() {
+    let (admin, pool, schema, router, administrator, operator) = isolated().await;
+    let did: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at,monitoring_profile)
+         VALUES('timeline.example',clock_timestamp(),'critical') RETURNING domain_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    observed(&pool, did, 1, 1, false, 0.0).await;
+    let id: Uuid = sqlx::query_scalar(
+        "SELECT incident_id FROM monitor_incidents WHERE domain_id=$1 AND NOT resolved",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE monitor_incidents SET first_failure_evidence='{\"marker\":\"restricted-fixture-only\"}',
+         first_failure_evidence_expires_at=now()+interval '1 day' WHERE incident_id=$1",
+    ).bind(id).execute(&pool).await.unwrap();
+    let mut body = "Investigasi fixture ".to_string();
+    body.push_str(&"日".repeat(1200));
+    body.push_str(" tail-note-fixture");
+    assert_eq!(
+        command_request(
+            &router,
+            &format!("/incidents/{id}/notes"),
+            Some(&operator),
+            None,
+            None,
+            json!({"body":body})
+        )
+        .await
+        .0,
+        StatusCode::CREATED
+    );
+    assert_eq!(
+        command_request(
+            &router,
+            &format!("/incidents/{id}/corrective-actions"),
+            Some(&administrator),
+            None,
+            None,
+            json!({"action":"Tindakan fixture","outcome":"Hasil fixture"})
+        )
+        .await
+        .0,
+        StatusCode::CREATED
+    );
+    observed(&pool, did, 2, 2, true, 0.0).await;
+    observed(&pool, did, 3, 3, false, 0.0).await;
+    let other: Uuid = sqlx::query_scalar(
+        "SELECT incident_id FROM monitor_incidents WHERE domain_id=$1 AND NOT resolved",
+    )
+    .bind(did)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        command_request(
+            &router,
+            &format!("/incidents/{other}/notes"),
+            Some(&operator),
+            None,
+            None,
+            json!({"body":"other-incident-only"})
+        )
+        .await
+        .0,
+        StatusCode::CREATED
+    );
+    let fetch_pdf = |path: String, token: Option<String>| {
+        let router = router.clone();
+        async move {
+            let mut request = Request::get(path);
+            if let Some(token) = token {
+                request = request.header("authorization", format!("Bearer {token}"));
+            }
+            router
+                .oneshot(request.body(Body::empty()).unwrap())
+                .await
+                .unwrap()
+        }
+    };
+    let url = format!("/report/incidents/{id}/pdf");
+    assert_eq!(
+        fetch_pdf(url.clone(), None).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(
+            &router,
+            "GET",
+            &format!("/incidents/{id}/evidence"),
+            Some(&operator)
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    for token in [&operator, &administrator] {
+        let pdf = fetch_pdf(url.clone(), Some(token.clone())).await;
+        assert_eq!(pdf.status(), StatusCode::OK);
+        assert_eq!(pdf.headers()["cache-control"], "no-store");
+        assert_eq!(pdf.headers()["content-type"], "application/pdf");
+        let data = to_bytes(pdf.into_body(), 2_097_152).await.unwrap();
+        let text = String::from_utf8_lossy(&data);
+        for marker in [
+            "Observasi",
+            "Konfirmasi",
+            "Pulih",
+            "Investigasi fixture",
+            "Tindakan fixture",
+            "tail-note-fixture",
+        ] {
+            assert!(text.contains(marker), "{marker}");
+        }
+        assert!(!text.contains("restricted-fixture-only"));
+        assert!(!text.contains("other-incident-only"));
+    }
+    assert_eq!(
+        fetch_pdf(
+            format!("/report/incidents/{}/pdf", Uuid::new_v4()),
+            Some(operator.clone())
+        )
+        .await
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+    sqlx::query(
+        "INSERT INTO monitor_incident_notes(incident_id,author_user_id,author,body)
+         SELECT $1,gen_random_uuid(),'fixture','overflow' FROM generate_series(1,1001)",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        fetch_pdf(url, Some(operator)).await.status(),
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

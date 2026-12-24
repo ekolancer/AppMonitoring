@@ -2,7 +2,7 @@ import { wsApi } from "./webshield_api.js";
 import { jakartaMonth } from "./period.js";
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { api, ApiError, NotMigratedError, setApiToken } from './api.js';
+import { api, ApiError, setApiToken } from './api.js';
 const originalFetch = globalThis.fetch;
 const originalWindow = globalThis.window;
 afterEach(() => { globalThis.fetch = originalFetch; setApiToken(null); if (originalWindow === undefined) delete globalThis.window; else globalThis.window = originalWindow; });
@@ -160,10 +160,9 @@ test('same-origin read contracts preserve null data and encode filters', async (
   assert.deepEqual(calls, ['/api/monitor/results/summary', '/api/health/ready', '/api/history?domain=example.com&limit=20&offset=40&with_total=true', '/api/incidents?domain=example.com&limit=10&offset=0&resolved=false', '/api/alerts/state?domain=example.com']);
 });
 
-test('unmigrated features reject locally and configured Telegram tests cannot carry credentials', async () => {
+test('configured Telegram tests cannot carry credentials', async () => {
   let calls = 0;
   globalThis.fetch = async () => { calls++; return json({ job_id: 'alert-job', status: 'pending' }, 202); };
-  for (const method of ['exportIncidentsPdf']) await assert.rejects(api[method]('example.com'), error => error instanceof NotMigratedError && error.code === 'NOT_MIGRATED');
   await assert.rejects(api.testTelegram({ telegram_bot_token: 'never-send' }), error => error.code === 'VALIDATION_FAILED');
   assert.equal(calls, 0);
   assert.equal((await api.testTelegram({})).status, 'pending');
@@ -663,4 +662,14 @@ test('SLA comparison sends explicit baseline and report months', async () => {
     return json(result);
   };
   assert.deepEqual(await api.compareSla('sla.example', '2026-10', '2026-11'), result);
+});
+
+test('incident exports take an incident ID and return a PDF', async () => {
+  const id = '5e26c07b-2b3e-4224-b2a5-c5f7825261bb';
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, `/api/report/incidents/${id}/pdf`);
+    assert.equal(options.method, 'GET');
+    return new Response('%PDF-1.4\nfixture', { headers: { 'Content-Type': 'application/pdf' } });
+  };
+  assert.equal((await api.exportIncidentsPdf(id)).type, 'application/pdf');
 });

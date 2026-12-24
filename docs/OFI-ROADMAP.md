@@ -465,7 +465,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 ### Fase 5 · P2
 
 - [x] **APP-34** Hitung MTTR dan MTTA dengan definisi awal dan akhir yang terlihat. Laporkan incident tanpa acknowledge secara terpisah.
-- [ ] **APP-35** Ekspor laporan incident beserta timeline dan catatan yang boleh diakses pengguna.
+- [x] **APP-35** Ekspor laporan incident beserta timeline dan catatan yang boleh diakses pengguna.
 - [ ] **APP-64** Bangun baseline historis per domain untuk jam dan hari sebanding dengan syarat minimum sampel.
 - [ ] **APP-65** Deteksi anomali melalui statistik lokal seperti median bergerak dan deviasi absolut median. Uji tingkat alarm palsu.
 - [ ] **APP-66** Urutkan stabilitas berdasarkan downtime, frekuensi incident, P95 dan waktu pulih dengan syarat cakupan data.
@@ -505,6 +505,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 **APP-80** Analitik domain menampilkan rekap catatan insiden bulanan menurut severity, durasi dalam bulan WIB, dan jumlah catatan dengan penyebab terverifikasi. Tabel rincian menampilkan RCA terverifikasi sebagai penyebab, sementara pemicu teramati tetap tersedia pada detail insiden. Durasi lintas bulan dipotong pada batas laporan. Durasi catatan impor yang tidak dapat dipastikan dan severity yang belum tercatat ditampilkan sebagai belum diketahui. Penjumlahan durasi per catatan dapat mencakup waktu yang sama pada catatan tumpang tindih. PDF insiden menampilkan severity, durasi dalam periode, dan cuplikan penyebab terverifikasi. Fixture memverifikasi insiden 420 detik dengan 120 detik dalam bulan laporan, pemisahan domain, dan penyebab terverifikasi di API serta PDF.
 
 **APP-34** MTTR merata-ratakan durasi insiden pulih yang beririsan dengan bulan laporan, dari waktu konfirmasi atau mulai yang tercatat untuk impor hingga pulih, dengan durasi dipotong pada batas bulan WIB. MTTA merata-ratakan waktu dari konfirmasi sampai acknowledge pertama untuk insiden yang dikonfirmasi pada bulan itu dan diakui sebelum batas akhir. Insiden tanpa acknowledge pada batas akhir serta catatan dengan status acknowledge yang belum diketahui dilaporkan terpisah. Keduanya tidak menambah sampel MTTA. Analitik domain menampilkan status acknowledge per insiden dan PDF rinci memuat nilai serta jumlah sampel. Fixture memverifikasi MTTR 115 detik dari 6 sampel, MTTA 60 detik dari 2 sampel, dan pemisahan catatan tanpa acknowledge dari catatan impor.
+
+**APP-35** Operator dan Administrator dapat memilih **Unduh laporan PDF** dari timeline insiden. Ekspor memakai snapshot dan urutan timeline yang sama, termasuk observasi, alert, acknowledge, pemulihan, catatan investigasi, tindakan korektif, penanda perubahan, dan RCA berlabel. PDF memakai WIB, menyamarkan data sensitif, dan tidak mengambil snapshot bukti khusus Administrator. Ekspor yang melampaui kapasitas mengembalikan galat ukuran sehingga pengguna tidak menerima laporan yang tampak lengkap tetapi terpotong. Fixture memverifikasi akses kedua peran, penolakan tanpa sesi, isolasi insiden dan bukti terbatas, catatan panjang, serta batas ekspor.
 
 ### Verifikasi fase 5
 

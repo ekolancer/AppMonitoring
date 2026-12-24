@@ -178,7 +178,6 @@ async function waitForJob(id, { signal, timeoutMs = 30000, pollIntervalMs = 1000
   } while (Date.now() < until);
   throw new ApiError("Pekerjaan masih berjalan; status dapat dimuat kembali.", { code: "JOB_PENDING", job: latest });
 }
-const unavailable = (feature) => async () => { throw new NotMigratedError(feature); };
 
 export const api = {
   login: (username, password, { mfaCode, ...options } = {}) => apiRequest("/auth/login", {
@@ -315,7 +314,9 @@ export const api = {
     throw new ApiError("Terlalu banyak domain untuk satu tampilan SLA.", { code: "ANALYTICS_LIMIT" });
   },
   exportSlaPdf: (year, month, domain, options = {}) => apiRequest(`/report/sla/pdf${query({ year, month, domain })}`, { ...options, responseType: "pdf", timeoutMs: 30000 }),
-  exportIncidentsPdf: unavailable("PDF incident"),
+  exportIncidentsPdf: (id, options = {}) => apiRequest(`/report/incidents/${enc(id)}/pdf`, {
+    ...options, responseType: "pdf", timeoutMs: 35000,
+  }),
   getDnsTrend: (domain, year, month, options = {}) => apiRequest(
     `/timeseries/${enc(domain)}/dns${query({ year, month })}`, options,
   ),

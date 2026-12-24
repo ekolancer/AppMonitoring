@@ -3,6 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { AlertTriangle, Check, Clock3, Mail, RefreshCw, Search } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { api } from "../lib/api";
+import { saveDownload } from "../lib/download";
 import { useRole } from "../context/AuthContext";
 import { fmtDt, fmtSecs } from "../lib/helpers";
 import { wibTimestamp } from "../lib/period";
@@ -481,6 +482,31 @@ function IncidentTimeline({ incidentId, domain }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(null);
+  const exportRequest = useRef(null);
+
+  useEffect(() => () => exportRequest.current?.abort(), [incidentId]);
+
+  async function downloadReport() {
+    if (exportRequest.current) return;
+    const controller = new AbortController();
+    exportRequest.current = controller;
+    setExporting(true);
+    setExportError(null);
+    try {
+      const report = await api.exportIncidentsPdf(incidentId, { signal: controller.signal });
+      if (!controller.signal.aborted) saveDownload(report, `AppMon-Insiden-${incidentId}.pdf`);
+    } catch (failure) {
+      if (!controller.signal.aborted) {
+        setExportError(failure.code === "REPORT_TOO_LARGE" ? "Timeline melebihi kapasitas satu PDF." : failure.message);
+      }
+    } finally {
+      if (exportRequest.current === controller) exportRequest.current = null;
+      if (!controller.signal.aborted) setExporting(false);
+    }
+  }
+
   useEffect(() => {
     const controller = new AbortController();
     api.getIncidentTimeline(incidentId, { after: request.after, signal: controller.signal })
@@ -543,10 +569,14 @@ function IncidentTimeline({ incidentId, domain }) {
       </ol>
       {loading && <p role="status">Memuat timeline…</p>}
       {error && <p className="inc-error" role="alert">{error}</p>}
+      {exportError && <p className="inc-error" role="alert">{exportError}</p>}
       <div className="inc-dialog-actions">
         {error ? <button type="button" className="inc-button" onClick={() => load(request.after)}>Coba lagi</button>
           : page.next_cursor && <button type="button" className="inc-button" disabled={loading}
             onClick={() => load(page.next_cursor)}>Muat berikutnya</button>}
+        <button type="button" className="inc-button" onClick={downloadReport} disabled={exporting || !page.incident_id}>
+          {exporting ? "Menyiapkan PDF…" : "Unduh laporan PDF"}
+        </button>
         <Dialog.Close className="inc-button">Tutup</Dialog.Close>
       </div>
     </>

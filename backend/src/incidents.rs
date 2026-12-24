@@ -637,6 +637,42 @@ struct TimelineCursor {
     position: i64,
 }
 
+async fn load_timeline_rows(
+    conn: &mut sqlx::PgConnection,
+    incident_id: uuid::Uuid,
+    cursor: Option<&TimelineCursor>,
+    limit: i64,
+) -> Result<Vec<sqlx::postgres::PgRow>, ApiError> {
+    sqlx::query(include_str!("incident-timeline.sql"))
+        .bind(incident_id)
+        .bind(cursor.map(|cursor| cursor.at))
+        .bind(cursor.map(|cursor| cursor.rank))
+        .bind(cursor.map(|cursor| cursor.position))
+        .bind(limit)
+        .fetch_all(conn)
+        .await
+        .map_err(ApiError::storage_from)
+}
+
+pub(crate) async fn incident_report_rows(
+    conn: &mut sqlx::PgConnection,
+    incident_id: uuid::Uuid,
+    limit: i64,
+) -> Result<(sqlx::postgres::PgRow, Vec<sqlx::postgres::PgRow>), ApiError> {
+    let header = sqlx::query(
+        "SELECT domain,severity,resolved,opened_at,first_failed_at,resolved_at,
+                rca_status,rca_body,rca_updated_by,rca_updated_at
+         FROM monitor_incidents WHERE incident_id=$1",
+    )
+    .bind(incident_id)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::not_found)?;
+    let events = load_timeline_rows(conn, incident_id, None, limit).await?;
+    Ok((header, events))
+}
+
 async fn timeline(
     State(state): State<AppState>,
     _principal: Principal,
@@ -679,15 +715,7 @@ async fn timeline(
     .ok_or_else(ApiError::not_found)?;
     let rca = <RcaRow as sqlx::FromRow<_>>::from_row(&incident).map_err(ApiError::storage_from)?;
     let domain: String = incident.get("domain");
-    let rows = sqlx::query(include_str!("incident-timeline.sql"))
-        .bind(incident_id)
-        .bind(cursor.as_ref().map(|cursor| cursor.at))
-        .bind(cursor.as_ref().map(|cursor| cursor.rank))
-        .bind(cursor.as_ref().map(|cursor| cursor.position))
-        .bind(limit + 1)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(ApiError::storage_from)?;
+    let rows = load_timeline_rows(&mut tx, incident_id, cursor.as_ref(), limit + 1).await?;
     tx.commit().await.map_err(ApiError::storage_from)?;
     let mut last = None;
     let events: Vec<_> = rows
