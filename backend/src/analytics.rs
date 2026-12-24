@@ -861,6 +861,8 @@ async fn one(
 struct ComparisonMonths {
     baseline: String,
     period: String,
+    #[serde(default)]
+    equal_duration: bool,
 }
 
 fn comparison_period(
@@ -892,10 +894,15 @@ async fn compare_sla(
 ) -> Result<Json<Value>, ApiError> {
     let domain = canonicalize(&domain)?;
     let now = Utc::now();
-    let (a, b) = comparison_period(&query.baseline, now)?;
-    let (c, d) = comparison_period(&query.period, now)?;
+    let (a, mut b) = comparison_period(&query.baseline, now)?;
+    let (c, mut d) = comparison_period(&query.period, now)?;
     if a == c {
         return Err(ApiError::validation());
+    }
+    if query.equal_duration {
+        let duration = (b - a).min(d - c);
+        b = a + duration;
+        d = c + duration;
     }
     let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -912,6 +919,38 @@ async fn compare_sla(
             .zip(period[key].as_f64())
             .map(|(before, after)| rounded(after - before))
     };
+    let performance_metrics = [
+        "availability_time_pct",
+        "coverage_pct",
+        "known_down_secs",
+        "p50_latency_ms",
+        "p95_latency_ms",
+        "p99_latency_ms",
+        "started_incident_count",
+        "mttr_secs",
+    ];
+    let mut changes = serde_json::Map::new();
+    if query.equal_duration {
+        for key in performance_metrics {
+            let measured = key != "known_down_secs"
+                || [&baseline, &period].iter().all(|report| {
+                    report["observed_secs"]
+                        .as_f64()
+                        .is_some_and(|duration| duration > 0.0)
+                });
+            let pair = measured
+                .then(|| baseline[key].as_f64().zip(period[key].as_f64()))
+                .flatten();
+            changes.insert(
+                key.into(),
+                json!({
+                    "absolute":pair.map(|(before,after)| rounded(after-before)),
+                    "relative_pct":pair.filter(|(before,_)| *before != 0.0)
+                        .map(|(before,after)| rounded((after-before)/before*100.0)),
+                }),
+            );
+        }
+    }
     let projection = |report: &Value| {
         let mut result = serde_json::Map::new();
         for key in [
@@ -931,10 +970,24 @@ async fn compare_sla(
         ] {
             result.insert(key.into(), report[key].clone());
         }
+        if query.equal_duration {
+            for key in performance_metrics
+                .into_iter()
+                .chain(["latency_sample_count"])
+            {
+                result.insert(key.into(), report[key].clone());
+            }
+            if report["observed_secs"].as_f64() == Some(0.0) {
+                result.insert("known_down_secs".into(), Value::Null);
+            }
+        }
         result
     };
     Ok(Json(json!({
         "domain":domain,"timezone":"Asia/Jakarta",
+        "equal_duration":query.equal_duration,
+        "duration_secs":query.equal_duration.then(|| seconds(a,b)),
+        "changes":changes,
         "baseline":projection(&baseline),"period":projection(&period),
         "delta":{"availability_pp":difference("availability_time_pct"),"coverage_pp":difference("coverage_pct")},
         "method":{

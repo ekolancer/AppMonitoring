@@ -351,6 +351,7 @@ function previousMonth(period) {
 
 function SlaComparison({ domain, period, reload }) {
   const [open, setOpen] = useState(false);
+  const [equalDuration, setEqualDuration] = useState(false);
   const [chosenBaseline, setBaseline] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
@@ -358,16 +359,16 @@ function SlaComparison({ domain, period, reload }) {
   useEffect(() => {
     if (!open || baseline === period) return;
     const controller = new AbortController();
-    api.compareSla(domain, baseline, period, { signal: controller.signal }).then(data => {
-      if (!controller.signal.aborted) setResult({ domain, baseline, period, reload, attempt, data });
+    api.compareSla(domain, baseline, period, { signal: controller.signal, equalDuration }).then(data => {
+      if (!controller.signal.aborted) setResult({ domain, baseline, period, reload, attempt, equalDuration, data });
     }).catch(error => {
-      if (!controller.signal.aborted) setResult({ domain, baseline, period, reload, attempt, error: error.message });
+      if (!controller.signal.aborted) setResult({ domain, baseline, period, reload, attempt, equalDuration, error: error.message });
     });
     return () => controller.abort();
-  }, [domain, baseline, period, reload, attempt, open]);
+  }, [domain, baseline, period, reload, attempt, equalDuration, open]);
 
   const active = result?.domain === domain && result.baseline === baseline && result.period === period
-    && result.reload === reload && result.attempt === attempt ? result : null;
+    && result.equalDuration === equalDuration && result.reload === reload && result.attempt === attempt ? result : null;
   const data = active?.data;
   const windows = data ? [data.baseline, data.period] : [];
   const metrics = [
@@ -378,31 +379,49 @@ function SlaComparison({ domain, period, reload }) {
     ["Waktu tanpa data", "unknown_secs", " s"],
     ["Downtime teramati", "known_down_secs", " s"],
     ["Maintenance dikecualikan", "maintenance_excluded_secs", " s"],
+    ...(equalDuration ? [
+      ["P50 latency", "p50_latency_ms", " ms"],
+      ["P95 latency", "p95_latency_ms", " ms"],
+      ["P99 latency", "p99_latency_ms", " ms"],
+      ["Sampel latency", "latency_sample_count", ""],
+      ["Insiden baru", "started_incident_count", ""],
+      ["MTTR", "mttr_secs", " s"],
+    ] : []),
   ];
+  const signed = (value, unit = "") => value == null ? "—" : `${value > 0 ? "+" : ""}${number(value, unit)}`;
   return <details className="sla-panel" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>Bandingkan periode SLA · {domain}</summary>
     <AnalyticsMonthPicker label="Bulan pembanding · WIB" value={baseline} onChange={setBaseline} />
+    <label className="sla-muted">
+      <input type="checkbox" checked={equalDuration} onChange={event => setEqualDuration(event.target.checked)} />
+      {" "}Samakan durasi dari awal masing-masing bulan
+    </label>
     {baseline === period ? <p className="sla-muted">Pilih bulan pembanding yang berbeda.</p>
       : active?.error ? <p role="alert">{active.error} <button type="button" className="underline"
         onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
       : !data ? <p role="status">Memuat perbandingan SLA…</p>
       : <>
+        {equalDuration && <p className="sla-muted">Durasi setiap periode {number(data.duration_secs / 3600, " jam")}.</p>}
         <div className="sla-table-scroll" role="region" aria-label="Perbandingan SLA antarperiode" tabIndex={0}>
           <table className="w-full text-sm">
             <thead><tr>
               <th scope="col" className={cell}>Metrik</th>
               <th scope="col" className={cell}>Pembanding {baseline}</th>
               <th scope="col" className={cell}>Laporan {period}</th>
-              <th scope="col" className={cell}>Selisih (poin persentase)</th>
+              <th scope="col" className={cell}>{equalDuration ? "Perubahan absolut" : "Selisih (poin persentase)"}</th>
+              {equalDuration && <th scope="col" className={cell}>Perubahan relatif (%)</th>}
             </tr></thead>
             <tbody>
               <tr><th scope="row" className={cell}>Rentang WIB</th>{windows.map(window =>
                 <td className={cell} key={window.period_start}>{fmtTargetTime(window.period_start)} – {fmtTargetTime(window.period_end)}</td>
-              )}<td /></tr>
+              )}<td />{equalDuration && <td />}</tr>
               {metrics.map(([label, key, unit, delta]) => <tr key={key}>
                 <th scope="row" className={cell}>{label}</th>
                 {windows.map(window => <td className={cell} key={window.period_start}>{number(window[key], unit)}</td>)}
-                <td className={cell}>{delta == null ? "—" : `${delta > 0 ? "+" : ""}${number(delta)}`}</td>
+                <td className={cell}>{equalDuration
+                  ? signed(data.changes[key]?.absolute, unit === "%" ? " pp" : unit)
+                  : signed(delta)}</td>
+                {equalDuration && <td className={cell}>{signed(data.changes[key]?.relative_pct, "%")}</td>}
               </tr>)}
               <tr><th scope="row" className={cell}>Target SLA</th>{windows.map(window =>
                 <td className={cell} key={window.period_start}><ul>{window.sla_target_periods.map(target =>
@@ -410,10 +429,10 @@ function SlaComparison({ domain, period, reload }) {
                     {window.sla_target_periods.length > 1 && <> · {fmtTargetTime(target.period_start)} – {fmtTargetTime(target.period_end)} WIB</>}
                   </li>
                 )}</ul></td>
-              )}<td /></tr>
+              )}<td />{equalDuration && <td />}</tr>
               <tr><th scope="row" className={cell}>Kelengkapan riwayat</th>{windows.map(window =>
                 <td className={cell} key={window.period_start}>{window.completeness === "partial" ? "Parsial" : "Lengkap"}</td>
-              )}<td /></tr>
+              )}<td />{equalDuration && <td />}</tr>
             </tbody>
           </table>
         </div>
@@ -421,6 +440,7 @@ function SlaComparison({ domain, period, reload }) {
           <li>Cakupan membagi waktu dengan status diketahui dengan waktu yang memenuhi syarat SLA.</li>
           <li>Availability membagi waktu sehat dengan waktu yang statusnya diketahui.</li>
           <li>Jeda dan maintenance yang ditandai untuk SLA dikeluarkan. Status observasi berlaku paling lama dua interval pemeriksaan.</li>
+          {equalDuration && <li>Perubahan relatif membagi selisih dengan nilai pembanding. Hasil kosong jika nilai pembanding nol atau data tidak tersedia.</li>}
           <li>Batas akhir rentang tidak termasuk. Bulan berjalan dihitung sampai waktu laporan.</li>
         </ul>
       </>}

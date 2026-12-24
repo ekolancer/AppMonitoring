@@ -5058,6 +5058,62 @@ async fn downtime_tolerance_weights_target_periods_and_flags_confirmed_excess() 
         StatusCode::UNAUTHORIZED
     );
 
+    sqlx::query(
+        "UPDATE check_history SET http_latency_ms=CASE WHEN checked_at<$1 THEN 100 ELSE 200 END
+         WHERE domain='budget.example'",
+    )
+    .bind(start)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (status, equal) = request(
+        &router,
+        "GET",
+        &format!("{compare}&equal_duration=true"),
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(equal["equal_duration"], true);
+    assert_eq!(equal["duration_secs"], 2_592_000.0);
+    assert_eq!(
+        equal["baseline"]["period_end"],
+        json!(prior + Duration::days(30))
+    );
+    assert_eq!(
+        equal["period"]["period_end"],
+        json!(start + Duration::days(30))
+    );
+    assert_eq!(equal["baseline"]["p95_latency_ms"], 100.0);
+    assert_eq!(equal["period"]["p95_latency_ms"], 200.0);
+    assert_eq!(
+        equal["changes"]["p95_latency_ms"],
+        json!({"absolute":100.0,"relative_pct":100.0})
+    );
+    assert_eq!(
+        equal["changes"]["coverage_pct"],
+        json!({"absolute":-25.0,"relative_pct":-25.0})
+    );
+    assert_eq!(
+        equal["changes"]["known_down_secs"],
+        json!({"absolute":60.0,"relative_pct":null})
+    );
+    let (_, empty) = request(
+        &router,
+        "GET",
+        "/sla/budget.example/compare?baseline=2026-09&period=2026-11&equal_duration=true",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(
+        empty["changes"]["p95_latency_ms"],
+        json!({"absolute":null,"relative_pct":null})
+    );
+    assert_eq!(
+        empty["changes"]["known_down_secs"],
+        json!({"absolute":null,"relative_pct":null})
+    );
+
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)

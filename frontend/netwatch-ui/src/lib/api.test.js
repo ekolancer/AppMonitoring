@@ -682,3 +682,13 @@ test('historical latency baseline encodes the WIB reference timestamp', async ()
   };
   assert.equal((await api.getHistoricalLatencyBaseline('latency.example', '2026-12-21T10:30:00+07:00')).sample_count, 4);
 });
+
+test('SLA performance comparison opts in to equal elapsed periods', async () => {
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/sla/sla.example/compare?baseline=2026-10&period=2026-11&equal_duration=true');
+    assert.equal(options.method, 'GET');
+    return json({ equal_duration: true, changes: { p95_latency_ms: { absolute: 100, relative_pct: 100 } } });
+  };
+  const report = await api.compareSla('sla.example', '2026-10', '2026-11', { equalDuration: true });
+  assert.equal(report.changes.p95_latency_ms.relative_pct, 100);
+});
