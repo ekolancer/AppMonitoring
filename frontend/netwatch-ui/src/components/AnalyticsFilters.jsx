@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { jakartaDate, reportDateRangeError } from "../lib/period";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Select from "@radix-ui/react-select";
 import { CalendarDays, Check, ChevronDown, ChevronUp, X } from "lucide-react";
@@ -83,4 +84,63 @@ export function AnalyticsMonthPicker({ value, onChange, label = "Bulan laporan �
       </Dialog.Root>
     </div>
   );
+}
+
+export function ReportDateRangePicker({ value, onChange, disabled = false }) {
+  const [open, setOpen] = useState(false);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [error, setError] = useState("");
+  const today = jakartaDate();
+  const max = today > "2200-12-31" ? "2200-12-31" : today;
+
+  function changeOpen(next) {
+    if (next) {
+      setStartDate(value?.startDate ?? today);
+      setEndDate(value?.endDate ?? today);
+      setError("");
+    }
+    setOpen(next);
+  }
+
+  function apply(event) {
+    event.preventDefault();
+    const invalid = reportDateRangeError(startDate, endDate, today);
+    setError(invalid);
+    if (invalid) return;
+    onChange({ startDate, endDate });
+    setOpen(false);
+  }
+
+  return <Dialog.Root open={open} onOpenChange={changeOpen}>
+    <Dialog.Trigger className="sla-filter-trigger" disabled={disabled}>
+      <CalendarDays size={16} aria-hidden="true" />
+      <span>{value ? `${value.startDate} – ${value.endDate} WIB` : "Rentang tanggal · WIB"}</span>
+    </Dialog.Trigger>
+    <Dialog.Portal>
+      <Dialog.Overlay className="sla-picker-scrim" />
+      <Dialog.Content className="sla-picker">
+        <div className="sla-picker-heading">
+          <Dialog.Title>Rentang tanggal laporan</Dialog.Title>
+          <Dialog.Close aria-label="Tutup pemilih tanggal"><X size={18} /></Dialog.Close>
+        </div>
+        <Dialog.Description className="sla-muted">
+          Kedua tanggal dihitung dalam WIB. Maksimal 31 hari. Hari ini dihitung hingga waktu laporan.
+        </Dialog.Description>
+        <form className="sla-date-range" onSubmit={apply} noValidate>
+          <label>Tanggal mulai<input className="sla-target-input" type="date" min="1970-01-01" max={max}
+            required value={startDate} onChange={event => { setStartDate(event.target.value); setError(""); }} /></label>
+          <label>Tanggal akhir<input className="sla-target-input" type="date" min="1970-01-01" max={max}
+            required value={endDate} onChange={event => { setEndDate(event.target.value); setError(""); }} /></label>
+          {error && <p role="alert">{error}</p>}
+          <div className="sla-date-range-actions">
+            <button type="submit" className="nw-btn-secondary">Terapkan rentang</button>
+            {value && <button type="button" className="nw-btn-secondary" onClick={() => { onChange(null); setOpen(false); }}>
+              Gunakan bulan laporan
+            </button>}
+          </div>
+        </form>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
 }

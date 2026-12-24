@@ -134,6 +134,12 @@ function query(values) {
   }
   return params.size ? `?${params}` : "";
 }
+
+function reportQuery(year, month, range) {
+  if (!range) return { year, month };
+  return { start_date: range.startDate, end_date: range.endDate, as_of: range.asOf };
+}
+
 function idempotencyKey() {
   const crypto = globalThis.crypto;
   if (typeof crypto?.randomUUID === "function") return crypto.randomUUID();
@@ -293,7 +299,7 @@ export const api = {
     return submit("/alerts/test", {}, options);
   },
   triggerSslDigest: (options) => submit("/alerts/ssl-digest/trigger", {}, options),
-  getSLA: (domain, year, month, options = {}) => apiRequest(`/sla/${enc(domain)}${query({ year, month })}`, options),
+  getSLA: (domain, year, month, options = {}) => apiRequest(`/sla/${enc(domain)}${query(reportQuery(year, month, options.range))}`, options),
   compareSla: (domain, baseline, period, options = {}) => apiRequest(
     `/sla/${enc(domain)}/compare${query({ baseline, period, equal_duration: options.equalDuration ? true : undefined })}`, options,
   ),
@@ -320,9 +326,9 @@ export const api = {
     } while (offset <= 10000);
     throw new ApiError("Terlalu banyak domain untuk satu tampilan SLA.", { code: "ANALYTICS_LIMIT" });
   },
-  exportSlaPdf: (year, month, domain, options = {}) => apiRequest(`/report/sla/pdf${query({ year, month, domain })}`, { ...options, responseType: "pdf", timeoutMs: 30000 }),
+  exportSlaPdf: (year, month, domain, options = {}) => apiRequest(`/report/sla/pdf${query({ ...reportQuery(year, month, options.range), domain })}`, { ...options, responseType: "pdf", timeoutMs: 30000 }),
   exportPerformancePdf: (year, month, domain, options = {}) => apiRequest(
-    `/report/performance/pdf${query({ year, month, domain })}`,
+    `/report/performance/pdf${query({ ...reportQuery(year, month, options.range), domain })}`,
     { ...options, responseType: "pdf", timeoutMs: 35000 },
   ),
   exportIncidentsPdf: (id, options = {}) => apiRequest(`/report/incidents/${enc(id)}/pdf`, {

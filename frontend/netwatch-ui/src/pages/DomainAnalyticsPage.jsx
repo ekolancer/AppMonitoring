@@ -3,7 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Activity, ArrowLeft, ArrowUpRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, CircleAlert, Clock3, Download, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { saveDownload } from "../lib/download";
-import { AnalyticsMonthPicker } from "../components/AnalyticsFilters";
+import { AnalyticsMonthPicker, ReportDateRangePicker } from "../components/AnalyticsFilters";
 import { api } from "../lib/api";
 import { jakartaMonth } from "../lib/period";
 import "./domain-analytics.css";
@@ -105,23 +105,23 @@ const incidentSeverity = {
 };
 const severityLabel = value => incidentSeverity[value] ?? "Belum diketahui";
 
-function MonthlyIncidentRecap({ groups }) {
+function MonthlyIncidentRecap({ groups, custom }) {
   if (!groups?.length) return null;
   return <section className="da-incidents" aria-labelledby="monthly-incident-recap">
-    <header className="da-table-title"><h2 id="monthly-incident-recap">Rekap insiden bulanan</h2></header>
+    <header className="da-table-title"><h2 id="monthly-incident-recap">{custom ? "Rekap insiden periode" : "Rekap insiden bulanan"}</h2></header>
     <table className="da-table">
-      <thead><tr>{["Severity", "Catatan insiden", "Durasi dalam bulan", "Durasi belum diketahui", "Penyebab terverifikasi"].map(label =>
+      <thead><tr>{["Severity", "Catatan insiden", "Durasi dalam periode", "Durasi belum diketahui", "Penyebab terverifikasi"].map(label =>
         <th scope="col" key={label}>{label}</th>,
       )}</tr></thead>
       <tbody>{groups.map(group => <tr key={group.severity ?? "unknown"}>
         <td data-label="Severity">{severityLabel(group.severity)}</td>
         <td data-label="Catatan insiden">{group.count}</td>
-        <td data-label="Durasi dalam bulan">{exactSeconds(group.duration_secs)}</td>
+        <td data-label="Durasi dalam periode">{exactSeconds(group.duration_secs)}</td>
         <td data-label="Durasi belum diketahui">{group.unknown_duration_count}</td>
         <td data-label="Penyebab terverifikasi">{group.with_known_cause}</td>
       </tr>)}</tbody>
     </table>
-    <p className="da-notice">Durasi dihitung per catatan dan dipotong pada batas bulan WIB. Catatan yang tumpang tindih dapat mencakup waktu yang sama.</p>
+    <p className="da-notice">Durasi dihitung per catatan dan dipotong pada batas periode WIB. Catatan yang tumpang tindih dapat mencakup waktu yang sama.</p>
   </section>;
 }
 
@@ -163,6 +163,8 @@ function IncidentDrawer({ incident, open, onClose, onRestoreFocus, domain }) {
 
 export function DomainAnalyticsPage({ domain, entry, onBack }) {
   const [month, setMonth] = useState(jakartaMonth);
+  const [range, setRange] = useState(null);
+  const selection = range ? `${range.startDate}-${range.endDate}` : month;
   const [reload, setReload] = useState(0);
   const [result, setResult] = useState(null);
   const [offset, setOffset] = useState(0);
@@ -175,7 +177,9 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
     setExporting(true);
     setExportError("");
     try {
-      saveDownload(await api.exportSlaPdf(year, monthNumber, domain), domain + "-SLA-" + month + ".pdf");
+      const exportRange = range ? { ...range, asOf: data.period_end } : null;
+      const pdf = await api.exportSlaPdf(year, monthNumber, domain, { range: exportRange });
+      saveDownload(pdf, domain + "-SLA-" + selection + ".pdf");
     } catch (error) {
       setExportError(error.message);
     } finally {
@@ -191,19 +195,23 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
   useEffect(() => {
     const controller = new AbortController();
     const [year, monthNumber] = month.split("-").map(Number);
-    api.getSLA(domain, year, monthNumber, { signal: controller.signal }).then(
-      data => { if (!controller.signal.aborted) setResult({ month, reload, data }); },
-      error => { if (!controller.signal.aborted) setResult({ month, reload, error: error.message }); },
+    api.getSLA(domain, year, monthNumber, { signal: controller.signal, range }).then(
+      data => { if (!controller.signal.aborted) setResult({ selection, reload, data }); },
+      error => { if (!controller.signal.aborted) setResult({ selection, reload, error: error.message }); },
     );
     return () => controller.abort();
-  }, [domain, month, reload]);
-  const current = result?.month === month && result.reload === reload ? result : null;
+  }, [domain, month, range, selection, reload]);
+  const current = result?.selection === selection && result.reload === reload ? result : null;
   const data = current?.data;
   const incidents = [...(data?.incidents ?? [])].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
   const plot = incidents.filter(item => item.monthly_duration_secs != null).slice(0, 6).reverse();
   const maxDuration = Math.max(1, ...plot.map(item => item.monthly_duration_secs ?? 0));
   function selectMonth(value) {
     setMonth(value);
+    selectRange(null);
+  }
+  function selectRange(value) {
+    setRange(value);
     setOffset(0);
     setDrawerOpen(false);
   }
@@ -223,6 +231,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
       </div>
       <div className="da-toolbar">
         <AnalyticsMonthPicker value={month} onChange={selectMonth} />
+        <ReportDateRangePicker value={range} onChange={selectRange} disabled={exporting} />
         <button type="button" className="da-action da-icon" title="Muat ulang laporan" aria-label="Muat ulang laporan"
           onClick={() => setReload(value => value + 1)} disabled={!current}><RefreshCw size={17} aria-hidden="true" /></button>
         <button type="button" className="da-action da-icon" title="Unduh laporan PDF" aria-label="Unduh laporan PDF"
@@ -239,8 +248,8 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
             ["Uptime sampel", percent(data?.uptime_pct), "Pemeriksaan berhasil", null],
             ["Coverage", percent(data?.coverage_pct), "Cakupan waktu pemantauan", null],
             ["Downtime", exactSeconds(data?.downtime_secs), "Total durasi gangguan", CircleAlert],
-            ["MTTR", exactSeconds(data?.mttr_secs), "Konfirmasi sampai pulih, dipotong pada batas bulan", Clock3],
-            ["MTTA", exactSeconds(data?.mtta_secs), "Konfirmasi sampai acknowledge pertama dalam bulan", null],
+            ["MTTR", exactSeconds(data?.mttr_secs), "Konfirmasi sampai pulih, dipotong pada batas periode", Clock3],
+            ["MTTA", exactSeconds(data?.mtta_secs), "Konfirmasi sampai acknowledge pertama dalam periode", null],
             ["Tanpa acknowledge", data?.unacknowledged_incident_count ?? "—",
               data ? `${data.unknown_acknowledgement_count ?? 0} catatan dengan status belum diketahui` : "", null],
             ["MTBF", exactSeconds(data?.mtbf_secs), "Rata-rata waktu antar gangguan", null],
@@ -254,7 +263,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
           </div>)}
         </dl>
         <div className="da-overview">
-          <AvailabilityTrend key={month + ":" + reload} domain={domain} start={data?.period_start} end={data?.period_end} incidents={incidents} reportError={current?.error} />
+          <AvailabilityTrend key={selection + ":" + reload} domain={domain} start={data?.period_start} end={data?.period_end} incidents={incidents} reportError={current?.error} />
           <section className="da-plot">
             <h2>Kapan gangguan terjadi?</h2>
             {plot.length ? <><p>{plot.length + " insiden dengan durasi tercatat"} · Durasi per kejadian</p>
@@ -267,7 +276,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
               </button>)}</div><p>Pilih batang untuk membuka detail insiden.</p></> : <p className="da-chart-message">{!current ? "Memuat insiden…" : current.error ? "Insiden belum tersedia." : incidents.length ? "Durasi insiden belum diketahui." : "Tidak ada insiden tercatat pada periode ini."}</p>}
           </section>
         </div>
-        <MonthlyIncidentRecap groups={data?.incident_summary_by_severity} />
+        <MonthlyIncidentRecap groups={data?.incident_summary_by_severity} custom={Boolean(range)} />
         <section className="da-incidents">
           <header className="da-table-title"><h2>Rincian gangguan</h2><span>{!current ? "Memuat…" : current.error ? "Data belum tersedia" : incidents.length + " insiden tercatat"}</span></header>
           <table className="da-table">

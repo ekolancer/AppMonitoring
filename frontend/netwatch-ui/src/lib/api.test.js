@@ -731,3 +731,27 @@ test('application performance PDF requests a single domain and reporting month',
   const pdf = await api.exportPerformancePdf(2026, 11, 'performance.example');
   assert.equal(await pdf.text(), '%PDF-fixture');
 });
+
+test('custom SLA and performance requests share calendar dates and pin the displayed cutoff for export', async () => {
+  const calls = [];
+  const cutoff = '2026-11-01T04:15:34.123Z';
+  const range = { startDate: '2026-10-31', endDate: '2026-11-01' };
+  globalThis.fetch = async url => {
+    calls.push(new URL(url, 'https://fixture.invalid'));
+    if (url.includes('/report/')) return new Response('%PDF-fixture', { headers: { 'content-type': 'application/pdf' } });
+    return new Response(JSON.stringify({ period_end: cutoff }), { headers: { 'content-type': 'application/json' } });
+  };
+  const report = await api.getSLA('performance.example', 2026, 11, { range });
+  await api.exportSlaPdf(2026, 11, 'performance.example', { range: { ...range, asOf: report.period_end } });
+  await api.exportPerformancePdf(2026, 11, 'performance.example', { range });
+  assert.deepEqual(calls.map(url => url.pathname), [
+    '/api/sla/performance.example', '/api/report/sla/pdf', '/api/report/performance/pdf',
+  ]);
+  for (const { searchParams } of calls) {
+    assert.equal(searchParams.get('start_date'), range.startDate);
+    assert.equal(searchParams.get('end_date'), range.endDate);
+    assert.equal(searchParams.get('year'), null);
+    assert.equal(searchParams.get('month'), null);
+  }
+  assert.equal(calls[1].searchParams.get('as_of'), cutoff);
+});

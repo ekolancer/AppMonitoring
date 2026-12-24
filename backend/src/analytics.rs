@@ -59,6 +59,81 @@ pub fn month_period(
     }
     Ok((start, end))
 }
+#[derive(Clone, Copy)]
+pub(crate) struct ReportPeriod {
+    pub(crate) start: DateTime<Utc>,
+    pub(crate) end: DateTime<Utc>,
+    pub(crate) custom: bool,
+}
+
+pub(crate) fn report_period(
+    year: Option<i32>,
+    month: Option<u32>,
+    start_date: Option<&str>,
+    end_date: Option<&str>,
+    as_of: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> Result<ReportPeriod, ApiError> {
+    if start_date.is_none() && end_date.is_none() && as_of.is_none() {
+        let (start, end) = month_period(year, month, now)?;
+        return Ok(ReportPeriod {
+            start,
+            end,
+            custom: false,
+        });
+    }
+    if year.is_some() || month.is_some() {
+        return Err(ApiError::validation());
+    }
+    let parse_date = |input: Option<&str>| {
+        let input = input.ok_or_else(ApiError::validation)?;
+        let date = input
+            .parse::<chrono::NaiveDate>()
+            .map_err(|_| ApiError::validation())?;
+        if input.len() != 10 || date.to_string() != input || !(1970..=2200).contains(&date.year()) {
+            return Err(ApiError::validation());
+        }
+        Ok(date)
+    };
+    let first = parse_date(start_date)?;
+    let last = parse_date(end_date)?;
+    if !(0..31).contains(&(last - first).num_days())
+        || last > now.with_timezone(&Jakarta).date_naive()
+    {
+        return Err(ApiError::validation());
+    }
+    let midnight = |day: chrono::NaiveDate| {
+        day.and_hms_opt(0, 0, 0)
+            .and_then(|time| Jakarta.from_local_datetime(&time).single())
+            .map(|at| at.with_timezone(&Utc))
+            .ok_or_else(ApiError::validation)
+    };
+    let start = midnight(first)?;
+    let last_start = midnight(last)?;
+    let max_end = midnight(last.succ_opt().ok_or_else(ApiError::validation)?)?.min(now);
+    let end = as_of.unwrap_or(max_end);
+    if end <= last_start || end > max_end {
+        return Err(ApiError::validation());
+    }
+    Ok(ReportPeriod {
+        start,
+        end,
+        custom: true,
+    })
+}
+
+pub(crate) async fn sla_for_period(
+    conn: &mut PgConnection,
+    domain: &str,
+    period: ReportPeriod,
+) -> Result<Value, ApiError> {
+    if period.custom {
+        sla_report_on(conn, domain, period.start, period.end).await
+    } else {
+        monthly_sla_report_on(conn, domain, period.start, period.end).await
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Life {
     at: DateTime<Utc>,
@@ -1065,19 +1140,41 @@ struct Month {
     limit: Option<i64>,
     offset: Option<i64>,
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DomainSlaPeriod {
+    year: Option<i32>,
+    month: Option<u32>,
+    start_date: Option<String>,
+    end_date: Option<String>,
+    as_of: Option<DateTime<Utc>>,
+    // These historically had no effect on the single-domain response.
+    #[serde(rename = "limit")]
+    _limit: Option<i64>,
+    #[serde(rename = "offset")]
+    _offset: Option<i64>,
+}
+
 async fn one(
     State(s): State<AppState>,
     _: Principal,
     Path(domain): Path<String>,
-    Query(q): Query<Month>,
+    Query(q): Query<DomainSlaPeriod>,
 ) -> Result<Json<Value>, ApiError> {
-    let (a, b) = month_period(q.year, q.month, Utc::now())?;
+    let period = report_period(
+        q.year,
+        q.month,
+        q.start_date.as_deref(),
+        q.end_date.as_deref(),
+        q.as_of,
+        Utc::now(),
+    )?;
     let mut tx = s.pool.begin().await.map_err(ApiError::storage_from)?;
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         .execute(&mut *tx)
         .await
         .map_err(ApiError::storage_from)?;
-    let report = monthly_sla_report_on(&mut tx, &domain, a, b).await?;
+    let report = sla_for_period(&mut tx, &domain, period).await?;
     tx.commit().await.map_err(ApiError::storage_from)?;
     Ok(Json(report))
 }
@@ -1194,16 +1291,18 @@ fn performance_change(
 pub(crate) async fn performance_report(
     conn: &mut PgConnection,
     domain: &str,
-    year: Option<i32>,
-    month: Option<u32>,
-    now: DateTime<Utc>,
+    period: ReportPeriod,
 ) -> Result<Value, ApiError> {
     use chrono::Months;
-    let (start, end) = month_period(year, month, now)?;
-    let baseline_start = start
-        .checked_sub_months(Months::new(1))
-        .ok_or_else(ApiError::validation)?;
-    let span = (end - start).min(start - baseline_start);
+    let ReportPeriod { start, end, custom } = period;
+    let (baseline_start, span) = if custom {
+        (start - (end - start), end - start)
+    } else {
+        let previous_month = start
+            .checked_sub_months(Months::new(1))
+            .ok_or_else(ApiError::validation)?;
+        (previous_month, (end - start).min(start - previous_month))
+    };
     let baseline_end = baseline_start + span;
     let input = load_sla_inputs(conn, domain, start, end).await?;
     let summary = performance_window(&input.data, start, end);
@@ -2070,6 +2169,46 @@ mod tests {
     use super::*;
     fn t(s: &str) -> DateTime<Utc> {
         DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
+    }
+    #[test]
+    fn custom_reporting_uses_inclusive_jakarta_dates_and_pins_partial_days() {
+        let now = t("2026-12-01T03:45:00Z");
+        let dates =
+            |start, end, cutoff| report_period(None, None, Some(start), Some(end), cutoff, now);
+        let full = dates("2026-11-01", "2026-11-30", None).unwrap();
+        assert_eq!(full.start, t("2026-10-31T17:00:00Z"));
+        assert_eq!(full.end, t("2026-11-30T17:00:00Z"));
+        let today = dates("2026-12-01", "2026-12-01", None).unwrap();
+        assert_eq!(today.end, now);
+        let cutoff = t("2026-12-01T03:30:00Z");
+        assert_eq!(
+            dates("2026-12-01", "2026-12-01", Some(cutoff)).unwrap().end,
+            cutoff
+        );
+        assert!(dates("2026-11-01", "2026-12-01", None).is_ok()); // 31 calendar days.
+        for (start, end) in [
+            ("2026-10-31", "2026-12-01"),
+            ("2026-11-30", "2026-11-29"),
+            ("2026-11-30", "2026-12-02"),
+            ("2026-11-1", "2026-11-02"),
+            ("2026-11-01", "2026-11-31"),
+        ] {
+            assert!(dates(start, end, None).is_err(), "{start} - {end}");
+        }
+        assert!(dates("2026-12-01", "2026-12-01", Some(now + Duration::seconds(1))).is_err());
+        assert!(dates("2026-12-01", "2026-12-01", Some(t("2026-11-30T16:59:59Z"))).is_err());
+        assert!(
+            report_period(
+                Some(2026),
+                None,
+                Some("2026-11-01"),
+                Some("2026-11-02"),
+                None,
+                now
+            )
+            .is_err()
+        );
+        assert!(report_period(None, None, Some("2026-11-01"), None, None, now).is_err());
     }
     #[test]
     fn error_budget_projects_month_end_with_maintenance_and_observation_guards() {

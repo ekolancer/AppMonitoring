@@ -5,14 +5,15 @@ import { jakartaMonth } from "../lib/period";
 import { wsApi } from "../lib/webshield_api";
 import { api } from "../lib/api";
 import { saveDownload } from "../lib/download";
+import { ReportDateRangePicker } from "../components/AnalyticsFilters";
 import { DataSelect } from "../components/data-tools/Controls";
 import "./reports.css";
 
 const reports = [
   { kind: "WebShield", tone: "blue", category: "Keamanan & Temuan", icon: Shield, scope: "Semua temuan", description: "Temuan tersimpan dan keputusan operator." },
   { kind: "Monitoring", tone: "green", category: "Uptime & Performa", icon: Activity, scope: "Ikuti filter domain", description: "100 observasi terbaru sesuai filter domain." },
-  { kind: "SLA", tone: "amber", category: "Ketersediaan & Insiden", icon: Clock3, scope: "Ikuti domain & bulan", description: "Metrik dan insiden pada bulan yang dipilih. Data kosong tetap berstatus tidak diketahui." },
-  { kind: "Performa", tone: "blue", category: "Performa aplikasi", icon: Activity, scope: "Pilih satu domain & bulan", description: "Tren harian, persentil latensi, dan perubahan penting terhadap bulan sebelumnya." },
+  { kind: "SLA", tone: "amber", category: "Ketersediaan & Insiden", icon: Clock3, scope: "Ikuti domain & periode", description: "Metrik dan insiden pada periode yang dipilih. Data kosong tetap berstatus tidak diketahui." },
+  { kind: "Performa", tone: "blue", category: "Performa aplikasi", icon: Activity, scope: "Pilih satu domain & periode", description: "Tren harian, persentil latensi, dan perubahan penting terhadap periode pembanding." },
   { kind: "SSL", tone: "red", category: "Sertifikat & TLS", icon: LockKeyhole, scope: "Semua domain", description: "Domain dengan TLS tidak valid atau sertifikat yang berakhir dalam 30 hari." },
 ];
 const months = Array.from({ length: 12 }, (_, month) =>
@@ -55,6 +56,7 @@ function ReportMonth({ value, onChange, disabled }) {
 export function ReportsPage({ domains = [] }) {
   const [domain, setDomain] = useState("");
   const [period, setPeriod] = useState(jakartaMonth);
+  const [range, setRange] = useState(null);
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -66,8 +68,8 @@ export function ReportsPage({ domains = [] }) {
       const loaders = {
         WebShield: () => wsApi.generateReport(),
         Monitoring: () => api.exportPdf(domain),
-        SLA: () => api.exportSlaPdf(year, month, domain),
-        Performa: () => api.exportPerformancePdf(year, month, domain),
+        SLA: () => api.exportSlaPdf(year, month, domain, { range }),
+        Performa: () => api.exportPerformancePdf(year, month, domain, { range }),
         SSL: () => api.exportSslCriticalPdf(),
       };
       const blob = await loaders[kind]();
@@ -79,7 +81,7 @@ export function ReportsPage({ domains = [] }) {
     ...domains.map(d => ({ value: "domain:" + d.domain, label: d.domain })),
   ];
   const [year, month] = period.split("-");
-  const periodLabel = `${months[Number(month) - 1]} ${year}`;
+  const periodLabel = range ? `${range.startDate} – ${range.endDate} WIB` : `${months[Number(month) - 1]} ${year}`;
 
   return <div className="data-page reports-page">
     <div className="data-stack">
@@ -93,12 +95,13 @@ export function ReportsPage({ domains = [] }) {
       <section className="report-scope" aria-labelledby="report-scope">
         <div className="report-scope-title">
           <FileSearch size={25} aria-hidden="true" />
-          <div><h2 id="report-scope">Cakupan laporan</h2><p className="data-muted">Filter domain berlaku untuk Monitoring, SLA, dan Performa.</p></div>
+          <div><h2 id="report-scope">Cakupan laporan</h2><p className="data-muted">Filter domain berlaku untuk Monitoring, SLA, dan Performa. Periode berlaku untuk SLA dan Performa.</p></div>
         </div>
         <div className="report-filters">
           <DataSelect label="Domain laporan" inlineIcon={Globe2} options={domainOptions} value={domain ? "domain:" + domain : "all"}
             onValueChange={value => setDomain(value === "all" ? "" : value.slice("domain:".length))} disabled={!!pending} />
-          <ReportMonth value={period} onChange={setPeriod} disabled={!!pending} />
+          <ReportMonth value={period} onChange={value => { setPeriod(value); setRange(null); }} disabled={!!pending} />
+          <ReportDateRangePicker value={range} onChange={setRange} disabled={!!pending} />
           <p className="report-badge report-filter-summary" aria-live="polite">
             Filter aktif: {domain || "Semua domain"} · {periodLabel}
           </p>

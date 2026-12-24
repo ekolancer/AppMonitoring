@@ -200,3 +200,8 @@
 .sla-calendar-fields > button { justify-self: start; }
 .sla-calendar-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
 .sla-calendar-row label { display: inline-flex; align-items: center; gap: 6px; }
+
+.sla-date-range { display: grid; gap: .75rem; }
+.sla-date-range label { display: grid; gap: .3rem; }
+.sla-date-range input { width: 100%; }
+.sla-date-range-actions { display: flex; flex-wrap: wrap; gap: .5rem; }

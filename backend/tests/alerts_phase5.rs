@@ -6083,6 +6083,55 @@ async fn application_performance_pdf_reuses_percentiles_and_marks_important_chan
             "{label} {value}"
         );
     }
+    let range = "start_date=2026-10-31&end_date=2026-11-01&as_of=2026-10-31T17%3A03%3A00Z";
+    let (status, custom) = request(
+        &router,
+        "GET",
+        &format!("/sla/performance.example?{range}"),
+        Some(&reader),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(custom["period_start"], "2026-10-30T17:00:00Z");
+    assert_eq!(custom["period_end"], "2026-10-31T17:03:00Z");
+    assert_eq!(custom["latency_sample_count"], 3);
+    assert_eq!(custom["p95_latency_ms"], 9004.0);
+    assert!(custom.get("error_budget_projection").is_none());
+    for endpoint in ["sla", "performance"] {
+        let response = download(
+            &format!("/report/{endpoint}/pdf?domain=performance.example&{range}"),
+            Some(&reader),
+        )
+        .await
+        .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), 2_097_152).await.unwrap();
+        let content = String::from_utf8_lossy(&bytes);
+        assert!(content.contains("9004.0000"), "{endpoint}");
+        assert!(
+            content.contains("2026-10-31 00:00:00") && content.contains("2026-11-01 00:03:00"),
+            "{endpoint}"
+        );
+    }
+    for invalid in [
+        "start_date=2026-10-31",
+        "start_date=2026-10-31&end_date=2026-10-30",
+        "start_date=2026-10-31&end_date=2026-12-01",
+        "year=2026&month=11&start_date=2026-10-31&end_date=2026-11-01",
+        "start_date=2026-10-31&end_date=2026-11-01&as_of=2026-10-31T16%3A59%3A00Z",
+    ] {
+        let path = format!("/sla/performance.example?{invalid}");
+        let (status, _) = request(&router, "GET", &path, Some(&reader)).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{invalid}");
+        for endpoint in ["sla", "performance"] {
+            let path = format!("/report/{endpoint}/pdf?domain=performance.example&{invalid}");
+            assert_eq!(
+                download(&path, Some(&reader)).await.unwrap().status(),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "{endpoint}: {invalid}"
+            );
+        }
+    }
     let empty = download(
         "/report/performance/pdf?domain=empty.example&year=2026&month=11",
         Some(&reader),
