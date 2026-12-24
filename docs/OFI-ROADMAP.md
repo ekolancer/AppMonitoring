@@ -468,7 +468,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 - [x] **APP-35** Ekspor laporan incident beserta timeline dan catatan yang boleh diakses pengguna.
 - [x] **APP-64** Bangun baseline historis per domain untuk jam dan hari sebanding dengan syarat minimum sampel.
 - [x] **APP-65** Deteksi anomali melalui statistik lokal seperti median bergerak dan deviasi absolut median. Uji tingkat alarm palsu.
-- [ ] **APP-66** Urutkan stabilitas berdasarkan downtime, frekuensi incident, P95 dan waktu pulih dengan syarat cakupan data.
+- [x] **APP-66** Urutkan stabilitas berdasarkan downtime, frekuensi incident, P95 dan waktu pulih dengan syarat cakupan data.
 - [ ] **APP-67** Tampilkan skor kesehatan dengan bobot dan kontribusi tiap komponen. Status Down aktif tetap terlihat.
 - [ ] **APP-68** Bandingkan performa domain pada dua periode setara, termasuk perubahan absolut dan persentase.
 - [ ] **APP-70** Bandingkan latency, availability, error dan incident sebelum serta sesudah deployment tanpa menyimpulkan sebab otomatis.
@@ -511,6 +511,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 **APP-64** Panel **Baseline historis latency** memilih hari dan jam WIB yang sama dari delapan minggu sebelum waktu acuan. Median ditampilkan jika tersedia sedikitnya 10 sampel online terukur dari tiga tanggal sebanding dalam generasi pemantauan yang sama. Pemantauan nonaktif dan maintenance yang ditandai untuk SLA dikecualikan. Timestamp ganda memakai observasi terakhir. Panel menampilkan jumlah sampel dan hari sebanding, serta menandai baseline yang belum cukup. Baseline ini tersedia terpisah dari evaluator alert dan baseline bergulir. Fixture memverifikasi median 65 ms dari 12 sampel pada tiga tanggal, serta nilai kosong ketika sampel belum cukup.
 
 **APP-65** Analitik dan evaluator alert memakai median bergerak dan deviasi absolut median (MAD) atas sampel online sebelumnya dalam generasi yang sama. Aturan ambang minimum, fallback pengali saat MAD nol, dan mode pengali tetap tersedia. Panel menampilkan jumlah evaluasi, median, MAD, serta ambang per anomali. Replay sintetis dengan konfigurasi bawaan menghasilkan 52 penandaan salah dari 5.985 evaluasi normal (0,87%) dan 8 awal rangkaian salah yang memenuhi syarat dua anomali berturut-turut (0,13% per evaluasi). Kedua lonjakan berlabel terdeteksi. Regresi antrean tetap menguji syarat beruntun, grace, dan cooldown.
+
+**APP-66** Pilih **Stabilitas** pada **Urutan domain SLA** untuk mengurutkan seluruh domain pada bulan laporan dari downtime, jumlah insiden baru, P95, lalu MTTR yang terkecil. Nama domain memecahkan seri. Peringkat mensyaratkan cakupan minimal 95%, riwayat lengkap, dan sedikitnya 20 sampel latency. MTTR dapat kosong jika tidak ada insiden yang beririsan dengan periode. Domain yang tidak memenuhi syarat tetap terlihat setelah domain yang mendapat peringkat, disertai alasannya. Fixture memverifikasi urutan setiap metrik, pengecualian data parsial, dan pemeringkatan lintas halaman API.
 
 ### Verifikasi fase 5
 

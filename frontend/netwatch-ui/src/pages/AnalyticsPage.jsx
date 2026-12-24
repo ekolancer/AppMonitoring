@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { jakartaMonth, wibTimestamp } from "../lib/period";
 import { api } from "../lib/api";
+import { MIN_STABILITY_COVERAGE, MIN_STABILITY_LATENCY_SAMPLES, rankSlaStability } from "../lib/sla-stability";
 import { useRole } from "../context/AuthContext";
 import { Activity, AlertCircle } from "lucide-react";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -66,7 +67,21 @@ function DowntimeTolerance({ value, detail = false }) {
   </div>;
 }
 
-function MonthlySla({ records, domain, onDomainChange }) {
+const slaSortOptions = [
+  { value: "domain", label: "Nama domain" },
+  { value: "stability", label: "Stabilitas" },
+];
+
+const stabilityExclusions = {
+  coverage: "Cakupan belum memadai",
+  history: "Riwayat belum lengkap",
+  latency: "Sampel P95 belum cukup",
+  duration: "Durasi belum diketahui",
+};
+
+function MonthlySla({ records, domain, onDomainChange, sort, onSortChange }) {
+  const byStability = sort === "stability";
+  const rows = byStability ? rankSlaStability(records) : records.map(row => ({ row }));
   const downtimeCount = records.filter(row => row.downtime_secs > 0).length;
   const partialCount = records.filter(row => row.completeness === "partial").length;
 
@@ -74,25 +89,35 @@ function MonthlySla({ records, domain, onDomainChange }) {
     <section className="sla-panel" aria-labelledby="sla-monthly-title">
       <div className="sla-panel-heading">
         <h2 id="sla-monthly-title">SLA bulanan per domain</h2>
+        <AnalyticsSelect label="Urutan domain SLA" value={sort} onChange={onSortChange} options={slaSortOptions} />
         <div className="sla-status-group">
           {downtimeCount > 0 && <span className="sla-tag is-danger">{downtimeCount} domain · downtime</span>}
           {partialCount > 0 && <span className="sla-tag is-warning">{partialCount} domain · riwayat parsial</span>}
         </div>
       </div>
+      {byStability && <p className="sla-muted">
+        Urutan dari terkecil berdasarkan downtime, jumlah insiden baru, P95, lalu MTTR.
+        Peringkat mensyaratkan cakupan minimal {MIN_STABILITY_COVERAGE}%, riwayat lengkap, dan minimal {MIN_STABILITY_LATENCY_SAMPLES} sampel latency.
+        Domain tanpa insiden tidak memerlukan MTTR.
+      </p>}
       {records.length === 0 ? <p className="sla-muted">Belum ada domain terkelola.</p> : (
         <div className="sla-table-scroll" role="region" aria-label="Tabel perbandingan SLA" tabIndex={0}>
           <table className="sla-monthly-table">
-            <thead><tr>{["Domain", "Target SLA", "Availability", "Coverage", "Uptime sampel", "Downtime", "Toleransi downtime", "MTTR", "MTTA", "Tanpa acknowledge", "MTBF",
+            <thead><tr>{["Domain", ...(byStability ? ["Peringkat", "Insiden baru"] : []), "Target SLA", "Availability", "Coverage", "Uptime sampel", "Downtime", "Toleransi downtime", "MTTR", "MTTA", "Tanpa acknowledge", "MTBF",
               ...latencyPercentiles.map(label => `${label} (ms)`), "Sampel latency"].map(label =>
               <th scope="col" key={label}>{label}</th>,
             )}</tr></thead>
-            <tbody>{records.map(row => (
+            <tbody>{rows.map(({ row, rank, reason }) => (
               <tr key={row.domain} className={row.domain === domain ? "is-selected" : undefined}>
                 <th scope="row">
                   <button type="button" aria-pressed={row.domain === domain} onClick={() => onDomainChange(row.domain)}>
                     {row.domain}
                   </button>
                 </th>
+                {byStability && <>
+                  <td>{rank ?? <span className="sla-muted">{stabilityExclusions[reason]}</span>}</td>
+                  <td>{number(row.started_incident_count)}</td>
+                </>}
                 <td>{row.sla_target_periods?.length > 1 ? "Bervariasi" : slaTargetLabel(row.sla_target_pct)}</td>
                 <td><MetricBar value={row.availability_time_pct} /></td>
                 <td>
@@ -549,6 +574,7 @@ function NetworkStageTrend({ domain, period }) {
 export function AnalyticsPage({ domains = [] }) {
   const { isAdmin } = useRole();
   const [period, setPeriod] = useState(jakartaMonth);
+  const [slaSort, setSlaSort] = useState("domain");
   const [domain, setDomain] = useState("");
   const [snapshot, setSnapshot] = useState(null);
   const [reload, setReload] = useState(0);
@@ -599,7 +625,7 @@ export function AnalyticsPage({ domains = [] }) {
 
     {error ? <div role="alert" className="sla-panel"><p>{error}</p><button className="nw-btn-secondary mt-3" onClick={() => setReload(v => v + 1)}>Coba lagi</button></div>
       : !data ? <p role="status">Memuat perhitungan SLA…</p>
-      : <MonthlySla records={records} domain={domain} onDomainChange={setDomain} />}
+      : <MonthlySla records={records} domain={domain} onDomainChange={setDomain} sort={slaSort} onSortChange={setSlaSort} />}
 
     <section className="sla-detail" aria-label="Time-series domain">
       <div className="sla-series-filters">
