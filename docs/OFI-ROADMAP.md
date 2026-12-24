@@ -471,7 +471,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 - [x] **APP-66** Urutkan stabilitas berdasarkan downtime, frekuensi incident, P95 dan waktu pulih dengan syarat cakupan data.
 - [x] **APP-67** Tampilkan skor kesehatan dengan bobot dan kontribusi tiap komponen. Status Down aktif tetap terlihat.
 - [x] **APP-68** Bandingkan performa domain pada dua periode setara, termasuk perubahan absolut dan persentase.
-- [ ] **APP-70** Bandingkan latency, availability, error dan incident sebelum serta sesudah deployment tanpa menyimpulkan sebab otomatis.
+- [x] **APP-70** Bandingkan latency, availability, error dan incident sebelum serta sesudah deployment tanpa menyimpulkan sebab otomatis.
 - [ ] **APP-73** Tampilkan error budget terpakai dan tersisa beserta laju pemakaian pada periode SLA.
 - [ ] **APP-74** Estimasikan risiko pelanggaran SLA berdasarkan tren, sisa periode dan kecukupan data.
 - [ ] **APP-78** Tambahkan kalender jam operasional dengan zona waktu, akhir pekan dan pengecualian hari tertentu.
@@ -517,6 +517,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 **APP-67** Tabel SLA bulanan menampilkan skor 0–100 dan status pemantauan terkini dalam kolom terpisah. Panel domain menampilkan bobot dan kontribusi availability (60%), cakupan observasi (25%), dan latensi P95 (15%). Komponen P95 bernilai 100 hingga 500 ms, lalu memakai 100 × 500 ms dibagi nilai P95. Skor memerlukan riwayat lengkap, cakupan minimal 80%, dan 20 sampel latensi. Status **Down** tetap terlihat ketika observasi terkini gagal, termasuk saat flapping dan ketika skor bulanan tinggi. Fixture memverifikasi komposisi skor, penolakan data parsial, serta status Down, Stale, dan Unknown.
 
 **APP-68** Opsi **Samakan durasi dari awal masing-masing bulan** pada panel **Bandingkan periode SLA** membatasi kedua periode dari awal bulan WIB sampai durasi terpendek yang tersedia. Ini juga berlaku jika salah satu bulan masih berjalan. Perbandingan menampilkan availability, cakupan, downtime, P50/P95/P99, insiden baru, dan MTTR. Perubahan absolut dihitung dalam satuan metrik, termasuk poin persentase untuk rasio. Perubahan relatif memakai nilai pembanding sebagai penyebut. Nilai relatif kosong jika penyebut nol atau salah satu metrik tidak tersedia. Mode bulan penuh APP-77 tetap tersedia. Fixture memverifikasi penyamaan bulan 31 dan 30 hari, P95 100 ke 200 ms, perubahan relatif saat penyebut nol, dan periode kosong.
+
+**APP-70** Penanda **Deployment** pada timeline insiden menyediakan perbandingan sebelum dan sesudah pada domain yang sama. Kedua jendela berpusat pada waktu deployment, menggunakan durasi sama, dan dipersingkat bersama bila waktu sesudah deployment belum mencukupi. Sampel tepat pada waktu deployment masuk sisi sesudah. Panel menampilkan latency P50/P95, availability, cakupan, jumlah serta persentase pemeriksaan gagal, dan jumlah insiden baru. Persentase gagal memakai pemeriksaan dengan status diketahui sebagai penyebut. Hasil adalah perbandingan deskriptif dan tidak menetapkan penyebab. Fixture memverifikasi batas deployment, perubahan P95 dari 100 ke 300 ms, data kosong, dan pemendekan kedua jendela.
 
 ### Verifikasi fase 5
 

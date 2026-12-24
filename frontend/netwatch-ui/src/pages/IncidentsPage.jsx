@@ -476,6 +476,72 @@ function IncidentRecurrence({ incidentId }) {
   );
 }
 
+const deploymentMetrics = [
+  ["P50 latency", "p50_latency_ms", " ms"],
+  ["P95 latency", "p95_latency_ms", " ms"],
+  ["Availability", "availability_time_pct", "%"],
+  ["Cakupan", "coverage_pct", "%"],
+  ["Pemeriksaan gagal", "error_count", ""],
+  ["Persentase pemeriksaan gagal", "error_rate_pct", "%"],
+  ["Insiden baru", "started_incident_count", ""],
+];
+
+function DeploymentComparison({ incidentId, markerId }) {
+  const [open, setOpen] = useState(false);
+  const [hours, setHours] = useState(24);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    api.compareIncidentDeployment(incidentId, markerId, hours, { signal: controller.signal }).then(data => {
+      if (!controller.signal.aborted) setResult({ hours, attempt, data });
+    }).catch(error => {
+      if (!controller.signal.aborted) setResult({ hours, attempt, error: error.message });
+    });
+    return () => controller.abort();
+  }, [incidentId, markerId, hours, attempt, open]);
+
+  const current = result?.hours === hours && result.attempt === attempt ? result : null;
+  const data = current?.data;
+  const value = (number, unit = "") => number == null ? "—" :
+    `${number.toLocaleString("id-ID", { maximumFractionDigits: 4 })}${unit}`;
+
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Bandingkan sebelum dan sesudah deployment</summary>
+    {open && <>
+      <label className="inc-select-filter">Durasi per jendela
+        <select value={hours} onChange={event => setHours(Number(event.target.value))}>
+          {[1, 6, 24, 72, 168].map(option => <option key={option} value={option}>{option} jam</option>)}
+        </select>
+      </label>
+      {current?.error ? <p role="alert" className="inc-error">{current.error} <button type="button"
+        className="inc-button" onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
+        : !data ? <p role="status">Memuat perbandingan…</p>
+        : <>
+          {data.window_shortened && <p className="inc-muted">Kedua jendela diperpendek karena waktu setelah deployment belum cukup.</p>}
+          <p className="inc-muted">Sebelum {fmtDt(data.before.period_start)} – {fmtDt(data.before.period_end)} WIB<br />
+            Sesudah {fmtDt(data.after.period_start)} – {fmtDt(data.after.period_end)} WIB</p>
+          <p className="inc-muted">Sampel latency {data.before.latency_sample_count} / {data.after.latency_sample_count}.
+            Pemeriksaan berstatus diketahui {data.before.total_checks} / {data.after.total_checks}.</p>
+          {(data.before.completeness === "partial" || data.after.completeness === "partial") &&
+            <p className="inc-muted">Sebagian riwayat dalam perbandingan belum lengkap.</p>}
+          <div className="inc-table-scroll" role="region" aria-label="Perbandingan deployment" tabIndex={0}>
+            <table className="inc-table">
+              <thead><tr><th scope="col">Metrik</th><th scope="col">Sebelum</th><th scope="col">Sesudah</th><th scope="col">Selisih</th></tr></thead>
+              <tbody>{deploymentMetrics.map(([label,key,unit]) => <tr key={key}>
+                <th scope="row">{label}</th><td>{value(data.before[key], unit)}</td>
+                <td>{value(data.after[key], unit)}</td>
+                <td>{value(data.changes[key]?.absolute, unit === "%" ? " pp" : unit)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <p className="inc-muted">Perubahan yang teramati dapat dipengaruhi faktor lain. Perbandingan ini tidak menetapkan penyebab.</p>
+        </>}
+    </>}
+  </details>;
+}
+
 function IncidentTimeline({ incidentId, domain }) {
   const [page, setPage] = useState({ events: [], next_cursor: null });
   const [request, setRequest] = useState({ after: null });
@@ -558,6 +624,8 @@ function IncidentTimeline({ incidentId, domain }) {
               <span className="inc-note-body">Versi {event.details.version}</span>
               <span className="inc-note-body">{event.details.note}</span>
               <small className="inc-muted">Dicatat {fmtDt(event.details.recorded_at)} WIB</small>
+              {event.details.change_kind === "deployment" && event.details.marker_id &&
+                <DeploymentComparison incidentId={incidentId} markerId={event.details.marker_id} />}
             </>}
             {event.kind === "note" && <span className="inc-note-body">{event.details.body}</span>}
             {event.kind === "corrective_action" && <dl className="inc-corrective-details">

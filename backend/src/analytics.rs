@@ -886,6 +886,14 @@ fn comparison_period(
     )
 }
 
+fn metric_change(pair: Option<(f64, f64)>) -> Value {
+    json!({
+        "absolute":pair.map(|(before,after)| rounded(after-before)),
+        "relative_pct":pair.filter(|(before,_)| *before != 0.0)
+            .map(|(before,after)| rounded((after-before)/before*100.0)),
+    })
+}
+
 async fn compare_sla(
     State(state): State<AppState>,
     _: Principal,
@@ -941,14 +949,7 @@ async fn compare_sla(
             let pair = measured
                 .then(|| baseline[key].as_f64().zip(period[key].as_f64()))
                 .flatten();
-            changes.insert(
-                key.into(),
-                json!({
-                    "absolute":pair.map(|(before,after)| rounded(after-before)),
-                    "relative_pct":pair.filter(|(before,_)| *before != 0.0)
-                        .map(|(before,after)| rounded((after-before)/before*100.0)),
-                }),
-            );
+            changes.insert(key.into(), metric_change(pair));
         }
     }
     let projection = |report: &Value| {
@@ -998,6 +999,110 @@ async fn compare_sla(
             "rounding_decimals":period["method"]["rounding_decimals"],
         },
     })))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeploymentWindow {
+    hours: Option<i64>,
+}
+
+async fn compare_deployment(
+    State(state): State<AppState>,
+    _: Principal,
+    Path((incident_id, marker_id)): Path<(uuid::Uuid, i64)>,
+    Query(query): Query<DeploymentWindow>,
+) -> Result<
+    (
+        [(axum::http::header::HeaderName, &'static str); 1],
+        Json<Value>,
+    ),
+    ApiError,
+> {
+    let hours = query.hours.unwrap_or(24);
+    if !(1..=168).contains(&hours) {
+        return Err(ApiError::validation());
+    }
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    let (domain, version, anchor, now): (String, String, DateTime<Utc>, DateTime<Utc>) =
+        sqlx::query_as(
+            "SELECT i.domain,m.version,m.occurred_at,statement_timestamp()
+         FROM monitor_incident_change_markers m JOIN monitor_incidents i USING(incident_id)
+         JOIN monitored_domains d ON d.domain_id=i.domain_id AND d.domain=i.domain AND d.managed
+         WHERE m.incident_id=$1 AND m.id=$2 AND m.change_kind='deployment'",
+        )
+        .bind(incident_id)
+        .bind(marker_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?
+        .ok_or_else(ApiError::not_found)?;
+    let requested = Duration::hours(hours);
+    let span = requested.min(now - anchor);
+    if span <= Duration::zero() {
+        return Err(ApiError::validation());
+    }
+    let start = anchor
+        .checked_sub_signed(span)
+        .ok_or_else(ApiError::validation)?;
+    let before = sla_report_on(&mut tx, &domain, start, anchor).await?;
+    let after = sla_report_on(&mut tx, &domain, anchor, anchor + span).await?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+
+    let metrics = [
+        "p50_latency_ms",
+        "p95_latency_ms",
+        "availability_time_pct",
+        "coverage_pct",
+        "error_count",
+        "error_rate_pct",
+        "started_incident_count",
+    ];
+    let project = |report: &Value| {
+        let mut projection = serde_json::Map::new();
+        for key in metrics.into_iter().chain([
+            "period_start",
+            "period_end",
+            "total_checks",
+            "latency_sample_count",
+            "completeness",
+            "quality_reasons",
+        ]) {
+            projection.insert(key.into(), report[key].clone());
+        }
+        let total = report["total_checks"].as_u64().unwrap_or(0);
+        let failures = report["offline_checks"].as_u64().unwrap_or(0);
+        projection.insert("error_count".into(), json!((total > 0).then_some(failures)));
+        projection.insert(
+            "error_rate_pct".into(),
+            json!(ratio(failures as f64, total as f64)),
+        );
+        projection
+    };
+    let before = project(&before);
+    let after = project(&after);
+    let changes = metrics
+        .into_iter()
+        .map(|key| {
+            (
+                key.to_owned(),
+                metric_change(before[key].as_f64().zip(after[key].as_f64())),
+            )
+        })
+        .collect::<serde_json::Map<_, _>>();
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "no-store")],
+        Json(json!({
+            "domain":domain,"timezone":"Asia/Jakarta","deployment_at":anchor,"version":version,
+            "requested_hours":hours,"duration_secs":seconds(start,anchor),"window_shortened":span<requested,
+            "before":before,"after":after,"changes":changes,
+            "interpretation":"descriptive_only",
+        })),
+    ))
 }
 
 async fn all(
@@ -1539,6 +1644,10 @@ pub fn router() -> Router<AppState> {
         .route("/sla/{domain}", get(one))
         .route("/sla/{domain}/incidents", get(incident_list))
         .route("/sla/{domain}/compare", get(compare_sla))
+        .route(
+            "/incidents/{incident_id}/deployments/{marker_id}/compare",
+            get(compare_deployment),
+        )
         .route("/timeseries/{domain}/latency", get(latency))
         .route(
             "/timeseries/{domain}/latency/baseline",

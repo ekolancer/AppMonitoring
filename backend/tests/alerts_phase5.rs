@@ -5534,3 +5534,89 @@ async fn historical_latency_baseline_matches_wib_weekday_hour_and_requires_cover
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn deployment_comparison_aligns_windows_without_inferring_causation() {
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    let domain_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES('deploy.example','2026-11-26T22:00:00Z') RETURNING domain_id",
+    ).fetch_one(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_lifecycle_events(domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+         VALUES($1,1,'2026-11-26T22:00:00Z',true,true,false,60,'fixture')",
+    ).bind(domain_id).execute(&pool).await.unwrap();
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,opened_at,trigger_reason)
+         VALUES(gen_random_uuid(),$1,'deploy.example',1,1,'2026-11-27T00:00:00Z','fixture') RETURNING incident_id",
+    ).bind(domain_id).fetch_one(&pool).await.unwrap();
+    let marker: i64 = sqlx::query_scalar(
+        "INSERT INTO monitor_incident_change_markers(incident_id,change_kind,version,note,author_user_id,author,occurred_at,recorded_at)
+         VALUES($1,'deployment','v2','fixture',gen_random_uuid(),'fixture','2026-11-27T00:00:00Z',now()) RETURNING id",
+    ).bind(id).fetch_one(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms)
+         SELECT 'deploy.example',$1,1,v.at::timestamptz,v.online,v.ms FROM (VALUES
+             ('2026-11-26T23:58:00Z',true,100),
+             ('2026-11-26T23:59:00Z',true,100),
+             ('2026-11-27T00:00:00Z',false,NULL),
+             ('2026-11-27T00:01:00Z',true,300),
+             ('2026-11-27T01:00:00Z',false,900)
+         ) v(at,online,ms)",
+    ).bind(domain_id).execute(&pool).await.unwrap();
+    let path = format!("/incidents/{id}/deployments/{marker}/compare?hours=1");
+    assert_eq!(
+        request(&router, "GET", &path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, report) = request(&router, "GET", &path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(report["duration_secs"], 3600.0);
+    assert_eq!(report["before"]["period_end"], "2026-11-27T00:00:00Z");
+    assert_eq!(
+        report["after"]["period_start"],
+        report["before"]["period_end"]
+    );
+    assert_eq!(report["after"]["period_end"], "2026-11-27T01:00:00Z");
+    assert_eq!(report["before"]["availability_time_pct"], 100.0);
+    assert_eq!(report["after"]["availability_time_pct"], 66.6667);
+    assert_eq!(report["before"]["error_count"], 0);
+    assert_eq!(report["after"]["error_count"], 1);
+    assert_eq!(report["after"]["error_rate_pct"], 50.0);
+    assert_eq!(report["before"]["started_incident_count"], 0);
+    assert_eq!(report["after"]["started_incident_count"], 1);
+    assert_eq!(
+        report["changes"]["p95_latency_ms"],
+        json!({"absolute":200.0,"relative_pct":200.0})
+    );
+    assert_eq!(report["interpretation"], "descriptive_only");
+    let wrong = format!(
+        "/incidents/{}/deployments/{marker}/compare?hours=1",
+        Uuid::new_v4()
+    );
+    assert_eq!(
+        request(&router, "GET", &wrong, Some(&operator)).await.0,
+        StatusCode::NOT_FOUND
+    );
+    let recent: i64 = sqlx::query_scalar(
+        "INSERT INTO monitor_incident_change_markers(incident_id,change_kind,version,note,author_user_id,author,occurred_at,recorded_at)
+         VALUES($1,'deployment','v3','fixture',gen_random_uuid(),'fixture',now()-interval '2 minutes',now()) RETURNING id",
+    ).bind(id).fetch_one(&pool).await.unwrap();
+    let (_, shortened) = request(
+        &router,
+        "GET",
+        &format!("/incidents/{id}/deployments/{recent}/compare?hours=24"),
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(shortened["window_shortened"], true);
+    assert!(shortened["before"]["error_rate_pct"].is_null());
+    assert!(shortened["changes"]["p95_latency_ms"]["absolute"].is_null());
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

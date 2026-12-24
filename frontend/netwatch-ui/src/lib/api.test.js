@@ -692,3 +692,13 @@ test('SLA performance comparison opts in to equal elapsed periods', async () => 
   const report = await api.compareSla('sla.example', '2026-10', '2026-11', { equalDuration: true });
   assert.equal(report.changes.p95_latency_ms.relative_pct, 100);
 });
+
+test('deployment comparison is scoped to the incident marker and selected hours', async () => {
+  const id = '5e26c07b-2b3e-4224-b2a5-c5f7825261bb';
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, `/api/incidents/${id}/deployments/42/compare?hours=6`);
+    assert.equal(options.method, 'GET');
+    return json({ interpretation: 'descriptive_only' });
+  };
+  assert.equal((await api.compareIncidentDeployment(id, '42', 6)).interpretation, 'descriptive_only');
+});

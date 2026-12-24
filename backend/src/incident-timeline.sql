@@ -64,7 +64,7 @@ WITH incident AS (
     ORDER BY created_at,id LIMIT $5
 ), change_markers AS (
     SELECT occurred_at AS at, 8::integer AS rank, id AS position, 'change_marker'::text AS kind,
-           jsonb_build_object('change_kind',change_kind,'version',version,'note',note,
+           jsonb_build_object('marker_id',id::text,'change_kind',change_kind,'version',version,'note',note,
                 'author',author,'author_user_id',author_user_id,'recorded_at',recorded_at) AS details
     FROM monitor_incident_change_markers WHERE incident_id=$1
       AND ($2::timestamptz IS NULL OR (occurred_at,8,id)>($2,$3,$4))
