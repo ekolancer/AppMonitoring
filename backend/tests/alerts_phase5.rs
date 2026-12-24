@@ -4886,6 +4886,11 @@ async fn downtime_tolerance_weights_target_periods_and_flags_confirmed_excess() 
     assert_eq!(pdf.status(), StatusCode::OK);
     let bytes = to_bytes(pdf.into_body(), 1_048_576).await.unwrap();
     let content = String::from_utf8_lossy(&bytes);
+    assert!(
+        content.contains("No-data seconds")
+            && content.contains("Healthy seconds")
+            && content.contains("Down seconds")
+    );
     assert!(content.contains("Allowed downtime s") && content.contains("72.0000"));
     assert!(
         content.contains("Excess downtime s")
@@ -4910,6 +4915,15 @@ async fn downtime_tolerance_weights_target_periods_and_flags_confirmed_excess() 
         .unwrap();
     let (_, uncertain) = request(&router, "GET", path, Some(&operator)).await;
     assert_eq!(uncertain["unknown_secs"], 120.0);
+    assert_eq!(uncertain["observed_secs"], 360.0);
+    assert_eq!(uncertain["coverage_pct"], 75.0);
+    assert_eq!(
+        uncertain["no_data_periods"],
+        json!([{
+            "period_start":start+Duration::minutes(8),"period_end":start+Duration::minutes(10),
+            "duration_secs":120.0,
+        }])
+    );
     assert_eq!(uncertain["downtime_tolerance"]["status"], "uncertain");
     assert_eq!(
         uncertain["downtime_tolerance"]["reason"],

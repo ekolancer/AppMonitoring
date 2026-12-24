@@ -457,7 +457,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 - [x] **APP-63** Tampilkan tren TTFB dengan definisi titik awal pengukuran yang konsisten.
 - [x] **APP-71** Tetapkan target SLA per domain dan simpan periode berlakunya agar perubahan tidak menulis ulang laporan lama.
 - [x] **APP-72** Hitung toleransi downtime tersisa dan tandai kelebihan terhadap target.
-- [ ] **APP-75** Laporkan cakupan observasi dan periode tanpa data secara terpisah dari waktu sehat maupun down.
+- [x] **APP-75** Laporkan cakupan observasi dan periode tanpa data secara terpisah dari waktu sehat maupun down.
 - [ ] **APP-76** Kecualikan hanya maintenance yang ditandai untuk SLA. Gabungkan interval tumpang tindih dan simpan jejak kebijakan.
 - [ ] **APP-77** Bandingkan SLA antarperiode dengan target, cakupan dan aturan perhitungan yang terlihat.
 - [ ] **APP-80** Rekap incident bulanan per domain, severity, durasi dan penyebab yang diketahui.
@@ -495,6 +495,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 **APP-71** Administrator dapat menetapkan target SLA per domain di **SLA & time-series**. Target menerima 0,0001–100 persen dengan maksimal empat desimal dan mulai berlaku saat disimpan menurut waktu server. Setiap perubahan menambahkan revisi dan catatan audit. Jika dua Administrator menyimpan dari revisi yang sama, permintaan kedua harus memuat ulang target sebelum menyimpan. Laporan membagi periode menjadi interval target dengan awal inklusif dan akhir eksklusif, termasuk bagian yang belum memiliki target. Tabel bulanan menandai periode dengan beberapa interval dan panel domain menampilkan rentangnya dalam WIB. PDF rinci memakai periode target yang sama. Fixture memverifikasi hak akses, presisi input, perubahan bersamaan, periode historis yang tetap sama, dan target di PDF.
 
 **APP-72** Toleransi downtime menjumlahkan waktu yang memenuhi syarat pada setiap rentang target dikalikan persentase downtime yang diizinkan. Maintenance yang dikecualikan dari SLA ikut dikurangi. Bulan berjalan dihitung sampai waktu laporan. Downtime yang teramati mengurangi toleransi, dengan sisa minimum nol dan kelebihan ditampilkan terpisah. Jika sebagian observasi hilang, sisa ditampilkan sebagai maksimum dan kelebihan terkonfirmasi sebagai minimum. Periode yang tidak memiliki target untuk seluruh waktu yang memenuhi syarat atau tidak memiliki riwayat lifecycle yang memadai tidak diberi angka toleransi. Tabel dan panel target SLA menandai kelebihan. PDF rinci menampilkan toleransi, sisa, kelebihan, dan status dari perhitungan yang sama. Fixture memverifikasi toleransi 72 detik dan kelebihan 48 detik dari 120 detik downtime, dengan perubahan target serta maintenance yang tumpang tindih.
+
+**APP-75** Panel **Cakupan observasi** pada **SLA & time-series** memisahkan waktu sehat, down, dan tanpa data untuk domain dan bulan yang dipilih. Cakupan membagi waktu dengan status diketahui dengan waktu yang memenuhi syarat SLA. Rentang tanpa data mengikuti batas maksimum dua interval pemeriksaan serta mengecualikan jeda dan maintenance yang ditandai untuk SLA. API menyediakan hingga 100 rentang awal dan dashboard menampilkannya dalam WIB. PDF rinci memuat total setiap jenis waktu dan hingga lima rentang pertama. Jumlah rentang total tetap tersedia.
 
 ### Verifikasi fase 5
 

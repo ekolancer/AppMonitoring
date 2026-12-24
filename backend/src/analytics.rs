@@ -165,7 +165,7 @@ fn summarize(
     start: DateTime<Utc>,
     end: DateTime<Utc>,
 ) -> Value {
-    summarize_adjusted(samples, lives, start, end, &[])
+    summarize_adjusted(samples, lives, start, end, &[], false)
 }
 
 type ExcludedWindow = (DateTime<Utc>, DateTime<Utc>);
@@ -192,13 +192,74 @@ fn eligible_windows(
     })
 }
 
+const COVERAGE_GAP_LIMIT: usize = 100;
+
+#[derive(Default)]
+struct CoverageGaps {
+    periods: Vec<ExcludedWindow>,
+    count: usize,
+    last_end: Option<DateTime<Utc>>,
+}
+
+impl CoverageGaps {
+    fn append(&mut self, start: DateTime<Utc>, end: DateTime<Utc>) {
+        if start >= end {
+            return;
+        }
+        if self.last_end == Some(start) {
+            if self.count <= COVERAGE_GAP_LIMIT
+                && let Some(last) = self.periods.last_mut()
+            {
+                last.1 = end;
+            }
+        } else {
+            self.count += 1;
+            if self.count <= COVERAGE_GAP_LIMIT {
+                self.periods.push((start, end));
+            }
+        }
+        self.last_end = Some(end);
+    }
+
+    fn record(
+        &mut self,
+        lives: &[Life],
+        excluded: &[ExcludedWindow],
+        start: DateTime<Utc>,
+        end: DateTime<Utc>,
+    ) {
+        if start >= end {
+            return;
+        }
+        let first = lives
+            .partition_point(|life| life.at <= start)
+            .saturating_sub(1);
+        let after = lives.partition_point(|life| life.at < end);
+        for (begin, stop) in eligible_windows(&lives[first..after], start, end) {
+            let mut cursor = begin;
+            let first = excluded.partition_point(|(_, until)| *until <= begin);
+            for &(from, until) in excluded[first..]
+                .iter()
+                .take_while(|(from, _)| *from < stop)
+            {
+                self.append(cursor, from);
+                cursor = cursor.max(until);
+            }
+            self.append(cursor, stop);
+        }
+    }
+}
+
 fn summarize_adjusted(
     samples: &[Sample],
     lives: &[Life],
     start: DateTime<Utc>,
     end: DateTime<Utc>,
     excluded: &[ExcludedWindow],
+    include_gaps: bool,
 ) -> Value {
+    let mut gaps = include_gaps.then(CoverageGaps::default);
+    let mut covered_until = start;
     let mut excluded_eligible = 0.0;
     let mut eligible = 0.0;
     let mut up = 0.0;
@@ -251,7 +312,15 @@ fn summarize_adjusted(
             .min(s.at + Duration::seconds(life.interval * 2))
             .min(end);
         let stop = stop.min(next_boundary[li]);
-        let duration = included_seconds(s.at.max(start), stop, excluded);
+        let begin = s.at.max(start);
+        let duration = included_seconds(begin, stop, excluded);
+        if let Some(gaps) = &mut gaps
+            && s.online.is_some()
+            && begin < stop
+        {
+            gaps.record(lives, excluded, covered_until, begin);
+            covered_until = stop;
+        }
         match s.online {
             Some(true) => up += duration,
             Some(false) => down += duration,
@@ -269,7 +338,17 @@ fn summarize_adjusted(
     if conflicting > 0 {
         quality_reasons.push("conflicting_observation_timestamps");
     }
-    json!({"sample_identity_complete":duplicate==0,"duplicate_timestamp_count":duplicate,"conflicting_timestamp_count":conflicting,"quality_reasons":quality_reasons,"total_checks":ups+downs,"online_checks":ups,"offline_checks":downs,"unknown_checks":unknowns,"raw_checks":samples.iter().filter(|s|s.at>=start&&s.at<end).count(),"uptime_pct":ratio(ups as f64,(ups+downs) as f64),"availability_time_pct":ratio(up,up+down),"coverage_pct":ratio(up+down,eligible),"known_up_secs":rounded(up),"known_down_secs":rounded(down),"downtime_secs":rounded(down),"eligible_secs":rounded(eligible),"maintenance_excluded_secs":rounded(excluded_eligible),"unknown_secs":rounded((eligible-up-down).max(0.0)),"latency_sample_count":n,"avg_latency_ms":avg.map(rounded),"p95_latency_ms":percentile(&latencies,0.95).map(rounded),"p50_latency_ms":percentile(&latencies,0.5).map(rounded),"p99_latency_ms":percentile(&latencies,0.99).map(rounded)})
+    let mut result = json!({"sample_identity_complete":duplicate==0,"duplicate_timestamp_count":duplicate,"conflicting_timestamp_count":conflicting,"quality_reasons":quality_reasons,"total_checks":ups+downs,"online_checks":ups,"offline_checks":downs,"unknown_checks":unknowns,"raw_checks":samples.iter().filter(|s|s.at>=start&&s.at<end).count(),"uptime_pct":ratio(ups as f64,(ups+downs) as f64),"availability_time_pct":ratio(up,up+down),"coverage_pct":ratio(up+down,eligible),"known_up_secs":rounded(up),"known_down_secs":rounded(down),"downtime_secs":rounded(down),"eligible_secs":rounded(eligible),"maintenance_excluded_secs":rounded(excluded_eligible),"unknown_secs":rounded((eligible-up-down).max(0.0)),"latency_sample_count":n,"avg_latency_ms":avg.map(rounded),"p95_latency_ms":percentile(&latencies,0.95).map(rounded),"p50_latency_ms":percentile(&latencies,0.5).map(rounded),"p99_latency_ms":percentile(&latencies,0.99).map(rounded)});
+    if let Some(mut gaps) = gaps {
+        gaps.record(lives, excluded, covered_until, end);
+        result["observed_secs"] = json!(rounded(up + down));
+        result["no_data_period_count"] = json!(gaps.count);
+        result["no_data_periods"] = json!(gaps.periods.iter().map(|(begin, stop)| json!({
+            "period_start":begin,"period_end":stop,"duration_secs":rounded(seconds(*begin,*stop)),
+        })).collect::<Vec<_>>());
+        result["no_data_periods_truncated"] = json!(gaps.count > COVERAGE_GAP_LIMIT);
+    }
+    result
 }
 fn percentile(v: &[f64], p: f64) -> Option<f64> {
     if v.is_empty() {
@@ -486,7 +565,7 @@ pub async fn sla_report(
     Ok(report)
 }
 fn report(domain: &str, d: &Data, start: DateTime<Utc>, end: DateTime<Utc>) -> Value {
-    let mut result = summarize_adjusted(&d.samples, &d.lives, start, end, &d.sla_exclusions);
+    let mut result = summarize_adjusted(&d.samples, &d.lives, start, end, &d.sla_exclusions, true);
     let mut repairs = Vec::new();
     let mut started = 0;
     let mut open = 0;
@@ -1212,6 +1291,76 @@ mod tests {
             generation: Some(generation),
         }
     }
+    #[test]
+    fn coverage_gaps_split_around_known_time_maintenance_and_pause() {
+        let start = t("2026-11-01T00:00:00Z");
+        let at = |n| start + Duration::seconds(n);
+        let lives = [
+            Life {
+                at: start,
+                eligible: true,
+                interval: 60,
+                generation: 1,
+            },
+            Life {
+                at: at(300),
+                eligible: false,
+                interval: 60,
+                generation: 2,
+            },
+            Life {
+                at: at(360),
+                eligible: true,
+                interval: 60,
+                generation: 3,
+            },
+        ];
+        let samples = [
+            sample(start, 20, Some(true), None, 1),
+            sample(start, 80, None, None, 1),
+            sample(start, 160, Some(false), None, 1),
+            sample(start, 420, Some(true), None, 3),
+        ];
+        let summary = summarize_adjusted(
+            &samples,
+            &lives,
+            start,
+            at(600),
+            &[(at(100), at(140)), (at(480), at(500))],
+            true,
+        );
+        assert_eq!(summary["coverage_pct"], 58.3333);
+        assert_eq!(summary["known_up_secs"], 160.0);
+        assert_eq!(summary["known_down_secs"], 120.0);
+        assert_eq!(summary["unknown_secs"], 200.0);
+        assert_eq!(summary["observed_secs"], 280.0);
+        let expected: Vec<_> = [
+            (0, 20),
+            (80, 100),
+            (140, 160),
+            (280, 300),
+            (360, 420),
+            (540, 600),
+        ]
+        .into_iter()
+        .map(|(a, b)| json!({"period_start":at(a),"period_end":at(b),"duration_secs":(b-a) as f64}))
+        .collect();
+        assert_eq!(summary["no_data_periods"], json!(expected));
+        assert_eq!(summary["no_data_period_count"], 6);
+
+        let mut gaps = CoverageGaps::default();
+        for n in 0..=(COVERAGE_GAP_LIMIT as i64) {
+            gaps.append(at(n * 4), at(n * 4 + 1));
+            gaps.append(at(n * 4 + 1), at(n * 4 + 2));
+        }
+        assert_eq!(gaps.count, COVERAGE_GAP_LIMIT + 1);
+        assert_eq!(gaps.periods.len(), COVERAGE_GAP_LIMIT);
+        assert_eq!(
+            gaps.periods.last().unwrap().1,
+            at((COVERAGE_GAP_LIMIT as i64 - 1) * 4 + 2)
+        );
+    }
+
     #[test]
     fn month_half_open_jakarta_leap_year_and_future_validation() {
         let (a, b) = month_period(Some(2026), Some(11), t("2026-12-15T00:00:00Z")).unwrap();

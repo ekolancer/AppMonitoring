@@ -100,6 +100,7 @@ function MonthlySla({ records, domain, onDomainChange }) {
                   <span className={row.coverage_pct == null ? "sla-quality-note" : "sr-only"}>
                     {row.completeness === "partial" ? "Riwayat parsial" : "Riwayat lengkap"}
                   </span>
+                  {row.unknown_secs > 0 && <span className="sla-quality-note">Tanpa data {number(row.unknown_secs, " s")}</span>}
                   {row.incident_metrics_complete === false && <span className="sla-quality-note">Insiden perlu rekonsiliasi</span>}
                   {row.sample_identity_complete === false && <span className="sla-quality-note">Timestamp sampel ganda</span>}
                 </td>
@@ -210,6 +211,38 @@ function SlaTargetPeriods({ domain, period, row, isAdmin, onSaved }) {
       {isAdmin && <SlaTargetEditor key={domain} domain={domain} onSaved={onSaved} />}
     </section>
   );
+}
+
+function ObservationCoverage({ row, period }) {
+  const gaps = row.no_data_periods ?? [];
+  return <section className="sla-panel" aria-labelledby="sla-coverage-title">
+    <h2 id="sla-coverage-title">Cakupan observasi · {row.domain}</h2>
+    <p className="sla-muted">Periode laporan {period} WIB</p>
+    <dl className="sla-latency-metrics">
+      <div><dt>Tercakup</dt><dd>{number(row.coverage_pct, "%")}</dd></div>
+      <div><dt>Waktu sehat</dt><dd>{number(row.known_up_secs, " s")}</dd></div>
+      <div><dt>Waktu down</dt><dd>{number(row.known_down_secs, " s")}</dd></div>
+      <div><dt>Waktu tanpa data</dt><dd>{number(row.unknown_secs, " s")}</dd></div>
+    </dl>
+    {row.quality_reasons?.includes("lifecycle_history_incomplete") &&
+      <p className="sla-muted">Cakupan memakai rentang dengan riwayat status domain yang tersedia.</p>}
+    {gaps.length > 0 && <details>
+      <summary>Rentang tanpa data ({number(row.no_data_period_count)})</summary>
+      {row.no_data_periods_truncated && <p className="sla-muted">Menampilkan {gaps.length} rentang pertama.</p>}
+      <div className="sla-table-scroll" role="region" aria-label="Rentang tanpa data" tabIndex={0}>
+        <table className="w-full text-sm">
+          <thead><tr>{["Awal (WIB)", "Akhir (WIB)", "Durasi"].map(label =>
+            <th scope="col" className={cell} key={label}>{label}</th>,
+          )}</tr></thead>
+          <tbody>{gaps.map(gap => <tr key={gap.period_start}>
+            <td className={cell}><time dateTime={gap.period_start}>{fmtTargetTime(gap.period_start)}</time></td>
+            <td className={cell}><time dateTime={gap.period_end}>{fmtTargetTime(gap.period_end)}</time></td>
+            <td className={cell}>{number(gap.duration_secs, " s")}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </details>}
+  </section>;
 }
 
 function SeriesSummary({ domain, latency, windows }) {
@@ -372,6 +405,7 @@ export function AnalyticsPage({ domains = [] }) {
   const series = seriesSnapshot?.domain === domain && seriesSnapshot?.source === source && seriesSnapshot?.reload === reload ? seriesSnapshot : null;
   const seriesError = series?.error;
   const records = data?.domains || [];
+  const selectedReport = records.find(item => item.domain === domain);
   const domainOptions = [
     { value: "none", label: "Pilih domain" },
     ...domains.map(item => ({ value: `domain:${item.domain}`, label: item.domain })),
@@ -400,7 +434,8 @@ export function AnalyticsPage({ domains = [] }) {
         <AnalyticsSelect label="Sumber bucket" value={source} onChange={setSource} options={sourceOptions} />
       </div>
       {domain && <SlaTargetPeriods domain={domain} period={period}
-        row={records.find(item => item.domain === domain)} isAdmin={isAdmin} onSaved={() => setReload(value => value + 1)} />}
+        row={selectedReport} isAdmin={isAdmin} onSaved={() => setReload(value => value + 1)} />}
+      {selectedReport && <ObservationCoverage row={selectedReport} period={period} />}
       {!domain ? <p className="sla-muted">Pilih domain untuk melihat latency, anomali, dan ketersediaan.</p>
         : seriesError ? <p role="alert">{seriesError} <button className="underline" onClick={() => setReload(v => v + 1)}>Coba lagi</button></p>
         : series?.domain !== domain ? <p role="status">Memuat time-series…</p> : <>
