@@ -4918,6 +4918,21 @@ async fn downtime_tolerance_weights_target_periods_and_flags_confirmed_excess() 
             "status":"exceeded","reason":null,"allowed_secs":72.0,"remaining_secs":0.0,"excess_secs":48.0
         })
     );
+    assert_eq!(report["error_budget_projection"]["status"], "period_closed");
+    let mut connection = pool.acquire().await.unwrap();
+    let in_progress = app_mon_backend::analytics::monthly_sla_report_on(
+        &mut connection,
+        "budget.example",
+        start,
+        start + Duration::minutes(9),
+    )
+    .await
+    .unwrap();
+    drop(connection);
+    let projection = &in_progress["error_budget_projection"];
+    assert_eq!(projection["reason"], "insufficient_observations");
+    assert_eq!(projection["period_end"], json!(start + Duration::days(30)));
+    assert!(projection["projected_exhaustion_at"].is_null());
     let (_, unset) = request(
         &router,
         "GET",
@@ -4963,6 +4978,7 @@ async fn downtime_tolerance_weights_target_periods_and_flags_confirmed_excess() 
             && content.contains("Down seconds")
     );
     assert!(content.contains("Budget used s") && content.contains("Budget left s"));
+    assert!(content.contains("Budget projection") && content.contains("Period closed"));
     assert!(content.contains("Budget burn x") && content.contains("1.6667"));
     assert!(content.contains("Allowed downtime s") && content.contains("72.0000"));
     assert!(

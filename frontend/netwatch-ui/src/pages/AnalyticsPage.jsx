@@ -273,7 +273,27 @@ function SlaTargetEditor({ domain, onSaved }) {
   );
 }
 
-function ErrorBudget({ budget }) {
+function ErrorBudgetProjection({ projection }) {
+  if (!projection || projection.status === "period_closed") return null;
+  const { status, projected_exhaustion_at: exhaustion } = projection;
+  const warning = ["at_risk", "exceeded", "at_limit"].includes(status);
+  return <div role={warning ? "status" : undefined}>
+    {status === "at_risk" && <p><strong className="sla-tag is-warning">Risiko pelampauan SLA</strong>{" "}
+      Dengan laju saat ini, error budget diperkirakan habis pada{" "}
+      <time dateTime={exhaustion}>{fmtTargetTime(exhaustion)} WIB</time>.</p>}
+    {status === "exceeded" && <p><strong className="sla-tag is-danger">Downtime teramati sudah melampaui proyeksi budget akhir bulan</strong></p>}
+    {status === "at_limit" && <p><strong className="sla-tag is-warning">Budget akhir bulan berada di batas</strong>{" "}Tambahan downtime akan melampauinya.</p>}
+    {status === "within_period" && <p>Error budget diperkirakan cukup hingga akhir bulan.</p>}
+    {status === "unavailable"
+      ? <p className="sla-muted">{projection.reason === "insufficient_observations"
+        ? "Proyeksi membutuhkan observasi lengkap selama minimal satu jam dan dua pemeriksaan."
+        : "Proyeksi membutuhkan SLA aktif dan data pemakaian yang dapat dihitung."}</p>
+      : <p className="sla-muted">Estimasi berlaku hingga {fmtTargetTime(projection.period_end)} WIB.
+        Proyeksi mengasumsikan domain tetap aktif dengan laju downtime dan target SLA saat ini. Maintenance yang ditandai untuk SLA dikecualikan.</p>}
+  </div>;
+}
+
+function ErrorBudget({ budget, projection }) {
   if (!budget) return null;
   const partial = budget.partial_observations;
   return <section className="sla-target-periods" aria-labelledby="sla-error-budget-title">
@@ -289,6 +309,7 @@ function ErrorBudget({ budget }) {
       Laju downtime memakai jam yang memenuhi syarat SLA sebagai penyebut.</p>
     {budget.allowed_secs === 0 && <p className="sla-muted">Target memberi toleransi nol sehingga burn rate tidak tersedia.</p>}
     {partial && <p className="sla-muted">Sebagian waktu belum teramati. Pemakaian dan laju adalah batas minimum, sedangkan sisa adalah batas maksimum.</p>}
+    <ErrorBudgetProjection projection={projection} />
   </section>;
 }
 
@@ -304,7 +325,7 @@ function SlaTargetPeriods({ domain, period, row, isAdmin, onSaved }) {
         </dd>)}
       </dl>}
       {row && <DowntimeTolerance value={row.downtime_tolerance} detail />}
-      {row && <ErrorBudget budget={row.error_budget} />}
+      {row && <ErrorBudget budget={row.error_budget} projection={row.error_budget_projection} />}
       {isAdmin && <SlaTargetEditor key={domain} domain={domain} onSaved={onSaved} />}
     </section>
   );

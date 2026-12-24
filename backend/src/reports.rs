@@ -456,13 +456,13 @@ async fn sla(
         };
         let mut rows = Vec::new();
         for d in domains {
-            let v = crate::analytics::sla_report_on(&mut tx, &d, start, end).await?;
+            let v = crate::analytics::monthly_sla_report_on(&mut tx, &d, start, end).await?;
             let targets = v["sla_target_periods"].as_array().map(Vec::as_slice).unwrap_or_default();
             let gaps = v["no_data_periods"].as_array().map(Vec::as_slice).unwrap_or_default();
             let gap_preview = &gaps[..gaps.len().min(5)];
             let gap_count = v["no_data_period_count"].as_u64().unwrap_or(0);
             let needed = if include=="sla" { 1 } else {
-                let metrics = if include=="all" { 28 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
+                let metrics = if include=="all" { 30 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
                 metrics + v["incidents"].as_array().map_or(0, |incidents| incidents.len().max(1))
             };
             if rows.len().checked_add(needed).is_none_or(|count| count > MAX_ROWS) { return Err(size_error()); }
@@ -535,6 +535,19 @@ async fn sla(
                     ] {
                         rows.push(vec![d.clone(),label.into(),metric(budget,key,4)]);
                     }
+                    let projection = &v["error_budget_projection"];
+                    let projection_status = match projection["status"].as_str() {
+                        Some("at_risk") => "Risk of exceeding SLA",
+                        Some("exceeded") => "Observed downtime exceeds projected monthly budget",
+                        Some("at_limit") => "At limit",
+                        Some("within_period") => "Estimated sufficient through month end",
+                        Some("period_closed") => "Period closed",
+                        _ if projection["reason"] == "insufficient_observations" => "Insufficient observations",
+                        _ => "Unavailable",
+                    };
+                    rows.push(vec![d.clone(), "Budget projection".into(), projection_status.into()]);
+                    rows.push(vec![d.clone(), "Estimated exhaustion UTC".into(),
+                        projection["projected_exhaustion_at"].as_str().unwrap_or("N/A").into()]);
                     rows.push(vec![d.clone(), "Tolerance status".into(), tolerance["status"]
                         .as_str().unwrap_or("unavailable").into()]);
                     rows.push(vec![d.clone(),"Source completeness".into(),v["completeness"].as_str().unwrap_or("unknown").to_owned()]);

@@ -563,6 +563,90 @@ fn error_budget(report: &Value, tolerance: &Value) -> Value {
     })
 }
 
+fn error_budget_projection(
+    report: &Value,
+    cutoff: DateTime<Utc>,
+    period_end: DateTime<Utc>,
+    future_target: Option<f64>,
+    exclusions: &[ExcludedWindow],
+) -> Value {
+    let mut result = json!({
+        "status":"unavailable","reason":null,"as_of":cutoff,"period_end":period_end,
+        "projected_exhaustion_at":null,"projected_period_budget_secs":null,
+    });
+    let budget = &report["error_budget"];
+    if cutoff >= period_end {
+        result["status"] = json!("period_closed");
+        result["reason"] = json!("period_closed");
+        return result;
+    }
+    let (Some(used), Some(elapsed_budget), Some(target)) = (
+        budget["used_secs"].as_f64(),
+        budget["allowed_secs"].as_f64(),
+        future_target,
+    ) else {
+        result["reason"] = json!("missing_target_or_observations");
+        return result;
+    };
+    let future_secs = included_seconds(cutoff, period_end, exclusions);
+    let period_budget = rounded(elapsed_budget + future_secs * (100.0 - target) / 100.0);
+    result["projected_period_budget_secs"] = json!(period_budget);
+    if used > period_budget {
+        result["status"] = json!("exceeded");
+        return result;
+    }
+    if budget["partial_observations"] == true
+        || report["observed_secs"].as_f64().unwrap_or(0.0) < 3600.0
+        || report["total_checks"].as_u64().unwrap_or(0) < 2
+    {
+        result["reason"] = json!("insufficient_observations");
+        return result;
+    }
+    let Some(elapsed_secs) = report["eligible_secs"].as_f64().filter(|secs| *secs > 0.0) else {
+        result["reason"] = json!("insufficient_observations");
+        return result;
+    };
+    let rate = used / elapsed_secs;
+    if used == period_budget && rate == 0.0 {
+        result["status"] = json!("at_limit");
+        return result;
+    }
+    let eligible_until_empty = if rate > 0.0 {
+        (period_budget - used) / rate
+    } else {
+        f64::INFINITY
+    };
+    if eligible_until_empty > future_secs {
+        result["status"] = json!("within_period");
+        return result;
+    }
+    result["status"] = json!("at_risk");
+    result["projected_exhaustion_at"] = json!(exhaustion_time(
+        cutoff,
+        period_end,
+        eligible_until_empty,
+        exclusions
+    ));
+    result
+}
+
+fn exhaustion_time(
+    mut cursor: DateTime<Utc>,
+    period_end: DateTime<Utc>,
+    mut eligible_secs: f64,
+    exclusions: &[ExcludedWindow],
+) -> DateTime<Utc> {
+    for &(begin, end) in exclusions {
+        let available = seconds(cursor, begin);
+        if eligible_secs <= available {
+            break;
+        }
+        eligible_secs -= available;
+        cursor = end;
+    }
+    (cursor + Duration::microseconds((eligible_secs * 1_000_000.0).ceil() as i64)).min(period_end)
+}
+
 #[derive(serde::Serialize, sqlx::FromRow)]
 struct SlaMaintenanceSource {
     schedule_id: uuid::Uuid,
@@ -628,6 +712,31 @@ pub async fn sla_report_on(
     start: DateTime<Utc>,
     end: DateTime<Utc>,
 ) -> Result<Value, ApiError> {
+    sla_report_with_projection(conn, domain, start, end, None).await
+}
+
+pub async fn monthly_sla_report_on(
+    conn: &mut PgConnection,
+    domain: &str,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Result<Value, ApiError> {
+    let local = start.with_timezone(&Jakarta);
+    let (_, period_end) = month_period(
+        Some(local.year()),
+        Some(local.month()),
+        start + Duration::days(32),
+    )?;
+    sla_report_with_projection(conn, domain, start, end, Some(period_end)).await
+}
+
+async fn sla_report_with_projection(
+    conn: &mut PgConnection,
+    domain: &str,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+    period_end: Option<DateTime<Utc>>,
+) -> Result<Value, ApiError> {
     let domain = canonicalize(domain)?;
     let mut d = load_on(conn, &domain, start, end).await?;
     let maintenance = sla_maintenance_sources(conn, &domain, start, end).await?;
@@ -644,6 +753,19 @@ pub async fn sla_report_on(
     });
     let tolerance = downtime_tolerance(&d, &targets, start, end, &result);
     result["error_budget"] = error_budget(&result, &tolerance);
+    if let Some(period_end) = period_end {
+        let future_target = targets
+            .last()
+            .and_then(|target| target.target_pct)
+            .filter(|_| d.lives.last().is_some_and(|life| life.eligible));
+        let future_exclusions = if end < period_end && future_target.is_some() {
+            merge_sla_exclusions(&sla_maintenance_sources(conn, &domain, end, period_end).await?)
+        } else {
+            vec![]
+        };
+        result["error_budget_projection"] =
+            error_budget_projection(&result, end, period_end, future_target, &future_exclusions);
+    }
     result["downtime_tolerance"] = tolerance;
     result["sla_target_periods"] = json!(targets);
     result["sla_maintenance_policy"] = json!({
@@ -882,7 +1004,14 @@ async fn one(
     Query(q): Query<Month>,
 ) -> Result<Json<Value>, ApiError> {
     let (a, b) = month_period(q.year, q.month, Utc::now())?;
-    Ok(Json(sla_report(&s.pool, &domain, a, b).await?))
+    let mut tx = s.pool.begin().await.map_err(ApiError::storage_from)?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    let report = monthly_sla_report_on(&mut tx, &domain, a, b).await?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok(Json(report))
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1159,7 +1288,7 @@ async fn all(
         .bind(limit).bind(offset).fetch_all(&mut *tx).await.map_err(|_| ApiError::storage())?;
     let mut reports = Vec::new();
     for d in domains {
-        reports.push(sla_report_on(&mut tx, &d, a, b).await?)
+        reports.push(monthly_sla_report_on(&mut tx, &d, a, b).await?)
     }
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(Json(
@@ -1764,6 +1893,51 @@ mod tests {
     use super::*;
     fn t(s: &str) -> DateTime<Utc> {
         DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
+    }
+    #[test]
+    fn error_budget_projects_month_end_with_maintenance_and_observation_guards() {
+        let cutoff = t("2026-12-31T14:00:00Z");
+        let end = cutoff + Duration::hours(3);
+        let exclusions = [(
+            cutoff + Duration::minutes(15),
+            cutoff + Duration::minutes(45),
+        )];
+        let mut report = json!({
+            "observed_secs":7200.0,"eligible_secs":7200.0,"total_checks":120,
+            "error_budget":{"used_secs":360.0,"allowed_secs":216.0,"partial_observations":false},
+        });
+        let project =
+            |report: &Value| error_budget_projection(report, cutoff, end, Some(97.0), &exclusions);
+        let risk = project(&report);
+        assert_eq!(risk["status"], "at_risk");
+        assert_eq!(risk["projected_period_budget_secs"], 486.0);
+        assert_eq!(
+            risk["projected_exhaustion_at"],
+            json!(cutoff + Duration::minutes(72))
+        );
+        assert_eq!(
+            error_budget_projection(&report, end, end, Some(97.0), &[])["status"],
+            "period_closed"
+        );
+        assert_eq!(
+            error_budget_projection(&report, cutoff, end, None, &[])["status"],
+            "unavailable"
+        );
+
+        report["error_budget"]["used_secs"] = json!(100.0);
+        assert_eq!(project(&report)["status"], "within_period");
+        report["observed_secs"] = json!(3599.0);
+        assert_eq!(project(&report)["reason"], "insufficient_observations");
+        report["observed_secs"] = json!(7200.0);
+        report["error_budget"]["partial_observations"] = json!(true);
+        assert!(project(&report)["projected_exhaustion_at"].is_null());
+        report["error_budget"]["used_secs"] = json!(487.0);
+        assert_eq!(project(&report)["status"], "exceeded");
+        report["error_budget"] = json!({"used_secs":0.0,"allowed_secs":0.0});
+        assert_eq!(
+            error_budget_projection(&report, cutoff, end, Some(100.0), &[])["status"],
+            "at_limit"
+        );
     }
     fn sample(
         base: DateTime<Utc>,
