@@ -469,7 +469,7 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 - [x] **APP-64** Bangun baseline historis per domain untuk jam dan hari sebanding dengan syarat minimum sampel.
 - [x] **APP-65** Deteksi anomali melalui statistik lokal seperti median bergerak dan deviasi absolut median. Uji tingkat alarm palsu.
 - [x] **APP-66** Urutkan stabilitas berdasarkan downtime, frekuensi incident, P95 dan waktu pulih dengan syarat cakupan data.
-- [ ] **APP-67** Tampilkan skor kesehatan dengan bobot dan kontribusi tiap komponen. Status Down aktif tetap terlihat.
+- [x] **APP-67** Tampilkan skor kesehatan dengan bobot dan kontribusi tiap komponen. Status Down aktif tetap terlihat.
 - [ ] **APP-68** Bandingkan performa domain pada dua periode setara, termasuk perubahan absolut dan persentase.
 - [ ] **APP-70** Bandingkan latency, availability, error dan incident sebelum serta sesudah deployment tanpa menyimpulkan sebab otomatis.
 - [ ] **APP-73** Tampilkan error budget terpakai dan tersisa beserta laju pemakaian pada periode SLA.
@@ -513,6 +513,8 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 **APP-65** Analitik dan evaluator alert memakai median bergerak dan deviasi absolut median (MAD) atas sampel online sebelumnya dalam generasi yang sama. Aturan ambang minimum, fallback pengali saat MAD nol, dan mode pengali tetap tersedia. Panel menampilkan jumlah evaluasi, median, MAD, serta ambang per anomali. Replay sintetis dengan konfigurasi bawaan menghasilkan 52 penandaan salah dari 5.985 evaluasi normal (0,87%) dan 8 awal rangkaian salah yang memenuhi syarat dua anomali berturut-turut (0,13% per evaluasi). Kedua lonjakan berlabel terdeteksi. Regresi antrean tetap menguji syarat beruntun, grace, dan cooldown.
 
 **APP-66** Pilih **Stabilitas** pada **Urutan domain SLA** untuk mengurutkan seluruh domain pada bulan laporan dari downtime, jumlah insiden baru, P95, lalu MTTR yang terkecil. Nama domain memecahkan seri. Peringkat mensyaratkan cakupan minimal 95%, riwayat lengkap, dan sedikitnya 20 sampel latency. MTTR dapat kosong jika tidak ada insiden yang beririsan dengan periode. Domain yang tidak memenuhi syarat tetap terlihat setelah domain yang mendapat peringkat, disertai alasannya. Fixture memverifikasi urutan setiap metrik, pengecualian data parsial, dan pemeringkatan lintas halaman API.
+
+**APP-67** Tabel SLA bulanan menampilkan skor 0–100 dan status pemantauan terkini dalam kolom terpisah. Panel domain menampilkan bobot dan kontribusi availability (60%), cakupan observasi (25%), dan latensi P95 (15%). Komponen P95 bernilai 100 hingga 500 ms, lalu memakai 100 × 500 ms dibagi nilai P95. Skor memerlukan riwayat lengkap, cakupan minimal 80%, dan 20 sampel latensi. Status **Down** tetap terlihat ketika observasi terkini gagal, termasuk saat flapping dan ketika skor bulanan tinggi. Fixture memverifikasi komposisi skor, penolakan data parsial, serta status Down, Stale, dan Unknown.
 
 ### Verifikasi fase 5
 

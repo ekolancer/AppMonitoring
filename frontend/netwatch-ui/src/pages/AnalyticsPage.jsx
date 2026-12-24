@@ -8,6 +8,9 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, T
 import { AnalyticsMonthPicker, AnalyticsSelect } from "../components/AnalyticsFilters";
 import "../analytics.css";
 
+import { domainHealthLabels } from "../lib/helpers";
+import { domainHealthScore, healthIndicators, HEALTH_MIN_COVERAGE, HEALTH_MIN_LATENCY_SAMPLES, HEALTH_P95_REFERENCE_MS } from "../lib/domain-health-score";
+
 const number = (value, suffix = "") => value == null ? "Tidak ada data" : `${Number(value).toLocaleString("id-ID", { maximumFractionDigits: 4 })}${suffix}`;
 const latencyPercentiles = ["P50", "P95", "P99"];
 const wibDateTime = new Intl.DateTimeFormat("id-ID", {
@@ -79,7 +82,50 @@ const stabilityExclusions = {
   duration: "Durasi belum diketahui",
 };
 
-function MonthlySla({ records, domain, onDomainChange, sort, onSortChange }) {
+const healthScoreReasons = {
+  history: "Riwayat belum lengkap",
+  coverage: "Cakupan belum memadai",
+  availability: "Availability belum tersedia",
+  latency: "Sampel latensi belum memadai",
+};
+
+function CurrentHealth({ observation }) {
+  return <span className="sla-status-group">{healthIndicators(observation).map(status =>
+    <span key={status} className={`sla-tag${["down", "application_error"].includes(status) ? " is-danger" :
+      ["unstable", "degraded"].includes(status) ? " is-warning" : ""}`}>
+      {domainHealthLabels[status]}
+    </span>,
+  )}</span>;
+}
+
+function DomainHealthScore({ row, observation, period }) {
+  const { score, components, reason } = domainHealthScore(row);
+  return <section className="sla-panel" aria-labelledby="sla-health-title">
+    <div className="sla-panel-heading">
+      <h2 id="sla-health-title">Skor kesehatan · {row.domain}</h2>
+      <span>Status terkini <CurrentHealth observation={observation} /></span>
+    </div>
+    <p>Bulan {period} WIB · <strong>{score == null ? healthScoreReasons[reason] : number(score, " / 100")}</strong></p>
+    <div className="sla-table-scroll" role="region" aria-label="Kontribusi skor kesehatan" tabIndex={0}>
+      <table className="w-full text-sm">
+        <thead><tr>{["Komponen", "Bobot", "Nilai komponen", "Kontribusi"].map(label =>
+          <th scope="col" className={cell} key={label}>{label}</th>,
+        )}</tr></thead>
+        <tbody>{components.map(component => <tr key={component.id}>
+          <th scope="row" className={cell}>{component.label}</th>
+          <td className={cell}>{number(component.weight, "%")}</td>
+          <td className={cell}>{number(component.score, " / 100")}</td>
+          <td className={cell}>{number(component.contribution, " poin")}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <p className="sla-muted">Skor menjumlahkan kontribusi berbobot. Komponen P95 bernilai 100 hingga {HEALTH_P95_REFERENCE_MS} ms,
+      lalu turun sebanding dengan {HEALTH_P95_REFERENCE_MS} dibagi P95.
+      Skor memerlukan riwayat lengkap, cakupan minimal {HEALTH_MIN_COVERAGE}%, dan {HEALTH_MIN_LATENCY_SAMPLES} sampel latensi.</p>
+  </section>;
+}
+
+function MonthlySla({ records, domain, onDomainChange, sort, onSortChange, observations }) {
   const byStability = sort === "stability";
   const rows = byStability ? rankSlaStability(records) : records.map(row => ({ row }));
   const downtimeCount = records.filter(row => row.downtime_secs > 0).length;
@@ -103,7 +149,7 @@ function MonthlySla({ records, domain, onDomainChange, sort, onSortChange }) {
       {records.length === 0 ? <p className="sla-muted">Belum ada domain terkelola.</p> : (
         <div className="sla-table-scroll" role="region" aria-label="Tabel perbandingan SLA" tabIndex={0}>
           <table className="sla-monthly-table">
-            <thead><tr>{["Domain", ...(byStability ? ["Peringkat", "Insiden baru"] : []), "Target SLA", "Availability", "Coverage", "Uptime sampel", "Downtime", "Toleransi downtime", "MTTR", "MTTA", "Tanpa acknowledge", "MTBF",
+            <thead><tr>{["Domain", "Status terkini", "Skor kesehatan", ...(byStability ? ["Peringkat", "Insiden baru"] : []), "Target SLA", "Availability", "Coverage", "Uptime sampel", "Downtime", "Toleransi downtime", "MTTR", "MTTA", "Tanpa acknowledge", "MTBF",
               ...latencyPercentiles.map(label => `${label} (ms)`), "Sampel latency"].map(label =>
               <th scope="col" key={label}>{label}</th>,
             )}</tr></thead>
@@ -114,6 +160,8 @@ function MonthlySla({ records, domain, onDomainChange, sort, onSortChange }) {
                     {row.domain}
                   </button>
                 </th>
+                <td><CurrentHealth observation={observations.get(row.domain)} /></td>
+                <td>{number(domainHealthScore(row).score, " / 100")}</td>
                 {byStability && <>
                   <td>{rank ?? <span className="sla-muted">{stabilityExclusions[reason]}</span>}</td>
                   <td>{number(row.started_incident_count)}</td>
@@ -571,7 +619,7 @@ function NetworkStageTrend({ domain, period }) {
   );
 }
 
-export function AnalyticsPage({ domains = [] }) {
+export function AnalyticsPage({ domains = [], observations = [] }) {
   const { isAdmin } = useRole();
   const [period, setPeriod] = useState(jakartaMonth);
   const [slaSort, setSlaSort] = useState("domain");
@@ -606,6 +654,7 @@ export function AnalyticsPage({ domains = [] }) {
   const seriesError = series?.error;
   const records = data?.domains || [];
   const selectedReport = records.find(item => item.domain === domain);
+  const currentObservations = new Map(observations.map(observation => [observation.domain, observation]));
   const domainOptions = [
     { value: "none", label: "Pilih domain" },
     ...domains.map(item => ({ value: `domain:${item.domain}`, label: item.domain })),
@@ -625,7 +674,7 @@ export function AnalyticsPage({ domains = [] }) {
 
     {error ? <div role="alert" className="sla-panel"><p>{error}</p><button className="nw-btn-secondary mt-3" onClick={() => setReload(v => v + 1)}>Coba lagi</button></div>
       : !data ? <p role="status">Memuat perhitungan SLA…</p>
-      : <MonthlySla records={records} domain={domain} onDomainChange={setDomain} sort={slaSort} onSortChange={setSlaSort} />}
+      : <MonthlySla records={records} domain={domain} onDomainChange={setDomain} sort={slaSort} onSortChange={setSlaSort} observations={currentObservations} />}
 
     <section className="sla-detail" aria-label="Time-series domain">
       <div className="sla-series-filters">
@@ -635,6 +684,7 @@ export function AnalyticsPage({ domains = [] }) {
       </div>
       {domain && <SlaTargetPeriods domain={domain} period={period}
         row={selectedReport} isAdmin={isAdmin} onSaved={() => setReload(value => value + 1)} />}
+      {selectedReport && <DomainHealthScore row={selectedReport} observation={currentObservations.get(domain)} period={period} />}
       {selectedReport && <ObservationCoverage row={selectedReport} period={period} />}
       {domain && <SlaComparison key={domain} domain={domain} period={period} reload={reload} />}
       {domain && <HistoricalLatencyBaseline key={domain} domain={domain} />}

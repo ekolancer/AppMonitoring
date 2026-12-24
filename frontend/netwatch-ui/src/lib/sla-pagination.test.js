@@ -65,3 +65,34 @@ test('domains lacking coverage or required metrics stay visible without ranks', 
     'few-samples.example': 'latency', 'no-p95.example': 'latency', 'open.example': 'duration',
   });
 });
+
+test('health score exposes each weighted contribution and withholds an incomplete score', async () => {
+  const { domainHealthScore } = await import('./domain-health-score.js');
+  const monthly = report('weighted.example', { availability_time_pct: 99, coverage_pct: 80, p95_latency_ms: 1000 });
+  const result = domainHealthScore(monthly);
+  assert.equal(result.score, 86.9);
+  assert.deepEqual(result.components.map(({ weight, score, contribution }) => [weight, score, contribution]), [
+    [60, 99, 59.4], [25, 80, 20], [15, 50, 7.5],
+  ]);
+  assert.equal(domainHealthScore({ ...monthly, availability_time_pct: 100, coverage_pct: 100, p95_latency_ms: 0 }).score, 100);
+  assert.equal(domainHealthScore({ ...monthly, coverage_pct: 79.9999 }).reason, 'coverage');
+  assert.equal(domainHealthScore({ ...monthly, completeness: 'partial' }).score, null);
+  assert.equal(domainHealthScore({ ...monthly, latency_sample_count: 19 }).reason, 'latency');
+  assert.equal(domainHealthScore({ ...monthly, availability_time_pct: null }).score, null);
+});
+
+test('active Down stays visible alongside a high historical score and during flapping', async () => {
+  const { domainHealthScore, healthIndicators } = await import('./domain-health-score.js');
+  const monthly = report('down.example', { availability_time_pct: 100, coverage_pct: 100 });
+  const observation = {
+    checked_at: '2026-12-20T00:00:00Z', observationState: 'current',
+    http: { online: false, error: 'CONNECT_FAILED' },
+  };
+  assert.equal(domainHealthScore(monthly).score, 100);
+  assert.deepEqual(healthIndicators(observation), ['down']);
+  assert.deepEqual(healthIndicators({ ...observation, flapping: true }), ['down', 'unstable']);
+  assert.deepEqual(healthIndicators({ ...observation, observationState: 'stale' }), ['stale']);
+  assert.deepEqual(healthIndicators({ ...observation, refreshFailed: true }), ['unknown']);
+  assert.deepEqual(healthIndicators({ ...observation, http: { online: false, status_code: 503 } }), ['application_error']);
+  assert.deepEqual(healthIndicators(null), ['unknown']);
+});

@@ -333,7 +333,7 @@ function AppInner() {
           page === "incidents" ? <IncidentsPage onSelect={navigate} linkedIncident={linkedIncident} onDismissIncident={dismissIncidentLink} /> :
           page === "security" ? <SecurityPage domains={snapshot.domains} username={auth.username} /> :
           page === "webshield" ? <WebShieldPage domains={snapshot.domains} username={auth.username} /> :
-          page === "analytics" ? <AnalyticsPage domains={snapshot.domains} /> :
+          page === "analytics" ? <AnalyticsPage domains={snapshot.domains} observations={entries} /> :
           page === "reports" ? <ReportsPage domains={snapshot.domains} /> :
           page === "backups" && isAdmin ? <BackupPage username={auth.username} /> :
           page === "help" ? <HelpPage /> :
