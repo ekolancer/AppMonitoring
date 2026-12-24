@@ -4781,3 +4781,146 @@ async fn sla_target_revisions_preserve_prior_periods_and_reject_concurrent_overw
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn downtime_tolerance_weights_target_periods_and_flags_confirmed_excess() {
+    use chrono::{DateTime, Duration, Utc};
+    let (admin, pool, schema, router, _, operator) = isolated().await;
+    let start = "2026-10-31T17:00:00Z".parse::<DateTime<Utc>>().unwrap();
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at) VALUES
+            ('budget.example',$1),('unset.example',$1),('exact.example',$1)",
+    )
+    .bind(start)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_lifecycle_events
+            (domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+         SELECT domain_id,1,$1,true,true,false,60,'fixture' FROM monitored_domains
+         UNION ALL SELECT domain_id,1,$1::timestamptz+interval '10 minutes',true,false,false,60,'fixture'
+         FROM monitored_domains",
+    ).bind(start).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_sla_target_versions(domain_id,target_ppm,effective_from,author_user_id)
+         SELECT domain_id,800000,$1,gen_random_uuid() FROM monitored_domains WHERE domain='budget.example'
+         UNION ALL SELECT domain_id,900000,$1::timestamptz+interval '5 minutes',gen_random_uuid()
+           FROM monitored_domains WHERE domain='budget.example'
+         UNION ALL SELECT domain_id,1000000,$1,gen_random_uuid() FROM monitored_domains WHERE domain='exact.example'",
+    ).bind(start).execute(&pool).await.unwrap();
+    let maintenance: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitor_maintenance_schedules(id,scope,target,reason,mute,exclude_sla,recurrence,created_by)
+         VALUES(gen_random_uuid(),'domain','budget.example','Fixture overlap',false,true,'once','fixture')
+         RETURNING id",
+    ).fetch_one(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_maintenance_targets(schedule_id,domain_id)
+         SELECT $1,domain_id FROM monitored_domains WHERE domain='budget.example'",
+    )
+    .bind(maintenance)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_maintenance_windows(schedule_id,starts_at,ends_at)
+         VALUES ($1,$2::timestamptz+interval '240 seconds',$2::timestamptz+interval '310 seconds'),
+                ($1,$2::timestamptz+interval '280 seconds',$2::timestamptz+interval '360 seconds')",
+    )
+    .bind(maintenance)
+    .bind(start)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online)
+         SELECT domain,domain_id,1,$1::timestamptz+n*interval '1 minute',domain='exact.example' OR n NOT IN (1,4,5,6)
+         FROM monitored_domains CROSS JOIN generate_series(0,9) n
+         WHERE domain IN ('budget.example','exact.example')",
+    ).bind(start).execute(&pool).await.unwrap();
+
+    let path = "/sla/budget.example?year=2026&month=11";
+    let (status, report) = request(&router, "GET", path, Some(&operator)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(report["eligible_secs"], 480.0);
+    assert_eq!(report["maintenance_excluded_secs"], 120.0);
+    assert_eq!(report["downtime_secs"], 120.0);
+    assert_eq!(
+        report["downtime_tolerance"],
+        json!({
+            "status":"exceeded","reason":null,"allowed_secs":72.0,"remaining_secs":0.0,"excess_secs":48.0
+        })
+    );
+    let (_, unset) = request(
+        &router,
+        "GET",
+        "/sla/unset.example?year=2026&month=11",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(unset["downtime_tolerance"]["status"], "unavailable");
+    assert_eq!(unset["downtime_tolerance"]["reason"], "missing_sla_target");
+    assert!(unset["downtime_tolerance"]["remaining_secs"].is_null());
+    let (_, exact) = request(
+        &router,
+        "GET",
+        "/sla/exact.example?year=2026&month=11",
+        Some(&operator),
+    )
+    .await;
+    assert_eq!(exact["downtime_tolerance"]["status"], "at_limit");
+    assert_eq!(exact["downtime_tolerance"]["allowed_secs"], 0.0);
+    assert_eq!(exact["downtime_tolerance"]["excess_secs"], 0.0);
+
+    let pdf = router
+        .clone()
+        .oneshot(
+            Request::get("/report/sla/pdf?domain=budget.example&year=2026&month=11&include=all")
+                .header("authorization", format!("Bearer {operator}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pdf.status(), StatusCode::OK);
+    let bytes = to_bytes(pdf.into_body(), 1_048_576).await.unwrap();
+    let content = String::from_utf8_lossy(&bytes);
+    assert!(content.contains("Allowed downtime s") && content.contains("72.0000"));
+    assert!(
+        content.contains("Excess downtime s")
+            && content.contains("48.0000")
+            && content.contains("exceeded")
+    );
+
+    sqlx::query(
+        "UPDATE check_history SET http_online=true WHERE domain='budget.example' AND checked_at=$1",
+    )
+    .bind(start + Duration::minutes(6))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (_, within) = request(&router, "GET", path, Some(&operator)).await;
+    assert_eq!(within["downtime_tolerance"]["status"], "within");
+    assert_eq!(within["downtime_tolerance"]["remaining_secs"], 12.0);
+    sqlx::query("DELETE FROM check_history WHERE domain='budget.example' AND checked_at>=$1")
+        .bind(start + Duration::minutes(7))
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, uncertain) = request(&router, "GET", path, Some(&operator)).await;
+    assert_eq!(uncertain["unknown_secs"], 120.0);
+    assert_eq!(uncertain["downtime_tolerance"]["status"], "uncertain");
+    assert_eq!(
+        uncertain["downtime_tolerance"]["reason"],
+        "incomplete_observations"
+    );
+    assert_eq!(uncertain["downtime_tolerance"]["remaining_secs"], 12.0);
+
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

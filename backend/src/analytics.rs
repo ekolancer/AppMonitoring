@@ -180,6 +180,18 @@ fn included_seconds(start: DateTime<Utc>, end: DateTime<Utc>, excluded: &[Exclud
     (seconds(start, end) - omitted).max(0.0)
 }
 
+fn eligible_windows(
+    lives: &[Life],
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> impl Iterator<Item = ExcludedWindow> + '_ {
+    lives.iter().enumerate().filter_map(move |(index, life)| {
+        let begin = life.at.max(start);
+        let stop = lives.get(index + 1).map_or(end, |next| next.at).min(end);
+        (life.eligible && begin < stop).then_some((begin, stop))
+    })
+}
+
 fn summarize_adjusted(
     samples: &[Sample],
     lives: &[Life],
@@ -195,14 +207,10 @@ fn summarize_adjusted(
     let mut downs = 0usize;
     let mut unknowns = 0usize;
     let mut latencies = Vec::new();
-    for (i, l) in lives.iter().enumerate() {
-        if l.eligible {
-            let begin = l.at.max(start);
-            let stop = lives.get(i + 1).map_or(end, |n| n.at).min(end);
-            let included = included_seconds(begin, stop, excluded);
-            eligible += included;
-            excluded_eligible += seconds(begin, stop) - included;
-        }
+    for (begin, stop) in eligible_windows(lives, start, end) {
+        let included = included_seconds(begin, stop, excluded);
+        eligible += included;
+        excluded_eligible += seconds(begin, stop) - included;
     }
     let mut next_boundary = vec![end; lives.len()];
     for i in (0..lives.len().saturating_sub(1)).rev() {
@@ -368,6 +376,78 @@ async fn load(
     tx.commit().await.map_err(|_| ApiError::storage())?;
     Ok(d)
 }
+fn downtime_tolerance(
+    data: &Data,
+    targets: &[crate::sla_targets::TargetPeriod],
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+    report: &Value,
+) -> Value {
+    let unavailable = |reason| {
+        json!({
+            "status":"unavailable","reason":reason,"allowed_secs":null,
+            "remaining_secs":null,"excess_secs":null,
+        })
+    };
+    if !data.lives.first().is_some_and(|life| life.at <= start) {
+        return unavailable("lifecycle_history_incomplete");
+    }
+    let mut eligible = 0.0;
+    let mut allowed = 0.0;
+    for (begin, stop) in eligible_windows(&data.lives, start, end) {
+        let first = targets.partition_point(|target| target.period_end <= begin);
+        for target in targets[first..]
+            .iter()
+            .take_while(|target| target.period_start < stop)
+        {
+            let span = included_seconds(
+                begin.max(target.period_start),
+                stop.min(target.period_end),
+                &data.sla_exclusions,
+            );
+            if span == 0.0 {
+                continue;
+            }
+            let Some(pct) = target.target_pct else {
+                return unavailable("missing_sla_target");
+            };
+            eligible += span;
+            allowed += span * (100.0 - pct) / 100.0;
+        }
+    }
+    if eligible == 0.0 {
+        return unavailable("no_eligible_time");
+    }
+
+    let allowed = rounded(allowed);
+    if report["conflicting_timestamp_count"].as_u64().unwrap_or(0) > 0 {
+        return json!({
+            "status":"uncertain","reason":"conflicting_observation_timestamps",
+            "allowed_secs":allowed,"remaining_secs":null,"excess_secs":null,
+        });
+    }
+    let down = report["downtime_secs"].as_f64().unwrap_or(0.0);
+    let unobserved = report["unknown_secs"].as_f64().unwrap_or(0.0);
+    let has_unobserved =
+        unobserved > 0.0 || data.raw_removed_before.is_some_and(|cutoff| cutoff > start);
+    let remaining = rounded((allowed - down).max(0.0));
+    let excess = rounded((down - allowed).max(0.0));
+    let status = if excess > 0.0 {
+        "exceeded"
+    } else if has_unobserved {
+        "uncertain"
+    } else if remaining == 0.0 {
+        "at_limit"
+    } else {
+        "within"
+    };
+    json!({
+        "status":status,
+        "reason":has_unobserved.then_some("incomplete_observations"),
+        "allowed_secs":allowed,"remaining_secs":remaining,"excess_secs":excess,
+    })
+}
+
 pub async fn sla_report_on(
     conn: &mut PgConnection,
     domain: &str,
@@ -386,6 +466,7 @@ pub async fn sla_report_on(
     } else {
         None
     });
+    result["downtime_tolerance"] = downtime_tolerance(&d, &targets, start, end, &result);
     result["sla_target_periods"] = json!(targets);
     Ok(result)
 }

@@ -32,6 +32,40 @@ function MetricBar({ value, coverage, partial }) {
   );
 }
 
+const toleranceLabels = {
+  exceeded: "Melebihi target",
+  at_limit: "Toleransi habis",
+  within: "Dalam batas",
+  uncertain: "Belum pasti",
+  unavailable: "Belum dapat dihitung",
+};
+const toleranceReasons = {
+  missing_sla_target: "Sebagian waktu yang memenuhi syarat belum memiliki target.",
+  lifecycle_history_incomplete: "Riwayat status domain belum lengkap.",
+  no_eligible_time: "Tidak ada waktu yang memenuhi syarat SLA.",
+  conflicting_observation_timestamps: "Ada observasi dengan waktu sama dan hasil berbeda.",
+  incomplete_observations: "Sebagian waktu belum teramati.",
+};
+
+function DowntimeTolerance({ value, detail = false }) {
+  if (!value) return <span className="sla-muted">Belum dapat dihitung</span>;
+  const partial = value.reason === "incomplete_observations";
+  return <div className="sla-tolerance">
+    <span className={`sla-tag${value.status === "exceeded" ? " is-danger" :
+      ["at_limit", "uncertain"].includes(value.status) ? " is-warning" : ""}`}>
+      {toleranceLabels[value.status]}
+    </span>
+    {detail && value.allowed_secs != null && <span>Toleransi {number(value.allowed_secs, " s")}</span>}
+    {value.remaining_secs != null && value.status !== "exceeded" && <span>
+      {partial ? "Sisa maksimum" : "Sisa"} {number(value.remaining_secs, " s")}
+    </span>}
+    {value.status === "exceeded" && <span>
+      {partial ? "Kelebihan minimum" : "Kelebihan"} {number(value.excess_secs, " s")}
+    </span>}
+    {detail && toleranceReasons[value.reason] && <small className="sla-muted">{toleranceReasons[value.reason]}</small>}
+  </div>;
+}
+
 function MonthlySla({ records, domain, onDomainChange }) {
   const downtimeCount = records.filter(row => row.downtime_secs > 0).length;
   const partialCount = records.filter(row => row.completeness === "partial").length;
@@ -48,7 +82,7 @@ function MonthlySla({ records, domain, onDomainChange }) {
       {records.length === 0 ? <p className="sla-muted">Belum ada domain terkelola.</p> : (
         <div className="sla-table-scroll" role="region" aria-label="Tabel perbandingan SLA" tabIndex={0}>
           <table className="sla-monthly-table">
-            <thead><tr>{["Domain", "Target SLA", "Availability", "Coverage", "Uptime sampel", "Downtime", "MTTR", "MTBF",
+            <thead><tr>{["Domain", "Target SLA", "Availability", "Coverage", "Uptime sampel", "Downtime", "Toleransi downtime", "MTTR", "MTBF",
               ...latencyPercentiles.map(label => `${label} (ms)`), "Sampel latency"].map(label =>
               <th scope="col" key={label}>{label}</th>,
             )}</tr></thead>
@@ -71,6 +105,7 @@ function MonthlySla({ records, domain, onDomainChange }) {
                 </td>
                 <td>{number(row.uptime_pct, "%")}</td>
                 <td className={row.downtime_secs > 0 ? "sla-downtime" : undefined}>{number(row.downtime_secs, " s")}</td>
+                <td><DowntimeTolerance value={row.downtime_tolerance} /></td>
                 <td>{number(row.mttr_secs, " s")}</td>
                 <td>{number(row.mtbf_secs, " s")}</td>
                 {latencyPercentiles.map(label => <td key={label}>{number(row[`${label.toLowerCase()}_latency_ms`])}</td>)}
@@ -171,6 +206,7 @@ function SlaTargetPeriods({ domain, period, row, isAdmin, onSaved }) {
           <span>{fmtTargetTime(item.period_start)} – {fmtTargetTime(item.period_end)} WIB</span>
         </dd>)}
       </dl>}
+      {row && <DowntimeTolerance value={row.downtime_tolerance} detail />}
       {isAdmin && <SlaTargetEditor key={domain} domain={domain} onSaved={onSaved} />}
     </section>
   );
@@ -380,6 +416,7 @@ export function AnalyticsPage({ domains = [] }) {
       <ul>
         <li>Uptime adalah persentase sampel online di antara sampel yang statusnya diketahui. Sampel <i>unknown</i> dan waktu <i>paused</i> tidak dihitung sebagai uptime.</li>
         <li>Availability adalah persentase waktu online dari waktu terpantau. Coverage adalah persentase waktu terpantau dari waktu yang memenuhi syarat.</li>
+        <li>Toleransi downtime adalah jumlah waktu yang memenuhi syarat di setiap rentang target dikalikan persentase downtime yang diizinkan. Pada bulan berjalan, hitungan memakai periode hingga waktu laporan dan mengurangi downtime yang sudah teramati.</li>
         <li>MTTR memakai insiden yang sudah selesai dengan durasi dibatasi pada periode laporan. MTBF membagi waktu terpantau online dengan jumlah insiden yang dimulai dalam periode laporan.</li>
         <li>P50, P95, dan P99 dihitung dari sampel latency HTTP mentah yang memenuhi syarat, dengan interpolasi linear. Sampel harus memiliki status online atau offline yang diketahui dan durasi terukur yang valid. Ringkasan bulanan mengikuti pengecualian maintenance SLA.</li>
         <li>Tren DNS memakai durasi tahap DNS yang tercatat pada pemeriksaan HTTP, termasuk waktu yang terukur pada pemeriksaan gagal. Jumlah kegagalan menghitung satu kegagalan resolusi HTTP per observasi, termasuk timeout DNS.</li>

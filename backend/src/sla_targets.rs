@@ -138,8 +138,8 @@ async fn update(
 #[derive(Serialize, sqlx::FromRow)]
 pub(crate) struct TargetPeriod {
     pub(crate) target_pct: Option<f64>,
-    period_start: DateTime<Utc>,
-    period_end: DateTime<Utc>,
+    pub(crate) period_start: DateTime<Utc>,
+    pub(crate) period_end: DateTime<Utc>,
 }
 
 pub(crate) async fn periods(

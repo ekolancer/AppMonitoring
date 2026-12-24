@@ -459,7 +459,7 @@ async fn sla(
             let v = crate::analytics::sla_report_on(&mut tx, &d, start, end).await?;
             let targets = v["sla_target_periods"].as_array().map(Vec::as_slice).unwrap_or_default();
             let needed = if include=="sla" { 1 } else {
-                let metrics = if include=="all" { 7 + targets.len() + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
+                let metrics = if include=="all" { 11 + targets.len() + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
                 metrics + v["incidents"].as_array().map_or(0, |incidents| incidents.len().max(1))
             };
             if rows.len().checked_add(needed).is_none_or(|count| count > MAX_ROWS) { return Err(size_error()); }
@@ -479,6 +479,17 @@ async fn sla(
                                 period["period_end"].as_str().unwrap_or("unknown")),
                         ]);
                     }
+                    let tolerance = &v["downtime_tolerance"];
+                    let limited = tolerance["reason"] == "incomplete_observations";
+                    for (key, label) in [
+                        ("allowed_secs", "Allowed downtime s"),
+                        ("remaining_secs", if limited { "Max remaining s" } else { "Remaining downtime s" }),
+                        ("excess_secs", if limited { "Min excess s" } else { "Excess downtime s" }),
+                    ] {
+                        rows.push(vec![d.clone(), label.into(), metric(tolerance, key, 4)]);
+                    }
+                    rows.push(vec![d.clone(), "Tolerance status".into(), tolerance["status"]
+                        .as_str().unwrap_or("unavailable").into()]);
                     rows.push(vec![d.clone(),"Source completeness".into(),v["completeness"].as_str().unwrap_or("unknown").to_owned()]);
                     if v["incident_metrics_complete"] == false { rows.push(vec![d.clone(), "Incident quality".into(), "Legacy episode reconciliation required; derived metrics unknown".into()]); }
                     if v["sample_identity_complete"] == false { rows.push(vec![d.clone(), "Sample quality".into(), "Duplicate timestamps; row ratios are not deduplicated".into()]); }
