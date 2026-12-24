@@ -11,18 +11,11 @@ import "./domain-analytics.css";
 const dateFormat = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
 });
-const numberFormat = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
+const numberFormat = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 4 });
 const time = value => value && Number.isFinite(Date.parse(value)) ? dateFormat.format(new Date(value)) : "—";
-const percent = value => Number.isFinite(value) ? numberFormat.format(value) + "%" : "—";
+const percent = value => Number.isFinite(value) ? numberFormat.format(value) + "%" : "Tidak ada data";
+const exactSeconds = value => Number.isFinite(value) ? numberFormat.format(value) + " s" : "Tidak ada data";
 const pageSize = 15;
-
-function duration(value) {
-  if (!Number.isFinite(value) || value < 0) return "—";
-  const seconds = Math.round(value);
-  return [Math.floor(seconds / 3600) ? Math.floor(seconds / 3600) + "j" : "",
-    Math.floor(seconds % 3600 / 60) ? Math.floor(seconds % 3600 / 60) + "m" : "",
-    seconds % 60 ? seconds % 60 + "d" : ""].filter(Boolean).join(" ") || "0d";
-}
 
 const calendarDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" });
 const dayLabel = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short" });
@@ -123,7 +116,7 @@ function MonthlyIncidentRecap({ groups }) {
       <tbody>{groups.map(group => <tr key={group.severity ?? "unknown"}>
         <td data-label="Severity">{severityLabel(group.severity)}</td>
         <td data-label="Catatan insiden">{group.count}</td>
-        <td data-label="Durasi dalam bulan">{duration(group.duration_secs)}</td>
+        <td data-label="Durasi dalam bulan">{exactSeconds(group.duration_secs)}</td>
         <td data-label="Durasi belum diketahui">{group.unknown_duration_count}</td>
         <td data-label="Penyebab terverifikasi">{group.with_known_cause}</td>
       </tr>)}</tbody>
@@ -151,7 +144,7 @@ function IncidentDrawer({ incident, open, onClose, onRestoreFocus, domain }) {
         <div className="da-drawer-body">
           {incident && <>
             <span className="da-state" data-resolved={incident.resolved}>{incident.resolved ? "Pulih" : "Aktif"}</span>
-            <div className="da-drawer-duration"><span>Durasi dalam periode</span><strong>{duration(incident.monthly_duration_secs)}</strong></div>
+            <div className="da-drawer-duration"><span>Durasi dalam periode</span><strong>{exactSeconds(incident.monthly_duration_secs)}</strong></div>
             <section className="da-drawer-section"><h3>Kronologi</h3>
               <ol className="da-timeline">
                 <li><strong>Gangguan mulai</strong><span>{time(incident.started_at)} WIB</span></li>
@@ -245,12 +238,12 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
             ["Availability", percent(data?.availability_time_pct), "Waktu tersedia dari waktu yang diketahui", Activity],
             ["Uptime sampel", percent(data?.uptime_pct), "Pemeriksaan berhasil", null],
             ["Coverage", percent(data?.coverage_pct), "Cakupan waktu pemantauan", null],
-            ["Downtime", duration(data?.downtime_secs), "Total durasi gangguan", CircleAlert],
-            ["MTTR", duration(data?.mttr_secs), "Konfirmasi sampai pulih, dipotong pada batas bulan", Clock3],
-            ["MTTA", duration(data?.mtta_secs), "Konfirmasi sampai acknowledge pertama dalam bulan", null],
+            ["Downtime", exactSeconds(data?.downtime_secs), "Total durasi gangguan", CircleAlert],
+            ["MTTR", exactSeconds(data?.mttr_secs), "Konfirmasi sampai pulih, dipotong pada batas bulan", Clock3],
+            ["MTTA", exactSeconds(data?.mtta_secs), "Konfirmasi sampai acknowledge pertama dalam bulan", null],
             ["Tanpa acknowledge", data?.unacknowledged_incident_count ?? "—",
               data ? `${data.unknown_acknowledgement_count ?? 0} catatan dengan status belum diketahui` : "", null],
-            ["MTBF", duration(data?.mtbf_secs), "Rata-rata waktu antar gangguan", null],
+            ["MTBF", exactSeconds(data?.mtbf_secs), "Rata-rata waktu antar gangguan", null],
           ].map(([label, value, note, Icon]) => <div key={label} className="da-card">
             <dt>{label}{Icon && <Icon size={16} aria-hidden="true" />}</dt>
             <dd>{value}</dd>
@@ -268,7 +261,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
               <div className="da-bars">{plot.map(item => <button type="button" key={item.id}
                 aria-label={"Buka insiden " + time(item.started_at) + " WIB"}
                 className="da-bar" onClick={event => showIncident(item, event)}>
-                <span>{duration(item.monthly_duration_secs)}</span><span aria-hidden="true" className="da-bar-track">
+                <span>{exactSeconds(item.monthly_duration_secs)}</span><span aria-hidden="true" className="da-bar-track">
                   <span style={{ "--da-bar-size": 100 * (item.monthly_duration_secs ?? 0) / maxDuration + "%" }} />
                 </span><span>{time(item.started_at)}</span>
               </button>)}</div><p>Pilih batang untuk membuka detail insiden.</p></> : <p className="da-chart-message">{!current ? "Memuat insiden…" : current.error ? "Insiden belum tersedia." : incidents.length ? "Durasi insiden belum diketahui." : "Tidak ada insiden tercatat pada periode ini."}</p>}
@@ -281,7 +274,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
             <thead><tr>{["Mulai", "Pulih", "Durasi dalam periode", "Status", "Severity", "Acknowledge", "Penyebab terverifikasi", "Rincian"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
             <tbody>{!incidents.length && <tr><td colSpan={8}>{!current ? "Memuat daftar insiden…" : current.error ? "Daftar insiden gagal dimuat." : "Tidak ada insiden tercatat pada periode ini."}</td></tr>}{incidents.slice(offset, offset + pageSize).map(item => <tr key={item.id}>
               <td data-label="Mulai">{time(item.started_at)}</td><td data-label="Pulih">{time(item.resolved_at)}</td>
-              <td data-label="Durasi">{duration(item.monthly_duration_secs)}</td>
+              <td data-label="Durasi">{exactSeconds(item.monthly_duration_secs)}</td>
               <td data-label="Status"><span className="da-state" data-resolved={item.resolved}>{item.resolved ? "Pulih" : "Aktif"}</span></td>
               <td data-label="Severity">{severityLabel(item.severity)}</td>
               <td data-label="Acknowledge">{acknowledgementLabel(item)}</td>

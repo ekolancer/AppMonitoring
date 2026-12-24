@@ -508,18 +508,22 @@ async fn sla_pdf(
             let gap_preview = &gaps[..gaps.len().min(5)];
             let gap_count = v["no_data_period_count"].as_u64().unwrap_or(0);
             let needed = if include=="sla" { 1 } else {
-                let metrics = if include=="all" { 32 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
+                let metrics = if include=="all" { 36 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
                 metrics + v["incidents"].as_array().map_or(0, |incidents| incidents.len().max(1))
             };
             if rows.len().checked_add(needed).is_none_or(|count| count > MAX_ROWS) { return Err(size_error()); }
             if include=="sla" {
-                rows.push(vec![if v["completeness"] == "partial" { format!("{d} [partial]") } else { d },metric(&v,"uptime_pct",2),metric(&v,"coverage_pct",2),metric(&v,"availability_time_pct",2),metric(&v,"mttr_secs",1),metric(&v,"mtbf_secs",1),metric(&v,"total_checks",0),if targets.len() > 1 { "Mixed".into() } else { sla_target(&v, "sla_target_pct") }]);
+                rows.push(vec![if v["completeness"] == "partial" { format!("{d} [partial]") } else { d },metric(&v,"uptime_pct",4),metric(&v,"coverage_pct",4),metric(&v,"availability_time_pct",4),metric(&v,"mttr_secs",4),metric(&v,"mtbf_secs",4),metric(&v,"total_checks",0),if targets.len() > 1 { "Mixed".into() } else { sla_target(&v, "sla_target_pct") }]);
             } else {
                 if include=="all" {
-                    for (key,label,decimals) in [("uptime_pct","Known samples uptime %",2),("coverage_pct","Time coverage %",2),("availability_time_pct","Time availability %",2),("mttr_secs","MTTR seconds",1),("mtbf_secs","MTBF seconds",1),("total_checks","Samples",0)] {
+                    for (key,label,decimals) in [("uptime_pct","Known samples uptime %",4),("coverage_pct","Time coverage %",4),("availability_time_pct","Time availability %",4),("mttr_secs","MTTR seconds",4),("mtbf_secs","MTBF seconds",4),("total_checks","Samples",0)] {
                         rows.push(vec![d.clone(),label.into(),metric(&v,key,decimals)]);
                     }
                     for (key, label, decimals) in [
+                        ("p50_latency_ms", "Latency P50 ms", 4),
+                        ("p95_latency_ms", "Latency P95 ms", 4),
+                        ("p99_latency_ms", "Latency P99 ms", 4),
+                        ("latency_sample_count", "Latency samples", 0),
                         ("mttr_sample_count", "MTTR samples", 0),
                         ("mtta_secs", "MTTA seconds", 4),
                         ("mtta_sample_count", "MTTA samples", 0),
@@ -617,7 +621,7 @@ async fn sla_pdf(
                             "Verified cause: {preview} | severity={} | overlap seconds={} | start={} | resolved={} | completed repair seconds={} | trigger={}",
                             inc["severity"].as_str().unwrap_or("unknown"),metric(inc,"monthly_duration_secs",4),
                             inc["started_at"].as_str().unwrap_or("unknown"),inc["resolved_at"].as_str().unwrap_or("open"),
-                            metric(inc,"duration_secs",1),inc["trigger_reason"].as_str().unwrap_or("unknown")
+                            metric(inc,"duration_secs",4),inc["trigger_reason"].as_str().unwrap_or("unknown")
                         )]);
                     }
                     if incidents.is_empty(){rows.push(vec![d.clone(),"Incidents".into(),"No matching incidents".into()]);}
@@ -642,8 +646,8 @@ async fn sla_pdf(
             ("Uptime %", 9),
             ("Cover %", 9),
             ("Avail %", 9),
-            ("MTTR s", 10),
-            ("MTBF s", 10),
+            ("MTTR s", 13),
+            ("MTBF s", 13),
             ("Samples", 8),
             ("Target %", 9),
         ]

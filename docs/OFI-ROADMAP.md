@@ -530,8 +530,12 @@ Mulai dari [Analitik](../backend/src/analytics.rs), [laporan](../backend/src/rep
 
 ### Verifikasi fase 5
 
-- [ ] Hitung pembanding manual untuk incident lintas bulan, maintenance tumpang tindih, data kosong, perubahan target, sampel jarang dan periode tanpa acknowledge. Bandingkan history NetWatch dan data baru.
-- [ ] Angka API, UI dan ekspor konsisten pada presisi yang sama. Selisih dari laporan lama bisa dijelaskan dan diuji. Data tidak cukup ditandai secara eksplisit.
+- [x] Hitung pembanding manual untuk incident lintas bulan, maintenance tumpang tindih, data kosong, perubahan target, sampel jarang dan periode tanpa acknowledge. Bandingkan history NetWatch dan data baru.
+- [x] Angka API, UI dan ekspor konsisten pada presisi yang sama. Selisih dari laporan lama bisa dijelaskan dan diuji. Data tidak cukup ditandai secara eksplisit.
+
+Fixture rekonsiliasi periode November WIB menggabungkan observasi NetWatch sintetis dan observasi runtime. Dari 720 detik lifecycle, dua jendela maintenance mengecualikan 90 detik setelah digabung. Dari 630 detik yang memenuhi syarat, 220 detik sehat, 170 detik down, dan 240 detik tanpa data. Cakupan 61,9048% dan availability 56,4103%. Revisi target memberi toleransi 45 detik. MTTR 40,3333 detik berasal dari durasi tumpang tindih 50, 40, dan 31 detik. MTTA 20 detik memakai satu acknowledge, serta satu insiden runtime tercatat tanpa acknowledge. Riwayat mempertahankan durasi NetWatch tersimpan sebesar 81 detik. Laporan bulanan memakai 50 detik dari irisan cap waktu insiden dengan periode. Replay importer sumber ke target memverifikasi histori sintetis tetap utuh setelah observasi baru masuk.
+
+PDF ringkas dan rinci mempertahankan presisi empat desimal untuk metrik durasi dan persentase yang sama dengan API dan UI. UI melokalkan separator tanpa mengubah nilai. PDF rinci menyertakan P50, P95, P99, serta jumlah sampel latency. Untuk domain dengan lifecycle tetapi tanpa observasi, coverage tercatat 0% dan availability tetap belum diketahui. Fixture `phase5_sla_reconciles_netwatch_and_runtime_history_with_pdf` dapat menulis respons API dan PDF ke direktori `APP_MON_PHASE5_FIXTURE_OUTPUT`. Pemeriksaan Chromium menggunakan respons dan PDF tersebut pada [fixture browser](../deploy/production/tests/phase5-sla-browser.cjs).
 
 <a id="fase-6"></a>
 

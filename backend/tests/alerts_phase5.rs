@@ -5798,3 +5798,223 @@ async fn sla_calendar_applies_date_exceptions_without_rewriting_previous_months(
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn phase5_sla_reconciles_netwatch_and_runtime_history_with_pdf() {
+    use chrono::{DateTime, Utc};
+    let (admin, pool, schema, router, _, reader) = isolated().await;
+    let start: DateTime<Utc> = "2026-10-31T17:00:00Z".parse().unwrap();
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at)
+         VALUES ('reconcile.example',$1),('no-observations.example',$1)",
+    )
+    .bind(start)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_lifecycle_events
+            (domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+         SELECT domain_id,1,$1,true,true,false,60,'fixture' FROM monitored_domains
+         UNION ALL
+         SELECT domain_id,1,$1::timestamptz+interval '12 minutes',true,false,false,60,'fixture'
+         FROM monitored_domains",
+    )
+    .bind(start)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    // Legacy input uses naive WIB times and has no monitor generation.
+    let legacy_samples: (i64, i64) = sqlx::query_as(
+        "WITH source(checked_at, online, latency) AS (
+           VALUES (timestamp '2026-11-01 00:00:00',true,80.0),
+                  (timestamp '2026-11-01 00:01:00',false,NULL)
+         ), imported AS (
+           INSERT INTO check_history(domain,domain_id,checked_at,http_online,http_latency_ms)
+           SELECT domain,domain_id,checked_at AT TIME ZONE 'Asia/Jakarta',online,latency
+           FROM monitored_domains CROSS JOIN source WHERE domain='reconcile.example'
+           RETURNING http_online
+         ) SELECT count(*),count(*) FILTER (WHERE http_online) FROM imported",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(legacy_samples, (2, 1));
+    sqlx::query(
+        "INSERT INTO incidents(domain,started_at,resolved,resolved_at,duration_secs,trigger_reason)
+         VALUES ('reconcile.example',timestamp '2026-10-31 23:59:30' AT TIME ZONE 'Asia/Jakarta',
+                 true,timestamp '2026-11-01 00:00:50' AT TIME ZONE 'Asia/Jakarta',81,'NetWatch fixture')",
+    ).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms)
+         SELECT domain,domain_id,1,$1::timestamptz+make_interval(secs=>offset_secs),online,latency
+         FROM monitored_domains CROSS JOIN (VALUES(360,false,NULL),(540,true,100.0),(660,true,160.0))
+            v(offset_secs,online,latency) WHERE domain='reconcile.example'",
+    ).bind(start).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
+          opened_at,trigger_reason,resolved,resolved_at,acknowledged_at,acknowledged_by_user_id,acknowledged_by)
+         SELECT gen_random_uuid(),domain_id,domain,1,seq,$1::timestamptz+make_interval(secs=>opened),'runtime fixture',
+                true,$1::timestamptz+make_interval(secs=>closed),
+                $1::timestamptz+make_interval(secs=>ack),CASE WHEN ack IS NOT NULL THEN gen_random_uuid() END,
+                CASE WHEN ack IS NOT NULL THEN 'fixture' END
+         FROM monitored_domains CROSS JOIN (VALUES(1,360,400,380),(2,420,451,NULL))
+            v(seq,opened,closed,ack) WHERE domain='reconcile.example'",
+    ).bind(start).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_sla_target_versions(domain_id,target_ppm,effective_from,author_user_id)
+         SELECT domain_id,ppm,$1::timestamptz+make_interval(secs=>offset_secs),gen_random_uuid()
+         FROM monitored_domains CROSS JOIN (VALUES (900000,0),(950000,360)) v(ppm,offset_secs)
+         WHERE domain='reconcile.example'",
+    ).bind(start).execute(&pool).await.unwrap();
+    let maintenance: Uuid = sqlx::query_scalar(
+        "INSERT INTO monitor_maintenance_schedules(id,scope,target,reason,mute,exclude_sla,recurrence,created_by)
+         VALUES(gen_random_uuid(),'domain','reconcile.example','Fixture overlap',false,true,'once','fixture')
+         RETURNING id",
+    ).fetch_one(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_maintenance_targets(schedule_id,domain_id)
+                 SELECT $1,domain_id FROM monitored_domains WHERE domain='reconcile.example'",
+    )
+    .bind(maintenance)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO monitor_maintenance_windows(schedule_id,starts_at,ends_at)
+                 VALUES ($1,$2::timestamptz+interval '40 seconds',$2::timestamptz+interval '100 seconds'),
+                        ($1,$2::timestamptz+interval '80 seconds',$2::timestamptz+interval '130 seconds')")
+        .bind(maintenance).bind(start).execute(&pool).await.unwrap();
+
+    let (status, report) = request(
+        &router,
+        "GET",
+        "/sla/reconcile.example?year=2026&month=11",
+        Some(&reader),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    // Eligible 720 - union([40,100),[80,130)) = 630. Up 40+120+60,
+    // down 50+120, and the two gaps are 180+60. MTTR clips the legacy incident.
+    for (key, value) in [
+        ("eligible_secs", 630.0),
+        ("maintenance_excluded_secs", 90.0),
+        ("observed_secs", 390.0),
+        ("known_up_secs", 220.0),
+        ("known_down_secs", 170.0),
+        ("unknown_secs", 240.0),
+        ("coverage_pct", 61.9048),
+        ("availability_time_pct", 56.4103),
+        ("uptime_pct", 75.0),
+        ("mttr_secs", 40.3333),
+        ("mtta_secs", 20.0),
+        ("p50_latency_ms", 100.0),
+        ("p95_latency_ms", 154.0),
+        ("p99_latency_ms", 158.8),
+    ] {
+        assert_eq!(report[key].as_f64(), Some(value), "{key}");
+    }
+    assert_eq!(report["no_data_period_count"], 2);
+    assert_eq!(report["raw_checks"], 5);
+    assert_eq!(report["total_checks"], 4);
+    assert_eq!(report["unacknowledged_incident_count"], 1);
+    assert_eq!(report["mttr_sample_count"], 3);
+    assert_eq!(report["mtta_sample_count"], 1);
+    assert_eq!(report["downtime_tolerance"]["allowed_secs"], 45.0); // 270×10% + 360×5%
+    assert_eq!(report["sla_target_periods"].as_array().unwrap().len(), 2);
+    assert_eq!(report["incidents"][0]["source"], "legacy_import");
+    assert_eq!(report["incidents"][0]["acknowledgement_status"], "unknown");
+    assert_eq!(report["incidents"][0]["monthly_duration_secs"], 50.0);
+    let (_, history) = request(
+        &router,
+        "GET",
+        "/sla/reconcile.example/incidents",
+        Some(&reader),
+    )
+    .await;
+    let incidents = history["incidents"].as_array().unwrap();
+    assert_eq!(incidents.len(), 3);
+    assert_eq!(incidents[0]["source"], "monitoring");
+    assert_eq!(incidents[0]["duration_secs"], 31);
+    assert_eq!(incidents[2]["source"], "legacy_import");
+    assert_eq!(incidents[2]["duration_secs"], 81); // Preserve stored NetWatch value in history.
+
+    let (_, listing) = request(&router, "GET", "/sla?year=2026&month=11", Some(&reader)).await;
+    assert_eq!(listing["domains"][1], report);
+    let empty = &listing["domains"][0];
+    assert_eq!(empty["domain"], "no-observations.example");
+    assert_eq!(empty["coverage_pct"], 0.0);
+    assert_eq!(empty["unknown_secs"], 720.0);
+    for key in [
+        "availability_time_pct",
+        "uptime_pct",
+        "mttr_secs",
+        "mtta_secs",
+        "p95_latency_ms",
+    ] {
+        assert!(empty[key].is_null(), "{key}");
+    }
+
+    let download = |include| {
+        router.clone().oneshot(
+            Request::get(format!(
+                "/report/sla/pdf?year=2026&month=11&include={include}"
+            ))
+            .header("authorization", format!("Bearer {reader}"))
+            .body(Body::empty())
+            .unwrap(),
+        )
+    };
+    let detailed = download("all").await.unwrap();
+    assert_eq!(detailed.status(), StatusCode::OK);
+    let bytes = to_bytes(detailed.into_body(), 2_097_152).await.unwrap();
+    let content = String::from_utf8_lossy(&bytes);
+    for (label, value) in [
+        ("Time availability %", "56.4103"),
+        ("Time coverage %", "61.9048"),
+        ("MTTR seconds", "40.3333"),
+        ("MTTA seconds", "20.0000"),
+        ("Latency P95 ms", "154.0000"),
+        ("No-data seconds", "240.0000"),
+        ("Allowed downtime s", "45.0000"),
+        ("Without acknowledge", "1"),
+        ("Latency P95 ms", "unknown"),
+    ] {
+        assert!(
+            content
+                .lines()
+                .any(|line| line.contains(label) && line.contains(value)),
+            "{label} {value}"
+        );
+    }
+    let summary = download("sla").await.unwrap();
+    assert_eq!(summary.status(), StatusCode::OK);
+    let summary = to_bytes(summary.into_body(), 2_097_152).await.unwrap();
+    assert!(String::from_utf8_lossy(&summary).lines().any(|line| {
+        line.contains("reconcile.example")
+            && line.contains("61.9048")
+            && line.contains("56.4103")
+            && line.contains("40.3333")
+    }));
+    if let Some(output) = std::env::var_os("APP_MON_PHASE5_FIXTURE_OUTPUT") {
+        let output = std::path::PathBuf::from(output);
+        std::fs::write(
+            output.join("sla-list.json"),
+            serde_json::to_vec(&listing).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            output.join("sla-detail.json"),
+            serde_json::to_vec(&report).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(output.join("sla.pdf"), &bytes).unwrap();
+    }
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
