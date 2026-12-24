@@ -1065,8 +1065,8 @@ async fn latency(
     let (start, end, _) = window(&q)?;
     let d = load(&s.pool, &domain, start, end).await?;
     let stats = summarize(&d.samples, &d.lives, start, end);
-    let config = s.configuration.snapshot().await;
-    let baseline_count = config.settings["latency_baseline_window"]
+    let settings = Value::Object(s.configuration.snapshot().await.settings);
+    let baseline_count = settings["latency_baseline_window"]
         .as_u64()
         .unwrap_or(10)
         .clamp(3, 1000) as usize;
@@ -1081,6 +1081,8 @@ async fn latency(
         .collect();
     let mut baseline = Vec::new();
     let mut anomalies = Vec::new();
+    let mut anomaly_points = Vec::new();
+    let mut evaluated_count = 0;
     let mut spikes = 0;
     let mut baseline_generation = None;
     for sample in &values {
@@ -1091,11 +1093,23 @@ async fn latency(
         if sample.online == Some(true)
             && let Some(v) = sample.latency.filter(|v| v.is_finite() && *v >= 0.0)
         {
-            if let Some(threshold) = display_anomaly(v, &baseline, baseline_count, &config.settings)
+            if let Some(decision) =
+                crate::latency_anomaly::evaluate(v, &baseline, baseline_count, &settings)
             {
-                spikes += 1;
-                if anomalies.len() < 50 {
-                    anomalies.push(format!("{}: {:.2}ms > {:.2}ms", sample.at, v, threshold));
+                evaluated_count += 1;
+                if decision.triggered {
+                    spikes += 1;
+                    if anomaly_points.len() < 50 {
+                        anomalies.push(format!(
+                            "{}: {:.2}ms; threshold {:.2}ms",
+                            sample.at, v, decision.threshold_ms
+                        ));
+                        anomaly_points.push(json!({
+                            "at":sample.at,"latency_ms":rounded(v),"median_ms":rounded(decision.median_ms),
+                            "mad_ms":decision.mad_ms.map(rounded),"threshold_ms":rounded(decision.threshold_ms),
+                            "baseline_samples":baseline.len(),
+                        }));
+                    }
                 }
             }
             baseline.push(v);
@@ -1116,7 +1130,7 @@ async fn latency(
         points.push(json!({"ts":chunk[0].at,"latency_ms":(!lat.is_empty()).then(||rounded(lat.iter().sum::<f64>()/lat.len() as f64)),"online":if known.is_empty(){None}else{Some(known.iter().filter(|x|**x).count()*2>=known.len())},"samples":chunk.len()}));
     }
     Ok(Json(
-        json!({"domain":domain,"window":format!("{}h",q.hours.unwrap_or(24)),"period_start":start,"period_end":end,"timezone":"Asia/Jakarta","latency_sample_count":stats["latency_sample_count"],"sample_identity_complete":stats["sample_identity_complete"],"duplicate_timestamp_count":stats["duplicate_timestamp_count"],"conflicting_timestamp_count":stats["conflicting_timestamp_count"],"quality_reasons":stats["quality_reasons"],"points":points,"avg_ms":stats["avg_latency_ms"],"p50_ms":stats["p50_latency_ms"],"p95_ms":stats["p95_latency_ms"],"p99_ms":stats["p99_latency_ms"],"spike_count":spikes,"baseline_ms":baseline_ms,"anomalies":anomalies,"anomalies_truncated":spikes>50,"anomaly_method":config.settings.get("latency_anomaly_method").cloned().unwrap_or(json!("mad")),"anomaly_semantics":"preceding eligible online samples within generation; F5 median/MAD or multiplier; display only, no sustained/grace delivery claim","point_resolution":if group>1{"grouped mean; no exact percentile from points"}else{"raw"}}),
+        json!({"domain":domain,"window":format!("{}h",q.hours.unwrap_or(24)),"period_start":start,"period_end":end,"timezone":"Asia/Jakarta","latency_sample_count":stats["latency_sample_count"],"sample_identity_complete":stats["sample_identity_complete"],"duplicate_timestamp_count":stats["duplicate_timestamp_count"],"conflicting_timestamp_count":stats["conflicting_timestamp_count"],"quality_reasons":stats["quality_reasons"],"points":points,"avg_ms":stats["avg_latency_ms"],"p50_ms":stats["p50_latency_ms"],"p95_ms":stats["p95_latency_ms"],"p99_ms":stats["p99_latency_ms"],"spike_count":spikes,"baseline_ms":baseline_ms,"anomalies":anomalies,"anomaly_points":anomaly_points,"anomaly_evaluated_count":evaluated_count,"anomaly_minimum_samples":crate::latency_anomaly::minimum_samples(baseline_count),"anomaly_window_samples":baseline_count,"anomalies_truncated":spikes>50,"anomaly_method":settings.get("latency_anomaly_method").cloned().unwrap_or(json!("mad")),"anomaly_semantics":"preceding eligible online samples within generation; F5 median/MAD or multiplier; display only, no sustained/grace delivery claim","point_resolution":if group>1{"grouped mean; no exact percentile from points"}else{"raw"}}),
     ))
 }
 const HISTORICAL_WEEKS: i32 = 8;
@@ -1183,58 +1197,6 @@ async fn historical_baseline(
     })))
 }
 
-fn display_anomaly(
-    value: f64,
-    baseline: &[f64],
-    window: usize,
-    settings: &serde_json::Map<String, Value>,
-) -> Option<f64> {
-    if baseline.len() < 3.max(window / 2) {
-        return None;
-    }
-    let mut sorted = baseline.to_vec();
-    sorted.sort_by(f64::total_cmp);
-    let med = percentile(&sorted, 0.5)?;
-    let multiplier = settings
-        .get("latency_spike_multiplier")
-        .and_then(Value::as_f64)
-        .unwrap_or(3.0);
-    let threshold = if settings
-        .get("latency_anomaly_method")
-        .and_then(Value::as_str)
-        == Some("multiplier")
-    {
-        if med <= 0.0 {
-            return None;
-        }
-        med * multiplier
-    } else {
-        let floor = settings
-            .get("latency_min_floor_ms")
-            .and_then(Value::as_f64)
-            .unwrap_or(150.0);
-        if value < floor || value <= med {
-            return None;
-        }
-        let mut deviations: Vec<_> = sorted.iter().map(|x| (*x - med).abs()).collect();
-        deviations.sort_by(f64::total_cmp);
-        let mad = percentile(&deviations, 0.5)?;
-        if mad > 0.0 {
-            med + settings
-                .get("latency_mad_k")
-                .and_then(Value::as_f64)
-                .unwrap_or(3.5)
-                * 1.4826
-                * mad
-        } else {
-            if med <= 0.0 {
-                return None;
-            }
-            med * multiplier
-        }
-    };
-    (value > threshold).then_some(threshold)
-}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NetworkStageMonth {
@@ -1967,19 +1929,6 @@ mod tests {
         assert_eq!(r["completeness"], "partial");
         assert_eq!(r["incident_metrics_complete"], true);
         assert_eq!(r["incident_count"], 0);
-    }
-    #[test]
-    fn anomaly_uses_prior_samples_configured_method_and_floor() {
-        let mut cfg=json!({"latency_anomaly_method":"mad","latency_mad_k":3.5,"latency_min_floor_ms":150.0,"latency_spike_multiplier":3.0}).as_object().unwrap().clone();
-        assert!(display_anomaly(1000.0, &[90.0, 100.0], 10, &cfg).is_none());
-        assert!(display_anomaly(140.0, &[90.0, 100.0, 110.0], 3, &cfg).is_none());
-        assert!(display_anomaly(200.0, &[90.0, 100.0, 110.0], 3, &cfg).is_some());
-        cfg.insert("latency_anomaly_method".into(), json!("multiplier"));
-        assert!(display_anomaly(200.0, &[90.0, 100.0, 110.0], 3, &cfg).is_none());
-        assert_eq!(
-            display_anomaly(301.0, &[90.0, 100.0, 110.0], 3, &cfg),
-            Some(300.0)
-        );
     }
     async fn state(pool: PgPool) -> AppState {
         use std::{collections::BTreeMap, sync::Arc};

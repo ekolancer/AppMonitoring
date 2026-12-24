@@ -34,6 +34,7 @@ pub mod monitor_status;
 mod notifications;
 
 mod sla_targets;
+mod latency_anomaly;
 pub mod analytics;
 pub mod backup;
 pub mod reports;

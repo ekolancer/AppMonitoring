@@ -309,6 +309,23 @@ async fn alert_timeline_mad_sustained_cooldown_debounce_recovery_and_atomic_roll
         .unwrap(),
         1
     );
+    sqlx::query(
+        "INSERT INTO monitor_lifecycle_events(domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+         VALUES($1,1,'2026-11-27T00:00:00Z',true,true,false,60,'fixture')",
+    ).bind(did).execute(&pool).await.unwrap();
+    let (status, trend) = request(
+        &router,
+        "GET",
+        "/timeseries/timeline.example/latency?start=2026-11-27T00:00:00Z&end=2026-11-27T00:09:00Z",
+        Some(&user_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(trend["anomaly_evaluated_count"], 3);
+    assert_eq!(trend["spike_count"], 3);
+    assert_eq!(trend["anomaly_points"][0]["median_ms"], 100.0);
+    assert_eq!(trend["anomaly_points"][0]["mad_ms"], 0.0);
+    assert_eq!(trend["anomaly_points"][0]["threshold_ms"], 300.0);
     observed(&pool, did, 9, 9, false, 0.0).await;
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM monitor_incidents")

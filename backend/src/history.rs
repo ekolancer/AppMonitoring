@@ -896,38 +896,8 @@ async fn apply_latency(
     Ok(())
 }
 fn latency_anomaly(value: f64, samples: &[f64], window: usize, cfg: &Value) -> bool {
-    let mut values: Vec<_> = samples
-        .iter()
-        .copied()
-        .filter(|v| v.is_finite() && *v >= 0.0)
-        .collect();
-    if !value.is_finite() || values.len() < 3.max(window / 2) {
-        return false;
-    }
-    fn median(values: &mut [f64]) -> f64 {
-        values.sort_by(f64::total_cmp);
-        let n = values.len();
-        if n.is_multiple_of(2) {
-            (values[n / 2 - 1] + values[n / 2]) / 2.0
-        } else {
-            values[n / 2]
-        }
-    }
-    let med = median(&mut values);
-    let multiplier = cfg["latency_spike_multiplier"].as_f64().unwrap_or(3.0);
-    if cfg["latency_anomaly_method"].as_str() == Some("multiplier") {
-        return med > 0.0 && value > med * multiplier;
-    }
-    if value < cfg["latency_min_floor_ms"].as_f64().unwrap_or(150.0) || value <= med {
-        return false;
-    }
-    let mut deviations: Vec<_> = values.iter().map(|v| (v - med).abs()).collect();
-    let mad = median(&mut deviations);
-    if mad > 0.0 {
-        (value - med) / (1.4826 * mad) > cfg["latency_mad_k"].as_f64().unwrap_or(3.5)
-    } else {
-        med > 0.0 && value > med * multiplier
-    }
+    crate::latency_anomaly::evaluate(value, samples, window, cfg)
+        .is_some_and(|decision| decision.triggered)
 }
 #[cfg(test)]
 mod latency_tests {

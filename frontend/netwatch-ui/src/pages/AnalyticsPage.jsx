@@ -429,7 +429,17 @@ function SeriesSummary({ domain, latency, windows }) {
           {latency.spike_count > 0 && <AlertCircle size={13} aria-hidden="true" />}
           {latency.spike_count == null ? "Anomali: tidak ada data" : number(latency.spike_count, " anomali")}
         </span>
-        {latency.anomalies?.length > 0 && (
+        {latency.anomaly_window_samples != null && <p className="sla-muted">
+          {latency.anomaly_method === "multiplier" ? "Pengali median" : "Median bergerak dan MAD"} ·
+          {" "}{latency.anomaly_evaluated_count} sampel dievaluasi. Baseline memakai hingga {latency.anomaly_window_samples}
+          {" "}sampel online sebelumnya, minimal {latency.anomaly_minimum_samples}.
+        </p>}
+        {latency.anomaly_points?.length > 0 ? <ul className="sla-anomaly-list">
+          {latency.anomaly_points.map((point, index) => <li key={`${point.at}-${index}`}>
+            {fmtTargetTime(point.at)} WIB · {number(point.latency_ms, " ms")} · median {number(point.median_ms, " ms")}
+            {point.mad_ms != null && <> · MAD {number(point.mad_ms, " ms")}</>} · ambang {number(point.threshold_ms, " ms")}
+          </li>)}
+        </ul> : latency.anomalies?.length > 0 && (
           <ul className="sla-anomaly-list">{latency.anomalies.map(item => <li key={item}>{item}</li>)}</ul>
         )}
       </div>
