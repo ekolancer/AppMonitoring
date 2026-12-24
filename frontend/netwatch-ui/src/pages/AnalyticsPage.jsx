@@ -215,6 +215,7 @@ function SlaTargetPeriods({ domain, period, row, isAdmin, onSaved }) {
 
 function ObservationCoverage({ row, period }) {
   const gaps = row.no_data_periods ?? [];
+  const maintenance = row.sla_maintenance_policy;
   return <section className="sla-panel" aria-labelledby="sla-coverage-title">
     <h2 id="sla-coverage-title">Cakupan observasi · {row.domain}</h2>
     <p className="sla-muted">Periode laporan {period} WIB</p>
@@ -238,6 +239,26 @@ function ObservationCoverage({ row, period }) {
             <td className={cell}><time dateTime={gap.period_start}>{fmtTargetTime(gap.period_start)}</time></td>
             <td className={cell}><time dateTime={gap.period_end}>{fmtTargetTime(gap.period_end)}</time></td>
             <td className={cell}>{number(gap.duration_secs, " s")}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </details>}
+    {maintenance?.source_count > 0 && <details>
+      <summary>Jejak kebijakan maintenance · {number(row.maintenance_excluded_secs, " s")} dikecualikan</summary>
+      <p className="sla-muted">{number(maintenance.excluded_source_count)} kejadian maintenance ditandai untuk SLA.
+        Interval bertumpang tindih dihitung sekali.</p>
+      {maintenance.sources_truncated && <p className="sla-muted">Menampilkan {maintenance.sources.length} kejadian pertama.</p>}
+      <div className="sla-table-scroll" role="region" aria-label="Jejak maintenance SLA" tabIndex={0}>
+        <table className="w-full text-sm">
+          <thead><tr>{["Kejadian", "Awal dalam periode (WIB)", "Akhir dalam periode (WIB)", "Kebijakan SLA", "Dibuat oleh"].map(label =>
+            <th scope="col" className={cell} key={label}>{label}</th>,
+          )}</tr></thead>
+          <tbody>{maintenance.sources.map(source => <tr key={source.window_id}>
+            <th scope="row" className={cell}>#{source.window_id}</th>
+            <td className={cell}>{fmtTargetTime(source.period_start)}</td>
+            <td className={cell}>{fmtTargetTime(source.period_end)}</td>
+            <td className={cell}>{source.exclude_sla ? "Dikecualikan" : "Tetap dihitung"}</td>
+            <td className={cell}>{source.created_by}</td>
           </tr>)}</tbody>
         </table>
       </div>

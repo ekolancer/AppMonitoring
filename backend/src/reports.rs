@@ -462,7 +462,7 @@ async fn sla(
             let gap_preview = &gaps[..gaps.len().min(5)];
             let gap_count = v["no_data_period_count"].as_u64().unwrap_or(0);
             let needed = if include=="sla" { 1 } else {
-                let metrics = if include=="all" { 16 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
+                let metrics = if include=="all" { 18 + targets.len() + gap_preview.len() + usize::from(gap_count > gap_preview.len() as u64) + usize::from(v["incident_metrics_complete"] == false) + usize::from(v["sample_identity_complete"] == false) } else { 0 };
                 metrics + v["incidents"].as_array().map_or(0, |incidents| incidents.len().max(1))
             };
             if rows.len().checked_add(needed).is_none_or(|count| count > MAX_ROWS) { return Err(size_error()); }
@@ -491,6 +491,12 @@ async fn sla(
                     if gap_count > gap_preview.len() as u64 {
                         rows.push(vec![d.clone(), "No-data intervals".into(), "First five shown. See SLA API for more.".into()]);
                     }
+                    let policy = &v["sla_maintenance_policy"];
+                    rows.push(vec![d.clone(), "Excluded maintenance s".into(), metric(&v, "maintenance_excluded_secs", 4)]);
+                    rows.push(vec![d.clone(), "SLA maintenance policy".into(), format!(
+                        "{} | {} of {} source windows marked",
+                        policy["version"].as_str().unwrap_or("unknown"),
+                        policy["excluded_source_count"],policy["source_count"])]);
                     for period in targets {
                         rows.push(vec![
                             d.clone(), "SLA target %".into(),

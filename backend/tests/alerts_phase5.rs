@@ -3718,6 +3718,24 @@ async fn maintenance_schedules_groups_mutes_and_excludes_marked_sla_windows() {
     sqlx::query("UPDATE monitor_maintenance_windows SET starts_at='2026-11-27T00:02:00Z',ends_at='2026-11-27T00:04:00Z' WHERE schedule_id=$1")
         .bind(overlap_id).execute(&pool).await.unwrap();
 
+    let (status, mute_only) = command_request(
+        &router,
+        "/maintenance",
+        Some(&administrator),
+        None,
+        None,
+        json!({
+            "scope":"domain","target":"timeline.example","starts_at":start,
+            "ends_at":start+TimeDelta::hours(1),"recurrence":"once","occurrences":1,
+            "reason":"Mute tanpa pengecualian","mute":true,"exclude_sla":false,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let mute_only_id = Uuid::parse_str(mute_only["id"].as_str().unwrap()).unwrap();
+    sqlx::query("UPDATE monitor_maintenance_windows SET starts_at='2026-11-27T00:00:00Z',ends_at='2026-11-27T00:01:00Z' WHERE schedule_id=$1")
+        .bind(mute_only_id).execute(&pool).await.unwrap();
+
     let mute: (bool,bool,bool) = sqlx::query_as(
         "SELECT maintenance_mutes($1,'2026-11-27T00:01:00Z'),
                 maintenance_mutes($1,'2026-11-27T00:03:00Z'),
@@ -3763,6 +3781,29 @@ async fn maintenance_schedules_groups_mutes_and_excludes_marked_sla_windows() {
             .len(),
         1
     );
+    assert_eq!(
+        report["sla_maintenance_exclusions"],
+        json!([["2026-11-27T00:01:00Z", "2026-11-27T00:04:00Z"]])
+    );
+    let policy = &report["sla_maintenance_policy"];
+    assert_eq!(policy["version"], "marked_windows_v1");
+    assert_eq!(policy["source_count"], 3);
+    assert_eq!(policy["excluded_source_count"], 2);
+    assert_eq!(policy["sources"][0]["schedule_id"], json!(mute_only_id));
+    assert_eq!(policy["sources"][0]["exclude_sla"], false);
+    assert_eq!(policy["sources"][0]["mute"], true);
+    assert_eq!(policy["sources"][1]["schedule_id"], json!(schedule_id));
+    assert_eq!(policy["sources"][1]["created_by"], "owner");
+    assert_eq!(policy["sources"][2]["schedule_id"], json!(overlap_id));
+    assert_eq!(policy["sources"][2]["exclude_sla"], true);
+    let audit: Value = sqlx::query_scalar(
+        "SELECT details FROM audit_events WHERE action='maintenance.schedule.create' AND object_id=$1",
+    ).bind(mute_only_id.to_string()).fetch_one(&pool).await.unwrap();
+    assert_eq!(audit["sla_policy_version"], "marked_windows_v1");
+    assert_eq!(audit["exclude_sla"], false);
+    assert_eq!(audit["recurrence"], "once");
+    assert_eq!(audit["starts_at"], json!(start));
+
     assert_eq!(report["incident_record_count"], 1);
 
     pool.close().await;

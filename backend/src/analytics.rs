@@ -417,27 +417,12 @@ async fn load_on(
     }
     let incidents=rows.into_iter().map(|r|json!({"id":r.get::<String,_>("id"),"domain":domain,"started_at":r.get::<DateTime<Utc>,_>("opened_at"),"resolved_at":r.get::<Option<DateTime<Utc>>,_>("resolved_at"),"resolved":r.get::<bool,_>("resolved"),"trigger_reason":crate::redaction::text(&r.get::<String,_>("trigger_reason")),"source":r.get::<String,_>("source"),"duration_secs":r.get::<Option<i64>,_>("duration_secs")})).collect();
     let raw_removed_before:Option<DateTime<Utc>>=sqlx::query_scalar("SELECT CASE WHEN raw_retention_days IS NULL THEN raw_removed_before ELSE GREATEST(raw_removed_before,clock_timestamp()-make_interval(days=>raw_retention_days)) END FROM analytics_storage_state WHERE singleton").fetch_one(&mut *conn).await.map_err(|_|ApiError::storage())?;
-    let sla_exclusions = sqlx::query_as::<_, ExcludedWindow>(
-        "SELECT lower(period),upper(period) FROM unnest(COALESCE((
-            SELECT range_agg(tstzrange(w.starts_at,w.ends_at,'[)') * tstzrange($2,$3,'[)'))
-            FROM monitor_maintenance_targets t
-            JOIN monitor_maintenance_schedules s ON s.id=t.schedule_id
-            JOIN monitor_maintenance_windows w ON w.schedule_id=t.schedule_id
-            WHERE t.domain_id=$1 AND s.exclude_sla AND w.starts_at<$3 AND w.ends_at>$2
-        ),'{}'::tstzmultirange)) period ORDER BY lower(period)",
-    )
-    .bind(id)
-    .bind(start)
-    .bind(end)
-    .fetch_all(&mut *conn)
-    .await
-    .map_err(ApiError::storage_from)?;
     Ok(Data {
         samples,
         lives,
         incidents,
         raw_removed_before,
-        sla_exclusions,
+        sla_exclusions: vec![],
     })
 }
 async fn load(
@@ -527,6 +512,65 @@ fn downtime_tolerance(
     })
 }
 
+#[derive(serde::Serialize, sqlx::FromRow)]
+struct SlaMaintenanceSource {
+    schedule_id: uuid::Uuid,
+    window_id: i64,
+    scope: String,
+    recurrence: String,
+    created_at: DateTime<Utc>,
+    created_by: String,
+    starts_at: DateTime<Utc>,
+    ends_at: DateTime<Utc>,
+    period_start: DateTime<Utc>,
+    period_end: DateTime<Utc>,
+    exclude_sla: bool,
+    mute: bool,
+}
+
+async fn sla_maintenance_sources(
+    conn: &mut PgConnection,
+    domain: &str,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Result<Vec<SlaMaintenanceSource>, ApiError> {
+    let sources = sqlx::query_as(
+        "SELECT s.id AS schedule_id,w.id AS window_id,s.scope,s.recurrence,s.created_at,s.created_by,
+                w.starts_at,w.ends_at,GREATEST(w.starts_at,$2) AS period_start,
+                LEAST(w.ends_at,$3) AS period_end,s.exclude_sla,s.mute
+         FROM monitored_domains d JOIN monitor_maintenance_targets t USING(domain_id)
+         JOIN monitor_maintenance_schedules s ON s.id=t.schedule_id
+         JOIN monitor_maintenance_windows w ON w.schedule_id=t.schedule_id
+         WHERE d.domain=$1 AND d.managed AND w.starts_at<$3 AND w.ends_at>$2
+         ORDER BY period_start,period_end,w.id LIMIT $4",
+    )
+    .bind(domain)
+    .bind(start)
+    .bind(end)
+    .bind(EVENT_CAP + 1)
+    .fetch_all(conn)
+    .await
+    .map_err(ApiError::storage_from)?;
+    if sources.len() > EVENT_CAP as usize {
+        return Err(bound_error());
+    }
+    Ok(sources)
+}
+
+fn merge_sla_exclusions(sources: &[SlaMaintenanceSource]) -> Vec<ExcludedWindow> {
+    let mut merged: Vec<ExcludedWindow> = Vec::new();
+    for window in sources.iter().filter(|window| window.exclude_sla) {
+        if let Some(last) = merged.last_mut()
+            && window.period_start <= last.1
+        {
+            last.1 = last.1.max(window.period_end);
+        } else {
+            merged.push((window.period_start, window.period_end));
+        }
+    }
+    merged
+}
+
 pub async fn sla_report_on(
     conn: &mut PgConnection,
     domain: &str,
@@ -534,7 +578,9 @@ pub async fn sla_report_on(
     end: DateTime<Utc>,
 ) -> Result<Value, ApiError> {
     let domain = canonicalize(domain)?;
-    let d = load_on(conn, &domain, start, end).await?;
+    let mut d = load_on(conn, &domain, start, end).await?;
+    let maintenance = sla_maintenance_sources(conn, &domain, start, end).await?;
+    d.sla_exclusions = merge_sla_exclusions(&maintenance);
     let mut result = report(&domain, &d, start, end);
     let targets = crate::sla_targets::periods(conn, &domain, start, end).await?;
     if targets.len() > EVENT_CAP as usize {
@@ -547,6 +593,13 @@ pub async fn sla_report_on(
     });
     result["downtime_tolerance"] = downtime_tolerance(&d, &targets, start, end, &result);
     result["sla_target_periods"] = json!(targets);
+    result["sla_maintenance_policy"] = json!({
+        "version":crate::maintenance::SLA_POLICY_VERSION,
+        "source_count":maintenance.len(),
+        "excluded_source_count":maintenance.iter().filter(|window| window.exclude_sla).count(),
+        "sources":maintenance.iter().take(100).collect::<Vec<_>>(),
+        "sources_truncated":maintenance.len()>100,
+    });
     Ok(result)
 }
 pub async fn sla_report(

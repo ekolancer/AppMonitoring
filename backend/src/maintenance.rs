@@ -7,6 +7,8 @@ use sqlx::{PgPool, Row};
 use std::time::Duration;
 use uuid::Uuid;
 
+pub(crate) const SLA_POLICY_VERSION: &str = "marked_windows_v1";
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Schedule {
@@ -103,7 +105,8 @@ async fn create(
         "maintenance.schedule.create",
         &id.to_string(),
         &json!({"scope":input.scope,"domains":domains.len(),"occurrences":input.occurrences,
-            "mute":input.mute,"exclude_sla":input.exclude_sla}),
+            "mute":input.mute,"exclude_sla":input.exclude_sla,"sla_policy_version":SLA_POLICY_VERSION,
+            "starts_at":input.starts_at,"ends_at":input.ends_at,"recurrence":input.recurrence}),
     )
     .await?;
     tx.commit().await.map_err(ApiError::storage_from)?;
