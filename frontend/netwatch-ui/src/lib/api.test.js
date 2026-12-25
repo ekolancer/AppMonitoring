@@ -772,3 +772,18 @@ test('SLA heatmap is opt-in and follows the domain detail reporting range', asyn
   assert.equal(calls[1].searchParams.get('end_date'), '2026-11-01');
   assert.equal(calls[1].searchParams.get('month'), null);
 });
+
+test('domain comparison requests one shared custom range for all selected domains', async () => {
+  globalThis.fetch = async url => {
+    const endpoint = new URL(url, 'https://fixture.invalid');
+    assert.equal(endpoint.pathname, '/api/analytics/domains/compare');
+    assert.equal(endpoint.searchParams.get('domains'), 'alpha.example,beta.example');
+    assert.equal(endpoint.searchParams.get('start_date'), '2026-11-01');
+    assert.equal(endpoint.searchParams.get('end_date'), '2026-11-01');
+    assert.equal(endpoint.searchParams.has('year'), false);
+    return new Response(JSON.stringify({ domains: [] }), { headers: { 'content-type': 'application/json' } });
+  };
+  await api.compareDomains(['alpha.example', 'beta.example'], 2026, 11, {
+    range: { startDate: '2026-11-01', endDate: '2026-11-01' },
+  });
+});

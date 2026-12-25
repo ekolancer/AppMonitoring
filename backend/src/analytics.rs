@@ -1346,6 +1346,96 @@ async fn one(
     tx.commit().await.map_err(ApiError::storage_from)?;
     Ok(Json(report))
 }
+const DOMAIN_COMPARISON_LIMIT: usize = 8;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DomainComparison {
+    domains: String,
+    year: Option<i32>,
+    month: Option<u32>,
+    start_date: Option<String>,
+    end_date: Option<String>,
+    as_of: Option<DateTime<Utc>>,
+}
+
+async fn compare_domains(
+    State(state): State<AppState>,
+    _: Principal,
+    Query(query): Query<DomainComparison>,
+) -> Result<Json<Value>, ApiError> {
+    let requested: Vec<_> = query
+        .domains
+        .split(',')
+        .take(DOMAIN_COMPARISON_LIMIT + 1)
+        .collect();
+    if !(2..=DOMAIN_COMPARISON_LIMIT).contains(&requested.len()) {
+        return Err(ApiError::new(
+            axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+            "DOMAIN_COMPARISON_LIMIT",
+            "Select 2 to 8 distinct domains",
+        ));
+    }
+    let domains = requested
+        .into_iter()
+        .map(canonicalize)
+        .collect::<Result<Vec<_>, _>>()?;
+    let unique: std::collections::HashSet<_> = domains.iter().collect();
+    if unique.len() != domains.len() {
+        return Err(ApiError::validation());
+    }
+    let period = report_period(
+        query.year,
+        query.month,
+        query.start_date.as_deref(),
+        query.end_date.as_deref(),
+        query.as_of,
+        Utc::now(),
+    )?;
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    let mut rows = Vec::with_capacity(domains.len());
+    for domain in domains {
+        let data = load_sla_inputs(&mut tx, &domain, period.start, period.end)
+            .await?
+            .data;
+        let values = report(&domain, &data, period.start, period.end);
+        let incident_count = if values["observed_secs"].as_f64() == Some(0.0)
+            && values["incident_count"].as_u64() == Some(0)
+        {
+            Value::Null
+        } else {
+            values["incident_count"].clone()
+        };
+        rows.push(json!({
+            "domain":domain,
+            "availability_time_pct":values["availability_time_pct"],
+            "avg_latency_ms":values["avg_latency_ms"],
+            "p95_latency_ms":values["p95_latency_ms"],
+            "latency_sample_count":values["latency_sample_count"],
+            "incident_count":incident_count,
+            "incident_record_count":values["incident_record_count"],
+            "incident_metrics_complete":values["incident_metrics_complete"],
+            "mttr_secs":values["mttr_secs"],
+            "mttr_sample_count":values["mttr_sample_count"],
+            "coverage_pct":values["coverage_pct"],
+            "observed_secs":values["observed_secs"],
+            "eligible_secs":values["eligible_secs"],
+            "completeness":values["completeness"],
+        }));
+    }
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok(Json(json!({
+        "timezone":"Asia/Jakarta",
+        "period_start":period.start,
+        "period_end":period.end,
+        "domains":rows,
+    })))
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ComparisonMonths {
@@ -2358,6 +2448,7 @@ async fn analytics_deadline(
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/sla", get(all))
+        .route("/analytics/domains/compare", get(compare_domains))
         .route("/sla/{domain}", get(one))
         .route("/sla/{domain}/incidents", get(incident_list))
         .route("/sla/{domain}/compare", get(compare_sla))

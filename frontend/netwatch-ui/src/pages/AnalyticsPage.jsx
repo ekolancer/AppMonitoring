@@ -7,6 +7,7 @@ import { Activity, AlertCircle } from "lucide-react";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnalyticsMonthPicker, AnalyticsSelect } from "../components/AnalyticsFilters";
 import SlaCalendar from "../components/SlaCalendar";
+import { DomainSlaComparison } from "../components/DomainSlaComparison";
 import "../analytics.css";
 
 import { domainHealthLabels } from "../lib/helpers";
@@ -735,6 +736,8 @@ export function AnalyticsPage({ domains = [], observations = [] }) {
       </div>
       <AnalyticsMonthPicker value={period} onChange={setPeriod} />
     </header>
+
+    <DomainSlaComparison domains={domains} month={period} />
 
     {error ? <div role="alert" className="sla-panel"><p>{error}</p><button className="nw-btn-secondary mt-3" onClick={() => setReload(v => v + 1)}>Coba lagi</button></div>
       : !data ? <p role="status">Memuat perhitungan SLA…</p>

@@ -205,3 +205,10 @@
 .sla-date-range label { display: grid; gap: .3rem; }
 .sla-date-range input { width: 100%; }
 .sla-date-range-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.sla-domain-comparison, .sla-domain-comparison-form { display: grid; gap: 10px; min-width: 0; }
+.sla-domain-comparison .sla-series-filters > button { flex: 0 1 auto; }
+.sla-domain-selection { display: flex; flex-wrap: wrap; gap: 6px; }
+.sla-domain-selection li { display: flex; align-items: center; gap: 6px; padding-inline: 8px 2px; border: 1px solid var(--nw-border); border-radius: 6px; overflow-wrap: anywhere; }
+.sla-domain-selection button { display: grid; place-items: center; min-width: 28px; min-height: 28px; }
+.sla-domain-selection button:focus-visible { outline: 2px solid var(--sla-blue); }

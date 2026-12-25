@@ -6451,3 +6451,165 @@ async fn hourly_heatmap_distinguishes_observed_zero_from_unknown_and_counts_inci
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn multi_domain_comparison_shares_the_period_and_preserves_unknown_metrics() {
+    use chrono::{DateTime, Utc};
+    let (admin, pool, schema, router, _, reader) = isolated().await;
+    let start: DateTime<Utc> = "2026-10-31T17:00:00Z".parse().unwrap();
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at)
+                 VALUES ('alpha.example',$1),('beta.example',$1),('empty.example',$1)",
+    )
+    .bind(start)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_lifecycle_events
+         (domain_id,generation,effective_at,is_active,in_use,retired,interval_seconds,actor)
+         SELECT domain_id,1,$1,true,true,false,60,'fixture' FROM monitored_domains
+         UNION ALL
+         SELECT domain_id,1,$1::timestamptz+make_interval(secs=>CASE WHEN domain='alpha.example' THEN 120 ELSE 240 END),
+                true,false,false,60,'fixture' FROM monitored_domains",
+    ).bind(start).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,generation,checked_at,http_online,http_latency_ms)
+         SELECT d.domain,d.domain_id,1,$1::timestamptz+make_interval(secs=>v.offset_secs),v.online,v.latency
+         FROM monitored_domains d JOIN (VALUES
+           ('alpha.example',0,true,0.0),('alpha.example',60,false,100.0),('beta.example',0,true,30.0)
+         ) v(domain,offset_secs,online,latency) USING(domain)",
+    ).bind(start).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO monitor_incidents(incident_id,domain_id,domain,opening_generation,opening_seq,
+         opened_at,trigger_reason,resolved,resolved_at)
+         SELECT gen_random_uuid(),domain_id,domain,1,1,$1::timestamptz+interval '60 seconds',
+                'fixture',true,$1::timestamptz+interval '90 seconds'
+         FROM monitored_domains WHERE domain='alpha.example'",
+    )
+    .bind(start)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let path = "/analytics/domains/compare?domains=beta.example,alpha.example,empty.example&year=2026&month=11";
+    assert_eq!(
+        request(&router, "GET", path, None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, compared) = request(&router, "GET", path, Some(&reader)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(compared["timezone"], "Asia/Jakarta");
+    assert_eq!(compared["period_start"], json!(start));
+    assert_eq!(compared["period_end"], "2026-11-30T17:00:00Z");
+    let rows = compared["domains"].as_array().unwrap();
+    assert_eq!(
+        rows.iter()
+            .map(|row| row["domain"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["beta.example", "alpha.example", "empty.example"]
+    );
+    assert_eq!(rows[0]["availability_time_pct"], 100.0);
+    assert_eq!(rows[0]["coverage_pct"], 50.0);
+    assert_eq!(rows[0]["incident_count"], 0);
+    assert!(rows[0]["mttr_secs"].is_null());
+    assert_eq!(rows[1]["availability_time_pct"], 50.0);
+    assert_eq!(rows[1]["avg_latency_ms"], 50.0);
+    assert_eq!(rows[1]["p95_latency_ms"], 95.0);
+    assert_eq!(rows[1]["latency_sample_count"], 2);
+    assert_eq!(rows[1]["incident_count"], 1);
+    assert_eq!(rows[1]["mttr_secs"], 30.0);
+    assert_eq!(rows[1]["coverage_pct"], 100.0);
+    assert_eq!(rows[2]["coverage_pct"], 0.0);
+    for field in [
+        "availability_time_pct",
+        "avg_latency_ms",
+        "p95_latency_ms",
+        "incident_count",
+        "mttr_secs",
+    ] {
+        assert!(rows[2][field].is_null(), "{field}");
+    }
+    let (_, single) = request(
+        &router,
+        "GET",
+        "/sla/alpha.example?year=2026&month=11",
+        Some(&reader),
+    )
+    .await;
+    for key in [
+        "availability_time_pct",
+        "avg_latency_ms",
+        "p95_latency_ms",
+        "incident_count",
+        "mttr_secs",
+        "coverage_pct",
+    ] {
+        assert_eq!(rows[1][key], single[key], "{key}");
+    }
+
+    let (status, custom) = request(&router,"GET",
+        "/analytics/domains/compare?domains=alpha.example,beta.example&start_date=2026-11-01&end_date=2026-11-01&as_of=2026-10-31T17%3A01%3A30Z",
+        Some(&reader)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(custom["period_end"], "2026-10-31T17:01:30Z");
+    assert_eq!(custom["domains"][0]["availability_time_pct"], 66.6667);
+    assert_eq!(custom["domains"][1]["eligible_secs"], 90.0);
+
+    for (query, expected) in [
+        ("domains=alpha.example", StatusCode::UNPROCESSABLE_ENTITY),
+        (
+            "domains=alpha.example,ALPHA.EXAMPLE.",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            "domains=alpha.example,missing.example",
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            "domains=a.example,b.example,c.example,d.example,e.example,f.example,g.example,h.example,i.example",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            "domains=alpha.example,beta.example&start_date=2026-11-01",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+    ] {
+        let (status, _) = request(
+            &router,
+            "GET",
+            &format!("/analytics/domains/compare?{query}"),
+            Some(&reader),
+        )
+        .await;
+        assert_eq!(status, expected, "{query}");
+    }
+
+    sqlx::query("INSERT INTO incidents(domain,started_at,resolved,trigger_reason) VALUES('beta.example',$1,false,'legacy')")
+        .bind(start).execute(&pool).await.unwrap();
+    let (_, partial) = request(&router, "GET", path, Some(&reader)).await;
+    assert_eq!(partial["domains"][0]["incident_record_count"], 1);
+    assert_eq!(partial["domains"][0]["incident_metrics_complete"], false);
+    assert!(partial["domains"][0]["incident_count"].is_null());
+
+    if let Some(output) = std::env::var_os("APP_MON_PHASE5_FIXTURE_OUTPUT") {
+        let output = std::path::PathBuf::from(output);
+        std::fs::write(
+            output.join("domain-comparison.json"),
+            serde_json::to_vec(&compared).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            output.join("domain-comparison-custom.json"),
+            serde_json::to_vec(&custom).unwrap(),
+        )
+        .unwrap();
+    }
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

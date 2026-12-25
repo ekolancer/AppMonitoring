@@ -54,17 +54,18 @@ function Pagination({ offset, setOffset, data }) {
 
 function AttemptHistory({ delivery }) {
   const [offset, setOffset] = useState(0);
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
+  const [snapshot, setSnapshot] = useState(null);
+  const deliveryId = delivery.id;
   useEffect(() => {
     const controller = new AbortController();
-    setData(null);
-    setError("");
-    api.getDeliveryAttempts(delivery.id, { offset, limit: PAGE_SIZE, signal: controller.signal })
-      .then(value => { if (!controller.signal.aborted) setData(value); })
-      .catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
+    api.getDeliveryAttempts(deliveryId, { offset, limit: PAGE_SIZE, signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setSnapshot({ deliveryId, offset, data }); })
+      .catch(failure => { if (!controller.signal.aborted) setSnapshot({ deliveryId, offset, error: failure.message }); });
     return () => controller.abort();
-  }, [delivery.id, offset]);
+  }, [deliveryId, offset]);
+  const current = snapshot?.deliveryId === deliveryId && snapshot?.offset === offset ? snapshot : null;
+  const data = current?.data;
+  const error = current?.error;
 
   return <>
     <Dialog.Title>Percobaan pengiriman</Dialog.Title>
@@ -89,17 +90,18 @@ function AttemptHistory({ delivery }) {
 export function DeliveryHistory({ revision, eventLabels }) {
   const [channel, setChannel] = useState("");
   const [offset, setOffset] = useState(0);
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
+  const [snapshot, setSnapshot] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
-    setData(null);
-    setError("");
     api.getDeliveryHistory({ channel, offset, limit: PAGE_SIZE, signal: controller.signal })
-      .then(value => { if (!controller.signal.aborted) setData(value); })
-      .catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
+      .then(data => { if (!controller.signal.aborted) setSnapshot({ channel, offset, revision, data }); })
+      .catch(failure => { if (!controller.signal.aborted) setSnapshot({ channel, offset, revision, error: failure.message }); });
     return () => controller.abort();
   }, [channel, offset, revision]);
+  const current = snapshot?.channel === channel && snapshot?.offset === offset && snapshot?.revision === revision
+    ? snapshot : null;
+  const data = current?.data;
+  const error = current?.error;
 
   return <section className="inc-panel" aria-labelledby="delivery-history-title">
     <div className="inc-table-top">

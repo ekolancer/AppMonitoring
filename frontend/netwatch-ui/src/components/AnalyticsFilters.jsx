@@ -14,13 +14,13 @@ const years = Array.from({ length: 231 }, (_, index) => ({
   label: String(2200 - index),
 }));
 
-export function AnalyticsSelect({ label, value, onChange, options }) {
+export function AnalyticsSelect({ label, value, onChange, options, placeholder }) {
   return (
     <div className="sla-filter">
       <span>{label}</span>
       <Select.Root value={value} onValueChange={onChange}>
         <Select.Trigger className="sla-filter-trigger" aria-label={label}>
-          <span className="sla-filter-value"><Select.Value /></span>
+          <span className="sla-filter-value"><Select.Value placeholder={placeholder} /></span>
           <Select.Icon asChild><ChevronDown size={15} aria-hidden="true" /></Select.Icon>
         </Select.Trigger>
         <Select.Portal>

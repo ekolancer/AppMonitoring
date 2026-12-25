@@ -303,6 +303,10 @@ export const api = {
     `/sla/${enc(domain)}${query({ ...reportQuery(year, month, options.range), heatmap: options.heatmap ? true : undefined })}`,
     options,
   ),
+  compareDomains: (domains, year, month, options = {}) => apiRequest(
+    `/analytics/domains/compare${query({ domains: domains.join(","), ...reportQuery(year, month, options.range) })}`,
+    { ...options, timeoutMs: 35000 },
+  ),
   compareSla: (domain, baseline, period, options = {}) => apiRequest(
     `/sla/${enc(domain)}/compare${query({ baseline, period, equal_duration: options.equalDuration ? true : undefined })}`, options,
   ),
