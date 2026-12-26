@@ -8,6 +8,7 @@ GRANT INSERT ON audit_events, alert_delivery_attempts, alert_jobs, alert_outbox,
     monitored_domains, scan_results, security_batch_views, security_job_items, security_scans,
     storage_capacity_samples, users, webshield_rate_limits, yara_rules TO appmon_runtime;
 GRANT UPDATE (summary,summarized_at) ON monitor_maintenance_windows TO appmon_runtime;
+GRANT INSERT, UPDATE (status, tag, domain_id) ON monitor_dashboard_filters TO appmon_runtime;
 GRANT UPDATE (read_at) ON monitor_notification_reads TO appmon_runtime;
 GRANT UPDATE ON admin_mfa, agents, alert_delivery_attempts, alert_delivery_clock, alert_jobs, alert_outbox, alert_state,
     app_config, auth_sessions, backup_artifacts, backup_clock, check_history, config_state, jobs,

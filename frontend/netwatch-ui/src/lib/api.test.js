@@ -833,3 +833,16 @@ test("favorite updates send only the desired flag to the selected domain", async
     assert.equal((await api.setDomainFavorite("app.example", favorite)).favorite, favorite);
   }
 });
+
+test("dashboard preference loads and saves as the authenticated user without an account parameter", async () => {
+  const filter = { status: "down", tag: "ops", domain_id: null };
+  let stored = null;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, "/api/monitor/dashboard-filter");
+    if (options.method === "PUT") stored = JSON.parse(options.body);
+    return json(stored);
+  };
+  assert.equal(await api.getDashboardFilter(), null);
+  assert.deepEqual(await api.saveDashboardFilter(filter), filter);
+  assert.deepEqual(await api.getDashboardFilter(), filter);
+});

@@ -1,3 +1,4 @@
+import { useDashboardFilter } from "./components/useDashboardFilter";
 import { useUnreadNotifications } from "./components/useUnreadNotifications";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { RefreshCw } from "lucide-react";
@@ -65,13 +66,15 @@ function AppInner() {
   }
   const [analyticsDomain, setAnalyticsDomain] = useState(null);
   const [addRequest, setAddRequest] = useState(0);
-  const [activeTag, setActiveTag] = useState(null);
-  const [filter, setFilter] = useState("all");
   const [mobileNav, setMobileNav] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
   const [showUsers, setShowUsers] = useState(false);
   const [showSessions, setShowSessions] = useState(false);
   const [snapshot, setSnapshot] = useState(null);
+  const preferences = useDashboardFilter(snapshot?.domains);
+  const { status: filter, tag: activeTag, domain_id: domainId } = preferences.filter;
+  const setFilter = status => preferences.change({ status });
+  const setActiveTag = tag => preferences.change({ tag });
   const [systemHealth, setSystemHealth] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -292,6 +295,7 @@ function AppInner() {
       _checking: jobs.some((job) => !terminal(job.status) && job.domains.includes(entry.domain)),
       is_active: domain.is_active,
       in_use: domain.in_use,
+      domain_id: domain.domain_id,
       favorite: domain.favorite === true,
       environment: domain.environment,
       service_type: domain.service_type,
@@ -304,9 +308,12 @@ function AppInner() {
   const criticalDays = settings?.ssl_critical_days ?? 7;
   const fleet = useMemo(() => dashboardSummary(entries.filter(entry => entry.is_active),
     warnDays, criticalDays), [entries, warnDays, criticalDays]);
-  const { filtered: tagged } = useTagFilter(fleet.entries, activeTag);
-  const summary = useMemo(() => tagged === fleet.entries ? fleet
-    : summarizeDomains(tagged, warnDays, criticalDays), [fleet, tagged, warnDays, criticalDays]);
+  const domainScope = useMemo(() => domainId
+    ? summarizeDomains(fleet.entries.filter(entry => entry.domain_id === domainId), warnDays, criticalDays)
+    : fleet, [fleet, domainId, warnDays, criticalDays]);
+  const { filtered: tagged } = useTagFilter(domainScope.entries, activeTag);
+  const summary = useMemo(() => tagged === domainScope.entries ? domainScope
+    : summarizeDomains(tagged, warnDays, criticalDays), [domainScope, tagged, warnDays, criticalDays]);
 
   const saveFavorite = useCallback(async (domain, favorite) => {
     const saved = await api.setDomainFavorite(domain, favorite);
@@ -331,8 +338,7 @@ function AppInner() {
     navigate("incidents");
   }
   function openTag(tag) {
-    setActiveTag(tag);
-    setFilter("all");
+    preferences.change({ status: "all", tag, domain_id: null });
     navigate("dashboard");
   }
   function track(accepted, checkedDomains) {
@@ -405,7 +411,7 @@ function AppInner() {
           page === "reports" ? <ReportsPage domains={snapshot.domains} /> :
           page === "backups" && isAdmin ? <BackupPage username={auth.username} /> :
           page === "help" ? <HelpPage /> :
-          page === "dashboard" ? <DashboardPage onFavorite={saveFavorite} systemHealth={systemHealth} updatedAt={snapshot.resultsUpdatedAt} now={observationNow}
+          page === "dashboard" ? <DashboardPage preferences={preferences} domainScope={domainScope} onFavorite={saveFavorite} systemHealth={systemHealth} updatedAt={snapshot.resultsUpdatedAt} now={observationNow}
             refreshError={loadError} onRetry={() => refresh()} suspendedFilter={filter !== displayFilter ? filter : null}
             isAdmin={isAdmin} metadata={domains} onMetadataSaved={updateDomainMetadata}
             onIncident={openIncident} fleet={fleet} scope={summary}

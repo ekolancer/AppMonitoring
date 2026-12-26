@@ -1,3 +1,4 @@
+import { resolveFilter, sameFilter, defaultFilter } from "./dashboard-preferences.js";
 import { groupDomains } from "./domain-groups.js";
 import { domainHealth } from "./helpers.js";
 import { dashboardTags, tagKey } from "./domain-tags.js";
@@ -111,4 +112,26 @@ test("refresh moves the same domain between rows and never reports paused HTTP a
   assert.equal(after.counts.maintenance, 0);
   assert.equal(after.counts.down, 1);
   assert.equal(after.counts.offline, 1);
+});
+
+test("saved filters discard deleted references independently of current health results", () => {
+  const filter = { status: "down", tag: "portal", domain_id: "a" };
+  const domain = { domain_id: "a", tags: "Portal, Ops" };
+  assert.deepEqual(resolveFilter(filter, [domain]), { filter, missing: [] });
+  assert.deepEqual(resolveFilter(filter, [{ ...domain, tags: "Ops" }]), {
+    filter: { ...filter, tag: null }, missing: ["Tag"],
+  });
+  assert.deepEqual(resolveFilter(filter, [{ ...domain, domain_id: "new" }]), {
+    filter: { ...filter, domain_id: null }, missing: ["Domain"],
+  });
+  assert.deepEqual(resolveFilter(filter, []), {
+    filter: { ...defaultFilter, status: "down" }, missing: ["Domain", "Tag"],
+  });
+});
+
+test("stored filter defaults and normalized tag matching handle old preferences", () => {
+  const inventory = [{ domain_id: "a", environment: "Production" }];
+  assert.ok(sameFilter(resolveFilter(null, inventory).filter, defaultFilter));
+  assert.equal(resolveFilter({ status: "toString" }, inventory).filter.status, "all");
+  assert.equal(resolveFilter({ status: "all", tag: "PRODUCTION" }, inventory).filter.tag, "production");
 });

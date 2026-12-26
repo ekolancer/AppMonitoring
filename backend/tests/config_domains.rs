@@ -2328,3 +2328,46 @@ async fn domain_favorites_are_per_account_and_idempotent() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn dashboard_filters_are_private_and_reject_archived_domains() {
+    let (admin, pool, schema, state, owner, reader) = isolated().await;
+    let router = app::router(state);
+    let path = "/monitor/dashboard-filter";
+    let list = "/monitor/domains";
+    let add = Some(json!({"domains":["app.example"]}));
+    let (status, _) = request(&router, "POST", list, Some(&owner), add, None).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, domains) = request(&router, "GET", list, Some(&reader), None, None).await;
+    let id = &domains[0]["domain_id"];
+    assert!(id.is_string());
+    let filter = json!({"status":"healthy","tag":"portal","domain_id":id});
+    for method in ["GET", "PUT"] {
+        let body = (method == "PUT").then(|| filter.clone());
+        let (status, _) = request(&router, method, path, None, body, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+    let put = |value| request(&router, "PUT", path, Some(&reader), Some(value), None);
+    let (status, saved) = put(filter.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved, filter);
+    for (account, expected) in [(&owner, Value::Null), (&reader, filter.clone())] {
+        let (status, data) = request(&router, "GET", path, Some(account), None, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(data, expected);
+    }
+    assert!(put(json!({"status":"bogus"})).await.0.is_client_error());
+    let archive = "/monitor/domains/app.example";
+    let (status, _) = request(&router, "DELETE", archive, Some(&owner), None, None).await;
+    assert!(status.is_success());
+    assert_eq!(put(filter).await.0, StatusCode::NOT_FOUND);
+    let reset = json!({"status":"all","tag":null,"domain_id":null});
+    assert_eq!(put(reset.clone()).await.1, reset);
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

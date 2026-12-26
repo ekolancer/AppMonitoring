@@ -975,8 +975,69 @@ async fn set_favorite(
     Ok(Json(json!({"domain":domain,"favorite":input.favorite})))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DashboardFilter {
+    status: String,
+    tag: Option<String>,
+    domain_id: Option<uuid::Uuid>,
+}
+
+async fn dashboard_filter(
+    State(state): State<AppState>,
+    principal: Principal,
+) -> Result<Json<Value>, ApiError> {
+    let filter = sqlx::query_scalar::<_, Value>(
+        "SELECT jsonb_build_object('status',status,'tag',tag,'domain_id',domain_id)
+         FROM monitor_dashboard_filters WHERE user_id=$1",
+    )
+    .bind(principal.user_id)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(ApiError::storage_from)?;
+    Ok(Json(filter.unwrap_or(Value::Null)))
+}
+
+async fn save_dashboard_filter(
+    State(state): State<AppState>,
+    principal: Principal,
+    Json(input): Json<DashboardFilter>,
+) -> Result<Json<Value>, ApiError> {
+    if !matches!(
+        input.status.as_str(),
+        "all" | "healthy" | "degraded" | "unstable" | "down" | "application_error"
+            | "maintenance" | "unknown" | "stale" | "online" | "offline" | "ssl-warn"
+    ) || input.tag.as_ref().is_some_and(|tag| {
+        tag.trim().is_empty() || tag.len() > 4096 || tag.chars().any(char::is_control)
+    }) {
+        return Err(ApiError::validation());
+    }
+    let saved = sqlx::query_scalar::<_, Value>(
+        "INSERT INTO monitor_dashboard_filters(user_id,status,tag,domain_id)
+         SELECT $1,$2,$3,$4 WHERE $4::uuid IS NULL OR EXISTS (
+             SELECT 1 FROM monitored_domains WHERE domain_id=$4
+               AND managed AND is_active AND retired_at IS NULL)
+         ON CONFLICT(user_id) DO UPDATE SET
+             status=excluded.status,tag=excluded.tag,domain_id=excluded.domain_id
+         RETURNING jsonb_build_object('status',status,'tag',tag,'domain_id',domain_id)",
+    )
+    .bind(principal.user_id)
+    .bind(input.status)
+    .bind(input.tag)
+    .bind(input.domain_id)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::not_found)?;
+    Ok(Json(saved))
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route(
+            "/monitor/dashboard-filter",
+            get(dashboard_filter).put(save_dashboard_filter),
+        )
         .route("/monitor/domains", get(list).post(add))
         .route(
             "/monitor/domains/{domain}/favorite",

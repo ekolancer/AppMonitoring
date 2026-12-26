@@ -204,6 +204,8 @@ export const api = {
   health: (options = {}) => apiRequest("/health/ready", { ...options, auth: false }),
   getArchivedDomains: ({ after, ...options } = {}) => apiRequest(`/monitor/domains/archive/list${query({ after })}`, options),
   getDomains: (options) => apiRequest("/monitor/domains", { ...options, revalidate: true }),
+  getDashboardFilter: (options) => apiRequest("/monitor/dashboard-filter", options),
+  saveDashboardFilter: (body) => apiRequest("/monitor/dashboard-filter", { method: "PUT", body }),
   setDomainFavorite: (domain, favorite) => apiRequest(`/monitor/domains/${enc(domain)}/favorite`, {
     method: "PUT", body: { favorite },
   }),

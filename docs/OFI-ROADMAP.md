@@ -574,7 +574,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 ### Fase 6 · P2
 
 - [x] **APP-22** Simpan domain favorit per pengguna dan tampilkan di bagian atas daftar.
-- [ ] **APP-23** Simpan filter per pengguna dan tangani tag atau domain yang sudah dihapus.
+- [x] **APP-23** Simpan filter per pengguna dan tangani tag atau domain yang sudah dihapus.
 - [ ] **APP-88** Tambahkan grafik kecil latency per domain dan tandai celah observasi.
 - [ ] **APP-89** Sediakan tabel ringkas untuk banyak domain sambil menjaga keterbacaan dan akses keyboard.
 - [ ] **APP-90** Tambahkan mode layar penuh dengan waktu, status koneksi dan pembaruan terakhir.
@@ -648,6 +648,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** Daftar domain memuat penanda favorit lewat satu join berdasarkan akun. Tidak ada polling atau permintaan baca tambahan. [Pengelompokan dashboard](../frontend/netwatch-ui/src/lib/domain-groups.js) memisahkan favorit dalam satu lintasan setelah filter dan pengurutan.
 - **Extend** Bintang custom di kartu dan daftar menyimpan pilihan lewat `PUT /monitor/domains/{domain}/favorite`. Server memakai identitas sesi. [Migrasi 0065](../backend/migrations/0065_domain_favorites.sql) menyimpan pasangan pengguna dan domain secara unik. Grup Favorit muncul paling atas. Bila penyimpanan gagal, urutan sebelumnya tetap terlihat.
 - **Verifikasi** 110 tes frontend termasuk 1.000 domain sintetis dan 10 tes integrasi konfigurasi domain di TimescaleDB terisolasi lulus. [Tes favorit](../backend/tests/config_domains.rs) mencakup dua akun, permintaan berulang, akses tanpa sesi dan domain tidak ditemukan. Chrome dengan API simulasi pada 360, 390, 1.150 dan 1.200 piksel memverifikasi kartu, daftar, fokus keyboard setelah berpindah grup, muat ulang, batal favorit dan gagal simpan. ESLint berkas terkait, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
+
+### Bukti APP-23
+
+- **Preserve** Kartu kesehatan dan daftar memakai cakupan domain serta tag yang sama. Favorit, urutan dan grup tetap berlaku. Filter status yang ditangguhkan saat gagal refresh tetap dipertahankan.
+- **Optimize** Preferensi dibaca sekali per sesi dan ditulis saat pengguna memilih Simpan filter. [Validasi pilihan](../frontend/netwatch-ui/src/lib/dashboard-preferences.js) memakai inventaris aktif sehingga hasil status kosong tidak dianggap sebagai penghapusan domain atau tag.
+- **Extend** [Migrasi 0066](../backend/migrations/0066_dashboard_filters.sql) menyimpan satu kombinasi status, tag dan ID domain per akun. GET dan PUT `/monitor/dashboard-filter` memakai identitas sesi. Kontrol custom memulihkan pilihan saat login, mengabaikan referensi yang tidak tersedia dan memberi pemberitahuan. Hapus filter mengosongkan pilihan sementara. Simpan filter memperbarui preferensi setelah konfirmasi server.
+- **Verifikasi** 113 tes frontend dan 11 tes integrasi konfigurasi domain di TimescaleDB terisolasi lulus, termasuk pemisahan akun dan penolakan domain arsip. Chrome dengan API simulasi pada 360, 390, 1.150 dan 1.200 piksel memverifikasi dua peran, keyboard, muat ulang, pemulihan, penghapusan domain dan tag, gagal simpan dan coba ulang setelah gagal muat. ESLint berkas terkait, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
 
 ### Verifikasi fase 6
 

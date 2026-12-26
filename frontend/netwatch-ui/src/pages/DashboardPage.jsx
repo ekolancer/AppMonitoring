@@ -1,3 +1,4 @@
+import { DashboardPreferenceBar } from "../components/DashboardPreferenceBar";
 import { useCallback, useRef, useLayoutEffect, useMemo, useState, useEffect } from "react";
 import { IncidentSummary } from "../components/IncidentSummary";
 import { MonitoringFreshness } from "../components/MonitoringFreshness";
@@ -57,7 +58,7 @@ function SummaryPanel({ title, counts, labels }) {
 }
 
 export function DashboardPage({
-  onFavorite, isAdmin, metadata, onMetadataSaved, fleet, scope, activeTag, setActiveTag, onFilter, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
+  preferences, domainScope, onFavorite, isAdmin, metadata, onMetadataSaved, fleet, scope, activeTag, setActiveTag, onFilter, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
   filter, schedStatus, systemHealth, config, updatedAt, now, refreshError, onRetry, suspendedFilter }) {
   const t = T.ID;
   const [saving, setSaving] = useState(new Set());
@@ -101,13 +102,15 @@ export function DashboardPage({
   const [trendError, setTrendError] = useState(null);
   const [trend, setTrend] = useState(null); // null = loading, [] = no data, [...] = real points
 
+  const activeDomain = preferences.filter.domain_id
+    ? preferences.inventory.find(item => item.domain_id === preferences.filter.domain_id)?.domain
+    : null;
   const selected = scope.rows[filter];
   const stats = useMemo(() => filter === "all" ? scope : summarizeDomains(selected, warnDays, criticalDays),
     [filter, scope, selected, warnDays, criticalDays]);
   const { entries, ssl, coverage, security } = stats;
   function resetFilters() {
-    onFilter("all");
-    setActiveTag(null);
+    preferences.change({ status: "all", tag: null, domain_id: null });
   }
   const filtered = useMemo(() => [...selected].sort((a, b) => {
     const result = a.domain.localeCompare(b.domain, undefined, { numeric: true, sensitivity: "base" });
@@ -243,7 +246,7 @@ export function DashboardPage({
               <section className="dashboard-panel dashboard-spotlight-domains" aria-labelledby="dashboard-total-title">
                 <header className="dashboard-panel-heading"><h2 id="dashboard-total-title">Total Domain</h2></header>
                 <div className="dashboard-count-body">
-                  <div className="dashboard-count"><strong>{stats.total}</strong><p>{dashboardFilters[filter]}{activeTag && " · " + activeTag}</p></div>
+                  <div className="dashboard-count"><strong>{stats.total}</strong><p>{dashboardFilters[filter]}{activeDomain && " · " + activeDomain}{activeTag && " · " + activeTag}</p></div>
                   <StatusBreakdown label={`Proporsi hasil terkini: ${stats.online} online, ${stats.offline} offline`}
                     categories={[
                       { name: "Online", count: stats.online, tone: "online", icon: CircleCheck },
@@ -372,11 +375,12 @@ export function DashboardPage({
           <div className="dashboard-selection">
             <FilterChoice label="Filter status domain" value={filter} onChange={onFilter}
               options={Object.fromEntries(Object.entries(dashboardFilters).map(([id, name]) => [id, name + " · " + scope.counts[id]]))} />
+            <DashboardPreferenceBar preferences={preferences} />
             <span role="status">{filtered.length} dari {fleet.total} domain{activeTag && " · " + activeTag}</span>
-            {(filter !== "all" || activeTag !== null) && <button type="button" onClick={resetFilters}>Hapus filter</button>}
+            {(preferences.filter.status !== "all" || activeTag !== null || preferences.filter.domain_id) && <button type="button" onClick={resetFilters}>Hapus filter</button>}
           </div>
           <div className="dashboard-toolbar">
-            <div className="dashboard-toolbar-tags"><TagFilterBar entries={fleet.rows[filter]} activeTag={activeTag} onTagChange={setActiveTag} /></div>
+            <div className="dashboard-toolbar-tags"><TagFilterBar entries={domainScope.rows[filter]} activeTag={activeTag} onTagChange={setActiveTag} /></div>
             <div className="dashboard-toolbar-actions">
               <FilterChoice label="Urutkan domain" value={sortOrder} onChange={setDashboardSort}
                 options={{ asc: "Nama A–Z", desc: "Nama Z–A" }} />
