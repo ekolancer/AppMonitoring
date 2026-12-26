@@ -1,3 +1,4 @@
+import { workerState } from "../../lib/engine-health";
 import { accountRoleLabel } from "../../lib/account-roles";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpRight, HelpCircle } from "lucide-react";
@@ -63,9 +64,24 @@ function StorageForecast({ forecast }) {
   </>;
 }
 
+export function StorageDetails({ health }) {
+  const storage = (health?.storage || []).filter(volume => storageLabels[volume?.scope]);
+  return <>
+          {storage.length ? <dl className="shell-storage-details">
+            {storage.map(volume => <div key={volume.scope}>
+              <dt>{storageLabels[volume.scope]}</dt>
+              <dd>{hasCapacity(volume)
+                ? `${formatBytes(volume.storage_used)} / ${formatBytes(volume.storage_total)} · ${formatBytes(volume.storage_free)} tersedia`
+                : "Kapasitas tidak tersedia"}</dd>
+            </div>)}
+          </dl> : <p>Data penyimpanan belum tersedia.</p>}
+          <StorageForecast forecast={health?.storage_forecast} />
+          <p>Ukuran database PostgreSQL dilaporkan terpisah dari kapasitas filesystem yang terlihat oleh backend.</p>
+  </>;
+}
+
 function StorageSummary({ health, loading }) {
   const root = health?.system;
-  const storage = (health?.storage || []).filter(volume => storageLabels[volume?.scope]);
   const capacity = hasCapacity(root);
   const percent = capacity ? percentOf(root.storage_used, root.storage_total) : null;
   const remaining = capacity ? percentOf(root.storage_free, root.storage_total) : null;
@@ -82,16 +98,7 @@ function StorageSummary({ health, loading }) {
         <Dialog.Content className="shell-footer-dialog">
           <Dialog.Title>Rincian penyimpanan</Dialog.Title>
           <Dialog.Description>Kapasitas dilaporkan per filesystem. Host backend dan direktori backup bisa berada pada filesystem yang sama.</Dialog.Description>
-          {storage.length ? <dl className="shell-storage-details">
-            {storage.map(volume => <div key={volume.scope}>
-              <dt>{storageLabels[volume.scope]}</dt>
-              <dd>{hasCapacity(volume)
-                ? `${formatBytes(volume.storage_used)} / ${formatBytes(volume.storage_total)} · ${formatBytes(volume.storage_free)} tersedia`
-                : "Kapasitas tidak tersedia"}</dd>
-            </div>)}
-          </dl> : <p>Data penyimpanan belum tersedia.</p>}
-          <StorageForecast forecast={health?.storage_forecast} />
-          <p>Ukuran database PostgreSQL dilaporkan terpisah dari kapasitas filesystem yang terlihat oleh backend.</p>
+          <StorageDetails health={health} />
           <Dialog.Close className="shell-control">Tutup</Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>
@@ -113,14 +120,6 @@ function StorageSummary({ health, loading }) {
       })}
     </div>
   </section>;
-}
-
-function workerState(worker) {
-  if (!worker) return { label: "Belum diketahui", tone: "neutral" };
-  if (worker.responsive && worker.error_code) return { label: "Terganggu", tone: "warning" };
-  if (worker.responsive) return { label: "Online", tone: "ok" };
-  if (!worker.last_attempt_at) return { label: "Belum terpantau", tone: "neutral" };
-  return { label: "Tidak responsif", tone: "warning" };
 }
 
 export function SidebarFooter({

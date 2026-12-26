@@ -58,7 +58,7 @@ function SummaryPanel({ title, counts, labels }) {
 
 export function DashboardPage({
   isAdmin, metadata, onMetadataSaved, fleet, scope, activeTag, setActiveTag, onFilter, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
-  filter, schedStatus, config, updatedAt, now, refreshError, onRetry, suspendedFilter }) {
+  filter, schedStatus, systemHealth, config, updatedAt, now, refreshError, onRetry, suspendedFilter }) {
   const t = T.ID;
   const [actionTarget, setActionTarget] = useState(null);
   const actionEntry = actionTarget && fleet.entries.find(item => item.domain === actionTarget.domain);
@@ -203,7 +203,8 @@ export function DashboardPage({
         <MonitoringFreshness entries={entries} updatedAt={updatedAt} now={now}
           error={refreshError} onRetry={onRetry} suspendedFilter={suspendedFilter} />
         <IncidentSummary observedAt={schedStatus?.observed_at} onIncident={onIncident} />
-        <MonitoringEngineHealth engine={schedStatus?.engine} />
+        <MonitoringEngineHealth status={schedStatus} systemHealth={systemHealth}
+          onBackup={isAdmin ? () => onSelect("backups") : null} />
 
         {fleet.total > 0 && (
           <div className="dashboard-overview">

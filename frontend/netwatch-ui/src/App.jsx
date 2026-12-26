@@ -371,7 +371,7 @@ function AppInner() {
           page === "reports" ? <ReportsPage domains={snapshot.domains} /> :
           page === "backups" && isAdmin ? <BackupPage username={auth.username} /> :
           page === "help" ? <HelpPage /> :
-          page === "dashboard" ? <DashboardPage updatedAt={snapshot.resultsUpdatedAt} now={observationNow}
+          page === "dashboard" ? <DashboardPage systemHealth={systemHealth} updatedAt={snapshot.resultsUpdatedAt} now={observationNow}
             refreshError={loadError} onRetry={() => refresh()} suspendedFilter={filter !== displayFilter ? filter : null}
             isAdmin={isAdmin} metadata={domains} onMetadataSaved={updateDomainMetadata}
             onIncident={openIncident} fleet={fleet} scope={summary}

@@ -566,7 +566,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - [x] **APP-87** Tampilkan umur data, waktu pembaruan terakhir dan indikator kegagalan refresh tanpa menghapus hasil terakhir.
 - [x] **APP-91** Tambahkan aksi cepat untuk pemeriksaan manual, diagnostik, catatan dan riwayat sesuai hak akses.
 - [x] **APP-92** Satukan overview, performa, timeline, incident, DNS, SSL, keamanan dan konfigurasi di detail domain.
-- [ ] **APP-93** Tampilkan status scheduler, lag, antrean, worker, penyimpanan dan backup dengan tautan ke rincian.
+- [x] **APP-93** Tampilkan status scheduler, lag, antrean, worker, penyimpanan dan backup dengan tautan ke rincian.
 - [ ] **APP-94** Tampilkan jumlah notifikasi belum dibaca dan sinkronkan saat dibaca di pusat notifikasi.
 
 ### Fase 6 · P2
@@ -625,6 +625,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** Grafik performa, timeline, tren DNS bulan berjalan (WIB) dan daftar insiden dimuat saat tab dibuka. Draf konfigurasi tetap tersedia saat berpindah tab dalam domain yang sama.
 - **Extend** Delapan tab NOC custom menyatukan Overview, Performa, Timeline, Insiden, DNS, SSL, Keamanan dan Konfigurasi. [Insiden domain](../frontend/netwatch-ui/src/components/DomainIncidents.jsx) mendukung filter, paginasi dan tautan detail. Respons lintas domain atau ID tidak valid ditolak.
 - **Verifikasi** 102 tes frontend lulus. Chrome dengan API simulasi pada lebar 360, 390, 1.150 dan 1.200 piksel memverifikasi delapan tab, keyboard, izin pengguna dan admin, draf dan simpan konfigurasi, filter, penolakan insiden lintas domain, coba lagi dan navigasi detail insiden. ESLint berkas yang diubah, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
+
+### Bukti APP-93
+
+- **Preserve** Rincian worker, digest SSL, observasi dan pool database tetap tersedia. Hanya admin dapat membuka pengelolaan backup.
+- **Optimize** Dashboard memakai sampel status monitoring dan kesehatan sistem yang sudah dimuat. Rincian penyimpanan dan status worker digunakan bersama sidebar tanpa menambah polling.
+- **Extend** [Panel mesin monitoring](../frontend/netwatch-ui/src/components/MonitoringEngineHealth.jsx) menyediakan enam indikator dengan tombol rincian custom. Lag mengukur keterlambatan jadwal paling awal terhadap waktu sampel server, terpisah dari usia antrean. Status backup menunjukkan hasil terakhir, bukan jaminan arsip masih tersedia.
+- **Verifikasi** 105 tes frontend lulus, termasuk [lag, status volume dan hasil backup](../frontend/netwatch-ui/src/lib/engine-health.test.js). Chrome dengan API simulasi pada 360, 390, 1.150 dan 1.200 piksel memverifikasi enam rincian melalui keyboard, akses pengguna biasa dan navigasi admin ke pengelolaan backup. ESLint berkas terkait, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
 
 ### Verifikasi fase 6
 
