@@ -247,6 +247,9 @@ function AppInner() {
   }, [pendingJobIds, refresh]);
 
   const domains = useMemo(() => new Map((snapshot?.domains || []).map((domain) => [domain.domain, domain])), [snapshot?.domains]);
+  const serviceTypes = useMemo(() =>
+    [...new Set((snapshot?.domains ?? []).map(item => item.service_type).filter(Boolean))].sort(),
+  [snapshot?.domains]);
   const settings = snapshot?.config.settings;
   const schedulerInterval = settings?.scheduler_interval ?? snapshot?.status?.interval;
   const entries = useMemo(() => (snapshot?.results || []).flatMap((entry) => {
@@ -374,7 +377,10 @@ function AppInner() {
             onIncident={openIncident} fleet={fleet} scope={summary}
             activeTag={activeTag} setActiveTag={setActiveTag} onFilter={setFilter} onSelect={navigate} onRecheck={isAdmin && !submitting ? check : null} onRemove={isAdmin ? (domain)=>removeDomain(domain).catch(()=>{}) : null} recheckAll={isAdmin && activeEntries.length && !submitting ? checkAll : null} onAddDomain={isAdmin ? () => navigate("domain-management") : null} filter={displayFilter} schedStatus={loadError ? null : snapshot.status} config={settings} /> :
           current && analyticsDomain === current.domain ? <DomainAnalyticsPage key={current.domain} domain={current.domain} entry={current} onBack={() => setAnalyticsDomain(null)} /> :
-          current ? <DetailPage key={current.domain} entry={current} canDiagnose={isAdmin && current.is_active && current.in_use} onOpenAnalytics={() => setAnalyticsDomain(current.domain)} onBack={() => navigate("dashboard")} onRecheck={isAdmin && !submitting ? () => check(current.domain) : null} onRemove={isAdmin ? () => removeDomain(current.domain) : null} config={settings} /> : <div className="p-8"><p>{text("Domain no longer available.", "Domain tidak lagi tersedia.")}</p><button className="nw-btn-secondary mt-4" onClick={() => navigate("dashboard")}>{text("Dashboard", "Dashboard")}</button></div>}
+          current ? <DetailPage key={current.domain} entry={current} metadata={domains.get(current.domain)}
+            isAdmin={isAdmin} onMetadataSaved={updateDomainMetadata} onIncident={openIncident}
+            serviceTypes={serviceTypes}
+            canDiagnose={isAdmin && current.is_active && current.in_use} onOpenAnalytics={() => setAnalyticsDomain(current.domain)} onBack={() => navigate("dashboard")} onRecheck={isAdmin && !submitting ? () => check(current.domain) : null} onRemove={isAdmin ? () => removeDomain(current.domain) : null} config={settings} /> : <div className="p-8"><p>{text("Domain no longer available.", "Domain tidak lagi tersedia.")}</p><button className="nw-btn-secondary mt-4" onClick={() => navigate("dashboard")}>{text("Dashboard", "Dashboard")}</button></div>}
       </main>
     </div>
     {showConfig && isAdmin && snapshot && <ConfigModal onClose={() => setShowConfig(false)} config={snapshot.config} schedStatus={snapshot.status} onSave={saveConfig} intervalOptions={snapshot.intervals?.options || []} />}

@@ -610,7 +610,8 @@ const networkStages = {
 };
 const networkStageOptions = Object.entries(networkStages).map(([value, { label }]) => ({ value, label }));
 
-function NetworkStageTrend({ domain, period }) {
+export function NetworkStageTrend({ domain, period, dnsOnly = false }) {
+  const [expanded, setExpanded] = useState(false);
   const [stage, setStage] = useState("dns");
   const metric = networkStages[stage];
   const [snapshot, setSnapshot] = useState(null);
@@ -632,7 +633,7 @@ function NetworkStageTrend({ domain, period }) {
     <section className="sla-panel" aria-labelledby="network-stage-trend-title">
       <div className="sla-panel-heading">
         <h2 id="network-stage-trend-title">{metric.title}</h2>
-        <AnalyticsSelect label="Tahap jaringan" value={stage} onChange={setStage} options={networkStageOptions} />
+        {!dnsOnly && <AnalyticsSelect label="Tahap jaringan" value={stage} onChange={setStage} options={networkStageOptions} />}
       </div>
       <p className="sla-muted break-all">{domain} · {period} WIB</p>
       {metric.definition && <p className="sla-muted">{metric.definition}</p>}
@@ -662,9 +663,11 @@ function NetworkStageTrend({ domain, period }) {
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
-            <details>
-              <summary>Data {metric.label} per hari</summary>
-              <div className="sla-table-scroll" role="region" aria-label={metric.title} tabIndex={0}>
+            <button type="button" className="nw-btn-secondary" aria-expanded={expanded}
+              onClick={() => setExpanded(value => !value)}>
+              {expanded ? "Tutup" : "Lihat"} data {metric.label} per hari
+            </button>
+              <div hidden={!expanded} className="sla-table-scroll" role="region" aria-label={metric.title} tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead><tr>{["Tanggal WIB", "Rata-rata (ms)", "Sampel durasi", ...(metric.failure ? [metric.failure] : [])].map(label =>
                     <th scope="col" className={cell} key={label}>{label}</th>,
@@ -677,7 +680,7 @@ function NetworkStageTrend({ domain, period }) {
                   </tr>)}</tbody>
                 </table>
               </div>
-            </details>
+
           </>}
         </>}
     </section>

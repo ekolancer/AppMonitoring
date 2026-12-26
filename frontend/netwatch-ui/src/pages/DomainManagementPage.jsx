@@ -489,7 +489,19 @@ const RESPONSE_SIZE_FIELDS = [
   ["max_response_size_bytes", "Ukuran maksimum respons (byte)"],
 ];
 
-function DomainDetailPanel({
+function MetadataChoice({ label, value, options, onChange }) {
+  return (
+    <Select value={value || "default"} onValueChange={key => onChange(key === "default" ? "" : key)}>
+      <SelectTrigger className="dm-select-trigger" aria-label={label}><SelectValue /></SelectTrigger>
+      <SelectContent className="dm-select-menu">
+        {Object.entries(options).map(([key, name]) =>
+          <SelectItem key={key} value={key}>{name}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+export function DomainDetailPanel({
   domain,
   entry,
   onBack,
@@ -708,14 +720,14 @@ function DomainDetailPanel({
     }
   };
 
-  const cancelEdit = () => {
+  const resetEditor = (editing = false) => {
     setHttpCodes(savedHttpCodes);
     setTrackTitle(Array.isArray(domain.http_title_tracking));
     setTitlePatterns(domain.http_title_tracking?.join("\n") ?? "");
     setStableSelectors((domain.stable_html_selectors ?? []).join("\n"));
     setEndpointPaths(savedEndpoints);
     setEndpointRules(savedEndpointRules);
-    setEditing(false);
+    setEditing(editing);
     setForm({
       ...configuredOverrides,
       min_response_size_bytes: domain.min_response_size_bytes ?? null,
@@ -782,16 +794,16 @@ function DomainDetailPanel({
     <div className="dm-detail" aria-busy={saving}>
       <section className="dm-detail-hero">
         <div className="dm-detail-heading">
-          <nav aria-label="Breadcrumb" className="dm-breadcrumb">
+          {onBack && <nav aria-label="Breadcrumb" className="dm-breadcrumb">
             <button onClick={onBack} disabled={saving}>
               <ArrowLeft size={13} />
               Domain
             </button>
             <ChevronRight size={12} />
             <span>{editing ? "Edit" : "Detail"}</span>
-          </nav>
+          </nav>}
           <div className="dm-detail-title-row">
-            <h2>{domain.domain}</h2>
+            <h2>{onBack ? domain.domain : "Konfigurasi monitoring"}</h2>
             <div className="dm-detail-badges">
               <span
                 className="dm-badge"
@@ -810,7 +822,7 @@ function DomainDetailPanel({
                 {currentInUse ? t.dmStatInUse : t.dmStatUnused}
               </span>
               {isAdmin && !editing && (
-                <button className="dm-button" onClick={() => setEditing(true)}>
+                <button className="dm-button" onClick={() => resetEditor(true)}>
                   <Edit2 size={15} />
                   Edit
                 </button>
@@ -990,10 +1002,10 @@ function DomainDetailPanel({
           <FieldRow icon={Globe} label="Deteksi perubahan judul">
             {editing ? (
               <div>
-                <label>
-                  <input type="checkbox" checked={trackTitle} onChange={event => setTrackTitle(event.target.checked)} />
-                  {" "}Pantau perubahan judul
-                </label>
+                <div className="flex items-center gap-2">
+                  <Toggle label="Pantau perubahan judul" value={trackTitle} onChange={setTrackTitle} disabled={saving} />
+                  Pantau perubahan judul
+                </div>
                 {trackTitle && (
                   <label>
                     Pola regex yang diabaikan, satu per baris
@@ -1092,17 +1104,8 @@ function DomainDetailPanel({
           </FieldRow>
           <FieldRow icon={Activity} label="Kritikalitas domain">
             {editing ? (
-              <select
-                className="dm-input"
-                aria-label="Kritikalitas domain"
-                value={form.criticality}
-                onChange={(event) => set("criticality", event.target.value)}
-              >
-                <option value="">Bawaan</option>
-                {Object.entries(CRITICALITY_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
+              <MetadataChoice label="Kritikalitas domain" value={form.criticality}
+                options={{ default: "Bawaan", ...CRITICALITY_LABELS }} onChange={value => set("criticality", value)} />
             ) : (
               <span>{CRITICALITY_LABELS[domain.criticality] ?? "Bawaan"}</span>
             )}
@@ -1114,16 +1117,8 @@ function DomainDetailPanel({
           )}
           <FieldRow icon={Clock} label="Profil monitoring">
             {editing ? (
-              <select
-                className="dm-input"
-                aria-label="Profil monitoring"
-                value={form.monitoring_profile}
-                onChange={(event) => set("monitoring_profile", event.target.value)}
-              >
-                {Object.entries(MONITORING_PROFILES).map(([key, label]) => (
-                  <option key={key} value={key}>{label}</option>
-                ))}
-              </select>
+              <MetadataChoice label="Profil monitoring" value={form.monitoring_profile}
+                options={MONITORING_PROFILES} onChange={value => set("monitoring_profile", value)} />
             ) : (
               <span>{MONITORING_PROFILES[domain.monitoring_profile] ?? "Standard"}</span>
             )}
@@ -1175,17 +1170,8 @@ function DomainDetailPanel({
           </FieldRow>
           <FieldRow icon={Globe} label="Lingkungan">
             {editing ? (
-              <select
-                className="dm-input"
-                aria-label="Lingkungan domain"
-                value={form.environment}
-                onChange={(event) => set("environment", event.target.value)}
-              >
-                <option value="">Tanpa lingkungan</option>
-                {Object.entries(ENVIRONMENT_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
+              <MetadataChoice label="Lingkungan domain" value={form.environment}
+                options={{ default: "Tanpa lingkungan", ...ENVIRONMENT_LABELS }} onChange={value => set("environment", value)} />
             ) : (
               <span>{environmentLabel(domain.environment)}</span>
             )}
@@ -1250,7 +1236,7 @@ function DomainDetailPanel({
             <button
               className="dm-button"
               disabled={saving}
-              onClick={cancelEdit}
+              onClick={() => resetEditor()}
             >
               {t.cancel}
             </button>

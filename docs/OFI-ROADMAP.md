@@ -565,7 +565,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - [x] **APP-86** Sediakan pencarian global domain, tag dan incident sesuai izin pengguna.
 - [x] **APP-87** Tampilkan umur data, waktu pembaruan terakhir dan indikator kegagalan refresh tanpa menghapus hasil terakhir.
 - [x] **APP-91** Tambahkan aksi cepat untuk pemeriksaan manual, diagnostik, catatan dan riwayat sesuai hak akses.
-- [ ] **APP-92** Satukan overview, performa, timeline, incident, DNS, SSL, keamanan dan konfigurasi di detail domain.
+- [x] **APP-92** Satukan overview, performa, timeline, incident, DNS, SSL, keamanan dan konfigurasi di detail domain.
 - [ ] **APP-93** Tampilkan status scheduler, lag, antrean, worker, penyimpanan dan backup dengan tautan ke rincian.
 - [ ] **APP-94** Tampilkan jumlah notifikasi belum dibaca dan sinkronkan saat dibaca di pusat notifikasi.
 
@@ -618,6 +618,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** Satu [panel aksi cepat](../frontend/netwatch-ui/src/components/DomainActions.jsx) untuk domain terpilih menggantikan dialog arsip per baris. Catatan berasal dari metadata yang sudah dimuat. Riwayat diminta saat dibuka, lima hasil per halaman. Panel dan halaman detail berbagi [pengambilan riwayat dan pemantauan job diagnostik](../frontend/netwatch-ui/src/components/useDomainChecks.js). Tidak ada perubahan skema, API atau peran.
 - **Extend** Tombol tiga titik membuka aksi cepat tanpa meninggalkan dashboard. Panel menampilkan hasil diagnostik, status job yang dapat dilanjutkan, catatan dengan pengubah dan waktu WIB, serta riwayat HTTP dan latensi. Penyimpanan hanya mengirim kolom catatan dengan batas 4.000 byte.
 - **Verifikasi** 101 tes frontend lulus termasuk [regresi izin dan batas catatan](../frontend/netwatch-ui/src/lib/domain-actions.test.js). Dua tes integrasi TimescaleDB terisolasi untuk matriks peran dan catatan operasional lulus. Chrome dengan API simulasi pada 360, 390, 1.150 dan 1.200 piksel memverifikasi kartu dan daftar, dua peran, jeda, pemeriksaan manual, kelanjutan job tanpa submit ulang, edit catatan, paginasi, pembatalan arsip dan pengembalian fokus setelah Escape. ESLint berkas JS/JSX yang berubah, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
+
+### Bukti APP-92
+
+- **Preserve** [Detail domain](../frontend/netwatch-ui/src/pages/DetailPage.jsx) mempertahankan identitas, metrik, aksi dan riwayat. Editor konfigurasi memakai validasi dan hak akses manajemen domain. Hanya admin dapat menyunting.
+- **Optimize** Grafik performa, timeline, tren DNS bulan berjalan (WIB) dan daftar insiden dimuat saat tab dibuka. Draf konfigurasi tetap tersedia saat berpindah tab dalam domain yang sama.
+- **Extend** Delapan tab NOC custom menyatukan Overview, Performa, Timeline, Insiden, DNS, SSL, Keamanan dan Konfigurasi. [Insiden domain](../frontend/netwatch-ui/src/components/DomainIncidents.jsx) mendukung filter, paginasi dan tautan detail. Respons lintas domain atau ID tidak valid ditolak.
+- **Verifikasi** 102 tes frontend lulus. Chrome dengan API simulasi pada lebar 360, 390, 1.150 dan 1.200 piksel memverifikasi delapan tab, keyboard, izin pengguna dan admin, draf dan simpan konfigurasi, filter, penolakan insiden lintas domain, coba lagi dan navigasi detail insiden. ESLint berkas yang diubah, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
 
 ### Verifikasi fase 6
 

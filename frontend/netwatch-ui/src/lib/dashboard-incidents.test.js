@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadDashboardIncidents } from "./dashboard-incidents.js";
-import { incidentIdFromPath } from "./incident-navigation.js";
+import { incidentIdFromPath, isDomainIncidentPage } from "./incident-navigation.js";
 
 const end = Date.parse("2026-01-01T00:00:00+07:00");
 const incident = {
@@ -34,4 +34,16 @@ test("empty pages are distinct from incomplete data or invalid detail links", as
   for (const bad of [null, { total: 2, incidents: [] }, { total: 1, incidents: [{ ...incident, incident_id: "bad" }] }]) {
     await assert.rejects(loadDashboardIncidents(async (_, opts) => opts.status ? empty : bad, end));
   }
+});
+
+test("domain detail accepts empty and paginated incidents only for the selected domain", () => {
+  const domain = "api.example";
+  const item = { domain, incident_id: "f494fb4e-0a48-4492-8a02-9d5083404590" };
+  assert.ok(isDomainIncidentPage({ total: 0, incidents: [] }, domain));
+  assert.ok(isDomainIncidentPage({ total: 12, incidents: [item] }, domain));
+  for (const invalid of [null, { ...item, domain: "other.example" },
+    { ...item, incident_id: 123 }, { ...item, incident_id: item.incident_id + "/" }]) {
+    assert.equal(isDomainIncidentPage({ total: 2, incidents: [item, invalid] }, domain), false);
+  }
+  assert.equal(isDomainIncidentPage({ total: 0, incidents: [item] }, domain), false);
 });
