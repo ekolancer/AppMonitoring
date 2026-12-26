@@ -561,7 +561,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 
 - [x] **APP-83** Ringkas kesehatan aplikasi, SSL, keamanan dan cakupan tanpa menghitung domain ganda.
 - [x] **APP-84** Tampilkan ringkasan incident aktif dan gangguan 24 jam terakhir dengan tautan ke detail.
-- [ ] **APP-85** Filter berdasarkan seluruh status kesehatan dan cocokkan jumlah pada kartu dengan tabel.
+- [x] **APP-85** Filter berdasarkan seluruh status kesehatan dan cocokkan jumlah pada kartu dengan tabel.
 - [ ] **APP-86** Sediakan pencarian global domain, tag dan incident sesuai izin pengguna.
 - [ ] **APP-87** Tampilkan umur data, waktu pembaruan terakhir dan indikator kegagalan refresh tanpa menghapus hasil terakhir.
 - [ ] **APP-91** Tambahkan aksi cepat untuk pemeriksaan manual, diagnostik, catatan dan riwayat sesuai hak akses.
@@ -590,6 +590,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** Dashboard sebelumnya belum menampilkan insiden. Dua permintaan paralel mengambil maksimal tiga baris terbaru per kelompok, tanpa permintaan per domain. Pergantian kelompok memakai data yang sudah dimuat. Panel mengikuti pergantian menit pada jam server, memakai jam perangkat bila waktu server tidak tersedia, dan melewati pemuatan di tab tersembunyi.
 - **Extend** [Panel insiden](../frontend/netwatch-ui/src/components/IncidentSummary.jsx) menampilkan status, domain, jenis gangguan, tingkat keparahan dan waktu WIB. Tautan membuka timeline dalam aplikasi. Saat pembaruan gagal, panel menandai data terakhir dan menyediakan aksi coba lagi. Tidak ada perubahan kontrak API atau skema.
 - **Verifikasi** 89 tes frontend lulus termasuk [fixture batas waktu, total dan ID](../frontend/netwatch-ui/src/lib/dashboard-incidents.test.js). Build produksi lulus. Fixture Chrome 1.050 dan 345 piksel memeriksa dua permintaan awal, perpindahan kelompok, tautan dan pengiriman ID melalui Enter, navigasi semua insiden, kegagalan pembaruan, coba lagi dan kondisi kosong. Pengujian menggunakan respons sintetis. Dua temuan ESLint `react-hooks/set-state-in-effect` di IncidentsPage sudah ada sebelum APP-84.
+
+### Bukti APP-85
+
+- **Preserve** Klasifikasi utama tetap menggunakan `domainHealth` seperti baris domain. Online, Offline dan Peringatan SSL tetap tersedia terpisah. Pemeriksaan ulang massal tetap ditujukan ke domain aktif yang tidak dijeda. Riwayat global, insiden, API dan SLA tidak berubah.
+- **Optimize** Sebelumnya sidebar menghitung SSL dengan ambang hari saja dan domain yang dijeda tersaring sebelum klasifikasi. Kini [ringkasan](../frontend/netwatch-ui/src/lib/dashboard-summary.js) menghitung panjang kelompok baris unik untuk setiap filter. Sertifikat tidak valid dengan sisa 60 hari masuk peringatan yang sama di sidebar dan daftar. Tidak ada permintaan API baru.
+- **Extend** Cakupan APP-83 kini mengikuti filter status dan tag untuk total, HTTP, SSL, keamanan, latensi terkini dan cakupan observasi. Semua domain aktif mencakup Maintenance. Jeda ditampilkan terpisah dari hasil lama. [Kontrol kesehatan](../frontend/netwatch-ui/src/components/DashboardFilters.jsx) menunjukkan pilihan yang tersedia dalam tag aktif. Angka tag mengikuti status terpilih. Hapus filter mengembalikan seluruh domain aktif.
+- **Verifikasi** 91 tes frontend lulus termasuk [regresi](../frontend/netwatch-ui/src/lib/dashboard-summary.test.js) 2.000 entri untuk 1.000 domain unik, status berubah, tag dan kelompok. Fixture Chrome 1.200 dan 360 piksel mencocokkan angka delapan status, total dan baris di Kartu serta List dengan Enter. Kombinasi tag tanpa hasil mempertahankan tag aktif bernilai nol. Reset, grup lingkungan dan filter SSL lulus. ESLint berkas JS/JSX yang berubah, detektor Impeccable dan build produksi lulus. Vite memperingatkan ukuran bundel.
 
 ### Verifikasi fase 6
 

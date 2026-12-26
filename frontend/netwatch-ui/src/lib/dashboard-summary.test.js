@@ -1,6 +1,10 @@
+import { groupDomains } from "./domain-groups.js";
+import { domainHealth } from "./helpers.js";
+import { dashboardTags, tagKey } from "./domain-tags.js";
+import { isCurrentObservation } from "./observation-freshness.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dashboardSummary } from "./dashboard-summary.js";
+import { dashboardFilters, dashboardSummary } from "./dashboard-summary.js";
 
 const up = {
   domain: "app.example", checked_at: "2026-01-02T00:00:00Z", observationState: "current",
@@ -30,7 +34,7 @@ test("HTTP freshness excludes stale and failed refreshes independently of saved 
     { domain: "c", observationState: "missing" },
     { ...up, domain: "d", http: null, security_grade: null },
   ]);
-  assert.deepEqual(s.coverage, { current: 0, stale: 1, missing: 1, unknown: 2 });
+  assert.deepEqual(s.coverage, { paused: 0, current: 0, stale: 1, missing: 1, unknown: 2 });
   assert.equal(s.ssl.unknown, 3);
   assert.deepEqual(s.security, { A: 1, B: 0, C: 0, partial: 1, unknown: 2 });
   assert.equal(s.online + s.offline, 0);
@@ -64,4 +68,47 @@ test("one primary health per domain even during flapping and an outage", () => {
   ].map((changes, index) => ({ ...up, domain: String(index), ...changes })));
   assert.deepEqual(s.health, { healthy: 1, degraded: 1, unstable: 1, down: 1,
     application_error: 1, maintenance: 1, unknown: 1, stale: 1 });
+});
+
+test("every health filter count matches unique rows across tags, groups and operational filters", () => {
+  const states = [{}, { latency_anomaly: true }, { flapping: true }, { http: { online: false } },
+    { http: { online: false, status_code: 503 } }, { monitoring_paused: true, observationState: "stale" },
+    { refreshFailed: true }, { observationState: "stale" }];
+  const rows = Array.from({ length: 1000 }, (_, i) => ({
+    ...up, ...states[i % states.length], domain: i + ".example", tags: i % 3 ? "West" : "East",
+    environment: i % 5 ? "production" : "staging", ssl: { valid: false, days_remaining: 60 },
+  }));
+  const fleet = summary([...rows, ...rows]);
+  for (const tag of [null, "west", "east", "deleted"]) {
+    const subset = summary(fleet.entries.filter(e => !tag || dashboardTags(e).some(t => tagKey(t) === tag)));
+    for (const key of Object.keys(dashboardFilters)) {
+      const visible = subset.rows[key];
+      const groups = groupDomains(visible, "environment");
+      assert.equal(groups.flatMap(g => g.entries).length, subset.counts[key]);
+      const expected = subset.entries.filter(e => {
+        if (key === "all") return true;
+        if (key === "ssl-warn") return isCurrentObservation(e);
+        if (key === "online" || key === "offline") return isCurrentObservation(e) && e.http.online === (key === "online");
+        return domainHealth(e) === key;
+      });
+      assert.deepEqual(visible, expected);
+    }
+  }
+  assert.equal(fleet.counts.maintenance, 125);
+  assert.equal(fleet.counts["ssl-warn"], 625);
+});
+
+test("refresh moves the same domain between rows and never reports paused HTTP as current", () => {
+  const before = summary([up]);
+  const paused = summary([{ ...up, monitoring_paused: true }]);
+  const after = summary([{ ...up, http: { online: false } }]);
+  assert.equal(before.counts.healthy, 1);
+  assert.equal(paused.counts.healthy, 0);
+  assert.equal(paused.counts.maintenance, 1);
+  assert.equal(paused.coverage.paused, 1);
+  assert.equal(paused.coverage.current, 0);
+  assert.equal(paused.counts.online, 0);
+  assert.equal(after.counts.maintenance, 0);
+  assert.equal(after.counts.down, 1);
+  assert.equal(after.counts.offline, 1);
 });

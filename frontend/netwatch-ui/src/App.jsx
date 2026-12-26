@@ -22,7 +22,9 @@ import { UserManageModal } from "./components/modals/UserManageModal";
 import { api } from "./lib/api";
 import { mergeMonitoringResults } from "./lib/monitoring-results.js";
 import { startMonitoringUpdates } from "./lib/monitoring-stream.js";
-import { isCurrentObservation, observationState } from "./lib/observation-freshness.js";
+import { dashboardSummary, summarizeDomains } from "./lib/dashboard-summary.js";
+import { useTagFilter } from "./components/useTagFilter";
+import { observationState } from "./lib/observation-freshness.js";
 
 import { incidentIdFromPath } from "./lib/incident-navigation.js";
 
@@ -45,6 +47,7 @@ function AppInner() {
   }
   const [analyticsDomain, setAnalyticsDomain] = useState(null);
   const [addRequest, setAddRequest] = useState(0);
+  const [activeTag, setActiveTag] = useState(null);
   const [filter, setFilter] = useState("all");
   const [mobileNav, setMobileNav] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
@@ -247,6 +250,7 @@ function AppInner() {
     if (!domain) return [];
     return [{
       ...entry,
+      monitoring_paused: entry.monitoring_paused || domain.in_use === false,
       observationState: observationState(
         entry,
         domain.effective_monitoring?.interval_seconds ?? domain.scan_interval_override,
@@ -264,8 +268,13 @@ function AppInner() {
   }), [snapshot?.results, domains, jobs, loadError, schedulerInterval, observationNow]);
   const activeEntries = useMemo(() => entries.filter((entry) => entry.in_use && entry.is_active), [entries]);
   const current = entries.find((entry) => entry.domain === page);
-  const known = activeEntries.filter((entry) => isCurrentObservation(entry) && typeof entry.http?.online === "boolean");
-  const stats = { all: activeEntries.length, online: known.filter((entry) => entry.http.online).length, offline: known.filter((entry) => !entry.http.online).length, "ssl-warn": activeEntries.filter((entry) => isCurrentObservation(entry) && entry.ssl?.days_remaining != null && entry.ssl.days_remaining <= (settings?.ssl_warn_days ?? 30)).length };
+  const warnDays = settings?.ssl_warn_days ?? 30;
+  const criticalDays = settings?.ssl_critical_days ?? 7;
+  const fleet = useMemo(() => dashboardSummary(entries.filter(entry => entry.is_active),
+    warnDays, criticalDays), [entries, warnDays, criticalDays]);
+  const { filtered: tagged } = useTagFilter(fleet.entries, activeTag);
+  const summary = useMemo(() => tagged === fleet.entries ? fleet
+    : summarizeDomains(tagged, warnDays, criticalDays), [fleet, tagged, warnDays, criticalDays]);
 
   function updateDomainMetadata(updated) {
     setSnapshot((previous) => previous && ({
@@ -313,7 +322,7 @@ function AppInner() {
     refresh();
     return result;
   }
-  const navigation = <Sidebar page={page} filter={filter} stats={stats} isAdmin={isAdmin} auth={auth}
+  const navigation = <Sidebar page={page} filter={filter} stats={summary.counts} isAdmin={isAdmin} auth={auth}
     loadError={loadError} connected={Boolean(snapshot)} systemHealth={systemHealth}
     worker={loadError ? null : snapshot?.status?.worker}
     onNavigate={navigate} onFilter={(key) => { setFilter(key); navigate("dashboard"); }} />;
@@ -337,7 +346,8 @@ function AppInner() {
           page === "reports" ? <ReportsPage domains={snapshot.domains} /> :
           page === "backups" && isAdmin ? <BackupPage username={auth.username} /> :
           page === "help" ? <HelpPage /> :
-          page === "dashboard" ? <DashboardPage onIncident={(id) => { setLinkedIncident(id); navigate("incidents"); }} entries={activeEntries} onSelect={navigate} onRecheck={isAdmin && !submitting ? check : null} onRemove={isAdmin ? (domain)=>removeDomain(domain).catch(()=>{}) : null} recheckAll={isAdmin && !submitting ? checkAll : null} onAddDomain={isAdmin ? () => navigate("domain-management") : null} filter={filter} search="" schedStatus={loadError ? null : snapshot.status} config={settings} /> :
+          page === "dashboard" ? <DashboardPage onIncident={(id) => { setLinkedIncident(id); navigate("incidents"); }} fleet={fleet} scope={summary}
+            activeTag={activeTag} setActiveTag={setActiveTag} onFilter={setFilter} onSelect={navigate} onRecheck={isAdmin && !submitting ? check : null} onRemove={isAdmin ? (domain)=>removeDomain(domain).catch(()=>{}) : null} recheckAll={isAdmin && activeEntries.length && !submitting ? checkAll : null} onAddDomain={isAdmin ? () => navigate("domain-management") : null} filter={filter} search="" schedStatus={loadError ? null : snapshot.status} config={settings} /> :
           current && analyticsDomain === current.domain ? <DomainAnalyticsPage key={current.domain} domain={current.domain} entry={current} onBack={() => setAnalyticsDomain(null)} /> :
           current ? <DetailPage key={current.domain} entry={current} canDiagnose={isAdmin && current.is_active && current.in_use} onOpenAnalytics={() => setAnalyticsDomain(current.domain)} onBack={() => navigate("dashboard")} onRecheck={isAdmin && !submitting ? () => check(current.domain) : null} onRemove={isAdmin ? () => removeDomain(current.domain) : null} config={settings} /> : <div className="p-8"><p>{text("Domain no longer available.", "Domain tidak lagi tersedia.")}</p><button className="nw-btn-secondary mt-4" onClick={() => navigate("dashboard")}>{text("Dashboard", "Dashboard")}</button></div>}
       </main>

@@ -4,10 +4,13 @@ import { useMemo } from "react";
 import { dashboardTags, tagOptions } from "../lib/domain-tags";
 
 export function TagFilterBar({ entries, activeTag, onTagChange }) {
-  const options = useMemo(() => [
-    { value: null, label: "Semua", count: entries.length },
-    ...tagOptions(entries, dashboardTags),
-  ], [entries]);
+  const options = useMemo(() => {
+    const tags = tagOptions(entries, dashboardTags);
+    if (activeTag !== null && !tags.some(tag => tag.value === activeTag)) {
+      tags.unshift({ value: activeTag, label: activeTag, count: 0 });
+    }
+    return [{ value: null, label: "Semua", count: entries.length }, ...tags];
+  }, [entries, activeTag]);
 
   return (
     <div className="dashboard-tag-filter" aria-label="Filter tags">

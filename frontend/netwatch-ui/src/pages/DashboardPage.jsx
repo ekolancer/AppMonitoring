@@ -2,7 +2,7 @@ import { useMemo, useState, useEffect } from "react";
 import { IncidentSummary } from "../components/IncidentSummary";
 import { MonitoringEngineHealth } from "../components/MonitoringEngineHealth";
 import {
-  RefreshCw, Satellite, Zap, LayoutGrid, List, SlidersHorizontal,
+  RefreshCw, Satellite, Zap, LayoutGrid, List,
   CircleCheck, CircleX, Info, TriangleAlert
 } from "lucide-react";
 import {
@@ -14,12 +14,11 @@ import { cn } from "@/lib/utils";
 import { T } from "../lib/i18n";
 import { api } from "../lib/api";
 import { isCurrentObservation } from "../lib/observation-freshness.js";
-import { dashboardSummary, sslStatus } from "../lib/dashboard-summary.js";
-import { domainHealthLabels } from "../lib/helpers.js";
+import { dashboardFilters, summarizeDomains } from "../lib/dashboard-summary.js";
+import { FilterChoice, HealthFilters } from "../components/DashboardFilters";
 import { GlobalTrend } from "../components/GlobalTrend";
 import { MonitorRow } from "../components/MonitorRow";
 import { TagFilterBar } from "../components/TagFilter";
-import { useTagFilter } from "../components/useTagFilter";
 import { groupDomains } from "../lib/domain-groups";
 
 function StatusBreakdown({ categories, label }) {
@@ -56,40 +55,36 @@ function SummaryPanel({ title, counts, labels }) {
 }
 
 export function DashboardPage({
-  entries: results, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
+  fleet, scope, activeTag, setActiveTag, onFilter, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
   filter, schedStatus, config, }) {
   const t = T.ID;
   const warnDays = config?.ssl_warn_days ?? 30;
   const criticalDays = config?.ssl_critical_days ?? 7;
-  const [activeTag, setActiveTag] = useState(null);
   const [groupBy, setGroupBy] = useState("none");
   const [layout, setLayout] = useState(() => { try { return localStorage.getItem("appmon-dashboard-layout") === "list" ? "list" : "cards"; } catch { return "cards"; } });
   const [sortOrder, setSortOrder] = useState(() => { try { return localStorage.getItem("appmon-dashboard-sort") === "desc" ? "desc" : "asc"; } catch { return "asc"; } });
   const [trendError, setTrendError] = useState(null);
   const [trend, setTrend] = useState(null); // null = loading, [] = no data, [...] = real points
 
-  const stats = useMemo(() => dashboardSummary(results, warnDays, criticalDays), [results, warnDays, criticalDays]);
+  const selected = scope.rows[filter];
+  const stats = useMemo(() => filter === "all" ? scope : summarizeDomains(selected, warnDays, criticalDays),
+    [filter, scope, selected, warnDays, criticalDays]);
   const { entries, ssl, coverage, security } = stats;
-  const statusFiltered = useMemo(() => {
-    let list = entries;
-    if (filter === "online") list = list.filter((e) => e.http?.online === true && isCurrentObservation(e));
-    if (filter === "offline") list = list.filter((e) => e.http?.online === false && isCurrentObservation(e));
-    if (filter === "ssl-warn") list = list.filter(e => ["critical", "invalid", "warning"].includes(sslStatus(e, warnDays, criticalDays)));
-    return list;
-  }, [entries, filter, warnDays, criticalDays]);
-
-  const { filtered: tagFiltered } = useTagFilter(statusFiltered, activeTag);
-  const filtered = useMemo(() => [...tagFiltered].sort((a, b) => {
+  function resetFilters() {
+    onFilter("all");
+    setActiveTag(null);
+  }
+  const filtered = useMemo(() => [...selected].sort((a, b) => {
     const result = a.domain.localeCompare(b.domain, undefined, { numeric: true, sensitivity: "base" });
     return sortOrder === "asc" ? result : -result;
-  }), [tagFiltered, sortOrder]);
+  }), [selected, sortOrder]);
   const groups = useMemo(() => groupDomains(filtered, groupBy), [filtered, groupBy]);
   const setDashboardLayout = (value) => { setLayout(value); try { localStorage.setItem("appmon-dashboard-layout", value); } catch { /* Layout still works for this session. */ } };
   const setDashboardSort = (value) => { setSortOrder(value); try { localStorage.setItem("appmon-dashboard-sort", value); } catch { /* Sort still works for this session. */ } };
 
-  const sslWarn = ssl.warning + ssl.critical + ssl.invalid;
+  const sslWarn = stats.counts["ssl-warn"];
   const observed = stats.online + stats.offline;
-  const refreshFailed = entries.some((entry) => entry.refreshFailed);
+  const refreshFailed = fleet.entries.some((entry) => entry.refreshFailed);
   const uptime = observed > 0 ? (stats.online / observed) * 100 : null;
   const [healthLabel, healthTone] = uptime === null ? [refreshFailed ? "Gagal memperbarui" : "Status belum diketahui", "unknown"]
     : uptime > 90 ? ["Healthy", "healthy"]
@@ -103,7 +98,7 @@ export function DashboardPage({
     let sum = 0;
     let count = 0;
     for (const e of entries) {
-      if (isCurrentObservation(e) && Number.isFinite(e.http?.latency_ms)) {
+      if (!e.monitoring_paused && isCurrentObservation(e) && Number.isFinite(e.http?.latency_ms)) {
         sum += e.http.latency_ms;
         count += 1;
       }
@@ -185,7 +180,7 @@ export function DashboardPage({
             <h1 className="text-xl font-semibold text-nw-text">{t.dashboard || "Dashboard"}</h1>
             <p className="text-sm text-nw-text-secondary mt-0.5">{t.dashboardSub}</p>
           </div>
-          {entries.length > 0 && recheckAll && (
+          {fleet.total > 0 && recheckAll && (
             <button
               onClick={recheckAll}
               className="nw-btn-secondary flex items-center gap-2 text-sm self-start sm:self-auto hover:scale-102 transition-transform"
@@ -199,20 +194,20 @@ export function DashboardPage({
         <IncidentSummary observedAt={schedStatus?.observed_at} onIncident={onIncident} />
         <MonitoringEngineHealth engine={schedStatus?.engine} />
 
-        {stats.total > 0 && (
+        {fleet.total > 0 && (
           <div className="dashboard-overview">
             <div className="dashboard-spotlight">
               <section className="dashboard-panel dashboard-spotlight-domains" aria-labelledby="dashboard-total-title">
                 <header className="dashboard-panel-heading"><h2 id="dashboard-total-title">Total Domain</h2></header>
                 <div className="dashboard-count-body">
-                  <div className="dashboard-count"><strong>{stats.total}</strong><p>Domain dipantau</p></div>
+                  <div className="dashboard-count"><strong>{stats.total}</strong><p>{dashboardFilters[filter]}{activeTag && " · " + activeTag}</p></div>
                   <StatusBreakdown label={`Proporsi hasil terkini: ${stats.online} online, ${stats.offline} offline`}
                     categories={[
                       { name: "Online", count: stats.online, tone: "online", icon: CircleCheck },
                       { name: "Offline", count: stats.offline, tone: "offline", icon: CircleX },
                     ]} />
-                  <p className="dashboard-count-note">Cakupan observasi terkini · {coverage.current}/{stats.total} domain</p>
-                  <p className="dashboard-count-note">{coverage.stale} lama · {coverage.missing} belum diperiksa · {coverage.unknown} tidak diketahui</p>
+                  <p className="dashboard-count-note">Cakupan observasi terkini · {stats.total ? `${coverage.current}/${stats.total} domain` : "—"}</p>
+                  <p className="dashboard-count-note">{coverage.paused > 0 && <>{coverage.paused} dijeda · </>}{coverage.stale} lama · {coverage.missing} belum diperiksa · {coverage.unknown} tidak diketahui</p>
                 </div>
               </section>
               <section className="dashboard-panel dashboard-spotlight-gauge" aria-labelledby="dashboard-gauge-title">
@@ -262,7 +257,7 @@ export function DashboardPage({
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
-              <SummaryPanel title="Kesehatan aplikasi" counts={stats.health} labels={domainHealthLabels} />
+              <HealthFilters counts={scope.counts} filter={filter} onFilter={onFilter} />
               <SummaryPanel title={refreshFailed ? "Keamanan · gagal memperbarui, hasil terakhir" : "Keamanan · pemindaian terakhir"} counts={security}
                 labels={{ A: "Grade A", B: "Grade B", C: "Grade C", partial: "Parsial", unknown: "Tanpa nilai" }} />
             </div>
@@ -278,7 +273,7 @@ export function DashboardPage({
                     </div>
                   </div>
                   <div className="dashboard-latency-history">
-                    <p>Histori pemeriksaan{hasTrend ? ` · ${chartData.length} interval` : ""}</p>
+                    <p>Histori semua domain{hasTrend ? ` · ${chartData.length} interval` : ""}</p>
                   </div>
                 </header>
                 {hasTrend ? (
@@ -331,18 +326,19 @@ export function DashboardPage({
 
         {/* ── Filter & Discovery ── */}
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-3 duration-500">
+          <div className="dashboard-selection">
+            <FilterChoice label="Filter status domain" value={filter} onChange={onFilter}
+              options={Object.fromEntries(Object.entries(dashboardFilters).map(([id, name]) => [id, name + " · " + scope.counts[id]]))} />
+            <span role="status">{filtered.length} dari {fleet.total} domain{activeTag && " · " + activeTag}</span>
+            {(filter !== "all" || activeTag !== null) && <button type="button" onClick={resetFilters}>Hapus filter</button>}
+          </div>
           <div className="dashboard-toolbar">
-            <div className="dashboard-toolbar-tags"><TagFilterBar entries={statusFiltered} activeTag={activeTag} onTagChange={setActiveTag} /></div>
+            <div className="dashboard-toolbar-tags"><TagFilterBar entries={fleet.rows[filter]} activeTag={activeTag} onTagChange={setActiveTag} /></div>
             <div className="dashboard-toolbar-actions">
-              <label className="dashboard-sort"><SlidersHorizontal size={15} aria-hidden="true" /><span>{t.sortLabel || "Urutkan"}</span><select aria-label="Urutkan domain" value={sortOrder} onChange={(event) => setDashboardSort(event.target.value)}><option value="asc">Nama domain A–Z</option><option value="desc">Nama domain Z–A</option></select></label>
-              <label className="dashboard-sort">
-                <span>Kelompokkan</span>
-                <select aria-label="Kelompokkan domain" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}>
-                  <option value="none">Tanpa pengelompokan</option>
-                  <option value="environment">Lingkungan</option>
-                  <option value="service_type">Kategori layanan</option>
-                </select>
-              </label>
+              <FilterChoice label="Urutkan domain" value={sortOrder} onChange={setDashboardSort}
+                options={{ asc: "Nama A–Z", desc: "Nama Z–A" }} />
+              <FilterChoice label="Kelompokkan domain" value={groupBy} onChange={setGroupBy}
+                options={{ none: "Tanpa grup", environment: "Lingkungan", service_type: "Kategori layanan" }} />
               <div className="dashboard-layout-toggle" role="group" aria-label="Layout domain">
                 <button type="button" aria-pressed={layout === "cards"} onClick={() => setDashboardLayout("cards")}><LayoutGrid size={16} aria-hidden="true" /><span>Kartu</span></button>
                 <button type="button" aria-pressed={layout === "list"} onClick={() => setDashboardLayout("list")}><List size={16} aria-hidden="true" /><span>List</span></button>
@@ -352,19 +348,19 @@ export function DashboardPage({
 
           {/* ── Monitor Grid ── */}
           {filtered.length === 0 ? (
-            <div className="flex flex-col items-center justify-center p-20 nw-card relative overflow-hidden">
+            <div className="flex flex-col items-center justify-center px-5 py-10 nw-card relative overflow-hidden">
               <div className="w-16 h-16 rounded-xl bg-nw-primary/10 border border-nw-primary/20 flex items-center justify-center mb-6 transition-all duration-700 group-hover:scale-110">
                 <Satellite size={30} className="text-nw-primary-ink" />
               </div>
               <div className="text-center space-y-2">
                 <h3 className="text-lg font-semibold text-nw-text">
-                  {entries.length === 0 ? (t.noDomainTitle || "No domains added") : (t.noResultTitle || "No results")}
+                  {fleet.total === 0 ? (t.noDomainTitle || "No domains added") : (t.noResultTitle || "No results")}
                 </h3>
                 <p className="text-sm text-nw-text-secondary max-w-xs mx-auto">
-                  {entries.length === 0 ? (t.noDomainSub || "Add a domain to start monitoring") : (t.noResultSub || "Try adjusting your filters")}
+                  {fleet.total === 0 ? (t.noDomainSub || "Add a domain to start monitoring") : (t.noResultSub || "Try adjusting your filters")}
                 </p>
               </div>
-              {entries.length === 0 && onAddDomain && (
+              {fleet.total === 0 && onAddDomain && (
                 <button
                   onClick={onAddDomain}
                   className="mt-6 flex items-center gap-2 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-widest rounded-sm bg-[#3C50E0] text-white hover:bg-[#3C50E0]/90 active:scale-95 transition-all"
@@ -373,11 +369,6 @@ export function DashboardPage({
                   {t.addDomain || "Add Domain"}
                 </button>
               )}
-              <div className="mt-6 flex gap-1.5">
-                {[0, 1, 2].map(i => (
-                  <div key={i} className="w-1.5 h-1.5 bg-nw-primary/40 rounded-full animate-bounce" style={{ animationDelay: `${i * 0.2}s` }} />
-                ))}
-              </div>
             </div>
           ) : (
             groups.map((group) => (

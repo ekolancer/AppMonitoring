@@ -1,15 +1,12 @@
 /* Dashboard discovery toolbar and alternate domain list layout. */
-.dashboard-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
-.dashboard-toolbar-tags{min-width:0;flex:1}
+.dashboard-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;min-width:0}
+.dashboard-toolbar-tags{min-width:0;flex:1 1 16rem;max-width:100%}
 .dashboard-tag-filter{display:flex;align-items:center;gap:12px;min-width:0}
 .dashboard-tag-heading{display:inline-flex;align-items:center;gap:7px;flex-shrink:0;color:var(--nw-text-secondary);font-size:12px;font-weight:600}
 .dashboard-tag-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dashboard-tag-options button{min-height:36px;border-radius:8px!important}
 .dashboard-tag-empty{color:var(--nw-text-muted);font-size:13px}
-.dashboard-toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-shrink:0}
-.dashboard-sort{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 10px;border:1px solid var(--nw-border-muted);border-radius:8px;background:var(--nw-surface);color:var(--nw-text-secondary);font-size:12px}
-.dashboard-sort select{max-width:154px;background:transparent;color:var(--nw-text);font-size:12px;outline:none}
-.dashboard-sort option{background:var(--nw-surface);color:var(--nw-text)}
+.dashboard-toolbar-actions{display:flex;max-width:100%;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;flex-shrink:0}
 .dashboard-layout-toggle{display:flex;gap:3px;padding:3px;border:1px solid var(--nw-border-muted);border-radius:10px;background:var(--nw-surface)}
 .dashboard-layout-toggle button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 10px;border-radius:7px;color:var(--nw-text-secondary);font-size:12px;font-weight:500}
 .dashboard-layout-toggle button[aria-pressed=true]{background:var(--nw-primary);color:white}
@@ -21,7 +18,7 @@
 
 @media(max-width:1279px){.dashboard-domain-results.is-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1023px){.dashboard-domain-results.is-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:639px){.dashboard-toolbar{align-items:stretch;flex-direction:column;gap:12px}.dashboard-toolbar-tags{overflow-x:auto}.dashboard-tag-filter{align-items:flex-start;flex-direction:column;gap:8px}.dashboard-tag-options{flex-wrap:nowrap;width:max-content}.dashboard-toolbar-actions{justify-content:space-between;flex-wrap:wrap}.dashboard-sort{flex:1 1 9rem;min-width:0}.dashboard-sort select{max-width:none;min-width:0;flex:1}.dashboard-layout-toggle button{padding:0 8px}.dashboard-domain-results.is-cards{grid-template-columns:1fr}}
+@media(max-width:639px){.dashboard-toolbar{align-items:stretch;flex-direction:column;gap:12px}.dashboard-toolbar-tags{overflow-x:auto;flex:auto}.dashboard-tag-filter{align-items:flex-start;flex-direction:column;gap:8px}.dashboard-tag-options{flex-wrap:nowrap;width:max-content}.dashboard-toolbar-actions{justify-content:space-between;flex-wrap:wrap}.dashboard-layout-toggle button{padding:0 8px}.dashboard-domain-results.is-cards{grid-template-columns:1fr}}
 
 
 .monitor-domain-icon { display: none; }
@@ -559,4 +556,68 @@
 
 @container (max-width: 310px) {
   .dashboard-trend-month-label { font-size: 0.625rem; }
+}
+
+/* Dashboard health and result controls */
+.health-filters { container: health / inline-size; }
+.health-filters header { justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-block: 4px; }
+.health-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 12px; padding: 10px; }
+.health-filters button, .dashboard-selection button:not([role]) {
+  appearance: none;
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--nw-text-secondary);
+  border-radius: 7px;
+  text-align: left;
+  cursor: pointer;
+}
+.health-filters strong { margin-left: auto; color: var(--nw-text); font-variant-numeric: tabular-nums; }
+.health-options svg { color: var(--nw-text-secondary); }
+.health-options [data-tone=green] strong { color: rgb(var(--nw-success-ink-rgb)); }
+.health-options [data-tone=red] strong { color: rgb(var(--nw-danger-ink-rgb)); }
+.health-options [data-tone=amber] strong { color: #ffcf85; }
+.health-filters button:hover, .dashboard-selection button:hover { background: var(--nw-surface-2); }
+.health-filters button[aria-pressed=true] {
+  background: rgb(var(--nw-primary-ink-rgb) / .12);
+  color: var(--nw-text);
+  box-shadow: inset 0 0 0 1px rgb(var(--nw-primary-ink-rgb) / .48);
+}
+.health-filters button:focus-visible, .dashboard-toolbar button:focus-visible, .dashboard-selection button:focus-visible {
+  outline: 2px solid rgb(var(--nw-primary-ink-rgb));
+  outline-offset: -2px;
+}
+.dashboard-selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: var(--nw-text-secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.dashboard-selection button:not([role]) { color: rgb(var(--nw-primary-ink-rgb)); }
+.dashboard-selection .dashboard-choice, .dashboard-toolbar .dashboard-choice, .dashboard-options {
+  background: var(--nw-surface);
+  border: 1px solid var(--nw-border-strong);
+  color: var(--nw-text);
+  font-size: 13px;
+  border-radius: 8px;
+}
+.dashboard-selection .dashboard-choice { width: min(100%, 16rem); height: 44px; }
+.dashboard-toolbar .dashboard-choice { width: auto; min-height: 42px; gap: 8px; }
+.dashboard-options { max-height: min(25rem, var(--radix-select-content-available-height)); }
+.dashboard-options [role=option] { min-height: 40px; cursor: pointer; }
+.dashboard-options [data-highlighted] { background: var(--nw-surface-2); color: rgb(var(--nw-primary-ink-rgb)); }
+@container health (max-width: 27rem) {
+  .health-options { grid-template-columns: 1fr; }
+}
+@media (max-width: 639px) {
+  .dashboard-selection .dashboard-choice { width: 100%; }
+  .dashboard-toolbar .dashboard-choice { flex: 1 1 auto; }
 }
