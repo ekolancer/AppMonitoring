@@ -204,6 +204,9 @@ export const api = {
   health: (options = {}) => apiRequest("/health/ready", { ...options, auth: false }),
   getArchivedDomains: ({ after, ...options } = {}) => apiRequest(`/monitor/domains/archive/list${query({ after })}`, options),
   getDomains: (options) => apiRequest("/monitor/domains", { ...options, revalidate: true }),
+  setDomainFavorite: (domain, favorite) => apiRequest(`/monitor/domains/${enc(domain)}/favorite`, {
+    method: "PUT", body: { favorite },
+  }),
   getDomainDetail: (domain, options) => apiRequest(`/monitor/domains/${enc(domain)}`, { ...options, revalidate: true }),
   previewDomainCopy: (source, domains, options = {}) => apiRequest("/monitor/domains/bulk/copy-preview", { ...options, method: "POST", body: { source, domains } }),
   previewDomainBulk: (domains, changes, options = {}) => apiRequest("/monitor/domains/bulk/preview", { ...options, method: "POST", body: { domains, changes } }),

@@ -2279,3 +2279,52 @@ async fn operational_note_keeps_last_editor_only_on_changes_and_redacts_audit_va
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn domain_favorites_are_per_account_and_idempotent() {
+    let (admin, pool, schema, state, owner, reader) = isolated().await;
+    let router = app::router(state);
+    let list = "/monitor/domains";
+    let path = "/monitor/domains/app.example/favorite";
+    let add = Some(json!({"domains":["app.example"]}));
+    let (status, _) = request(&router, "POST", list, Some(&owner), add, None).await;
+    assert_eq!(status, StatusCode::OK);
+    let mark = Some(json!({"favorite":true}));
+    let (status, _) = request(&router, "PUT", path, None, mark.clone(), None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    for (actor, favorite, owner_flag, reader_flag) in [
+        (&reader, true, false, true),
+        (&reader, true, false, true),
+        (&owner, true, true, true),
+        (&reader, false, true, false),
+        (&reader, false, true, false),
+    ] {
+        let body = Some(json!({"favorite":favorite}));
+        let (status, result) = request(&router, "PUT", path, Some(actor), body, None).await;
+        assert_eq!(status, StatusCode::OK, "{result}");
+        assert_eq!(result["favorite"], favorite);
+        for (token, expected) in [(&reader, reader_flag), (&owner, owner_flag)] {
+            let (status, rows) = request(&router, "GET", list, Some(token), None, None).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(rows.as_array().unwrap().len(), 1);
+            assert_eq!(rows[0]["favorite"], expected);
+        }
+    }
+    let (status, _) = request(
+        &router,
+        "PUT",
+        "/monitor/domains/absent.example/favorite",
+        Some(&reader),
+        mark,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}

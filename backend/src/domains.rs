@@ -112,12 +112,15 @@ fn view(mut value: Value) -> Value {
 }
 async fn list(
     State(state): State<AppState>,
-    _principal: Principal,
+    principal: Principal,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let rows = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(d) || (to_jsonb(c) - 'domain_id') || (SELECT jsonb_build_object('metadata_revision',metadata_revision,'monitoring_endpoints',monitoring_endpoints,'min_response_size_bytes',min_response_size_bytes,'max_response_size_bytes',max_response_size_bytes,'operational_note',operational_note,'operational_note_updated_at',operational_note_updated_at,'operational_note_updated_by',operational_note_updated_by,'http_title_tracking',http_title_tracking,'stable_html_selectors',stable_html_selectors) FROM monitored_domains WHERE domain_id=d.domain_id) FROM monitor_domain_metadata d JOIN monitor_domain_criticality c USING(domain_id) WHERE retired_at IS NULL AND managed=true ORDER BY domain LIMIT 1001",
+        "SELECT jsonb_build_object('favorite', f.user_id IS NOT NULL) || to_jsonb(d) || (to_jsonb(c) - 'domain_id') || (SELECT jsonb_build_object('metadata_revision',metadata_revision,'monitoring_endpoints',monitoring_endpoints,'min_response_size_bytes',min_response_size_bytes,'max_response_size_bytes',max_response_size_bytes,'operational_note',operational_note,'operational_note_updated_at',operational_note_updated_at,'operational_note_updated_by',operational_note_updated_by,'http_title_tracking',http_title_tracking,'stable_html_selectors',stable_html_selectors) FROM monitored_domains WHERE domain_id=d.domain_id) FROM monitor_domain_metadata d JOIN monitor_domain_criticality c USING(domain_id)
+         LEFT JOIN monitor_domain_favorites f ON f.domain_id=d.domain_id AND f.user_id=$1
+         WHERE retired_at IS NULL AND managed=true ORDER BY domain LIMIT 1001",
     )
+    .bind(principal.user_id)
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::storage_from)?;
@@ -934,9 +937,51 @@ pub(crate) async fn lifecycle(
         .bind(domain).bind(actor).bind(action).execute(conn).await.map_err(ApiError::storage_from)?;
     Ok(())
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FavoriteInput {
+    favorite: bool,
+}
+
+async fn set_favorite(
+    State(state): State<AppState>,
+    principal: Principal,
+    Path(raw): Path<String>,
+    Json(input): Json<FavoriteInput>,
+) -> Result<Json<Value>, ApiError> {
+    let domain = canonicalize(&raw)?;
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    let id = sqlx::query_scalar::<_, uuid::Uuid>(
+        "SELECT domain_id FROM monitored_domains
+         WHERE domain=$1 AND managed AND retired_at IS NULL FOR SHARE",
+    )
+    .bind(&domain)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?
+    .ok_or_else(ApiError::not_found)?;
+    let statement = if input.favorite {
+        "INSERT INTO monitor_domain_favorites(user_id,domain_id) VALUES ($1,$2) ON CONFLICT DO NOTHING"
+    } else {
+        "DELETE FROM monitor_domain_favorites WHERE user_id=$1 AND domain_id=$2"
+    };
+    sqlx::query(statement)
+        .bind(principal.user_id)
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok(Json(json!({"domain":domain,"favorite":input.favorite})))
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/monitor/domains", get(list).post(add))
+        .route(
+            "/monitor/domains/{domain}/favorite",
+            axum::routing::put(set_favorite),
+        )
         .route("/monitor/domains/archive/list", get(archived))
         .route("/monitor/domains/bulk/preview", post(bulk_preview))
         .route("/monitor/domains/bulk/copy-preview", post(copy_preview))

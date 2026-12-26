@@ -821,3 +821,15 @@ test("missing and malformed unread counts are not reported as zero", async () =>
     await assert.rejects(api.getUnreadCount(), error => error.code === "INVALID_RESPONSE");
   }
 });
+
+test("favorite updates send only the desired flag to the selected domain", async () => {
+  for (const favorite of [true, false]) {
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url, "/api/monitor/domains/app.example/favorite");
+      assert.equal(options.method, "PUT");
+      assert.deepEqual(JSON.parse(options.body), { favorite });
+      return json({ domain: "app.example", favorite });
+    };
+    assert.equal((await api.setDomainFavorite("app.example", favorite)).favorite, favorite);
+  }
+});

@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from "react";
+import { useCallback, useRef, useLayoutEffect, useMemo, useState, useEffect } from "react";
 import { IncidentSummary } from "../components/IncidentSummary";
 import { MonitoringFreshness } from "../components/MonitoringFreshness";
 import { MonitoringEngineHealth } from "../components/MonitoringEngineHealth";
@@ -21,7 +21,7 @@ import { GlobalTrend } from "../components/GlobalTrend";
 import { DomainActions } from "../components/DomainActions";
 import { MonitorRow } from "../components/MonitorRow";
 import { TagFilterBar } from "../components/TagFilter";
-import { groupDomains } from "../lib/domain-groups";
+import { dashboardGroups } from "../lib/domain-groups";
 
 function StatusBreakdown({ categories, label }) {
   return <>
@@ -57,9 +57,40 @@ function SummaryPanel({ title, counts, labels }) {
 }
 
 export function DashboardPage({
-  isAdmin, metadata, onMetadataSaved, fleet, scope, activeTag, setActiveTag, onFilter, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
+  onFavorite, isAdmin, metadata, onMetadataSaved, fleet, scope, activeTag, setActiveTag, onFilter, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
   filter, schedStatus, systemHealth, config, updatedAt, now, refreshError, onRetry, suspendedFilter }) {
   const t = T.ID;
+  const [saving, setSaving] = useState(new Set());
+  const [favoriteError, setFavoriteError] = useState("");
+  const focusFavorite = useRef(null);
+  const toggleFavorite = useCallback(async (entry, trigger) => {
+    const { domain, favorite } = entry;
+    const focused = document.activeElement === trigger;
+    setSaving(previous => new Set(previous).add(domain));
+    setFavoriteError("");
+    try {
+      await onFavorite(domain, !favorite);
+      // Moving between groups remounts the row and can release focus to body.
+      if (focused && (document.activeElement === trigger ||
+        (!trigger.isConnected && document.activeElement === document.body))) {
+        focusFavorite.current = trigger.id;
+      }
+    } catch {
+      setFavoriteError(`Favorit ${domain} gagal disimpan. Coba lagi.`);
+    } finally {
+      setSaving(previous => {
+        const next = new Set(previous);
+        next.delete(domain);
+        return next;
+      });
+    }
+  }, [onFavorite]);
+  useLayoutEffect(() => {
+    if (!focusFavorite.current) return;
+    document.getElementById(focusFavorite.current)?.focus();
+    focusFavorite.current = null;
+  }, [saving]);
+
   const [actionTarget, setActionTarget] = useState(null);
   const actionEntry = actionTarget && fleet.entries.find(item => item.domain === actionTarget.domain);
   const warnDays = config?.ssl_warn_days ?? 30;
@@ -82,7 +113,7 @@ export function DashboardPage({
     const result = a.domain.localeCompare(b.domain, undefined, { numeric: true, sensitivity: "base" });
     return sortOrder === "asc" ? result : -result;
   }), [selected, sortOrder]);
-  const groups = useMemo(() => groupDomains(filtered, groupBy), [filtered, groupBy]);
+  const groups = useMemo(() => dashboardGroups(filtered, groupBy), [filtered, groupBy]);
   const setDashboardLayout = (value) => { setLayout(value); try { localStorage.setItem("appmon-dashboard-layout", value); } catch { /* Layout still works for this session. */ } };
   const setDashboardSort = (value) => { setSortOrder(value); try { localStorage.setItem("appmon-dashboard-sort", value); } catch { /* Sort still works for this session. */ } };
 
@@ -358,6 +389,7 @@ export function DashboardPage({
             </div>
           </div>
 
+          {favoriteError && <p role="alert" className="favorite-error">{favoriteError}</p>}
           {/* ── Monitor Grid ── */}
           {filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-5 py-10 nw-card relative overflow-hidden">
@@ -399,6 +431,8 @@ export function DashboardPage({
                       index={index}
                       onSelect={onSelect}
                       onRecheck={onRecheck}
+                      onFavorite={toggleFavorite}
+                      savingFavorite={saving.has(entry.domain)}
                       onActions={setActionTarget}
                     />
                   ))}

@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { RefreshCw, Ellipsis, Activity, Clock, Satellite, Globe, GlobeOff, PauseCircle } from "lucide-react";
+import { RefreshCw, Ellipsis, Activity, Clock, Satellite, Star, LoaderCircle, GlobeOff, PauseCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { statusOf, fmtShort, sslDaysV, gradeV, monitoringFailure, monitoringStatusLabels, domainHealth, domainHealthLabels, domainHealthTones } from "../lib/helpers";
@@ -7,7 +7,7 @@ import { Sparkline } from "./ui/Sparkline";
 import { Pill } from "./ui/Pill";
 import { PulseDot } from "./LivePulse";
 
-function MonitorRowBase({ entry, onSelect, onRecheck, onActions, index = 0, layout = "cards" }) {
+function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck, onActions, index = 0, layout = "cards" }) {
   const st = statusOf(entry);
   const health = domainHealth(entry);
   const healthTone = domainHealthTones[health];
@@ -83,7 +83,16 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onActions, index = 0, layo
       {/* Header */}
       <div className="monitor-domain-identity flex justify-between items-start mb-1.5 relative z-10">
         <div className="monitor-domain-name flex-1 min-w-0 pr-2">
-          <span className="monitor-domain-icon" aria-hidden="true"><Globe size={23} /></span>
+          <button type="button" className="monitor-domain-icon domain-star" id={`favorite-${entry.domain}`}
+            aria-label={`Favorit ${entry.domain}`} aria-pressed={entry.favorite}
+            aria-busy={savingFavorite} aria-disabled={savingFavorite}
+            onClick={event => {
+              event.stopPropagation();
+              if (!savingFavorite) onFavorite(entry, event.currentTarget);
+            }}>
+            {savingFavorite ? <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />
+              : <Star size={17} fill={entry.favorite ? "currentColor" : "none"} aria-hidden="true" />}
+          </button>
           <button type="button" onClick={(event)=>{event.stopPropagation();onSelect(entry.domain);}} className="text-left max-w-full text-[13.5px] font-bold text-nw-text truncate group-hover:text-nw-primary-ink transition-colors duration-150 leading-tight mb-0.5">{entry.domain}</button>
           <div className="monitor-domain-status flex items-center gap-1">
             <PulseDot status={st === "checking" ? st : { green: "online", red: "offline" }[healthTone] ?? "unknown"} size={6} />
@@ -210,6 +219,9 @@ export const MonitorRow = memo(MonitorRowBase, (prev, next) => {
   const a = prev.entry;
   const b = next.entry;
   return (
+    prev.onFavorite === next.onFavorite &&
+    prev.savingFavorite === next.savingFavorite &&
+    a.favorite === b.favorite &&
     prev.index === next.index &&
     prev.layout === next.layout &&
     prev.onSelect === next.onSelect &&

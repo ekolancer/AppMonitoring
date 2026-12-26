@@ -38,6 +38,12 @@ function readJobs(username) {
   } catch { return []; }
 }
 
+function preserveFavorites(incoming, current) {
+  const favorites = new Map(current.map(item => [item.domain, item.favorite]));
+  return incoming.map(item => favorites.has(item.domain)
+    ? { ...item, favorite: favorites.get(item.domain) } : item);
+}
+
 function AppInner() {
   const { auth, signOut, authNotice } = useAuth();
   const { isAdmin } = useRole();
@@ -76,6 +82,7 @@ function AppInner() {
   const inFlight = useRef(null);
   const text = (en, indonesia) => indonesia;
 
+  const favoriteRevision = useRef(0);
   const metadataRefreshedAt = useRef(null);
   const resultSet = useRef({ revision: null, results: [] });
   const retryResults = useRef(false);
@@ -92,6 +99,7 @@ function AppInner() {
       || performance.now() - metadataRefreshedAt.current >= 30000;
     const request = async () => {
       try {
+        const favoriteAtStart = favoriteRevision.current;
         const previousResults = resultSet.current;
         const fetchResults = includeResults || retryResults.current || !previousResults.revision;
         const fetchStatus = includeStatus || retryResults.current;
@@ -128,12 +136,16 @@ function AppInner() {
         setObservationNow(receivedAt);
         resultSet.current = merged;
         retryResults.current = false;
+        // Preserve committed toggles when an older metadata request finishes late.
+        const staleFavorites = favoriteAtStart !== favoriteRevision.current;
         setSnapshot((previous) => ({
           ...previous,
           results: merged.results,
           ...(fetchResults ? { resultsUpdatedAt: receivedAt } : {}),
           ...(fetchStatus ? { status } : {}),
-          ...(updatedDomains ? { domains: updatedDomains } : {}),
+          ...(updatedDomains ? { domains: staleFavorites
+            ? preserveFavorites(updatedDomains, previous.domains)
+            : updatedDomains } : {}),
           ...(loadMetadata ? {
             intervals,
             config: previous?.config?.instance_epoch === config.instance_epoch
@@ -280,6 +292,7 @@ function AppInner() {
       _checking: jobs.some((job) => !terminal(job.status) && job.domains.includes(entry.domain)),
       is_active: domain.is_active,
       in_use: domain.in_use,
+      favorite: domain.favorite === true,
       environment: domain.environment,
       service_type: domain.service_type,
       tags: domain.tags,
@@ -295,10 +308,20 @@ function AppInner() {
   const summary = useMemo(() => tagged === fleet.entries ? fleet
     : summarizeDomains(tagged, warnDays, criticalDays), [fleet, tagged, warnDays, criticalDays]);
 
+  const saveFavorite = useCallback(async (domain, favorite) => {
+    const saved = await api.setDomainFavorite(domain, favorite);
+    if (saved?.domain !== domain || saved.favorite !== favorite) throw new Error("Respons favorit tidak sesuai.");
+    favoriteRevision.current++;
+    setSnapshot(previous => previous && ({
+      ...previous,
+      domains: previous.domains.map(item => item.domain === domain ? { ...item, favorite } : item),
+    }));
+  }, []);
+
   function updateDomainMetadata(updated) {
     setSnapshot((previous) => previous && ({
       ...previous,
-      domains: (previous.domains ?? []).map((domain) => domain.domain === updated.domain ? updated : domain),
+      domains: (previous.domains ?? []).map((domain) => domain.domain === updated.domain ? { ...updated, favorite: domain.favorite } : domain),
     }));
   }
 
@@ -382,7 +405,7 @@ function AppInner() {
           page === "reports" ? <ReportsPage domains={snapshot.domains} /> :
           page === "backups" && isAdmin ? <BackupPage username={auth.username} /> :
           page === "help" ? <HelpPage /> :
-          page === "dashboard" ? <DashboardPage systemHealth={systemHealth} updatedAt={snapshot.resultsUpdatedAt} now={observationNow}
+          page === "dashboard" ? <DashboardPage onFavorite={saveFavorite} systemHealth={systemHealth} updatedAt={snapshot.resultsUpdatedAt} now={observationNow}
             refreshError={loadError} onRetry={() => refresh()} suspendedFilter={filter !== displayFilter ? filter : null}
             isAdmin={isAdmin} metadata={domains} onMetadataSaved={updateDomainMetadata}
             onIncident={openIncident} fleet={fleet} scope={summary}

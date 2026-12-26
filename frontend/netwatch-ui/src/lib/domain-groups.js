@@ -30,3 +30,16 @@ export function groupDomains(entries, field) {
     return a.label.localeCompare(b.label);
   });
 }
+
+// Partition the already filtered and sorted list without duplicating favorites.
+export function dashboardGroups(entries, field) {
+  const favorites = [];
+  const rest = [];
+  for (const entry of entries) (entry.favorite ? favorites : rest).push(entry);
+  if (!favorites.length) return groupDomains(entries, field);
+  const groups = rest.length ? groupDomains(rest, field) : [];
+  return [
+    { key: "favorites", label: "Favorit", entries: favorites },
+    ...groups.map(group => ({ ...group, key: "other:" + group.key, label: group.label ?? "Domain lainnya" })),
+  ];
+}

@@ -573,7 +573,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 
 ### Fase 6 · P2
 
-- [ ] **APP-22** Simpan domain favorit per pengguna dan tampilkan di bagian atas daftar.
+- [x] **APP-22** Simpan domain favorit per pengguna dan tampilkan di bagian atas daftar.
 - [ ] **APP-23** Simpan filter per pengguna dan tangani tag atau domain yang sudah dihapus.
 - [ ] **APP-88** Tambahkan grafik kecil latency per domain dan tandai celah observasi.
 - [ ] **APP-89** Sediakan tabel ringkas untuk banyak domain sambil menjaga keterbacaan dan akses keyboard.
@@ -641,6 +641,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** [Penghitung bersama](../frontend/netwatch-ui/src/components/useUnreadNotifications.js) memakai total server untuk `read=false` dengan batas satu item, terpisah dari filter pusat notifikasi. Pembaruan berjalan setiap 60 detik saat tab terlihat, saat kembali ke tab, membuka pusat dari lonceng, memuat ulang atau berhasil mengubah status baca. Respons usang diabaikan.
 - **Extend** Lonceng custom membuka dan memfokuskan pusat notifikasi. Badge menampilkan 0 sampai 99 lalu 99+. Label aksesibel dan pusat notifikasi menampilkan angka lengkap. Jika pembaruan gagal, angka terakhir tetap ditandai dan tersedia tombol coba lagi.
 - **Verifikasi** 107 tes frontend lulus. Chrome dengan API simulasi untuk admin dan pengguna biasa pada lebar 320, 360, 390, 1.150 dan 1.200 piksel memverifikasi akses keyboard, sinkronisasi dua arah hingga nol, filter, gagal simpan, respons terlambat dan pemulihan setelah gagal refresh. Detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite dan dua temuan ESLint lama di IncidentCorrelations serta IncidentRecurrence tetap ada. Tidak ada temuan ESLint baru.
+
+### Bukti APP-22
+
+- **Preserve** Filter status dan tag tetap menentukan domain yang terlihat. Urutan A–Z atau Z–A berlaku di dalam Favorit dan grup lain. Setiap domain muncul sekali dan perhitungan kesehatan tetap memakai sampel yang sama.
+- **Optimize** Daftar domain memuat penanda favorit lewat satu join berdasarkan akun. Tidak ada polling atau permintaan baca tambahan. [Pengelompokan dashboard](../frontend/netwatch-ui/src/lib/domain-groups.js) memisahkan favorit dalam satu lintasan setelah filter dan pengurutan.
+- **Extend** Bintang custom di kartu dan daftar menyimpan pilihan lewat `PUT /monitor/domains/{domain}/favorite`. Server memakai identitas sesi. [Migrasi 0065](../backend/migrations/0065_domain_favorites.sql) menyimpan pasangan pengguna dan domain secara unik. Grup Favorit muncul paling atas. Bila penyimpanan gagal, urutan sebelumnya tetap terlihat.
+- **Verifikasi** 110 tes frontend termasuk 1.000 domain sintetis dan 10 tes integrasi konfigurasi domain di TimescaleDB terisolasi lulus. [Tes favorit](../backend/tests/config_domains.rs) mencakup dua akun, permintaan berulang, akses tanpa sesi dan domain tidak ditemukan. Chrome dengan API simulasi pada 360, 390, 1.150 dan 1.200 piksel memverifikasi kartu, daftar, fokus keyboard setelah berpindah grup, muat ulang, batal favorit dan gagal simpan. ESLint berkas terkait, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
 
 ### Verifikasi fase 6
 
