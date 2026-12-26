@@ -564,7 +564,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - [x] **APP-85** Filter berdasarkan seluruh status kesehatan dan cocokkan jumlah pada kartu dengan tabel.
 - [x] **APP-86** Sediakan pencarian global domain, tag dan incident sesuai izin pengguna.
 - [x] **APP-87** Tampilkan umur data, waktu pembaruan terakhir dan indikator kegagalan refresh tanpa menghapus hasil terakhir.
-- [ ] **APP-91** Tambahkan aksi cepat untuk pemeriksaan manual, diagnostik, catatan dan riwayat sesuai hak akses.
+- [x] **APP-91** Tambahkan aksi cepat untuk pemeriksaan manual, diagnostik, catatan dan riwayat sesuai hak akses.
 - [ ] **APP-92** Satukan overview, performa, timeline, incident, DNS, SSL, keamanan dan konfigurasi di detail domain.
 - [ ] **APP-93** Tampilkan status scheduler, lag, antrean, worker, penyimpanan dan backup dengan tautan ke rincian.
 - [ ] **APP-94** Tampilkan jumlah notifikasi belum dibaca dan sinkronkan saat dibaca di pusat notifikasi.
@@ -611,6 +611,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** Sebelumnya filter yang memerlukan data terkini bisa menyembunyikan seluruh hasil saat koneksi gagal. Kini dashboard menjeda filter tersebut selama kegagalan dan menampilkan seluruh hasil terakhir dalam tag aktif. Pilihan kembali berlaku setelah pulih. Jam yang sudah tersedia diperbarui setiap lima detik pada tab aktif tanpa polling tambahan untuk usia. Pembaruan status scheduler saja tidak mengubah waktu sinkronisasi hasil.
 - **Extend** [Indikator dashboard](../frontend/netwatch-ui/src/components/MonitoringFreshness.jsx) menampilkan waktu sinkronisasi hasil terakhir dalam WIB, umur observasi terbaru dalam pilihan, status gagal dan aksi coba lagi. Kartu dan daftar menampilkan umur masing-masing observasi, termasuk saat latensi tidak tersedia. Kegagalan pertama tidak menampilkan waktu sukses fiktif. Tidak ada perubahan API atau skema.
 - **Verifikasi** 98 tes frontend lulus termasuk [jam server, batas umur dan observasi kosong](../frontend/netwatch-ui/src/lib/observation-freshness.test.js). Chrome dengan API simulasi pada 1.200 dan 360 piksel memverifikasi pembaruan status saja, kegagalan saat filter Healthy aktif, retensi latensi dan waktu sukses, transisi ke Stale, pemulihan dengan Enter dan pengembalian filter. Pada 390 piksel, pemuatan awal gagal lalu pulih. ESLint berkas JS/JSX yang berubah, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite masih ada.
+
+### Bukti APP-91
+
+- **Preserve** Tombol pemeriksaan manual tetap tersedia di kartu dan daftar untuk admin. Diagnostik memakai job APP-12 di luar SLA rutin. Pengguna biasa dapat membaca catatan dan riwayat. Admin dapat menyunting atau mengosongkan catatan APP-19. Domain dijeda atau sedang diperiksa tidak dapat memulai pemeriksaan baru melalui panel. Arsip tetap memerlukan konfirmasi.
+- **Optimize** Satu [panel aksi cepat](../frontend/netwatch-ui/src/components/DomainActions.jsx) untuk domain terpilih menggantikan dialog arsip per baris. Catatan berasal dari metadata yang sudah dimuat. Riwayat diminta saat dibuka, lima hasil per halaman. Panel dan halaman detail berbagi [pengambilan riwayat dan pemantauan job diagnostik](../frontend/netwatch-ui/src/components/useDomainChecks.js). Tidak ada perubahan skema, API atau peran.
+- **Extend** Tombol tiga titik membuka aksi cepat tanpa meninggalkan dashboard. Panel menampilkan hasil diagnostik, status job yang dapat dilanjutkan, catatan dengan pengubah dan waktu WIB, serta riwayat HTTP dan latensi. Penyimpanan hanya mengirim kolom catatan dengan batas 4.000 byte.
+- **Verifikasi** 101 tes frontend lulus termasuk [regresi izin dan batas catatan](../frontend/netwatch-ui/src/lib/domain-actions.test.js). Dua tes integrasi TimescaleDB terisolasi untuk matriks peran dan catatan operasional lulus. Chrome dengan API simulasi pada 360, 390, 1.150 dan 1.200 piksel memverifikasi kartu dan daftar, dua peran, jeda, pemeriksaan manual, kelanjutan job tanpa submit ulang, edit catatan, paginasi, pembatalan arsip dan pengembalian fokus setelah Escape. ESLint berkas JS/JSX yang berubah, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
 
 ### Verifikasi fase 6
 

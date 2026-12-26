@@ -18,6 +18,7 @@ import { isCurrentObservation } from "../lib/observation-freshness.js";
 import { dashboardFilters, summarizeDomains } from "../lib/dashboard-summary.js";
 import { FilterChoice, HealthFilters } from "../components/DashboardFilters";
 import { GlobalTrend } from "../components/GlobalTrend";
+import { DomainActions } from "../components/DomainActions";
 import { MonitorRow } from "../components/MonitorRow";
 import { TagFilterBar } from "../components/TagFilter";
 import { groupDomains } from "../lib/domain-groups";
@@ -56,9 +57,11 @@ function SummaryPanel({ title, counts, labels }) {
 }
 
 export function DashboardPage({
-  fleet, scope, activeTag, setActiveTag, onFilter, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
+  isAdmin, metadata, onMetadataSaved, fleet, scope, activeTag, setActiveTag, onFilter, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
   filter, schedStatus, config, updatedAt, now, refreshError, onRetry, suspendedFilter }) {
   const t = T.ID;
+  const [actionTarget, setActionTarget] = useState(null);
+  const actionEntry = actionTarget && fleet.entries.find(item => item.domain === actionTarget.domain);
   const warnDays = config?.ssl_warn_days ?? 30;
   const criticalDays = config?.ssl_critical_days ?? 7;
   const [groupBy, setGroupBy] = useState("none");
@@ -174,6 +177,11 @@ export function DashboardPage({
   return (
     <ScrollArea className="h-full custom-scrollbar">
       <div className="p-4 sm:p-6 space-y-6">
+
+        {actionEntry && <DomainActions key={actionEntry.domain} entry={actionEntry}
+          metadata={metadata.get(actionEntry.domain)} isAdmin={isAdmin} onSaved={onMetadataSaved}
+          onRecheck={onRecheck} onRemove={onRemove} trigger={actionTarget.trigger}
+          onClose={() => setActionTarget(null)} />}
 
         {/* ── Page Header ── */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3 duration-500">
@@ -390,7 +398,7 @@ export function DashboardPage({
                       index={index}
                       onSelect={onSelect}
                       onRecheck={onRecheck}
-                      onRemove={onRemove}
+                      onActions={setActionTarget}
                     />
                   ))}
                 </div>

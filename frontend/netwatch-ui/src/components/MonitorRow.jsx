@@ -1,6 +1,5 @@
-import { memo, useState } from "react";
-import { RefreshCw, Archive, ArrowUpRight, Activity, Clock, Satellite, Globe, GlobeOff, PauseCircle } from "lucide-react";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "./ui/dialog";
+import { memo } from "react";
+import { RefreshCw, Ellipsis, Activity, Clock, Satellite, Globe, GlobeOff, PauseCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { statusOf, fmtShort, sslDaysV, gradeV, monitoringFailure, monitoringStatusLabels, domainHealth, domainHealthLabels, domainHealthTones } from "../lib/helpers";
@@ -8,8 +7,7 @@ import { Sparkline } from "./ui/Sparkline";
 import { Pill } from "./ui/Pill";
 import { PulseDot } from "./LivePulse";
 
-function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layout = "cards" }) {
-  const [showConfirm, setShowConfirm] = useState(false);
+function MonitorRowBase({ entry, onSelect, onRecheck, onActions, index = 0, layout = "cards" }) {
   const st = statusOf(entry);
   const health = domainHealth(entry);
   const healthTone = domainHealthTones[health];
@@ -62,7 +60,7 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
 
   return (
     <div
-      onClick={() => {if(!showConfirm)onSelect(entry.domain);}}
+      onClick={() => onSelect(entry.domain)}
       role="group"
       aria-label={entry.domain}
       data-domain-status={paused ? "paused" : st}
@@ -76,7 +74,6 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
       )}
       style={{ animationDelay: `${index * 45}ms` }}
     >
-      <Dialog open={showConfirm} onOpenChange={setShowConfirm}><DialogContent onClick={(event)=>event.stopPropagation()} className="bg-nw-surface text-nw-text border-nw-border w-[calc(100%-2rem)]"><DialogTitle>Arsipkan domain?</DialogTitle><DialogDescription className="text-nw-text-secondary">{entry.domain}. Domain akan dihentikan dari monitoring; riwayat tetap disimpan.</DialogDescription><div className="flex gap-2"><Button variant="outline" onClick={(event)=>{event.stopPropagation();setShowConfirm(false);}}>Batal</Button><Button variant="destructive" onClick={(event)=>{event.stopPropagation();setShowConfirm(false);onRemove(entry.domain);}}>Arsipkan</Button></div></DialogContent></Dialog>
       {/* Glow corner */}
       <div className={cn(
         "absolute -top-10 -right-10 w-24 h-24 blur-[40px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500",
@@ -180,32 +177,28 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
           )}
         </div>
 
-        {/* Action reveal */}
-        <div className="monitor-domain-actions flex items-center opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-all duration-200">
+        <div className="monitor-domain-actions flex items-center">
           <div className="flex items-center gap-0.5">
             {onRecheck && (
               <Button
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 min-h-0 lg:h-7 lg:w-7 lg:min-h-0 rounded-sm text-nw-text-secondary hover:text-nw-primary-ink hover:bg-nw-primary/10"
-                aria-label={`Recheck ${entry.domain}`}
+                aria-label={`Periksa ulang ${entry.domain}`}
                 disabled={entry._checking || paused}
                 onClick={e => { e.stopPropagation(); onRecheck(entry.domain); }}
               >
                 <RefreshCw size={12} className={cn(entry._checking && "animate-spin")} />
               </Button>
             )}
-            {onRemove && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 min-h-0 lg:h-7 lg:w-7 lg:min-h-0 rounded-sm text-nw-text-secondary hover:text-nw-danger-ink hover:bg-nw-danger/10"
-                aria-label={`Arsipkan ${entry.domain}`}
-                onClick={e => { e.stopPropagation(); setShowConfirm(true); }}
-              >
-                <Archive size={12} />
-              </Button>
-            )}
+            <button type="button" className="domain-actions-trigger" aria-haspopup="dialog"
+              aria-label={`Aksi cepat ${entry.domain}`}
+              onClick={event => {
+                event.stopPropagation();
+                onActions({ domain: entry.domain, trigger: event.currentTarget });
+              }}>
+              <Ellipsis size={18} aria-hidden="true" />
+            </button>
           </div>
         </div>
       </div>
@@ -221,7 +214,7 @@ export const MonitorRow = memo(MonitorRowBase, (prev, next) => {
     prev.layout === next.layout &&
     prev.onSelect === next.onSelect &&
     prev.onRecheck === next.onRecheck &&
-    prev.onRemove === next.onRemove &&
+    prev.onActions === next.onActions &&
     a.domain === b.domain &&
     domainHealth(a) === domainHealth(b) &&
     a.checked_at === b.checked_at &&

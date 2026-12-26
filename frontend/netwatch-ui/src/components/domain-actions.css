@@ -1,0 +1,111 @@
+.monitor-domain-actions .domain-actions-trigger {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: var(--nw-surface-2);
+  color: var(--nw-text);
+  border: 1px solid var(--nw-border-strong);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.monitor-domain-actions button:hover { color: rgb(var(--nw-primary-ink-rgb)); }
+.quick-shade { position: fixed; inset: 0; z-index: 60; background: rgb(5 10 20 / .68); }
+.quick-domain {
+  position: fixed;
+  z-index: 61;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(530px, calc(100vw - 24px));
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--nw-border-strong) transparent;
+  border: 1px solid var(--nw-border-strong);
+  border-radius: 15px;
+  color: var(--nw-text);
+  background: var(--nw-surface);
+  box-shadow: 0 22px 60px rgb(0 8 25 / .4);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  --quick-ink: rgb(var(--nw-primary-ink-rgb));
+}
+.quick-domain header, .quick-line, .quick-domain button, .quick-domain h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.quick-domain header {
+  position: sticky;
+  top: 0;
+  justify-content: space-between;
+  padding: 10px 14px 10px 20px;
+  background: var(--nw-surface-2);
+}
+.quick-domain h2 { font-size: 17px; font-weight: 600; }
+.quick-domain h3 { font-weight: 600; margin-bottom: 10px; }
+.quick-domain h3 svg { color: var(--quick-ink); }
+.quick-domain :is(section,footer) { padding: 16px 20px; border-top: 1px solid var(--nw-border); }
+.quick-domain footer { padding-block: 8px; }
+.quick-domain button {
+  appearance: none;
+  min-height: 44px;
+  justify-content: center;
+  padding: 6px 12px;
+  border-radius: 8px;
+  color: var(--quick-ink);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.quick-domain button:hover:not(:disabled) { background: rgb(var(--nw-primary-ink-rgb) / .1); }
+.quick-domain button:disabled { cursor: not-allowed; color: var(--nw-text-secondary); }
+.quick-domain :focus-visible, .domain-actions-trigger:focus-visible { outline: 2px solid rgb(var(--nw-primary-ink-rgb)); outline-offset: 1px; }
+.quick-domain small, .quick-history, .quick-domain p { color: var(--nw-text-secondary); }
+.quick-domain small { font-size: 12px; }
+.quick-domain p { white-space: pre-wrap; }
+.quick-domain .quick-archive, .quick-domain [role=alert] { color: rgb(var(--nw-danger-ink-rgb)); }
+.quick-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.quick-checks button, .quick-domain .quick-save { border: 1px solid var(--nw-border-strong); background: var(--nw-surface-2); }
+.quick-result, .quick-domain [role=alert] { margin-top: 10px; }
+.quick-line { flex-wrap: wrap; justify-content: space-between; margin-top: 6px; }
+.quick-line small { flex: 1 1 100px; }
+.quick-note textarea {
+  appearance: none;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--nw-surface-2);
+  color: var(--nw-text);
+  caret-color: var(--quick-ink);
+  border: 1px solid var(--nw-border-strong);
+  border-radius: 8px;
+  resize: vertical;
+  font-size: 16px;
+}
+.quick-domain ::selection { background: var(--nw-primary); color: white; }
+.quick-domain .quick-history-toggle { width: 100%; padding-inline: 0; color: var(--nw-text); font-size: 14px; }
+.quick-history-toggle span { margin-left: auto; color: var(--quick-ink); font-size: 13px; }
+.quick-history li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px 14px;
+  padding-block: 10px;
+  border-top: 1px solid var(--nw-border);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.quick-history strong { color: var(--nw-text); }
+@media (max-width: 480px) {
+  .quick-domain :is(section,footer) { padding: 12px 14px; }
+  .quick-checks button { padding-inline: 4px; gap: 5px; }
+  .quick-history li { grid-template-columns: 1fr auto; }
+  .quick-history time { grid-column: 1 / -1; }
+}
+.is-cards .monitor-domain-ssl { flex-wrap: wrap; min-width: 0; }
+.is-cards .monitor-domain-ssl > div { flex-wrap: wrap; }
+.is-cards .monitor-domain-actions { flex-shrink: 0; }
+@media (pointer: coarse) {
+  .monitor-domain-actions .domain-actions-trigger { width: 44px; height: 44px; }
+}

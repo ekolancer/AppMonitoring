@@ -112,7 +112,7 @@
 .is-list .monitor-domain-latency .uppercase { text-transform: none; letter-spacing: normal; font-size: 11px; }
 .is-list .monitor-domain-actions { grid-area: 2 / 3; justify-self: end; opacity: 1; }
 .is-list .monitor-domain-actions button { width: 36px; height: 36px; border: 1px solid var(--nw-border-strong); background: var(--nw-surface); }
-.is-list .monitor-domain-actions button + button { margin-left: 4px; color: rgb(var(--nw-danger-ink-rgb)); }
+.is-list .monitor-domain-actions button + button { margin-left: 4px; }
 
 @media (pointer: coarse) {
   .is-list .monitor-domain-actions button { width: 44px; height: 44px; }

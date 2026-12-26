@@ -370,6 +370,7 @@ function AppInner() {
           page === "help" ? <HelpPage /> :
           page === "dashboard" ? <DashboardPage updatedAt={snapshot.resultsUpdatedAt} now={observationNow}
             refreshError={loadError} onRetry={() => refresh()} suspendedFilter={filter !== displayFilter ? filter : null}
+            isAdmin={isAdmin} metadata={domains} onMetadataSaved={updateDomainMetadata}
             onIncident={openIncident} fleet={fleet} scope={summary}
             activeTag={activeTag} setActiveTag={setActiveTag} onFilter={setFilter} onSelect={navigate} onRecheck={isAdmin && !submitting ? check : null} onRemove={isAdmin ? (domain)=>removeDomain(domain).catch(()=>{}) : null} recheckAll={isAdmin && activeEntries.length && !submitting ? checkAll : null} onAddDomain={isAdmin ? () => navigate("domain-management") : null} filter={displayFilter} schedStatus={loadError ? null : snapshot.status} config={settings} /> :
           current && analyticsDomain === current.domain ? <DomainAnalyticsPage key={current.domain} domain={current.domain} entry={current} onBack={() => setAnalyticsDomain(null)} /> :
