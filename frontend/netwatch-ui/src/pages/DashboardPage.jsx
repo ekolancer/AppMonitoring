@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect } from "react";
+import { IncidentSummary } from "../components/IncidentSummary";
 import { MonitoringEngineHealth } from "../components/MonitoringEngineHealth";
 import {
   RefreshCw, Satellite, Zap, LayoutGrid, List, SlidersHorizontal,
@@ -55,7 +56,7 @@ function SummaryPanel({ title, counts, labels }) {
 }
 
 export function DashboardPage({
-  entries: results, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
+  entries: results, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
   filter, schedStatus, config, }) {
   const t = T.ID;
   const warnDays = config?.ssl_warn_days ?? 30;
@@ -195,6 +196,7 @@ export function DashboardPage({
           )}
         </div>
 
+        <IncidentSummary observedAt={schedStatus?.observed_at} onIncident={onIncident} />
         <MonitoringEngineHealth engine={schedStatus?.engine} />
 
         {stats.total > 0 && (

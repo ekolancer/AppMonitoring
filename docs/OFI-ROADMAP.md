@@ -560,7 +560,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 ### Fase 6 · P1
 
 - [x] **APP-83** Ringkas kesehatan aplikasi, SSL, keamanan dan cakupan tanpa menghitung domain ganda.
-- [ ] **APP-84** Tampilkan ringkasan incident aktif dan gangguan 24 jam terakhir dengan tautan ke detail.
+- [x] **APP-84** Tampilkan ringkasan incident aktif dan gangguan 24 jam terakhir dengan tautan ke detail.
 - [ ] **APP-85** Filter berdasarkan seluruh status kesehatan dan cocokkan jumlah pada kartu dengan tabel.
 - [ ] **APP-86** Sediakan pencarian global domain, tag dan incident sesuai izin pengguna.
 - [ ] **APP-87** Tampilkan umur data, waktu pembaruan terakhir dan indikator kegagalan refresh tanpa menghapus hasil terakhir.
@@ -583,6 +583,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** Sebelumnya total mengikuti jumlah baris. Sekarang ringkasan dan tabel memakai observasi terbaru per nama domain tanpa membedakan kapitalisasi dan titik akhir. Setiap domain masuk tepat satu kategori pada masing-masing aspek. Fixture 2.000 baris menghasilkan 1.000 domain pada setiap aspek. Angka antar-aspek tidak dijumlahkan.
 - **Extend** Panel aplikasi dan keamanan melengkapi SSL dan cakupan. Hasil pemindaian terakhir mengikuti jadwal terpisah dari HTTP. Respons penuh dan delta menambahkan `security_grade` (A/B/C, partial atau null) tanpa rincian temuan maupun request tambahan per domain. Backend lama menghasilkan kategori tanpa nilai. Tidak ada migrasi skema.
 - **Verifikasi** `npm test` lulus 87 tes termasuk [fixture APP-83](../frontend/netwatch-ui/src/lib/dashboard-summary.test.js). ESLint pada berkas yang berubah dan build produksi lulus. Render React dengan data kosong dan dua entri identik menghasilkan masing-masing nol dan satu baris. Tes Rust `health_inputs_survive_the_summary_without_copying_content` dan empat tes integrasi [history](../backend/tests/history.rs) lulus pada TimescaleDB terisolasi, termasuk delta yang memilih hasil parsial terbaru tanpa membocorkan rincian.
+
+### Bukti APP-84
+
+- **Preserve** Panel menggunakan filter dan total dari `GET /incidents`, label halaman insiden, serta timeline berdasarkan ID. Insiden aktif mencakup semua yang belum pulih, termasuk yang sudah diakui. Gangguan 24 jam dihitung dari waktu konfirmasi `opened_at` sejak 24 jam sebelum waktu acuan (inklusif) hingga waktu acuan (eksklusif), termasuk yang sudah pulih. Kedua kelompok bisa beririsan dan tidak dijumlahkan.
+- **Optimize** Dashboard sebelumnya belum menampilkan insiden. Dua permintaan paralel mengambil maksimal tiga baris terbaru per kelompok, tanpa permintaan per domain. Pergantian kelompok memakai data yang sudah dimuat. Panel mengikuti pergantian menit pada jam server, memakai jam perangkat bila waktu server tidak tersedia, dan melewati pemuatan di tab tersembunyi.
+- **Extend** [Panel insiden](../frontend/netwatch-ui/src/components/IncidentSummary.jsx) menampilkan status, domain, jenis gangguan, tingkat keparahan dan waktu WIB. Tautan membuka timeline dalam aplikasi. Saat pembaruan gagal, panel menandai data terakhir dan menyediakan aksi coba lagi. Tidak ada perubahan kontrak API atau skema.
+- **Verifikasi** 89 tes frontend lulus termasuk [fixture batas waktu, total dan ID](../frontend/netwatch-ui/src/lib/dashboard-incidents.test.js). Build produksi lulus. Fixture Chrome 1.050 dan 345 piksel memeriksa dua permintaan awal, perpindahan kelompok, tautan dan pengiriman ID melalui Enter, navigasi semua insiden, kegagalan pembaruan, coba lagi dan kondisi kosong. Pengujian menggunakan respons sintetis. Dua temuan ESLint `react-hooks/set-state-in-effect` di IncidentsPage sudah ada sebelum APP-84.
 
 ### Verifikasi fase 6
 

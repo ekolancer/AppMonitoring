@@ -1,3 +1,4 @@
+import { severityLabels, failureLabels } from "../lib/incident-labels.js";
 import { useEffect, useId, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertTriangle, Check, Clock3, Mail, RefreshCw, Search } from "lucide-react";
@@ -80,21 +81,6 @@ function OperationsSummary({ data, outbox, errors }) {
   );
 }
 
-const severityLabels = { critical: "Kritis", high: "Tinggi", medium: "Sedang", low: "Rendah" };
-const failureLabels = {
-  forbidden_content: "Konten terlarang terdeteksi",
-  dns: "Kegagalan DNS",
-  connection: "Kegagalan koneksi",
-  tls: "Kegagalan TLS",
-  timeout: "Waktu pemeriksaan habis",
-  policy: "Kebijakan jaringan",
-  required_endpoint: "Endpoint wajib gagal",
-  http_server: "Kesalahan server HTTP",
-  http_status: "Status HTTP tidak sesuai",
-  application_validation: "Validasi aplikasi gagal",
-  response_body: "Pembacaan respons gagal",
-  unavailable: "HTTP tidak tersedia",
-};
 const criticalityLabels = { critical: "Kritis", high: "Tinggi", normal: "Normal", low: "Rendah" };
 
 const changeMarkerLabels = {
