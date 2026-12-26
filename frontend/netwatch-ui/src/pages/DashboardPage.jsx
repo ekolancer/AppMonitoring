@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { T } from "../lib/i18n";
 import { api } from "../lib/api";
 import { isCurrentObservation } from "../lib/observation-freshness.js";
+import { dashboardSummary, sslStatus } from "../lib/dashboard-summary.js";
+import { domainHealthLabels } from "../lib/helpers.js";
 import { GlobalTrend } from "../components/GlobalTrend";
 import { MonitorRow } from "../components/MonitorRow";
 import { TagFilterBar } from "../components/TagFilter";
@@ -36,8 +38,24 @@ function StatusBreakdown({ categories, label }) {
   </>;
 }
 
+function SummaryPanel({ title, counts, labels }) {
+  return (
+    <section className="dashboard-panel" aria-label={title}>
+      <header className="dashboard-panel-heading"><h2>{title}</h2></header>
+      <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-2 px-5 py-4 text-sm">
+        {Object.entries(counts).map(([key, count]) => (
+          <div key={key} className="flex items-baseline justify-between gap-2">
+            <dt className="text-nw-text-secondary">{labels[key]}</dt>
+            <dd className="font-semibold tabular-nums">{count}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 export function DashboardPage({
-  entries, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
+  entries: results, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
   filter, schedStatus, config, }) {
   const t = T.ID;
   const warnDays = config?.ssl_warn_days ?? 30;
@@ -49,13 +67,15 @@ export function DashboardPage({
   const [trendError, setTrendError] = useState(null);
   const [trend, setTrend] = useState(null); // null = loading, [] = no data, [...] = real points
 
+  const stats = useMemo(() => dashboardSummary(results, warnDays, criticalDays), [results, warnDays, criticalDays]);
+  const { entries, ssl, coverage, security } = stats;
   const statusFiltered = useMemo(() => {
     let list = entries;
     if (filter === "online") list = list.filter((e) => e.http?.online === true && isCurrentObservation(e));
     if (filter === "offline") list = list.filter((e) => e.http?.online === false && isCurrentObservation(e));
-    if (filter === "ssl-warn") list = list.filter((e) => isCurrentObservation(e) && e.ssl?.days_remaining != null && e.ssl.days_remaining <= warnDays);
+    if (filter === "ssl-warn") list = list.filter(e => ["critical", "invalid", "warning"].includes(sslStatus(e, warnDays, criticalDays)));
     return list;
-  }, [entries, filter, warnDays]);
+  }, [entries, filter, warnDays, criticalDays]);
 
   const { filtered: tagFiltered } = useTagFilter(statusFiltered, activeTag);
   const filtered = useMemo(() => [...tagFiltered].sort((a, b) => {
@@ -66,23 +86,7 @@ export function DashboardPage({
   const setDashboardLayout = (value) => { setLayout(value); try { localStorage.setItem("appmon-dashboard-layout", value); } catch { /* Layout still works for this session. */ } };
   const setDashboardSort = (value) => { setSortOrder(value); try { localStorage.setItem("appmon-dashboard-sort", value); } catch { /* Sort still works for this session. */ } };
 
-  const stats = useMemo(() => {
-    const next = { total: entries.length, online: 0, offline: 0, sslInfo: 0, sslCritical: 0, sslOk: 0, stale: 0, missing: 0 };
-    for (const e of entries) {
-      if (e.observationState === "stale") next.stale += 1;
-      if (e.observationState === "missing") next.missing += 1;
-      if (isCurrentObservation(e) && e.http?.online === true) next.online += 1;
-      else if (isCurrentObservation(e) && e.http?.online === false) next.offline += 1;
-      const daysLeft = e.ssl?.days_remaining;
-      if (!isCurrentObservation(e) || !Number.isFinite(daysLeft)) continue;
-      if (daysLeft <= criticalDays) next.sslCritical += 1;
-      else if (daysLeft <= warnDays) next.sslInfo += 1;
-      else if (e.ssl.valid === true) next.sslOk += 1;
-    }
-    return next;
-  }, [entries, warnDays, criticalDays]);
-
-  const sslWarn = stats.sslInfo + stats.sslCritical;
+  const sslWarn = ssl.warning + ssl.critical + ssl.invalid;
   const observed = stats.online + stats.offline;
   const refreshFailed = entries.some((entry) => entry.refreshFailed);
   const uptime = observed > 0 ? (stats.online / observed) * 100 : null;
@@ -205,8 +209,8 @@ export function DashboardPage({
                       { name: "Online", count: stats.online, tone: "online", icon: CircleCheck },
                       { name: "Offline", count: stats.offline, tone: "offline", icon: CircleX },
                     ]} />
-                  {stats.stale > 0 && <p className="dashboard-count-note">{stats.stale} hasil lama</p>}
-                  {stats.missing > 0 && <p className="dashboard-count-note">{stats.missing} belum ada observasi</p>}
+                  <p className="dashboard-count-note">Cakupan observasi terkini · {coverage.current}/{stats.total} domain</p>
+                  <p className="dashboard-count-note">{coverage.stale} lama · {coverage.missing} belum diperiksa · {coverage.unknown} tidak diketahui</p>
                 </div>
               </section>
               <section className="dashboard-panel dashboard-spotlight-gauge" aria-labelledby="dashboard-gauge-title">
@@ -243,15 +247,22 @@ export function DashboardPage({
                 <header className="dashboard-panel-heading"><h2 id="dashboard-ssl-title">Peringatan SSL</h2></header>
                 <div className="dashboard-count-body">
                   <div className="dashboard-count"><strong>{sslWarn}</strong><p>Domain dengan peringatan</p></div>
-                  <StatusBreakdown label={`Proporsi peringatan SSL: ${stats.sslInfo} informasi, ${stats.sslCritical} kritis`}
+                  <StatusBreakdown label={`Proporsi peringatan SSL: ${ssl.warning} informasi, ${ssl.critical} kritis, ${ssl.invalid} tidak valid`}
                     categories={[
-                      { name: "Informasi", count: stats.sslInfo, tone: "info", icon: Info,
+                      { name: "Tidak valid", count: ssl.invalid, tone: "offline", icon: CircleX },
+                      { name: "Informasi", count: ssl.warning, tone: "info", icon: Info,
                         range: warnDays > criticalDays ? `${criticalDays + 1}–${warnDays} hari` : undefined },
-                      { name: "Kritis", count: stats.sslCritical, tone: "critical", icon: TriangleAlert, range: `≤ ${criticalDays} hari` },
+                      { name: "Kritis", count: ssl.critical, tone: "critical", icon: TriangleAlert, range: `≤ ${criticalDays} hari` },
                     ]} />
-                  {sslWarn === 0 && <p className="dashboard-count-note">{stats.sslOk === stats.total ? t.secured : "Data SSL belum lengkap"}</p>}
+                  <p className="dashboard-count-note">{ssl.valid} valid di luar ambang · {ssl.unknown} tidak diketahui</p>
                 </div>
               </section>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <SummaryPanel title="Kesehatan aplikasi" counts={stats.health} labels={domainHealthLabels} />
+              <SummaryPanel title={refreshFailed ? "Keamanan · gagal memperbarui, hasil terakhir" : "Keamanan · pemindaian terakhir"} counts={security}
+                labels={{ A: "Grade A", B: "Grade B", C: "Grade C", partial: "Parsial", unknown: "Tanpa nilai" }} />
             </div>
 
             <div className="dashboard-insights">

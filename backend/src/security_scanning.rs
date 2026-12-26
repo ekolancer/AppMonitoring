@@ -519,6 +519,11 @@ async fn tick(s: &AppState) -> Result<(), ApiError> {
         }
         if !failed && blackbox_url.is_none() {
             sqlx::query("INSERT INTO security_scans(domain,overall_score,overall_grade,result_json,source_job_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(source_job_id,domain) WHERE source_job_id IS NOT NULL DO NOTHING").bind(&domain).bind(result["overall_score"].as_i64().map(|n|n as i32)).bind(result["overall_grade"].as_str()).bind(&result).bind(id).execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
+            sqlx::query("SELECT mark_monitor_result_change($1)")
+                .bind(&domain)
+                .execute(&mut *tx)
+                .await
+                .map_err(|_| ApiError::storage())?;
         }
         sqlx::query(
             "UPDATE security_job_items SET status=$3,result=$4 WHERE job_id=$1 AND domain=$2",

@@ -1371,6 +1371,11 @@ where
     let mut query = QueryBuilder::new(
         "SELECT d.domain,d.in_use,d.generation,l.generation AS result_generation,
                 COALESCE(l.result_json,h.row) AS result,
+                (SELECT CASE WHEN s.result_json->>'completeness'='partial' THEN 'partial'
+                             WHEN s.result_json->>'completeness'='complete'
+                                  AND s.overall_grade IN ('A','B','C') THEN s.overall_grade END
+                 FROM security_scans s WHERE s.domain=d.domain
+                 ORDER BY s.scanned_at DESC,s.id DESC LIMIT 1) AS security_grade,
                 COALESCE(a.is_flapping,false) AS flapping,
                 COALESCE(a.consecutive_anomalies,0)>0 AS latency_anomaly
          FROM monitored_domains d LEFT JOIN monitor_latest_results l ON l.domain_id=d.domain_id
@@ -1414,6 +1419,7 @@ where
             };
             crate::redaction::evidence(&mut result);
             result["domain"] = json!(domain);
+            result["security_grade"] = json!(row.get::<Option<String>, _>("security_grade"));
             result["monitoring_paused"] = json!(paused);
             result["flapping"] = json!(row.get::<bool, _>("flapping"));
             result["latency_anomaly"] = json!(row.get::<bool, _>("latency_anomaly"));
@@ -1431,9 +1437,10 @@ async fn results(State(state): State<AppState>, _: Principal) -> Result<Json<Val
 #[test]
 fn health_inputs_survive_the_summary_without_copying_content() {
     let summary = summarize_result(json!({
-        "flapping":true,"latency_anomaly":false,
+        "flapping":true,"latency_anomaly":false,"security_grade":"partial",
         "http":{"online":false,"status_code":200,"title_validation":"mismatch","body":"fixture"}
     }));
+    assert_eq!(summary["security_grade"], "partial");
     assert_eq!(summary["flapping"], true);
     assert_eq!(summary["latency_anomaly"], false);
     assert_eq!(summary["http"]["title_validation"], "mismatch");
@@ -1444,6 +1451,7 @@ fn summarize_result(r: Value) -> Value {
     json!({
         "domain":r["domain"], "checked_at":r["checked_at"],
         "monitoring_paused":r["monitoring_paused"], "stale":r["stale"], "error":r["error"],
+        "security_grade":r["security_grade"],
         "flapping":r["flapping"], "latency_anomaly":r["latency_anomaly"],
         "ssl_certificate_change":r["ssl_certificate_change"].as_object().map(|change| {
             json!({"observed_at":change.get("observed_at"), "identity":change.get("identity"),

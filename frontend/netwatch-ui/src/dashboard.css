@@ -236,6 +236,8 @@
   margin: 24px 0 12px;
 }
 
+.dashboard-spotlight-schedule .dashboard-status-badge:first-child { grid-column: 1 / -1; }
+
 .dashboard-status-badge {
   display: flex;
   flex-direction: column-reverse;

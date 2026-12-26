@@ -400,6 +400,25 @@ async fn summary_delta_recovers_from_missed_revisions_and_tracks_commit_order() 
     assert_eq!(update["removed_domains"], json!([]));
     let native_cursor = update["revision"].as_str().unwrap();
 
+    assert!(update["results"][0]["security_grade"].is_null());
+    sqlx::query(
+        r#"INSERT INTO security_scans(domain,overall_grade,result_json) VALUES
+           ('alpha.example','A','{"completeness":"complete"}'),
+           ('alpha.example',NULL,'{"completeness":"partial","issues":["private"]}')"#,
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("SELECT mark_monitor_result_change('alpha.example')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let scan = summary_since(&router, &token, native_cursor).await;
+    assert_eq!(scan["results"].as_array().unwrap().len(), 1);
+    assert_eq!(scan["results"][0]["security_grade"], "partial");
+    assert!(!scan.to_string().contains("private"));
+    let native_cursor = scan["revision"].as_str().unwrap();
+
     let mut early = pool.begin().await.unwrap();
     sqlx::query("UPDATE monitored_domains SET in_use=false WHERE domain='alpha.example'")
         .execute(&mut *early)
