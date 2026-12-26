@@ -562,7 +562,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - [x] **APP-83** Ringkas kesehatan aplikasi, SSL, keamanan dan cakupan tanpa menghitung domain ganda.
 - [x] **APP-84** Tampilkan ringkasan incident aktif dan gangguan 24 jam terakhir dengan tautan ke detail.
 - [x] **APP-85** Filter berdasarkan seluruh status kesehatan dan cocokkan jumlah pada kartu dengan tabel.
-- [ ] **APP-86** Sediakan pencarian global domain, tag dan incident sesuai izin pengguna.
+- [x] **APP-86** Sediakan pencarian global domain, tag dan incident sesuai izin pengguna.
 - [ ] **APP-87** Tampilkan umur data, waktu pembaruan terakhir dan indikator kegagalan refresh tanpa menghapus hasil terakhir.
 - [ ] **APP-91** Tambahkan aksi cepat untuk pemeriksaan manual, diagnostik, catatan dan riwayat sesuai hak akses.
 - [ ] **APP-92** Satukan overview, performa, timeline, incident, DNS, SSL, keamanan dan konfigurasi di detail domain.
@@ -597,6 +597,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** Sebelumnya sidebar menghitung SSL dengan ambang hari saja dan domain yang dijeda tersaring sebelum klasifikasi. Kini [ringkasan](../frontend/netwatch-ui/src/lib/dashboard-summary.js) menghitung panjang kelompok baris unik untuk setiap filter. Sertifikat tidak valid dengan sisa 60 hari masuk peringatan yang sama di sidebar dan daftar. Tidak ada permintaan API baru.
 - **Extend** Cakupan APP-83 kini mengikuti filter status dan tag untuk total, HTTP, SSL, keamanan, latensi terkini dan cakupan observasi. Semua domain aktif mencakup Maintenance. Jeda ditampilkan terpisah dari hasil lama. [Kontrol kesehatan](../frontend/netwatch-ui/src/components/DashboardFilters.jsx) menunjukkan pilihan yang tersedia dalam tag aktif. Angka tag mengikuti status terpilih. Hapus filter mengembalikan seluruh domain aktif.
 - **Verifikasi** 91 tes frontend lulus termasuk [regresi](../frontend/netwatch-ui/src/lib/dashboard-summary.test.js) 2.000 entri untuk 1.000 domain unik, status berubah, tag dan kelompok. Fixture Chrome 1.200 dan 360 piksel mencocokkan angka delapan status, total dan baris di Kartu serta List dengan Enter. Kombinasi tag tanpa hasil mempertahankan tag aktif bernilai nol. Reset, grup lingkungan dan filter SSL lulus. ESLint berkas JS/JSX yang berubah, detektor Impeccable dan build produksi lulus. Vite memperingatkan ukuran bundel.
+
+### Bukti APP-86
+
+- **Preserve** [Palet global](../frontend/netwatch-ui/src/components/CommandPalette.jsx) mempertahankan Ctrl/⌘ K, halaman, fokus keyboard dan pembatasan perintah admin. Pencarian lokal hanya memakai inventaris sesi aktif. Pengguna biasa dan admin memiliki izin baca insiden yang sama seperti pada daftar. Tidak ada perubahan skema atau izin.
+- **Optimize** Sebelumnya palet hanya mencocokkan nama domain, halaman dan perintah. Kini domain dan tag dicari lokal saat palet terbuka. Pencarian insiden mulai dari dua karakter setelah jeda 300 ms dan membatalkan permintaan sebelumnya. Palet menampilkan maksimal 50 domain, 10 tag dan 8 insiden terbaru yang cocok. Pencarian insiden tidak menambah polling dashboard.
+- **Extend** Domain membuka detail, tag memilih seluruh status pada dashboard untuk tag tersebut dan insiden membuka timeline menurut ID. Parameter opsional `q` pada [GET /incidents](../backend/src/incidents.rs) mencari substring literal pada domain, UUID, kode severity dan jenis gangguan sebelum paginasi. Catatan dan bukti tidak dicari. Klien lama tetap dapat memakai daftar tanpa `q`.
+- **Verifikasi** 95 tes frontend lulus termasuk [inventaris dan proyeksi insiden](../frontend/netwatch-ui/src/lib/global-search.test.js). Dua tes Rust modul insiden lulus di TimescaleDB terisolasi, termasuk pencarian admin dan pengguna biasa, penolakan tanpa login, validasi dan limit. Fixture Chrome dengan API simulasi menguji admin pada 1.200 piksel dan pengguna biasa pada 360 piksel, visibilitas perintah, Ctrl+K, panah, Enter, Escape, tujuan pilihan, pembatalan hasil lama dan respons 403. ESLint berkas JS/JSX yang berubah, detektor Impeccable dan build produksi lulus. Vite tetap memperingatkan ukuran bundel.
 
 ### Verifikasi fase 6
 

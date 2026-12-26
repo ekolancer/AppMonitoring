@@ -14,6 +14,7 @@ use sqlx::{PgPool, Postgres, QueryBuilder, Row};
 #[serde(deny_unknown_fields)]
 struct Filters {
     domain: Option<String>,
+    q: Option<String>,
     resolved: Option<bool>,
     status: Option<String>,
     from: Option<String>,
@@ -26,6 +27,7 @@ struct Filters {
 
 struct IncidentFilters {
     domain: Option<String>,
+    q: Option<String>,
     resolved: Option<bool>,
     acknowledged: bool,
     from: Option<DateTime<Utc>>,
@@ -43,6 +45,12 @@ impl Filters {
             .as_deref()
             .map(crate::domains::canonicalize)
             .transpose()?;
+        let q = self.q.map(|value| value.trim().to_lowercase());
+        if let Some(term) = &q
+            && (!(2..=255).contains(&term.chars().count()) || term.chars().any(char::is_control))
+        {
+            return Err(ApiError::validation());
+        }
         let status = match self.status.as_deref() {
             None | Some("all") => None,
             Some("open" | "acknowledged") => Some(false),
@@ -76,6 +84,7 @@ impl Filters {
         }
         Ok(IncidentFilters {
             domain,
+            q,
             resolved: self.resolved.or(status),
             acknowledged: self.status.as_deref() == Some("acknowledged"),
             from,
@@ -94,6 +103,13 @@ impl IncidentFilters {
         query.push(" FROM monitor_incidents i WHERE true");
         if let Some(domain) = &self.domain {
             query.push(" AND domain=").push_bind(domain);
+        }
+        // Match only fields visible to every incident reader. Treat % and _ literally.
+        if let Some(q) = &self.q {
+            query
+                .push(" AND strpos(lower(concat_ws(' ',i.domain,i.incident_id::text,i.severity,i.failure_kind)),")
+                .push_bind(q)
+                .push(")>0");
         }
         if let Some(resolved) = self.resolved {
             query.push(" AND resolved=").push_bind(resolved);
@@ -986,7 +1002,7 @@ mod tests {
         let configuration = Arc::new(ConfigurationService::new([23; 32], "test".into()).unwrap());
         configuration.initialize(&pool).await.unwrap();
         let router = app::router(AppState::new(pool.clone(), auth, configuration));
-        for path in ["/incidents", "/monitor/status"] {
+        for path in ["/incidents", "/incidents?q=example", "/monitor/status"] {
             assert_eq!(get(&router, path, None).await.0, StatusCode::UNAUTHORIZED);
         }
         for token in &tokens {
@@ -999,7 +1015,22 @@ mod tests {
             assert_eq!(code, StatusCode::OK);
             assert_eq!(body["total"], 1);
             assert_eq!(body["incidents"][0]["duration_seconds"], Value::Null);
+            let id = body["incidents"][0]["incident_id"].as_str().unwrap();
+            for (term, expected) in [
+                ("AMPLE.CO", 2),
+                (id, 1),
+                ("%25%25", 0),
+                ("unavailable%20private", 0),
+            ] {
+                let path = format!("/incidents?q={term}&limit=1");
+                let (code, results) = get(&router, &path, Some(token)).await;
+                assert_eq!(code, StatusCode::OK);
+                assert_eq!(results["total"], expected);
+                assert!(results["incidents"].as_array().unwrap().len() <= 1);
+            }
             for path in [
+                "/incidents?q=a",
+                "/incidents?q=%20%20",
                 "/incidents?limit=1001",
                 "/incidents?offset=100001",
                 "/incidents?status=invalid",

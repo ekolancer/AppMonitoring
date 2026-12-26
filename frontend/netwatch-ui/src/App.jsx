@@ -284,6 +284,15 @@ function AppInner() {
   }
 
   function navigate(next) { setAnalyticsDomain(null); setAddRequest(0); setPage(next); setMobileNav(false); }
+  function openIncident(id) {
+    setLinkedIncident(id);
+    navigate("incidents");
+  }
+  function openTag(tag) {
+    setActiveTag(tag);
+    setFilter("all");
+    navigate("dashboard");
+  }
   function track(accepted, checkedDomains) {
     setJobs((currentJobs) => {
       const next=[{id:accepted.job_id,status:accepted.status,domains:checkedDomains},...currentJobs.filter((job)=>job.id!==accepted.job_id)];
@@ -331,7 +340,7 @@ function AppInner() {
     <aside className="hidden lg:flex w-[var(--nw-shell-sidebar-width)] shrink-0 flex-col nw-sidebar">{navigation}</aside>
     <Dialog.Root open={mobileNav} onOpenChange={setMobileNav}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 lg:hidden" /><Dialog.Content className="fixed left-0 top-0 bottom-0 w-[min(280px,90vw)] z-50 nw-sidebar flex flex-col lg:hidden"><Dialog.Title className="sr-only">{text("Navigation", "Navigasi")}</Dialog.Title><Dialog.Description className="sr-only">{text("Choose a monitoring page", "Pilih halaman monitoring")}</Dialog.Description><Dialog.Close className="absolute right-2 top-2 shell-control shell-drawer-close" aria-label={text("Close navigation", "Tutup navigasi")}>×</Dialog.Close>{navigation}</Dialog.Content></Dialog.Portal></Dialog.Root>
     <div className="flex flex-col min-w-0 flex-1">
-      <Topbar onOpenAdd={() => { setPage("domain-management"); setMobileNav(false); setAddRequest(value => value + 1); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onOpenSessions={() => setShowSessions(true)} onLogout={signOut} />
+      <Topbar onTag={openTag} onIncident={openIncident} onOpenAdd={() => { setPage("domain-management"); setMobileNav(false); setAddRequest(value => value + 1); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onOpenSessions={() => setShowSessions(true)} onLogout={signOut} />
       {authNotice && <p role="status" className="p-3 text-sm border-b border-nw-border">{authNotice}</p>}
       {loadError && <div role="alert" className="p-3 border-b border-nw-danger/30 bg-nw-danger/10 text-sm flex flex-wrap gap-3 items-center"><span>Pembaruan dashboard gagal. {loadError} {snapshot && "Menampilkan data terakhir yang berhasil dimuat."}</span><button className="underline" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div>}
       {actionError && <div role="alert" className="p-3 text-sm bg-nw-danger/10 border-b border-nw-danger/30 flex gap-3"><span>{actionError}</span><button className="ml-auto" onClick={() => setActionError("")} aria-label={text("Dismiss error", "Tutup pesan error")}>×</button></div>}
@@ -346,7 +355,7 @@ function AppInner() {
           page === "reports" ? <ReportsPage domains={snapshot.domains} /> :
           page === "backups" && isAdmin ? <BackupPage username={auth.username} /> :
           page === "help" ? <HelpPage /> :
-          page === "dashboard" ? <DashboardPage onIncident={(id) => { setLinkedIncident(id); navigate("incidents"); }} fleet={fleet} scope={summary}
+          page === "dashboard" ? <DashboardPage onIncident={openIncident} fleet={fleet} scope={summary}
             activeTag={activeTag} setActiveTag={setActiveTag} onFilter={setFilter} onSelect={navigate} onRecheck={isAdmin && !submitting ? check : null} onRemove={isAdmin ? (domain)=>removeDomain(domain).catch(()=>{}) : null} recheckAll={isAdmin && activeEntries.length && !submitting ? checkAll : null} onAddDomain={isAdmin ? () => navigate("domain-management") : null} filter={filter} search="" schedStatus={loadError ? null : snapshot.status} config={settings} /> :
           current && analyticsDomain === current.domain ? <DomainAnalyticsPage key={current.domain} domain={current.domain} entry={current} onBack={() => setAnalyticsDomain(null)} /> :
           current ? <DetailPage key={current.domain} entry={current} canDiagnose={isAdmin && current.is_active && current.in_use} onOpenAnalytics={() => setAnalyticsDomain(current.domain)} onBack={() => navigate("dashboard")} onRecheck={isAdmin && !submitting ? () => check(current.domain) : null} onRemove={isAdmin ? () => removeDomain(current.domain) : null} config={settings} /> : <div className="p-8"><p>{text("Domain no longer available.", "Domain tidak lagi tersedia.")}</p><button className="nw-btn-secondary mt-4" onClick={() => navigate("dashboard")}>{text("Dashboard", "Dashboard")}</button></div>}

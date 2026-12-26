@@ -252,7 +252,7 @@ export const api = {
     apiRequest(`/history/latency-trend${query({ domain, start, end })}`, options),
   getDailySummary: (domain, year, options) => apiRequest(`/history/daily-summary${query({ domain, year })}`, options),
   getIncidents: (domain, options = {}) => apiRequest(`/incidents${query({
-    domain, limit: options.limit ?? 100, offset: options.offset ?? 0, resolved: options.resolved, status: options.status,
+    domain, q: options.q, limit: options.limit ?? 100, offset: options.offset ?? 0, resolved: options.resolved, status: options.status,
     from: options.from, to: options.to, severity: options.severity, failure_kind: options.failureKind,
   })}`, options),
   getIncidentRecurrence: (id, options = {}) => apiRequest(`/incidents/${enc(id)}/recurrence`, options),

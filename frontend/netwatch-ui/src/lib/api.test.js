@@ -787,3 +787,17 @@ test('domain comparison requests one shared custom range for all selected domain
     range: { startDate: '2026-11-01', endDate: '2026-11-01' },
   });
 });
+
+test('incident search encodes literal query and keeps the session and cancellation signal', async () => {
+  setApiToken("fixture");
+  globalThis.fetch = async (path, options) => {
+    const url = new URL(path, 'https://app.example');
+    assert.equal(url.pathname, '/api/incidents');
+    assert.equal(url.searchParams.get("q"), 'api&db %');
+    assert.equal(url.searchParams.get("limit"), "8");
+    assert.equal(new Headers(options.headers).get("authorization"), "Bearer fixture");
+    assert.ok(options.signal);
+    return json({ incidents: [], total: 0 });
+  };
+  await api.getIncidents(null, { q: 'api&db %', limit: 8, signal: new AbortController().signal });
+});
