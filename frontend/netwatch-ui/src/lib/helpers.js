@@ -117,21 +117,14 @@ export const toDate = (d) => {
   return new Date(d);
 };
 
+const shortDate = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta", day: "2-digit", month: "short",
+  hour: "2-digit", minute: "2-digit", hour12: false,
+});
+
 export const fmtShort = (d) => {
   const dt = toDate(d);
-  if (!dt) return "—";
-  try {
-    return new Intl.DateTimeFormat("id-ID", {
-      timeZone: "Asia/Jakarta",
-      day: "2-digit",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).format(dt);
-  } catch {
-    return dt.toLocaleString();
-  }
+  return dt && Number.isFinite(dt.getTime()) ? shortDate.format(dt) : "—";
 };
 
 export const fmtDt = (d) => {

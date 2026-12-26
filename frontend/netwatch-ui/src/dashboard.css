@@ -621,3 +621,60 @@
   .dashboard-selection .dashboard-choice { width: 100%; }
   .dashboard-toolbar .dashboard-choice { flex: 1 1 auto; }
 }
+
+.monitor-sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  padding: 14px 18px;
+  border: 1px solid var(--nw-border);
+  border-radius: 12px;
+  background: var(--nw-surface);
+  color: var(--nw-text);
+  font-size: 13px;
+}
+.monitor-sync-state, .monitor-sync button, .monitor-observation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.monitor-sync-state { color: rgb(var(--nw-success-ink-rgb)); font-weight: 600; }
+.monitor-sync dl { display: flex; align-items: center; flex: 1 1 22rem; flex-wrap: wrap; gap: 10px 28px; }
+.monitor-sync dt { color: var(--nw-text-secondary); font-size: 12px; }
+.monitor-sync dd { margin-top: 2px; font-variant-numeric: tabular-nums; font-weight: 500; }
+.monitor-sync[data-failed=true] { border-color: rgb(var(--nw-danger-ink-rgb) / .55); }
+.monitor-sync[data-failed=true] .monitor-sync-state { color: rgb(var(--nw-danger-ink-rgb)); }
+.monitor-sync p { flex-basis: 100%; overflow-wrap: anywhere; border-top: 1px solid var(--nw-border); padding-top: 10px; }
+.monitor-sync button {
+  appearance: none;
+  border-radius: 8px;
+  border: 1px solid var(--nw-border-strong);
+  padding-inline: 14px;
+  min-height: 44px;
+  font-weight: 600;
+  background: var(--nw-surface-2);
+  color: rgb(var(--nw-primary-ink-rgb));
+  cursor: pointer;
+}
+.monitor-sync button:hover { border-color: currentColor; }
+.monitor-sync button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.monitor-sync button:disabled { cursor: wait; opacity: .75; }
+.monitor-observation {
+  margin-top: 4px;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--nw-text-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.monitor-observation time { display: block; }
+.monitor-observation[data-expired=true] { color: #ffcf85; }
+@media (max-width: 639px) {
+  .monitor-sync { padding: 12px; gap: 10px; justify-content: space-between; }
+  .monitor-sync dl { order: 1; flex-basis: 100%; }
+  .monitor-sync p { order: 2; }
+}
+@media (min-height: 660px) {
+  .monitor-sync[data-failed=true] { position: sticky; top: 0; z-index: 20; }
+}

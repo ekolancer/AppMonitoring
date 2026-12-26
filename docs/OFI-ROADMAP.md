@@ -563,7 +563,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - [x] **APP-84** Tampilkan ringkasan incident aktif dan gangguan 24 jam terakhir dengan tautan ke detail.
 - [x] **APP-85** Filter berdasarkan seluruh status kesehatan dan cocokkan jumlah pada kartu dengan tabel.
 - [x] **APP-86** Sediakan pencarian global domain, tag dan incident sesuai izin pengguna.
-- [ ] **APP-87** Tampilkan umur data, waktu pembaruan terakhir dan indikator kegagalan refresh tanpa menghapus hasil terakhir.
+- [x] **APP-87** Tampilkan umur data, waktu pembaruan terakhir dan indikator kegagalan refresh tanpa menghapus hasil terakhir.
 - [ ] **APP-91** Tambahkan aksi cepat untuk pemeriksaan manual, diagnostik, catatan dan riwayat sesuai hak akses.
 - [ ] **APP-92** Satukan overview, performa, timeline, incident, DNS, SSL, keamanan dan konfigurasi di detail domain.
 - [ ] **APP-93** Tampilkan status scheduler, lag, antrean, worker, penyimpanan dan backup dengan tautan ke rincian.
@@ -604,6 +604,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** Sebelumnya palet hanya mencocokkan nama domain, halaman dan perintah. Kini domain dan tag dicari lokal saat palet terbuka. Pencarian insiden mulai dari dua karakter setelah jeda 300 ms dan membatalkan permintaan sebelumnya. Palet menampilkan maksimal 50 domain, 10 tag dan 8 insiden terbaru yang cocok. Pencarian insiden tidak menambah polling dashboard.
 - **Extend** Domain membuka detail, tag memilih seluruh status pada dashboard untuk tag tersebut dan insiden membuka timeline menurut ID. Parameter opsional `q` pada [GET /incidents](../backend/src/incidents.rs) mencari substring literal pada domain, UUID, kode severity dan jenis gangguan sebelum paginasi. Catatan dan bukti tidak dicari. Klien lama tetap dapat memakai daftar tanpa `q`.
 - **Verifikasi** 95 tes frontend lulus termasuk [inventaris dan proyeksi insiden](../frontend/netwatch-ui/src/lib/global-search.test.js). Dua tes Rust modul insiden lulus di TimescaleDB terisolasi, termasuk pencarian admin dan pengguna biasa, penolakan tanpa login, validasi dan limit. Fixture Chrome dengan API simulasi menguji admin pada 1.200 piksel dan pengguna biasa pada 360 piksel, visibilitas perintah, Ctrl+K, panah, Enter, Escape, tujuan pilihan, pembatalan hasil lama dan respons 403. ESLint berkas JS/JSX yang berubah, detektor Impeccable dan build produksi lulus. Vite tetap memperingatkan ukuran bundel.
+
+### Bukti APP-87
+
+- **Preserve** Snapshot terakhir tetap tersedia saat pembaruan gagal. Aturan BE-17 tetap berlaku. Umur dihitung dari `checked_at` dan jam server yang berjalan di browser. Kegagalan sinkronisasi tidak dianggap sebagai domain offline. Hasil lama dan gagal refresh tetap dikecualikan dari ringkasan terkini.
+- **Optimize** Sebelumnya filter yang memerlukan data terkini bisa menyembunyikan seluruh hasil saat koneksi gagal. Kini dashboard menjeda filter tersebut selama kegagalan dan menampilkan seluruh hasil terakhir dalam tag aktif. Pilihan kembali berlaku setelah pulih. Jam yang sudah tersedia diperbarui setiap lima detik pada tab aktif tanpa polling tambahan untuk usia. Pembaruan status scheduler saja tidak mengubah waktu sinkronisasi hasil.
+- **Extend** [Indikator dashboard](../frontend/netwatch-ui/src/components/MonitoringFreshness.jsx) menampilkan waktu sinkronisasi hasil terakhir dalam WIB, umur observasi terbaru dalam pilihan, status gagal dan aksi coba lagi. Kartu dan daftar menampilkan umur masing-masing observasi, termasuk saat latensi tidak tersedia. Kegagalan pertama tidak menampilkan waktu sukses fiktif. Tidak ada perubahan API atau skema.
+- **Verifikasi** 98 tes frontend lulus termasuk [jam server, batas umur dan observasi kosong](../frontend/netwatch-ui/src/lib/observation-freshness.test.js). Chrome dengan API simulasi pada 1.200 dan 360 piksel memverifikasi pembaruan status saja, kegagalan saat filter Healthy aktif, retensi latensi dan waktu sukses, transisi ke Stale, pemulihan dengan Enter dan pengembalian filter. Pada 390 piksel, pemuatan awal gagal lalu pulih. ESLint berkas JS/JSX yang berubah, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite masih ada.
 
 ### Verifikasi fase 6
 

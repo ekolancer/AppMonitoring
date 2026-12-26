@@ -3,6 +3,7 @@ import { RefreshCw } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AuthProvider, useAuth, useRole } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
+import { MonitoringFreshness } from "./components/MonitoringFreshness";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DomainAnalyticsPage } from "./pages/DomainAnalyticsPage";
 import { DetailPage } from "./pages/DetailPage";
@@ -24,7 +25,7 @@ import { mergeMonitoringResults } from "./lib/monitoring-results.js";
 import { startMonitoringUpdates } from "./lib/monitoring-stream.js";
 import { dashboardSummary, summarizeDomains } from "./lib/dashboard-summary.js";
 import { useTagFilter } from "./components/useTagFilter";
-import { observationState } from "./lib/observation-freshness.js";
+import { monitoringNow, observationAge, observationState } from "./lib/observation-freshness.js";
 
 import { incidentIdFromPath } from "./lib/incident-navigation.js";
 
@@ -82,9 +83,10 @@ function AppInner() {
       try {
         const previousResults = resultSet.current;
         const fetchResults = includeResults || retryResults.current || !previousResults.revision;
+        const fetchStatus = includeStatus || retryResults.current;
         const requests = [
           fetchResults ? api.getResults({ signal, since: previousResults.revision }) : null,
-          includeStatus ? api.getStatus({ signal }).then((data) => ({ data, receivedAt: performance.now() })) : null,
+          fetchStatus ? api.getStatus({ signal }).then((data) => ({ data, receivedAt: performance.now() })) : null,
         ];
         if (loadMetadata) {
           requests.push(api.getDomains({ signal }), api.getConfig({ signal }), api.getIntervals({ signal }));
@@ -110,14 +112,16 @@ function AppInner() {
         const serverObservedAt = Date.parse(status?.observed_at);
         if (Number.isFinite(serverObservedAt)) {
           serverClock.current = { time: serverObservedAt, receivedAt: statusResult.receivedAt };
-          setObservationNow(serverObservedAt + performance.now() - statusResult.receivedAt);
         }
+        const receivedAt = monitoringNow(serverClock.current, performance.now(), Date.now());
+        setObservationNow(receivedAt);
         resultSet.current = merged;
         retryResults.current = false;
         setSnapshot((previous) => ({
           ...previous,
           results: merged.results,
-          ...(includeStatus ? { status } : {}),
+          ...(fetchResults ? { resultsUpdatedAt: receivedAt } : {}),
+          ...(fetchStatus ? { status } : {}),
           ...(updatedDomains ? { domains: updatedDomains } : {}),
           ...(loadMetadata ? {
             intervals,
@@ -129,7 +133,7 @@ function AppInner() {
       } catch (error) {
         if (error.name !== "AbortError" && !signal?.aborted && alive.current) {
           retryResults.current = true;
-          setLoadError(error.message);
+          setLoadError(error.message || "Koneksi monitoring gagal.");
         }
       }
     };
@@ -163,7 +167,7 @@ function AppInner() {
     const updateClock = () => {
       if (document.hidden) return;
       const reference = serverClock.current;
-      setObservationNow(reference ? reference.time + performance.now() - reference.receivedAt : Date.now());
+      setObservationNow(monitoringNow(reference, performance.now(), Date.now()));
     };
     const clockTimer = setInterval(updateClock, 5000);
     const visible = () => {
@@ -258,6 +262,7 @@ function AppInner() {
         observationNow,
       ),
       refreshFailed: Boolean(loadError),
+      ageLabel: observationAge(entry.checked_at, observationNow),
       _checking: jobs.some((job) => !terminal(job.status) && job.domains.includes(entry.domain)),
       is_active: domain.is_active,
       in_use: domain.in_use,
@@ -331,7 +336,10 @@ function AppInner() {
     refresh();
     return result;
   }
-  const navigation = <Sidebar page={page} filter={filter} stats={summary.counts} isAdmin={isAdmin} auth={auth}
+  // Failed refreshes invalidate live classifications. Keep the chosen filter for recovery.
+  const requiresLiveData = !["all", "maintenance", "unknown", "stale"].includes(filter);
+  const displayFilter = loadError && requiresLiveData && summary.total ? "all" : filter;
+  const navigation = <Sidebar page={page} filter={displayFilter} stats={summary.counts} isAdmin={isAdmin} auth={auth}
     loadError={loadError} connected={Boolean(snapshot)} systemHealth={systemHealth}
     worker={loadError ? null : snapshot?.status?.worker}
     onNavigate={navigate} onFilter={(key) => { setFilter(key); navigate("dashboard"); }} />;
@@ -342,11 +350,16 @@ function AppInner() {
     <div className="flex flex-col min-w-0 flex-1">
       <Topbar onTag={openTag} onIncident={openIncident} onOpenAdd={() => { setPage("domain-management"); setMobileNav(false); setAddRequest(value => value + 1); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onOpenSessions={() => setShowSessions(true)} onLogout={signOut} />
       {authNotice && <p role="status" className="p-3 text-sm border-b border-nw-border">{authNotice}</p>}
-      {loadError && <div role="alert" className="p-3 border-b border-nw-danger/30 bg-nw-danger/10 text-sm flex flex-wrap gap-3 items-center"><span>Pembaruan dashboard gagal. {loadError} {snapshot && "Menampilkan data terakhir yang berhasil dimuat."}</span><button className="underline" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div>}
+      {loadError && snapshot && page !== "dashboard" && <div role="alert" className="p-3 border-b border-nw-danger/30 bg-nw-danger/10 text-sm flex flex-wrap gap-3 items-center"><span>Pembaruan dashboard gagal. {loadError} {snapshot && "Menampilkan data terakhir yang berhasil dimuat."}</span><button className="underline" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div>}
       {actionError && <div role="alert" className="p-3 text-sm bg-nw-danger/10 border-b border-nw-danger/30 flex gap-3"><span>{actionError}</span><button className="ml-auto" onClick={() => setActionError("")} aria-label={text("Dismiss error", "Tutup pesan error")}>×</button></div>}
       {jobs.length > 0 && <div className="border-b border-nw-border px-4 py-2 space-y-1 max-h-36 overflow-auto" aria-live="polite">{jobs.map((job) => <div key={job.id} className="text-xs flex flex-wrap gap-2 items-center"><RefreshCw size={12} className={!terminal(job.status) ? "animate-spin" : ""} /><span className="break-all">{job.domains.join(", ")}: {job.status}{job.progress ? ` ${job.progress.completed}/${job.progress.total}` : ""}{job.error ? ` · ${job.error}` : ""}</span><span className="text-nw-text-secondary">{job.id}</span>{terminal(job.status) && <button className="underline" onClick={() => setJobs((items) => items.filter((item) => item.id !== job.id))}>{text("Dismiss", "Tutup")}</button>}</div>)}</div>}
       <main className="flex-1 overflow-hidden relative min-h-0" aria-busy={loading || submitting}>
-        {loading && !snapshot ? <div role="status" className="p-8 text-sm">{text("Loading monitoring data…", "Memuat data monitoring…")}</div> : !snapshot ? <div className="p-8"><p>{text("Monitoring data could not be loaded.", "Data monitoring belum dapat dimuat.")}</p><button className="nw-btn-secondary mt-4" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div> :
+        {loading && !snapshot ? <div role="status" className="p-8 text-sm">{text("Loading monitoring data…", "Memuat data monitoring…")}</div> : !snapshot ? (
+          <div className="p-4 sm:p-6">
+            <MonitoringFreshness entries={[]} now={observationNow}
+              error={loadError || "Data monitoring belum dapat dimuat."} onRetry={() => refresh()} />
+          </div>
+        ) :
           page === "domain-management" ? <DomainManagementPage key={addRequest} onMetadataSaved={updateDomainMetadata} initialAddOpen={addRequest > 0} entries={entries} onAdd={isAdmin ? addDomains : null} onRemove={isAdmin ? removeDomain : null} onRecheck={isAdmin ? check : null} /> :
           page === "incidents" ? <IncidentsPage onSelect={navigate} linkedIncident={linkedIncident} onDismissIncident={dismissIncidentLink} /> :
           page === "security" ? <SecurityPage domains={snapshot.domains} username={auth.username} /> :
@@ -355,8 +368,10 @@ function AppInner() {
           page === "reports" ? <ReportsPage domains={snapshot.domains} /> :
           page === "backups" && isAdmin ? <BackupPage username={auth.username} /> :
           page === "help" ? <HelpPage /> :
-          page === "dashboard" ? <DashboardPage onIncident={openIncident} fleet={fleet} scope={summary}
-            activeTag={activeTag} setActiveTag={setActiveTag} onFilter={setFilter} onSelect={navigate} onRecheck={isAdmin && !submitting ? check : null} onRemove={isAdmin ? (domain)=>removeDomain(domain).catch(()=>{}) : null} recheckAll={isAdmin && activeEntries.length && !submitting ? checkAll : null} onAddDomain={isAdmin ? () => navigate("domain-management") : null} filter={filter} search="" schedStatus={loadError ? null : snapshot.status} config={settings} /> :
+          page === "dashboard" ? <DashboardPage updatedAt={snapshot.resultsUpdatedAt} now={observationNow}
+            refreshError={loadError} onRetry={() => refresh()} suspendedFilter={filter !== displayFilter ? filter : null}
+            onIncident={openIncident} fleet={fleet} scope={summary}
+            activeTag={activeTag} setActiveTag={setActiveTag} onFilter={setFilter} onSelect={navigate} onRecheck={isAdmin && !submitting ? check : null} onRemove={isAdmin ? (domain)=>removeDomain(domain).catch(()=>{}) : null} recheckAll={isAdmin && activeEntries.length && !submitting ? checkAll : null} onAddDomain={isAdmin ? () => navigate("domain-management") : null} filter={displayFilter} schedStatus={loadError ? null : snapshot.status} config={settings} /> :
           current && analyticsDomain === current.domain ? <DomainAnalyticsPage key={current.domain} domain={current.domain} entry={current} onBack={() => setAnalyticsDomain(null)} /> :
           current ? <DetailPage key={current.domain} entry={current} canDiagnose={isAdmin && current.is_active && current.in_use} onOpenAnalytics={() => setAnalyticsDomain(current.domain)} onBack={() => navigate("dashboard")} onRecheck={isAdmin && !submitting ? () => check(current.domain) : null} onRemove={isAdmin ? () => removeDomain(current.domain) : null} config={settings} /> : <div className="p-8"><p>{text("Domain no longer available.", "Domain tidak lagi tersedia.")}</p><button className="nw-btn-secondary mt-4" onClick={() => navigate("dashboard")}>{text("Dashboard", "Dashboard")}</button></div>}
       </main>

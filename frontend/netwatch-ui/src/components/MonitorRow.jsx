@@ -117,10 +117,6 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
               {Number.isFinite(latency) ? latency.toFixed(1) : "—"}
               <span className="text-[11px] ml-1 font-semibold text-nw-text-muted">ms</span>
             </span>
-            <div className="flex items-center gap-1 mt-1">
-              <Clock size={11} aria-hidden="true" className="shrink-0 text-nw-text-muted" />
-              <span className="text-[9px] font-medium text-nw-text-muted uppercase tracking-wider"> {fmtShort(entry.checked_at)}{paused ? " (dijeda)" : ""}</span>
-            </div>
           </div>
         ) : (
           <div className="monitor-domain-unavailable flex flex-col items-center justify-center">
@@ -136,6 +132,13 @@ function MonitorRowBase({ entry, onSelect, onRecheck, onRemove, index = 0, layou
             </span>
           </div>
         )}
+
+        {entry.checked_at != null && <div className="monitor-observation" data-expired={entry.observationState === "stale" || entry.refreshFailed}>
+          <Clock size={12} aria-hidden="true" />
+          <span>{entry.checked_at && entry.observationState !== "unknown" && (
+            <time dateTime={entry.checked_at}>{fmtShort(entry.checked_at)} WIB</time>
+          )}{entry.ageLabel}</span>
+        </div>}
 
         {latSeries.length > 3 && (
           <div className="absolute inset-x-0 bottom-0 py-1 opacity-20 group-hover:opacity-50 transition-opacity pointer-events-none">
@@ -222,6 +225,7 @@ export const MonitorRow = memo(MonitorRowBase, (prev, next) => {
     a.domain === b.domain &&
     domainHealth(a) === domainHealth(b) &&
     a.checked_at === b.checked_at &&
+    a.ageLabel === b.ageLabel &&
     a._checking === b._checking &&
     a.stale === b.stale &&
     a.observationState === b.observationState &&

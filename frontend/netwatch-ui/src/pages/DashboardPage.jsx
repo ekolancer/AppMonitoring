@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { IncidentSummary } from "../components/IncidentSummary";
+import { MonitoringFreshness } from "../components/MonitoringFreshness";
 import { MonitoringEngineHealth } from "../components/MonitoringEngineHealth";
 import {
   RefreshCw, Satellite, Zap, LayoutGrid, List,
@@ -56,7 +57,7 @@ function SummaryPanel({ title, counts, labels }) {
 
 export function DashboardPage({
   fleet, scope, activeTag, setActiveTag, onFilter, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
-  filter, schedStatus, config, }) {
+  filter, schedStatus, config, updatedAt, now, refreshError, onRetry, suspendedFilter }) {
   const t = T.ID;
   const warnDays = config?.ssl_warn_days ?? 30;
   const criticalDays = config?.ssl_critical_days ?? 7;
@@ -84,7 +85,7 @@ export function DashboardPage({
 
   const sslWarn = stats.counts["ssl-warn"];
   const observed = stats.online + stats.offline;
-  const refreshFailed = fleet.entries.some((entry) => entry.refreshFailed);
+  const refreshFailed = Boolean(refreshError);
   const uptime = observed > 0 ? (stats.online / observed) * 100 : null;
   const [healthLabel, healthTone] = uptime === null ? [refreshFailed ? "Gagal memperbarui" : "Status belum diketahui", "unknown"]
     : uptime > 90 ? ["Healthy", "healthy"]
@@ -191,6 +192,8 @@ export function DashboardPage({
           )}
         </div>
 
+        <MonitoringFreshness entries={entries} updatedAt={updatedAt} now={now}
+          error={refreshError} onRetry={onRetry} suspendedFilter={suspendedFilter} />
         <IncidentSummary observedAt={schedStatus?.observed_at} onIncident={onIncident} />
         <MonitoringEngineHealth engine={schedStatus?.engine} />
 

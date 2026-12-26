@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { observationState, isCurrentObservation } from "./observation-freshness.js";
+import { observationState, isCurrentObservation, monitoringNow, observationAge, newestObservation } from "./observation-freshness.js";
 import { domainHealth, statusOf } from "./helpers.js";
 
 const checked_at = "2025-03-01T00:00:00Z";
@@ -67,4 +67,29 @@ test("maintenance, stale and unknown suppress outdated observations independentl
   assert.equal(domainHealth({ ...up, checked_at: null, stale: true }), "unknown");
   assert.equal(domainHealth({ ...up, observationState: "unknown" }), "unknown");
   assert.equal(domainHealth({ ...up, _checking: true }), "healthy");
+});
+
+test("server clock advances through failed refreshes without relying on the device clock", () => {
+  const reference = { time: timeAtAge(85), receivedAt: 1200 };
+  assert.equal(monitoringNow(null, 0, 12), 12);
+  const now = monitoringNow(reference, 11200, 12);
+  assert.equal(observationAge(checked_at, now), "1 mnt 35 dtk");
+  assert.equal(observationState(observation, null, 60, now), "stale");
+  assert.equal(reference.time, timeAtAge(85));
+});
+
+test("ages distinguish missing, malformed and future timestamps and roll over in WIB", () => {
+  assert.equal(observationAge(null, 0), "Belum ada observasi");
+  assert.equal(observationAge("invalid", 0), "Waktu tidak valid");
+  assert.equal(observationAge(checked_at, timeAtAge(-1)), "Waktu di masa depan");
+  for (const [offset, label] of [[0, "0 dtk"], [59.9, "59 dtk"], [60, "1 mnt 0 dtk"],
+    [3600, "1 jam 0 mnt"], [90000, "1 hari 1 jam"]]) {
+    assert.equal(observationAge("2025-03-01T07:00:00+07:00", timeAtAge(offset)), label);
+  }
+});
+
+test("newest observation is independent of response order, latency and missing checks", () => {
+  assert.equal(newestObservation([]), null);
+  assert.equal(newestObservation([{ checked_at: null }, { checked_at: "invalid" }]), null);
+  assert.equal(newestObservation([observation, { checked_at: "2024-01-01T00:00:00Z" }, {}]), checked_at);
 });
