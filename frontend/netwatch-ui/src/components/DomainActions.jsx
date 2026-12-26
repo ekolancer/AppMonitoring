@@ -1,3 +1,4 @@
+import { EndpointResults } from "./EndpointResults";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Archive, ClipboardList, History, RefreshCw, Stethoscope, X } from "lucide-react";
@@ -113,6 +114,7 @@ export function DomainActions({ entry, metadata, isAdmin, onSaved, onRecheck, on
             <strong>Diagnostik · {fmtDt(result.checked_at)} WIB</strong>
             <p>HTTP {result.http?.status_code ?? "—"} · {Number.isFinite(result.http?.latency_ms) ? `${result.http.latency_ms} ms` : "Latensi tidak tersedia"} · SSL {result.ssl?.verified ? "terverifikasi" : "belum terverifikasi"}</p>
             {result.http?.error && <p>{result.http.error}</p>}
+            <EndpointResults endpoints={result.endpoints} />
           </div>}
         </section>}
         <section>

@@ -1,3 +1,4 @@
+import { EndpointResults } from "../components/EndpointResults";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Activity, History, Settings2, RadioTower } from "lucide-react";
 import { DomainIncidents } from "../components/DomainIncidents";
@@ -65,42 +66,6 @@ function dnsRecordSummary(record) {
   return record
     ? (DNS_COMPARISON_LABELS[record.status] ?? "Tidak diketahui") + " · " + record.count + " alamat"
     : "Tidak diukur";
-}
-
-const endpointErrors = {
-  HTTP_STATUS_UNEXPECTED: "Status HTTP di luar 2xx",
-  JSON_CONTENT_TYPE: "Tipe konten bukan JSON",
-  JSON_INVALID: "JSON rusak",
-  JSON_FIELD_MISSING: "Field JSON tidak ditemukan",
-  JSON_VALUE_MISMATCH: "Nilai field JSON tidak sesuai",
-  JSON_BODY_INCOMPLETE: "Respons JSON terpotong atau gagal dibaca",
-  JSON_BODY_LIMIT: "Respons JSON melebihi 64 KiB",
-  JSON_UNSUPPORTED_ENCODING: "Server mengirim kompresi meski diminta respons tanpa kompresi",
-  ENDPOINT_TIMEOUT: "Batas waktu endpoint habis",
-  ENDPOINT_BUDGET_EXHAUSTED: "Sisa waktu pemeriksaan tidak cukup",
-  PRIMARY_CHECK_INCOMPLETE: "Pemeriksaan utama belum selesai",
-};
-
-function EndpointResults({ endpoints }) {
-  if (!endpoints?.length) return null;
-  return (
-    <div className="monitoring-endpoints">
-      <h3>Endpoint tambahan</h3>
-      <ul>
-        {endpoints.map((endpoint) => (
-          <li key={endpoint.path}>
-            <strong>{endpoint.path}</strong>
-            {" · "}{endpoint.required ? "Wajib" : "Opsional"}
-            {" · "}{{ passed: "Lulus", failed: "Gagal", skipped: "Tidak diperiksa" }[endpoint.status]}
-            {endpoint.status_code != null && ` · HTTP ${endpoint.status_code}`}
-            {Number.isFinite(endpoint.duration_ms) && ` · ${displayNumber(Math.round(endpoint.duration_ms))} ms`}
-            {endpoint.status === "passed" && endpoint.json_checked && " · JSON sesuai"}
-            {endpoint.error && ` · ${endpointErrors[endpoint.error] ?? endpoint.error}`}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function titleComparisonRows(comparison) {

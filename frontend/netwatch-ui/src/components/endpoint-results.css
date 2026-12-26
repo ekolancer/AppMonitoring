@@ -1,0 +1,22 @@
+.endpoint-results {
+  margin-top: 16px;
+  color: var(--nw-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.endpoint-results h3 { font-size: 14px; line-height: 1.4; font-weight: 600; letter-spacing: normal; }
+.endpoint-results ul { padding: 0; margin: 8px 0 0; list-style: none; }
+.endpoint-results li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 3px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--nw-border);
+  overflow-wrap: anywhere;
+}
+.endpoint-results code { font-size: 13px; font-weight: 600; }
+.endpoint-results span { grid-column: 1 / -1; color: var(--nw-text-secondary); }
+.endpoint-results b { font-weight: 600; color: var(--nw-text-secondary); }
+.endpoint-results [data-outcome="passed"] { color: rgb(var(--nw-success-ink-rgb)); }
+.endpoint-results [data-outcome="failed"] { color: rgb(var(--nw-danger-ink-rgb)); }

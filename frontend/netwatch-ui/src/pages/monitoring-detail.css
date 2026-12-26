@@ -1230,10 +1230,6 @@
   margin: 0;
 }
 
-.monitoring-endpoints ul {
-  padding-inline-start: 18px;
-  overflow-wrap: anywhere;
-}
 
 /* Domain workspace */
 .domain-workspace { min-width: 0; }
