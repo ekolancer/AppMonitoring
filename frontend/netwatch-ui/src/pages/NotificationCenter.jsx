@@ -7,7 +7,14 @@ const PAGE_SIZE = 25;
 const EMPTY_FILTERS = { domain: "", severity: "", incidentStatus: "", read: "", from: "", to: "" };
 const incidentStatuses = { open: "Belum pulih", resolved: "Pulih", unlinked: "Tanpa insiden tertaut" };
 
-export function NotificationCenter({ eventLabels, severityLabels, revision }) {
+export function NotificationCenter({ unread, notificationRequest, eventLabels, severityLabels, revision }) {
+  const heading = useRef(null);
+  useEffect(() => {
+    if (!notificationRequest) return;
+    heading.current.focus({ preventScroll: true });
+    heading.current.scrollIntoView({ block: "start" });
+  }, [notificationRequest]);
+
   const [draft, setDraft] = useState(EMPTY_FILTERS);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [offset, setOffset] = useState(0);
@@ -40,7 +47,7 @@ export function NotificationCenter({ eventLabels, severityLabels, revision }) {
       if (!controller.signal.aborted) setError(failure.message);
     });
     return () => controller.abort();
-  }, [filters, offset, refresh, revision]);
+  }, [filters, offset, refresh, revision, notificationRequest]);
 
   function change(event) {
     const { name, value } = event.target;
@@ -62,6 +69,7 @@ export function NotificationCenter({ eventLabels, severityLabels, revision }) {
     setActionError(null);
     try {
       await api.setNotificationRead(item.id, !item.read_at);
+      unread.reload();
       setRefresh(value => value + 1);
     } catch (failure) {
       setActionError(failure.message);
@@ -74,7 +82,11 @@ export function NotificationCenter({ eventLabels, severityLabels, revision }) {
   return (
     <section id="notification-center" className="inc-panel" aria-labelledby="inc-notification-title">
       <header className="inc-panel-heading">
-        <h2 id="inc-notification-title">Pusat notifikasi</h2>
+        <h2 ref={heading} tabIndex={-1} id="inc-notification-title">Pusat notifikasi</h2>
+        <div className="inc-unread">
+          <span role="status">Semua domain · {unread.label}</span>
+          {unread.stale && <button className="inc-button" onClick={unread.reload}>Coba lagi</button>}
+        </div>
       </header>
       <form className="inc-filters inc-notification-filters" onSubmit={submit}>
         <label className="inc-select-filter">Domain
@@ -93,13 +105,14 @@ export function NotificationCenter({ eventLabels, severityLabels, revision }) {
             {Object.entries(incidentStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <label className="inc-select-filter">Status baca
-          <select name="read" value={draft.read} onChange={change}>
-            <option value="">Semua notifikasi</option>
-            <option value="false">Belum dibaca</option>
-            <option value="true">Sudah dibaca</option>
-          </select>
-        </label>
+        <fieldset className="inc-status-filter inc-read">
+          <legend>Status baca</legend>
+          <div>{[["", "Semua"], ["false", "Belum dibaca"], ["true", "Dibaca"]].map(([value, label]) =>
+            <label key={value}>
+              <input type="radio" className="sr-only" name="read" value={value} checked={draft.read === value} onChange={change} />
+              <span>{label}</span>
+            </label>)}</div>
+        </fieldset>
         <fieldset className="inc-time-filter">
           <legend>Waktu notifikasi (WIB)</legend>
           <label>Mulai<input type="datetime-local" name="from" value={draft.from} onChange={change} /></label>

@@ -810,7 +810,7 @@ function NotificationQueue({ outbox, error, admin, busy, onRetry }) {
   );
 }
 
-export function IncidentsPage({ onSelect, linkedIncident, onDismissIncident }) {
+export function IncidentsPage({ unread, notificationRequest, onSelect, linkedIncident, onDismissIncident }) {
   const { isAdmin } = useRole();
   const [domain, setDomain] = useState("");
   const [status, setStatus] = useState("all");
@@ -899,7 +899,7 @@ export function IncidentsPage({ onSelect, linkedIncident, onDismissIncident }) {
           <div><h1>Insiden &amp; Alert</h1><p>Tinjau gangguan layanan, status alert, dan pengiriman notifikasi.</p></div>
           <div className="inc-header-actions">
             <a className="inc-button" href="#notification-center">Pusat notifikasi</a>
-          <button type="button" className="inc-button" onClick={refresh}><RefreshCw size={15} aria-hidden="true" />Muat ulang</button>
+          <button type="button" className="inc-button" onClick={() => { refresh(); unread.reload(); }}><RefreshCw size={15} aria-hidden="true" />Muat ulang</button>
           </div>
         </header>
 
@@ -968,7 +968,7 @@ export function IncidentsPage({ onSelect, linkedIncident, onDismissIncident }) {
         </section>
 
         <MaintenancePanel admin={isAdmin} revision={revision} />
-        <NotificationCenter eventLabels={eventLabels} severityLabels={severityLabels} revision={revision} />
+        <NotificationCenter unread={unread} notificationRequest={notificationRequest} eventLabels={eventLabels} severityLabels={severityLabels} revision={revision} />
 
         <div className="inc-support-grid">
           <AlertStates alerts={alerts} error={errors.alerts} admin={isAdmin} busy={busy}

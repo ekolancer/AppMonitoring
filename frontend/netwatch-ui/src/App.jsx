@@ -1,3 +1,4 @@
+import { useUnreadNotifications } from "./components/useUnreadNotifications";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { RefreshCw } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -40,6 +41,16 @@ function readJobs(username) {
 function AppInner() {
   const { auth, signOut, authNotice } = useAuth();
   const { isAdmin } = useRole();
+  const unread = useUnreadNotifications();
+  const [notificationRequest, setNotificationRequest] = useState(0);
+  function openNotifications() {
+    dismissIncidentLink();
+    setPage("incidents");
+    setMobileNav(false);
+    setAnalyticsDomain(null);
+    setNotificationRequest(value => value + 1);
+    unread.reload();
+  }
   const [linkedIncident, setLinkedIncident] = useState(() => incidentIdFromPath(window.location.pathname));
   const [page, setPage] = useState(linkedIncident ? "incidents" : "dashboard");
   function dismissIncidentLink() {
@@ -291,7 +302,7 @@ function AppInner() {
     }));
   }
 
-  function navigate(next) { setAnalyticsDomain(null); setAddRequest(0); setPage(next); setMobileNav(false); }
+  function navigate(next) { setNotificationRequest(0); setAnalyticsDomain(null); setAddRequest(0); setPage(next); setMobileNav(false); }
   function openIncident(id) {
     setLinkedIncident(id);
     navigate("incidents");
@@ -351,7 +362,7 @@ function AppInner() {
     <aside className="hidden lg:flex w-[var(--nw-shell-sidebar-width)] shrink-0 flex-col nw-sidebar">{navigation}</aside>
     <Dialog.Root open={mobileNav} onOpenChange={setMobileNav}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 lg:hidden" /><Dialog.Content className="fixed left-0 top-0 bottom-0 w-[min(280px,90vw)] z-50 nw-sidebar flex flex-col lg:hidden"><Dialog.Title className="sr-only">{text("Navigation", "Navigasi")}</Dialog.Title><Dialog.Description className="sr-only">{text("Choose a monitoring page", "Pilih halaman monitoring")}</Dialog.Description><Dialog.Close className="absolute right-2 top-2 shell-control shell-drawer-close" aria-label={text("Close navigation", "Tutup navigasi")}>×</Dialog.Close>{navigation}</Dialog.Content></Dialog.Portal></Dialog.Root>
     <div className="flex flex-col min-w-0 flex-1">
-      <Topbar onTag={openTag} onIncident={openIncident} onOpenAdd={() => { setPage("domain-management"); setMobileNav(false); setAddRequest(value => value + 1); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onOpenSessions={() => setShowSessions(true)} onLogout={signOut} />
+      <Topbar unread={unread} onNotifications={openNotifications} onTag={openTag} onIncident={openIncident} onOpenAdd={() => { setPage("domain-management"); setMobileNav(false); setAddRequest(value => value + 1); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onOpenSessions={() => setShowSessions(true)} onLogout={signOut} />
       {authNotice && <p role="status" className="p-3 text-sm border-b border-nw-border">{authNotice}</p>}
       {loadError && snapshot && page !== "dashboard" && <div role="alert" className="p-3 border-b border-nw-danger/30 bg-nw-danger/10 text-sm flex flex-wrap gap-3 items-center"><span>Pembaruan dashboard gagal. {loadError} {snapshot && "Menampilkan data terakhir yang berhasil dimuat."}</span><button className="underline" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div>}
       {actionError && <div role="alert" className="p-3 text-sm bg-nw-danger/10 border-b border-nw-danger/30 flex gap-3"><span>{actionError}</span><button className="ml-auto" onClick={() => setActionError("")} aria-label={text("Dismiss error", "Tutup pesan error")}>×</button></div>}
@@ -364,7 +375,7 @@ function AppInner() {
           </div>
         ) :
           page === "domain-management" ? <DomainManagementPage key={addRequest} onMetadataSaved={updateDomainMetadata} initialAddOpen={addRequest > 0} entries={entries} onAdd={isAdmin ? addDomains : null} onRemove={isAdmin ? removeDomain : null} onRecheck={isAdmin ? check : null} /> :
-          page === "incidents" ? <IncidentsPage onSelect={navigate} linkedIncident={linkedIncident} onDismissIncident={dismissIncidentLink} /> :
+          page === "incidents" ? <IncidentsPage unread={unread} notificationRequest={notificationRequest} onSelect={navigate} linkedIncident={linkedIncident} onDismissIncident={dismissIncidentLink} /> :
           page === "security" ? <SecurityPage domains={snapshot.domains} username={auth.username} /> :
           page === "webshield" ? <WebShieldPage domains={snapshot.domains} username={auth.username} /> :
           page === "analytics" ? <AnalyticsPage domains={snapshot.domains} observations={entries} /> :

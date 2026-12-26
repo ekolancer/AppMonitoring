@@ -801,3 +801,23 @@ test('incident search encodes literal query and keeps the session and cancellati
   };
   await api.getIncidents(null, { q: 'api&db %', limit: 8, signal: new AbortController().signal });
 });
+
+test("unread badge uses the account total across pages without center filters", async () => {
+  let total = 123;
+  globalThis.fetch = async url => {
+    const request = new URL(url, "http://fixture.test");
+    assert.equal(request.pathname, "/api/notifications");
+    assert.deepEqual(Object.fromEntries(request.searchParams), { read: "false", limit: "1" });
+    return json({ total, items: [{ id: 42 }] });
+  };
+  assert.equal(await api.getUnreadCount(), 123);
+  total = 0;
+  assert.equal(await api.getUnreadCount(), 0);
+});
+
+test("missing and malformed unread counts are not reported as zero", async () => {
+  for (const total of [undefined, null, -1, 1.2, "3"]) {
+    globalThis.fetch = async () => json({ total, items: [] });
+    await assert.rejects(api.getUnreadCount(), error => error.code === "INVALID_RESPONSE");
+  }
+});

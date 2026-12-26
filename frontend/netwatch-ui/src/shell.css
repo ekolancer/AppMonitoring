@@ -167,3 +167,28 @@
 
 .shell-search-mobile { display:none; }
 @media(max-width:639px) { .shell-search { order:0; flex-basis:auto; } .shell-search-label { display:none; } .shell-search-mobile { display:inline; font-size:12px; } }
+
+.shell-utilities .shell-bell { position: relative; }
+.shell-bell span {
+  position: absolute;
+  inset: -6px -5px auto auto;
+  min-width: 19px;
+  padding: 0 4px;
+  border: 2px solid var(--nw-surface);
+  border-radius: 10px;
+  background: rgb(var(--nw-info-ink-rgb));
+  color: var(--nw-surface-2);
+  font-size: 11px; font-weight: 700; line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.shell-bell span[data-empty="true"] { background: var(--nw-text-secondary); }
+.shell-bell[data-stale="true"] span { background: var(--nw-warning); color: #172032; }
+.shell-bell[data-stale="true"] span:not(:empty)::after { content: "!"; }
+@media (max-width: 420px) {
+  .shell-topbar .shell-search-mobile { display: none; }
+  .shell-topbar .shell-search { padding: 0; justify-content: center; }
+}
+@media (max-width: 339px) {
+  .shell-topbar { padding-inline: 6px; gap: 4px; }
+  .shell-topbar .shell-menu { min-width: 36px; padding: 0; }
+}

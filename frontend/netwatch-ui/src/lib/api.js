@@ -278,6 +278,13 @@ export const api = {
   },
   getMaintenance: (options = {}) => apiRequest("/maintenance", options),
   scheduleMaintenance: (body, options = {}) => apiRequest("/maintenance", { ...options, method: "POST", body }),
+  getUnreadCount: async ({ signal } = {}) => {
+    const { total } = await api.getNotifications({ read: false, limit: 1, signal });
+    if (!Number.isSafeInteger(total) || total < 0) {
+      throw new ApiError("Jumlah notifikasi tidak valid.", { code: "INVALID_RESPONSE" });
+    }
+    return total;
+  },
   getNotifications: (options = {}) => apiRequest(`/notifications${query({
     domain: options.domain, severity: options.severity, from: options.from, to: options.to,
     incident_status: options.incidentStatus, read: options.read, limit: options.limit, offset: options.offset,

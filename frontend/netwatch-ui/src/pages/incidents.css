@@ -249,3 +249,19 @@
 .inc-note-form-field { display: grid; gap: 4px; }
 .inc-corrective-details { display: grid; gap: 4px; }
 .inc-corrective-details dt { font-weight: 600; }
+
+#inc-notification-title { scroll-margin-top: 24px; }
+#inc-notification-title:focus-visible { outline: 2px solid var(--inc-blue); outline-offset: 4px; }
+.inc-unread {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+  color: var(--inc-blue);
+  font-size: .875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.inc-read > div { flex-wrap: wrap; }
+.inc-read label span { padding: 8px; }

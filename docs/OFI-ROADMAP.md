@@ -567,7 +567,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - [x] **APP-91** Tambahkan aksi cepat untuk pemeriksaan manual, diagnostik, catatan dan riwayat sesuai hak akses.
 - [x] **APP-92** Satukan overview, performa, timeline, incident, DNS, SSL, keamanan dan konfigurasi di detail domain.
 - [x] **APP-93** Tampilkan status scheduler, lag, antrean, worker, penyimpanan dan backup dengan tautan ke rincian.
-- [ ] **APP-94** Tampilkan jumlah notifikasi belum dibaca dan sinkronkan saat dibaca di pusat notifikasi.
+- [x] **APP-94** Tampilkan jumlah notifikasi belum dibaca dan sinkronkan saat dibaca di pusat notifikasi.
 
 ### Fase 6 · P2
 
@@ -632,6 +632,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** Dashboard memakai sampel status monitoring dan kesehatan sistem yang sudah dimuat. Rincian penyimpanan dan status worker digunakan bersama sidebar tanpa menambah polling.
 - **Extend** [Panel mesin monitoring](../frontend/netwatch-ui/src/components/MonitoringEngineHealth.jsx) menyediakan enam indikator dengan tombol rincian custom. Lag mengukur keterlambatan jadwal paling awal terhadap waktu sampel server, terpisah dari usia antrean. Status backup menunjukkan hasil terakhir, bukan jaminan arsip masih tersedia.
 - **Verifikasi** 105 tes frontend lulus, termasuk [lag, status volume dan hasil backup](../frontend/netwatch-ui/src/lib/engine-health.test.js). Chrome dengan API simulasi pada 360, 390, 1.150 dan 1.200 piksel memverifikasi enam rincian melalui keyboard, akses pengguna biasa dan navigasi admin ke pengelolaan backup. ESLint berkas terkait, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
+
+### Bukti APP-94
+
+- **Preserve** Status baca tetap per akun melalui API yang ada. Filter, paginasi dan tautan insiden tetap tersedia. Kegagalan menyimpan tidak mengubah jumlah.
+- **Optimize** [Penghitung bersama](../frontend/netwatch-ui/src/components/useUnreadNotifications.js) memakai total server untuk `read=false` dengan batas satu item, terpisah dari filter pusat notifikasi. Pembaruan berjalan setiap 60 detik saat tab terlihat, saat kembali ke tab, membuka pusat dari lonceng, memuat ulang atau berhasil mengubah status baca. Respons usang diabaikan.
+- **Extend** Lonceng custom membuka dan memfokuskan pusat notifikasi. Badge menampilkan 0 sampai 99 lalu 99+. Label aksesibel dan pusat notifikasi menampilkan angka lengkap. Jika pembaruan gagal, angka terakhir tetap ditandai dan tersedia tombol coba lagi.
+- **Verifikasi** 107 tes frontend lulus. Chrome dengan API simulasi untuk admin dan pengguna biasa pada lebar 320, 360, 390, 1.150 dan 1.200 piksel memverifikasi akses keyboard, sinkronisasi dua arah hingga nol, filter, gagal simpan, respons terlambat dan pemulihan setelah gagal refresh. Detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite dan dua temuan ESLint lama di IncidentCorrelations serta IncidentRecurrence tetap ada. Tidak ada temuan ESLint baru.
 
 ### Verifikasi fase 6
 
