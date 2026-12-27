@@ -1,3 +1,5 @@
+import { useWallboard } from "./components/useWallboard";
+import { WallboardHeader } from "./components/WallboardHeader";
 import { useDashboardFilter } from "./components/useDashboardFilter";
 import { useUnreadNotifications } from "./components/useUnreadNotifications";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -60,6 +62,8 @@ function AppInner() {
   }
   const [linkedIncident, setLinkedIncident] = useState(() => incidentIdFromPath(window.location.pathname));
   const [page, setPage] = useState(linkedIncident ? "incidents" : "dashboard");
+  const wall = useWallboard(page === "dashboard");
+  const [live, setLive] = useState(false);
   function dismissIncidentLink() {
     setLinkedIncident(null);
     if (incidentIdFromPath(window.location.pathname)) window.history.replaceState(null, "", "/");
@@ -185,6 +189,7 @@ function AppInner() {
     refresh(controller.signal);
     startMonitoringUpdates({
       open: api.openResultEvents,
+      onLiveChange: setLive,
       getRevision: () => resultSet.current.revision,
       refresh: (options) => refresh(controller.signal, { periodic: true, ...options }),
       isVisible: () => !document.hidden,
@@ -387,10 +392,12 @@ function AppInner() {
     onNavigate={navigate} onFilter={(key) => { setFilter(key); navigate("dashboard"); }} />;
 
   return <div className="flex h-dvh overflow-hidden bg-nw-bg text-nw-text font-sans">
-    <aside className="hidden lg:flex w-[var(--nw-shell-sidebar-width)] shrink-0 flex-col nw-sidebar">{navigation}</aside>
+    {!wall.active && <aside className="hidden lg:flex w-[var(--nw-shell-sidebar-width)] shrink-0 flex-col nw-sidebar">{navigation}</aside>}
     <Dialog.Root open={mobileNav} onOpenChange={setMobileNav}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 lg:hidden" /><Dialog.Content className="fixed left-0 top-0 bottom-0 w-[min(280px,90vw)] z-50 nw-sidebar flex flex-col lg:hidden"><Dialog.Title className="sr-only">{text("Navigation", "Navigasi")}</Dialog.Title><Dialog.Description className="sr-only">{text("Choose a monitoring page", "Pilih halaman monitoring")}</Dialog.Description><Dialog.Close className="absolute right-2 top-2 shell-control shell-drawer-close" aria-label={text("Close navigation", "Tutup navigasi")}>×</Dialog.Close>{navigation}</Dialog.Content></Dialog.Portal></Dialog.Root>
     <div className="flex flex-col min-w-0 flex-1">
-      <Topbar unread={unread} onNotifications={openNotifications} onTag={openTag} onIncident={openIncident} onOpenAdd={() => { setPage("domain-management"); setMobileNav(false); setAddRequest(value => value + 1); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onOpenSessions={() => setShowSessions(true)} onLogout={signOut} />
+      {wall.active ? <WallboardHeader reference={serverClock} now={observationNow}
+        updatedAt={snapshot?.resultsUpdatedAt} live={live} error={loadError} leave={wall.leave} />
+        : <Topbar unread={unread} onNotifications={openNotifications} onTag={openTag} onIncident={openIncident} onOpenAdd={() => { setPage("domain-management"); setMobileNav(false); setAddRequest(value => value + 1); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onOpenSessions={() => setShowSessions(true)} onLogout={signOut} />}
       {authNotice && <p role="status" className="p-3 text-sm border-b border-nw-border">{authNotice}</p>}
       {loadError && snapshot && page !== "dashboard" && <div role="alert" className="p-3 border-b border-nw-danger/30 bg-nw-danger/10 text-sm flex flex-wrap gap-3 items-center"><span>Pembaruan dashboard gagal. {loadError} {snapshot && "Menampilkan data terakhir yang berhasil dimuat."}</span><button className="underline" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div>}
       {actionError && <div role="alert" className="p-3 text-sm bg-nw-danger/10 border-b border-nw-danger/30 flex gap-3"><span>{actionError}</span><button className="ml-auto" onClick={() => setActionError("")} aria-label={text("Dismiss error", "Tutup pesan error")}>×</button></div>}
@@ -410,7 +417,7 @@ function AppInner() {
           page === "reports" ? <ReportsPage domains={snapshot.domains} /> :
           page === "backups" && isAdmin ? <BackupPage username={auth.username} /> :
           page === "help" ? <HelpPage /> :
-          page === "dashboard" ? <DashboardPage preferences={preferences} domainScope={domainScope} onFavorite={saveFavorite} systemHealth={systemHealth} updatedAt={snapshot.resultsUpdatedAt} now={observationNow}
+          page === "dashboard" ? <DashboardPage wallActive={wall.active} onFullscreen={wall.enter} preferences={preferences} domainScope={domainScope} onFavorite={saveFavorite} systemHealth={systemHealth} updatedAt={snapshot.resultsUpdatedAt} now={observationNow}
             refreshError={loadError} onRetry={() => refresh()} suspendedFilter={filter !== displayFilter ? filter : null}
             isAdmin={isAdmin} metadata={domains} onMetadataSaved={updateDomainMetadata}
             onIncident={openIncident} fleet={fleet} scope={summary}

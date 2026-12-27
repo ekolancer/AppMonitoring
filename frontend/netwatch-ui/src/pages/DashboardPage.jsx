@@ -5,7 +5,7 @@ import { IncidentSummary } from "../components/IncidentSummary";
 import { MonitoringFreshness } from "../components/MonitoringFreshness";
 import { MonitoringEngineHealth } from "../components/MonitoringEngineHealth";
 import {
-  RefreshCw, Satellite, Zap, LayoutGrid, List, Table2,
+  Maximize2, RefreshCw, Satellite, Zap, LayoutGrid, List, Table2,
   CircleCheck, CircleX, Info, TriangleAlert
 } from "lucide-react";
 import {
@@ -59,7 +59,7 @@ function SummaryPanel({ title, counts, labels }) {
 }
 
 export function DashboardPage({
-  preferences, domainScope, onFavorite, isAdmin, metadata, onMetadataSaved, fleet, scope, activeTag, setActiveTag, onFilter, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
+  wallActive, onFullscreen, preferences, domainScope, onFavorite, isAdmin, metadata, onMetadataSaved, fleet, scope, activeTag, setActiveTag, onFilter, onIncident, onSelect, onRecheck, onRemove, recheckAll, onAddDomain,
   filter, schedStatus, systemHealth, config, updatedAt, now, refreshError, onRetry, suspendedFilter }) {
   const t = T.ID;
   const [saving, setSaving] = useState(new Set());
@@ -229,15 +229,20 @@ export function DashboardPage({
             <h1 className="text-xl font-semibold text-nw-text">{t.dashboard || "Dashboard"}</h1>
             <p className="text-sm text-nw-text-secondary mt-0.5">{t.dashboardSub}</p>
           </div>
-          {fleet.total > 0 && recheckAll && (
-            <button
-              onClick={recheckAll}
-              className="nw-btn-secondary flex items-center gap-2 text-sm self-start sm:self-auto hover:scale-102 transition-transform"
-            >
-              <RefreshCw size={14} />
-              {t.recheckAll || "Recheck All"}
+          <div className="flex items-center flex-wrap gap-2">
+            <button type="button" className="wall-button" hidden={wallActive} onClick={onFullscreen}>
+              <Maximize2 size={17} aria-hidden="true" />Layar penuh
             </button>
-          )}
+            {fleet.total > 0 && recheckAll && (
+              <button
+                onClick={recheckAll}
+                className="nw-btn-secondary flex items-center gap-2 text-sm self-start sm:self-auto hover:scale-102 transition-transform"
+              >
+                <RefreshCw size={14} />
+                {t.recheckAll || "Recheck All"}
+              </button>
+            )}
+          </div>
         </div>
 
         <MonitoringFreshness entries={entries} updatedAt={updatedAt} now={now}

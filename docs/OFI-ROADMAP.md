@@ -577,7 +577,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - [x] **APP-23** Simpan filter per pengguna dan tangani tag atau domain yang sudah dihapus.
 - [x] **APP-88** Tambahkan grafik kecil latency per domain dan tandai celah observasi.
 - [x] **APP-89** Sediakan tabel ringkas untuk banyak domain sambil menjaga keterbacaan dan akses keyboard.
-- [ ] **APP-90** Tambahkan mode layar penuh dengan waktu, status koneksi dan pembaruan terakhir.
+- [x] **APP-90** Tambahkan mode layar penuh dengan waktu, status koneksi dan pembaruan terakhir.
 
 ### Bukti APP-83
 
@@ -669,6 +669,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** Hanya 50 baris domain per halaman yang dirender. Pergantian halaman menggunakan data dashboard tanpa request tambahan. Fokus mengikuti identitas domain ketika favorit berpindah halaman.
 - **Extend** [Tabel ringkas](../frontend/netwatch-ui/src/components/DomainTable.jsx) memakai header tetap pada layar lebar dan susunan berlabel pada layar kecil. Panah atas/bawah berpindah baris, kiri/kanan memilih kontrol, Home/End menuju batas halaman, Ctrl + Home/End menuju batas tabel, dan Page Up/Down berpindah halaman.
 - **Verifikasi** 117 tes frontend lulus. Chrome dengan API simulasi dan 1.000 domain pada lebar 360, 768, 1.200 dan 1.440 piksel memverifikasi 50 baris per halaman, navigasi hingga domain terakhir, pergantian tampilan, fokus setelah Escape dan perubahan favorit, filter, detail serta izin aksi cepat dua peran. ESLint berkas terkait, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
+
+### Bukti APP-90
+
+- **Preserve** Dashboard tetap terpasang saat masuk dan keluar layar penuh sehingga filter, pilihan tampilan dan hasil terakhir tetap tersedia. Navigasi ke detail mengakhiri mode layar penuh.
+- **Optimize** [Bilah NOC](../frontend/netwatch-ui/src/components/WallboardHeader.jsx) menggunakan referensi waktu server, status aliran monitoring dan waktu pembaruan hasil yang sudah ada. Jam diperbarui tiap detik secara lokal saat tab terlihat tanpa menambah permintaan jaringan.
+- **Extend** Tombol Layar penuh menyembunyikan navigasi dan menampilkan jam serta tanggal WIB, status koneksi dan pembaruan terakhir di luar area gulir. Bila browser menolak atau tidak mendukung layar penuh, dashboard memenuhi area tab. Pengguna dapat keluar dengan tombol Keluar atau Escape.
+- **Verifikasi** 117 tes frontend lulus termasuk transisi koneksi. Chrome dengan API simulasi pada 360, 390, 768 dan 1.200 piksel memverifikasi layar penuh, dukungan terbatas, izin ditolak, jam berjalan, peralihan ke pembaruan berkala, gagal refresh, pemulihan, hasil dan waktu terakhir saat gagal, pengembalian fokus dan navigasi detail. ESLint berkas terkait, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
 
 ### Verifikasi fase 6
 

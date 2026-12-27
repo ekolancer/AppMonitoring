@@ -39,7 +39,7 @@ async function readResultEvents(response, onEvent, onActivity) {
 }
 
 export function startMonitoringUpdates({
-  open, getRevision, refresh, isVisible, signal,
+  open, getRevision, refresh, isVisible, signal, onLiveChange,
   pollMs = 5000, reconnectMs = 1000, idleMs = 25000,
 }) {
   if (signal.aborted) return;
@@ -83,6 +83,7 @@ export function startMonitoringUpdates({
       const response = await open({ signal: active.signal, since: getRevision() });
       await readResultEvents(response, (revision) => {
         if (signal.aborted || active.signal.aborted) return;
+        if (!connected) onLiveChange?.(true);
         connected = true;
         announced = revision;
         retryDelay = reconnectMs;
@@ -96,7 +97,10 @@ export function startMonitoringUpdates({
       const wasConnected = connected;
       connected = false;
       if (!signal.aborted) {
-        if (wasConnected) void update(true);
+        if (wasConnected) {
+          onLiveChange?.(false);
+          void update(true);
+        }
         retry = setTimeout(connect, retryDelay);
         retryDelay = Math.min(retryDelay * 2, 30000);
       }

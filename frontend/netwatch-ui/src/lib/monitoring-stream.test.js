@@ -32,12 +32,14 @@ test("stream resumes from the applied cursor and refreshes on a resync frame", a
   const stop = new AbortController();
   t.after(() => stop.abort());
   const connections = [];
+  const live = [];
   const streams = [];
   const refreshes = [];
   let applied = id(1);
   startMonitoringUpdates({
     signal: stop.signal,
     getRevision: () => applied,
+    onLiveChange: value => live.push(value),
     isVisible: () => true,
     refresh: async ({ includeResults, includeStatus }) => {
       refreshes.push({ includeResults, includeStatus });
@@ -59,8 +61,10 @@ test("stream resumes from the applied cursor and refreshes on a resync frame", a
   streams[0].close();
   await until(() => streams.length === 2);
   assert.deepEqual(connections, [id(1), id(1)]);
+  assert.deepEqual(live, [true, false]);
   streams[1].send(frame("resync", 8));
   await until(() => applied === id(8));
+  assert.deepEqual(live, [true, false, true]);
   await until(() => refreshes.some(({ includeResults, includeStatus }) => !includeResults && includeStatus));
   assert.ok(refreshes.filter(({ includeResults }) => includeResults).length >= 2);
 });
