@@ -141,8 +141,12 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 - **BE-13** Tes integrasi di TimescaleDB sementara menginjeksi kegagalan pada langkah awal SSL digest dan membuktikan bahwa probe terjadwal serta manual tetap menyimpan hasil. Pemeriksaan format file Rust dan 66 tes library lulus melalui cache BuildKit AppMon dalam mode offline.
 - **BE-18** Empat tes integrasi outbox yang sudah ada lulus pada fixture yang sama. Cakupannya mencakup deduplikasi, lease dan pemulihan pengiriman, backoff, batas retry, serta visibilitas dead letter tanpa mengekspos pesan error mentah. Jalur pengiriman yang sudah ada digunakan kembali.
 
-- [ ] Ulangi profil beban yang sama sebelum dan sesudah perubahan. Sertakan lonjakan manual check, timeout serentak, kegagalan digest SSL dan restart saat job aktif.
-- [ ] Antrean kembali normal setelah beban turun. Tidak ada hasil ganda atau job tertahan tanpa pemulihan. Laporkan P95, pemakaian sumber daya, kapasitas teruji dan hasil kedua jalur restore.
+**Verifikasi akhir** [Perbandingan 12 skenario per versi](OFI-PHASE1-VERIFICATION.md) memakai `5b6f76f` dan `471b5ac`. Dalam 30 detik pada 1.000 domain, cakupan normal naik 208 → 1.000, lambat 216 → 273 dan timeout tetap 16. Setelah target pulih selama 60 detik, cakupan online mencapai 490 → 1.000. Semua 5.131 job selesai pada versi akhir memiliki satu hasil dan satu entri ledger. Laporan menyertakan P95, CPU, RAM, antrean, batas uji dan hasil restore.
+
+- [x] Ulangi profil beban yang sama sebelum dan sesudah perubahan. Sertakan lonjakan manual check, timeout serentak, kegagalan digest SSL dan restart saat job aktif.
+**Batas hasil restore** Tahap native lulus 6/6. NetWatch lulus 4/6 termasuk dua eksekusi terakhir tanpa benchmark. Satu ketidakcocokan histori dan satu timeout staging sebelum aktivasi masih perlu ditelusuri. Centang di bawah mencakup pemulihan antrean dan pelaporan kedua jalur, tanpa menyatakan reliabilitas restore 100%.
+
+- [x] Antrean kembali normal setelah beban turun. Tidak ada hasil ganda atau job tertahan tanpa pemulihan. Laporkan P95, pemakaian sumber daya, kapasitas teruji dan hasil kedua jalur restore.
 
 <a id="fase-2"></a>
 
