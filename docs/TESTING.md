@@ -234,7 +234,14 @@ Fixture membuat project dan volume khusus tes dengan nama acak serta port fronte
 
 ### Verifikasi penutup Fase 2
 
-Jalankan tes `auth_phase3`, `config_domains`, dan `importer` pada database TimescaleDB terisolasi seperti pada SEC-02, SEC-04, dan SEC-05. Gunakan image runtime dari source yang sama untuk drill berikut:
+Jalankan tes `auth_phase3`, `config_domains`, dan `importer` pada database TimescaleDB terisolasi seperti pada SEC-02, SEC-04, dan SEC-05. Atur `TEST_DATABASE_URL` dan `TEST_IMPORT_DATABASE_URL` ke dua database uji berbeda dengan awalan `phase3_`. Database impor harus kosong. Gunakan checkout bersih atau `git archive` ketika menyalin sumber ke container agar metadata macOS `._*` tidak terbaca sebagai migrasi SQL.
+
+```sh
+cargo +1.100.0 test --locked -p app-mon-backend --test auth_phase3 --test config_domains --test importer -- --include-ignored --test-threads=1
+(cd frontend/netwatch-ui && npm test)
+```
+
+Gunakan image runtime dari source yang sama untuk drill berikut:
 
 ```sh
 docker compose build backend db frontend

@@ -221,8 +221,26 @@ Mulai dari [Autentikasi](../backend/src/auth.rs), [network policy](../backend/sr
 
 - **Verifikasi penutup Fase 2** Chromium dengan Compose nyata memverifikasi kontrol Administrator dan Operator, akses API baca dan penolakan administratif, autentikasi ulang yang gagal sebelum pencabutan, pencabutan dua sesi admin, serta penolakan replay kode pemulihan. Sesi Operator tetap aktif. Audit menyimpan penolakan dan hasil pencabutan dua sesi. Sebanyak 18 tes autentikasi, konfigurasi, dan impor serta 40 tes frontend lulus. Drill memverifikasi akun impor tanpa promosi hak, restore native dan NetWatch termasuk interupsi dan rollback, pemulihan backup native pra-rotasi, penolakan kunci age yang salah, HTTPS dan SSE, serta pemeriksaan nilai sintetis pada audit, log dan PDF. Lihat [drill penutup Fase 2](TESTING.md#verifikasi-penutup-fase-2).
 
+**Verifikasi ulang Fase 2 pada `154b444`** Kedua butir di bawah lulus pada Compose lokal dengan data sintetis. Sebanyak 26 tes Rust (3 autentikasi, 11 konfigurasi domain, 12 importer), 117 tes frontend dan 5 drill [penutup Fase 2](TESTING.md#verifikasi-penutup-fase-2) lulus. Database aplikasi dan importer terpisah. Salinan awal memuat metadata macOS yang ditolak SQLx. Pengulangan memakai arsip Git bersih.
+
+- **Preserve** Pertahankan aturan akses dan seluruh pemeriksaan izin. Operator dapat membaca histori, tetapi API menolak operasi administratif dengan 403. Akun impor nonaktif dan role tidak dikenal gagal login dengan 401. Restore native dan NetWatch lulus termasuk aktivasi, audit, kebijakan jaringan dan rollback.
+- **Optimize** [Tes Chromium](../deploy/production/tests/phase2-browser.cjs) semula timeout karena memakai label sebelum APP-86. Setelah memakai nama aksesibel tombol dan dialog pencarian global saat ini, kedua peran lulus. Autentikasi ulang yang salah ditolak. Dua sesi admin dicabut, sesi Operator tetap aktif dan kode pemulihan MFA tidak dapat dipakai ulang.
+- **Extend** Panduan kini menyertakan perintah tes lengkap. Drill rotasi memulihkan backup pra-rotasi. Drill enkripsi menolak kunci salah dan arsip yang diubah. Penanda rahasia sintetis tidak muncul pada keluaran audit, log Nginx, backend dan PostgreSQL, histori, insiden, bukti WebShield maupun PDF yang diperiksa. ID operasional tetap tersedia.
+
 - [x] Uji admin dan pengguna biasa lewat UI serta API. Cakup sesi dicabut, pemulihan MFA, akses ditolak, akun impor dan restore backup lama.
 - [x] Hak lama tidak meluas, jalur pemulihan admin teruji dan tindakan sensitif tercatat tanpa nilai rahasia. Periksa juga artefak log dan ekspor.
+
+### Checklist rilis umum · Fase 2
+
+[Laporan rilis SEC-01–SEC-14](OFI-PHASE2-RELEASE.md) membedakan tes ulang, bukti sebelumnya untuk kode yang sama dan baseline dependensi historis. Verifikasi lokal ini tidak mencakup CI hosted atau pemindaian baru.
+
+- [x] Petakan Preserve, Optimize, Extend, kompatibilitas, migrasi dan pemulihan per ID.
+- [x] Catat kondisi awal, perubahan, hasil yang dituju dan tes regresi dengan data sintetis.
+- [x] Verifikasi pemeriksaan Rust, lint, tes dan build frontend serta database aplikasi dan importer terpisah.
+- [x] Verifikasi instalasi baru dan upgrade Compose dari skema 15 ke 66 dengan volume lama, termasuk histori, konfigurasi, pengguna dan API WebShield.
+- [x] Uji restore native, NetWatch dan arsip pra-rotasi, termasuk penolakan kunci salah dan arsip yang diubah. Fixture privat tidak tersedia.
+- [x] Dokumentasikan penonaktifan dan uji rollback tiga volume ke versi pra-Fase 2 pada skema 15.
+- [x] Catat metrik sebelum dan sesudah, batas bukti dan tindak lanjut SEC-11 tanpa menyertakan rahasia.
 
 <a id="fase-3"></a>
 

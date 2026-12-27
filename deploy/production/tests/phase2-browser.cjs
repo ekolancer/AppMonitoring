@@ -46,8 +46,8 @@ async function check({ origin, password, totp }) {
     for (const name of ['Konfigurasi global', 'Manajemen pengguna', 'Backup & pemulihan']) {
       assert.equal(await page.getByRole('button', { name, exact: true }).count(), Number(admin), name);
     }
-    await page.getByRole('button', { name: 'Cari domain, menu, atau perintah' }).click();
-    const palette = page.getByRole('dialog', { name: 'Pencarian' });
+    await page.getByRole('button', { name: 'Cari domain, tag, atau insiden', exact: true }).click();
+    const palette = page.getByRole('dialog', { name: 'Pencarian global', exact: true });
     for (const name of ['Konfigurasi global', 'Tambah domain', 'Backup dan pemulihan']) {
       assert.equal(await palette.getByRole('option', { name }).count(), Number(admin), name);
     }
