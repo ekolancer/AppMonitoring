@@ -1,14 +1,18 @@
 export const OBSERVATION_TOLERANCE_SECONDS = 30;
 const DEFAULT_INTERVAL_SECONDS = 60;
 
+export function observationInterval(domainInterval, schedulerInterval) {
+  const validInterval = (value) => Number.isInteger(value) && value >= 60 && value <= 86400;
+  return validInterval(domainInterval) ? domainInterval
+    : validInterval(schedulerInterval) ? schedulerInterval : DEFAULT_INTERVAL_SECONDS;
+}
+
 export function observationState(entry, domainInterval, schedulerInterval, now) {
   if (entry.checked_at == null) return "missing";
   const checkedAt = Date.parse(entry.checked_at);
   if (!Number.isFinite(checkedAt)) return "unknown";
 
-  const validInterval = (value) => Number.isInteger(value) && value >= 60 && value <= 86400;
-  const interval = validInterval(domainInterval) ? domainInterval
-    : validInterval(schedulerInterval) ? schedulerInterval : DEFAULT_INTERVAL_SECONDS;
+  const interval = observationInterval(domainInterval, schedulerInterval);
   return entry.stale || entry.monitoring_paused
     || now - checkedAt > (interval + OBSERVATION_TOLERANCE_SECONDS) * 1000 ? "stale" : "current";
 }

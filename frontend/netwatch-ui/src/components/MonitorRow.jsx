@@ -3,7 +3,7 @@ import { RefreshCw, Ellipsis, Activity, Clock, Satellite, Star, LoaderCircle, Gl
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { statusOf, fmtShort, sslDaysV, gradeV, monitoringFailure, monitoringStatusLabels, domainHealth, domainHealthLabels, domainHealthTones } from "../lib/helpers";
-import { Sparkline } from "./ui/Sparkline";
+import { DomainLatency } from "./DomainLatency";
 import { Pill } from "./ui/Pill";
 import { PulseDot } from "./LivePulse";
 
@@ -14,7 +14,6 @@ function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck
   const paused = entry.monitoring_paused === true;
   const neverChecked = st === "never";
   const latency = entry.http?.latency_ms;
-  const latSeries = entry._latSeries || [];
   const failure = monitoringFailure(entry);
 
   const borderColor = {
@@ -23,13 +22,6 @@ function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck
     checking: "border-nw-border hover:border-nw-primary/50",
     unknown: "border-nw-border border-dashed",
   }[st] || "border-nw-border";
-
-  const glowColor = {
-    online: "bg-nw-success/10",
-    offline: "bg-nw-danger/10",
-    checking: "bg-nw-primary/10",
-    unknown: "bg-transparent",
-  }[st] || "bg-transparent";
 
   const sslTone = sslDaysV(entry.ssl?.days_remaining, entry.ssl?.warn_days, entry.ssl?.critical_days);
   const latencyThreshold = entry.http?.latency_threshold_exceeded;
@@ -74,12 +66,6 @@ function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck
       )}
       style={{ animationDelay: `${index * 45}ms` }}
     >
-      {/* Glow corner */}
-      <div className={cn(
-        "absolute -top-10 -right-10 w-24 h-24 blur-[40px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500",
-        glowColor
-      )} />
-
       {/* Header */}
       <div className="monitor-domain-identity flex justify-between items-start mb-1.5 relative z-10">
         <div className="monitor-domain-name flex-1 min-w-0 pr-2">
@@ -146,12 +132,9 @@ function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck
           )}{entry.ageLabel}</span>
         </div>}
 
-        {latSeries.length > 3 && (
-          <div className="absolute inset-x-0 bottom-0 py-1 opacity-20 group-hover:opacity-50 transition-opacity pointer-events-none">
-            <Sparkline values={latSeries} color={st === "online" ? "#10b981" : "#ef4444"} h={24} w={180} />
-          </div>
-        )}
       </div>
+      <DomainLatency samples={entry.latency_samples} interval={entry.interval}
+        paused={paused} stale={entry.observationState === "stale"} />
 
       {/* Footer */}
       <div className="monitor-domain-footer mt-auto pt-2.5 border-t border-nw-border flex items-center justify-between relative z-10">
@@ -229,6 +212,8 @@ export const MonitorRow = memo(MonitorRowBase, (prev, next) => {
     prev.onActions === next.onActions &&
     a.domain === b.domain &&
     domainHealth(a) === domainHealth(b) &&
+    a.latency_samples === b.latency_samples &&
+    a.interval === b.interval &&
     a.checked_at === b.checked_at &&
     a.ageLabel === b.ageLabel &&
     a._checking === b._checking &&

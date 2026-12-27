@@ -575,7 +575,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 
 - [x] **APP-22** Simpan domain favorit per pengguna dan tampilkan di bagian atas daftar.
 - [x] **APP-23** Simpan filter per pengguna dan tangani tag atau domain yang sudah dihapus.
-- [ ] **APP-88** Tambahkan grafik kecil latency per domain dan tandai celah observasi.
+- [x] **APP-88** Tambahkan grafik kecil latency per domain dan tandai celah observasi.
 - [ ] **APP-89** Sediakan tabel ringkas untuk banyak domain sambil menjaga keterbacaan dan akses keyboard.
 - [ ] **APP-90** Tambahkan mode layar penuh dengan waktu, status koneksi dan pembaruan terakhir.
 
@@ -655,6 +655,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** Preferensi dibaca sekali per sesi dan ditulis saat pengguna memilih Simpan filter. [Validasi pilihan](../frontend/netwatch-ui/src/lib/dashboard-preferences.js) memakai inventaris aktif sehingga hasil status kosong tidak dianggap sebagai penghapusan domain atau tag.
 - **Extend** [Migrasi 0066](../backend/migrations/0066_dashboard_filters.sql) menyimpan satu kombinasi status, tag dan ID domain per akun. GET dan PUT `/monitor/dashboard-filter` memakai identitas sesi. Kontrol custom memulihkan pilihan saat login, mengabaikan referensi yang tidak tersedia dan memberi pemberitahuan. Hapus filter mengosongkan pilihan sementara. Simpan filter memperbarui preferensi setelah konfirmasi server.
 - **Verifikasi** 113 tes frontend dan 11 tes integrasi konfigurasi domain di TimescaleDB terisolasi lulus, termasuk pemisahan akun dan penolakan domain arsip. Chrome dengan API simulasi pada 360, 390, 1.150 dan 1.200 piksel memverifikasi dua peran, keyboard, muat ulang, pemulihan, penghapusan domain dan tag, gagal simpan dan coba ulang setelah gagal muat. ESLint berkas terkait, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
+
+### Bukti APP-88
+
+- **Preserve** Latensi terakhir, umur data, status, aksi cepat dan tren armada tetap tersedia. Nilai 0 ms tetap terukur. Sampel kosong tidak diisi nol.
+- **Optimize** [Ringkasan monitoring](../backend/src/history.rs) menyertakan maksimal 16 pasangan waktu dan latensi dalam 24 jam terakhir per domain pada generasi aktif. Respons delta hanya mengambil seri untuk domain yang berubah. Tidak ada request histori per kartu.
+- **Extend** [Grafik SVG custom](../frontend/netwatch-ui/src/components/DomainLatency.jsx) di kartu dan daftar memakai jarak waktu aktual, rentang ms dan titik untuk sampel tunggal. Garis terputus dan tanda celah muncul bila latensi kosong atau jarak observasi melewati interval efektif ditambah toleransi 30 detik. Data kedaluwarsa ditandai di ujung grafik kecuali saat monitoring dijeda.
+- **Verifikasi** 116 tes frontend dan 5 tes integrasi histori TimescaleDB terisolasi lulus, termasuk batas sampel, pemisahan generasi, pembaruan delta dan ambang celah. Chrome dengan API simulasi pada 360, 390, 1.150, 1.200, 1.440 dan 1.920 piksel memverifikasi kedua tampilan, garis terputus, satu titik 0 ms dan keadaan kosong. ESLint berkas terkait, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
 
 ### Verifikasi fase 6
 

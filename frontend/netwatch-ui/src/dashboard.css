@@ -124,10 +124,10 @@
 .is-list .monitor-domain-unavailable > span { text-align: left; }
 .is-list .monitor-domain-name button { text-align: left; }
 
-/* The full horizontal row needs room for a domain, three badges, a timestamp and actions. */
-@container (min-width: 972px) {
+/* Two horizontal rows need room for identity, badges, trace, timestamp and actions. */
+@container (min-width: 1600px) {
   .is-list .monitor-domain-card {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto minmax(185px, .8fr) minmax(220px, 1fr);
     gap: 6px;
     padding-inline: 12px;
   }
@@ -137,9 +137,9 @@
   .is-list .monitor-domain-name button { font-size: 13px; }
   .is-list .monitor-domain-ssl { grid-area: 1 / 2; justify-content: center; }
   .is-list .monitor-domain-ssl > div { gap: 3px; }
-  .is-list .monitor-domain-latency { grid-area: 1 / 3; justify-self: end; max-width: 100%; }
+  .is-list .monitor-domain-latency { grid-area: 1 / 4; justify-self: end; max-width: 100%; }
   .is-list .monitor-domain-card:has(.monitor-domain-actions button) .monitor-domain-latency { padding-inline-end: 80px; }
-  .is-list .monitor-domain-actions { grid-area: 1 / 3; }
+  .is-list .monitor-domain-actions { grid-area: 1 / 4; }
   .is-list .monitor-domain-actions:empty { display: none; }
   .is-list .monitor-domain-actions button { width: 30px; height: 32px; }
 }
@@ -744,3 +744,39 @@
   white-space: nowrap;
 }
 .dashboard-options [role="option"] { overflow-wrap: anywhere; }
+
+/* Domain latency shares the dashboard time series palette. */
+.is-cards .monitor-domain-card { height: auto; min-height: 244px; }
+.domain-trace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 10px;
+  min-width: 0;
+  padding-block: 6px 9px;
+  color: var(--nw-text-secondary);
+  font-size: 11px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.domain-trace svg {
+  width: 100%;
+  height: 28px;
+  grid-row: span 2;
+  color: rgb(var(--nw-info-ink-rgb));
+}
+.domain-trace span { text-align: right; }
+.domain-trace.empty { display: block; text-align: center; }
+.trace-axis { stroke: var(--nw-border-strong); opacity: .5; }
+.trace-gap { stroke: #ffd084; stroke-width: 1.8; }
+.trace-gap-label { color: #ffd084; }
+[data-theme="light"] .trace-gap { stroke: #855501; }
+[data-theme="light"] .trace-gap-label { color: #855501; }
+.is-list .domain-trace {
+  grid-area: 3 / 1 / 4 / -1;
+  padding-block: 6px 0;
+  border-top: 1px solid var(--nw-border);
+}
+@container (min-width: 1600px) {
+  .is-list .domain-trace { grid-area: 1 / 3; border: 0; padding: 0 8px; }
+}

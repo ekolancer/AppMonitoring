@@ -27,7 +27,7 @@ import { mergeMonitoringResults } from "./lib/monitoring-results.js";
 import { startMonitoringUpdates } from "./lib/monitoring-stream.js";
 import { dashboardSummary, summarizeDomains } from "./lib/dashboard-summary.js";
 import { useTagFilter } from "./components/useTagFilter";
-import { monitoringNow, observationAge, observationState } from "./lib/observation-freshness.js";
+import { observationInterval, monitoringNow, observationAge, observationState } from "./lib/observation-freshness.js";
 
 import { incidentIdFromPath } from "./lib/incident-navigation.js";
 
@@ -281,15 +281,14 @@ function AppInner() {
   const entries = useMemo(() => (snapshot?.results || []).flatMap((entry) => {
     const domain = domains.get(entry.domain);
     if (!domain) return [];
+    const interval = observationInterval(
+      domain.effective_monitoring?.interval_seconds ?? domain.scan_interval_override, schedulerInterval,
+    );
     return [{
       ...entry,
       monitoring_paused: entry.monitoring_paused || domain.in_use === false,
-      observationState: observationState(
-        entry,
-        domain.effective_monitoring?.interval_seconds ?? domain.scan_interval_override,
-        schedulerInterval,
-        observationNow,
-      ),
+      interval,
+      observationState: observationState(entry, interval, schedulerInterval, observationNow),
       refreshFailed: Boolean(loadError),
       ageLabel: observationAge(entry.checked_at, observationNow),
       _checking: jobs.some((job) => !terminal(job.status) && job.domains.includes(entry.domain)),

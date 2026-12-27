@@ -1364,12 +1364,35 @@ async fn global_trend(
     ))
 }
 
-async fn latest<'e, E>(executor: E, domains: Option<Vec<String>>) -> Result<Vec<Value>, ApiError>
+async fn latest<'e, E>(
+    executor: E,
+    domains: Option<Vec<String>>,
+    include_latency: bool,
+) -> Result<Vec<Value>, ApiError>
 where
     E: sqlx::PgExecutor<'e>,
 {
     let mut query = QueryBuilder::new(
-        "SELECT d.domain,d.in_use,d.generation,l.generation AS result_generation,
+        "SELECT d.domain,d.in_use,d.generation,l.generation AS result_generation,",
+    );
+    if include_latency {
+        // Keep missing measurements in their original positions. The identity/time
+        // index bounds each lookup, including on incremental result updates.
+        query.push(
+            "ARRAY(
+                SELECT jsonb_build_array(
+                    floor(extract(epoch FROM c.checked_at)*1000)::bigint,
+                    CASE WHEN c.http_latency_ms >= 0 AND c.http_latency_ms < 'Infinity'::float8
+                         THEN c.http_latency_ms END)
+                FROM check_history c
+                WHERE c.domain_id=d.domain_id AND c.generation=d.generation
+                  AND c.checked_at BETWEEN statement_timestamp()-interval '24 hours' AND statement_timestamp()
+                ORDER BY c.checked_at DESC,c.id DESC LIMIT 16
+             ) AS latency_samples,",
+        );
+    }
+    query.push(
+        "
                 COALESCE(l.result_json,h.row) AS result,
                 (SELECT CASE WHEN s.result_json->>'completeness'='partial' THEN 'partial'
                              WHEN s.result_json->>'completeness'='complete'
@@ -1419,6 +1442,10 @@ where
             };
             crate::redaction::evidence(&mut result);
             result["domain"] = json!(domain);
+            if include_latency {
+                let samples: Vec<Value> = row.get("latency_samples");
+                result["latency_samples"] = Value::Array(samples);
+            }
             result["security_grade"] = json!(row.get::<Option<String>, _>("security_grade"));
             result["monitoring_paused"] = json!(paused);
             result["flapping"] = json!(row.get::<bool, _>("flapping"));
@@ -1430,7 +1457,7 @@ where
         .collect())
 }
 async fn results(State(state): State<AppState>, _: Principal) -> Result<Json<Value>, ApiError> {
-    let results = latest(&state.pool, None).await?;
+    let results = latest(&state.pool, None, false).await?;
     Ok(Json(json!({"total":results.len(),"results":results})))
 }
 #[cfg(test)]
@@ -1450,6 +1477,7 @@ fn health_inputs_survive_the_summary_without_copying_content() {
 fn summarize_result(r: Value) -> Value {
     json!({
         "domain":r["domain"], "checked_at":r["checked_at"],
+        "latency_samples":r["latency_samples"],
         "monitoring_paused":r["monitoring_paused"], "stale":r["stale"], "error":r["error"],
         "security_grade":r["security_grade"],
         "flapping":r["flapping"], "latency_anomaly":r["latency_anomaly"],
@@ -1677,7 +1705,7 @@ async fn summary(
             let rows = if changed.is_empty() {
                 Vec::new()
             } else {
-                latest(&mut *tx, Some(changed.clone())).await?
+                latest(&mut *tx, Some(changed.clone()), true).await?
             };
             let visible: std::collections::HashSet<&str> = rows
                 .iter()
@@ -1704,7 +1732,7 @@ async fn summary(
             }
         }
     }
-    let rows = latest(&mut *tx, None).await?;
+    let rows = latest(&mut *tx, None, true).await?;
     tx.commit().await.map_err(ApiError::storage_from)?;
     Ok(Json(json!({
         "mode":"full", "revision":cursor, "total":rows.len(),
@@ -1718,7 +1746,7 @@ async fn detail(
     Path(raw): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let domain = canonicalize(&raw)?;
-    let result = latest(&state.pool, None)
+    let result = latest(&state.pool, None, false)
         .await?
         .into_iter()
         .find(|r| r["domain"] == domain && !r["checked_at"].is_null())

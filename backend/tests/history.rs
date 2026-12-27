@@ -701,3 +701,50 @@ async fn monitoring_sse_authorizes_reconnects_and_resyncs() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn dashboard_latency_samples_are_bounded_and_generation_scoped() {
+    let (admin, pool, schema, state, token) = isolated().await;
+    sqlx::query(
+        "INSERT INTO monitored_domains(domain,added_at)
+         VALUES ('a.example',now()),('b.example',now()),('empty.example',now())",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO check_history(domain,domain_id,generation,checked_at,http_latency_ms)
+         SELECT domain,domain_id,generation,now()-n*interval '1 minute',
+                CASE WHEN n=2 THEN NULL ELSE n-1 END
+         FROM monitored_domains CROSS JOIN generate_series(1,20) n WHERE domain='a.example'
+         UNION ALL
+         SELECT domain,domain_id,generation+1,now(),999 FROM monitored_domains
+         UNION ALL
+         SELECT domain,domain_id,generation,now()-interval '25 hours',777 FROM monitored_domains
+         UNION ALL
+         SELECT domain,domain_id,generation,now(),88 FROM monitored_domains WHERE domain='b.example'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let router = app::router(state);
+    let path = "/monitor/results/summary";
+    assert_eq!(get(&router, path, None).await.0, StatusCode::UNAUTHORIZED);
+    let (status, data) = get(&router, path, Some(&token)).await;
+    assert_eq!(status, StatusCode::OK, "{data}");
+    let rows = &data["results"];
+    let points = rows[0]["latency_samples"].as_array().unwrap();
+    assert_eq!(points.len(), 16);
+    assert_eq!(points[0][1].as_f64(), Some(0.0));
+    assert!(points[1][1].is_null());
+    assert_eq!(points[15][1].as_f64(), Some(15.0));
+    assert_eq!(rows[1]["latency_samples"][0][1].as_f64(), Some(88.0));
+    assert_eq!(rows[2]["latency_samples"], json!([]));
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+    admin.close().await;
+}
