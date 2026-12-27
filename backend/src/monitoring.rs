@@ -2224,6 +2224,14 @@ mod pipeline {
         assert_eq!(latest["checked_at"], result["checked_at"]);
         assert_eq!(latest["ssl"]["verified"], !dns_failed);
         if with_overrides {
+            // Keep the failing endpoint traceable across history and application reload.
+            let endpoint = &result["endpoints"][1];
+            assert_eq!(endpoint["status"], "failed");
+            assert_eq!(endpoint["status_code"], 200);
+            assert!(endpoint["duration_ms"].is_number());
+            assert_eq!(history["results"][0]["endpoints"][1], *endpoint);
+            assert_eq!(latest["endpoints"][1], *endpoint);
+
             // The remaining scheduler regression cases use the default one-minute cadence.
             let (status, reset) = call(
                 &reloaded,

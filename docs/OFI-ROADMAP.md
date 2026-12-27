@@ -381,6 +381,19 @@ Mulai dari [Domain](../backend/src/domains.rs), [pemeriksaan jaringan](../backen
 
 Fixture dapat dijalankan ulang dengan filter `scheduler_phase3_endpoint_capacity_and_legacy_upgrade` memakai sertifikat TLS dan database disposable seperti pada [Baseline BE-01](OFI-BE-01-BASELINE.md). Batas produksi yang berlaku tetap tiga endpoint per domain. Hasil kapasitas mencakup beban lokal yang diuji.
 
+**Verifikasi ulang Fase 3** pada kode aplikasi `154b444` dengan tambahan asersi tes. [Prosedur pengujian](TESTING.md#verifikasi-penutup-fase-3) memakai Rust 1.100.0, TimescaleDB 2.17.2 pada PostgreSQL 16, TLS loopback dan database disposable. Lulus 118 tes pustaka, 2 tes batas API dan 24 tes dengan database termasuk kapasitas. Format Rust, 117 tes frontend dan build produksi lulus. Peringatan chunk melebihi 500 kB masih ada.
+
+- **Preserve** Domain dari migrasi 0002 mempertahankan ID, tag, histori HTTP 404 dan profil Standard dengan kebijakan `legacy_lt500`. Observasi baru mencatat HTTP 200 dan durasi. Regresi scheduler, diagnostik, arsip dan digest SSL lulus.
+- **Optimize** Pisahkan jumlah domain unik dari pemeriksaan ulang. Pada 10 ms terdapat 141 observasi dengan endpoint dan satu tanpa endpoint. Pada 150 ms terdapat 138 dengan endpoint dan dua tanpa endpoint. Kedua profil memakai delapan slot selama 30 detik, masing-masing kontainer dibatasi dua vCPU.
+- **Extend** Fixture memverifikasi HTTP 200 dengan kata kunci hilang, loop redirect, TLS tidak valid, tenggat terlampaui, JSON rusak dan rotasi DNS. Ketika halaman utama HTTP 200, nilai JSON endpoint yang tidak sesuai hanya membuat domain offline jika endpoint wajib. Asersi baru memeriksa durasi dan status gagal. Tes integrasi juga memastikan rincian kegagalan `JSON_CONTENT_TYPE` pada endpoint opsional sama di hasil awal, histori dan setelah muat ulang.
+
+| Jeda | Domain unik | Observasi | Endpoint lulus | Timeout | P95 probe | Puncak job aktif |
+|---|---:|---:|---:|---:|---:|---:|
+| 10 ms | 101/101 | 142 | 423 | 0 | 89,5 ms | 6 |
+| 150 ms | 101/101 | 140 | 414 | 0 | 1.070,8 ms | 8 |
+
+P95 pada 150 ms naik 50,6 ms dibanding catatan awal. Satu pengulangan lokal belum cukup untuk menentukan penyebab selisih. Batas tetap tiga endpoint per domain.
+
 <a id="fase-4"></a>
 
 ## Fase 4 — Incident dan notifikasi

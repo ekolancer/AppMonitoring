@@ -3324,6 +3324,9 @@ mod tests {
                 .await;
             assert_eq!(result["http"]["status_code"], 200);
             assert_eq!(result["http"]["online"], !required);
+            assert_eq!(result["http"]["required_endpoint_failed"], required);
+            assert_eq!(result["endpoints"][0]["status"], "failed");
+            assert!(result["endpoints"][0]["duration_ms"].is_number());
             assert_eq!(result["endpoints"][0]["error"], "JSON_VALUE_MISMATCH");
             assert_eq!(result["endpoints"][0]["status_code"], 200);
             assert_eq!(result["endpoints"][0]["json_checked"], true);

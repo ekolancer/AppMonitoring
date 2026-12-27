@@ -256,6 +256,21 @@ python3 -B deploy/production/tests/redaction-fixture.py
 
 Browser memakai frontend dan backend Compose yang nyata dengan akun sintetis. Uji membandingkan menu Administrator dan Operator, menguji izin API di balik kontrol UI, mencoba autentikasi ulang dengan kata sandi salah, mencabut dua sesi admin, dan menolak penggunaan ulang kode pemulihan MFA. Runner juga memeriksa audit pencabutan sesi. Drill NetWatch memverifikasi login Operator impor, penolakan endpoint administratif, serta akun nonaktif dan role tak dikenal. Drill rotasi memulihkan backup native yang dibuat dengan kunci lama. Drill redaksi memeriksa audit, log, dan PDF dengan penanda sintetis.
 
+### Verifikasi penutup Fase 3
+
+Gunakan TimescaleDB disposable berawalan `phase3_` melalui `TEST_DATABASE_URL`. Siapkan sertifikat dan kunci TLS sekali pakai sesuai [Baseline BE-01](OFI-BE-01-BASELINE.md#menjalankan-ulang). Batasi worker dan database masing-masing 2 vCPU. Biarkan `APPMON_BASELINE_SECONDS` kosong agar setiap skenario berjalan 30 detik. Jalankan tes berurutan tanpa beban uji lain selama pengukuran.
+
+```sh
+cargo +1.100.0 test --locked -p app-mon-backend --lib scheduler_phase3_endpoint_capacity_and_legacy_upgrade -- --ignored --nocapture --test-threads=1
+cargo +1.100.0 test --locked -p app-mon-backend --lib --test monitoring --test config_domains --test history --test api_boundary_phase3 -- --test-threads=1
+cargo +1.100.0 test --locked -p app-mon-backend --test monitoring --test config_domains --test history --test api_boundary_phase3 -- --ignored --test-threads=1
+cargo +1.100.0 test --locked -p app-mon-backend --lib monitoring::pipeline:: -- --ignored --test-threads=1
+cargo +1.100.0 test --locked -p app-mon-backend --lib -- --ignored alerts::digest_tests:: queued_ssl_digest_uses_renewed_expiry_or_is_cancelled history::tests:: --test-threads=1
+(cd frontend/netwatch-ui && npm test && npm run build)
+```
+
+Cocokkan `BASELINE_RESULT` dan `PHASE3_ENDPOINT_CAPACITY` per profil. Hitung domain unik dari `domains_observed`. Nilai `completed` mencakup pemeriksaan ulang serta domain lama tanpa endpoint. Hanya observasi domain yang dikonfigurasi dengan tiga endpoint masuk penghitungan `endpoint_passed`. Pastikan `all_valid` benar dan tes lulus hingga pemeriksaan histori serta profil domain lama selesai.
+
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.
