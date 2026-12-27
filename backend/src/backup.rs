@@ -1578,15 +1578,9 @@ async fn restore_new(
         ).await.map_err(|_| fail("BACKUP_WORKER_FAILED"))??;
 
         if manifest.timescale_version.is_some() {
-            crate::database::set_restoring(&target, false, separated)
+            target = crate::database::finish_restore(&target, separated)
                 .await
                 .map_err(ApiError::storage_from)?;
-            if separated {
-                target.close().await;
-                target = crate::database::restore_destination(url.as_str(), true)
-                    .await
-                    .map_err(ApiError::storage_from)?;
-            }
         }
  let mut tx=target.begin().await.map_err(|_|ApiError::storage())?;sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;sqlx::query("SET LOCAL statement_timeout='600s'").execute(&mut *tx).await.map_err(|_|ApiError::storage())?;
  let actual=proof(&mut tx).await?;let sequences=sequence_values(&mut tx).await?;let schema:i64=sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations WHERE success").fetch_one(&mut *tx).await.map_err(|_|ApiError::storage())?;

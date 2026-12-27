@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import secrets
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -36,6 +37,26 @@ def until(predicate, description, timeout=35):
             return value
         time.sleep(0.15)
     raise AssertionError(f"Timeout: {description}")
+
+
+def wait_for_staging(fixture, token, job):
+    """Allow slow hosts to make progress, but never retry a failed restore."""
+    started = changed = time.monotonic()
+    previous = None
+    while True:
+        status = fixture.api(f"/backup/netwatch/{job}", token)
+        phase = status["phase"]
+        now = time.monotonic()
+        if phase == "failed":
+            raise AssertionError((status.get("failed_step"), status.get("error_code")))
+        if now - changed >= 50 or now - started >= 150:
+            raise AssertionError(f"NetWatch staging timeout: {previous}, elapsed={now-started:.1f}s")
+        if phase != previous:
+            print(f"NetWatch staging {phase} after {now-started:.1f}s", file=sys.stderr, flush=True)
+            previous, changed = phase, now
+        if phase == "ready":
+            return status
+        time.sleep(0.15)
 
 
 def legacy_schema():
@@ -398,8 +419,7 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
         assert broken_stage["details"]["outcome"] == "failed"
         assert broken_stage["details"]["error_code"] == "RESTORE_WORKER_FAILED"
         discarded = str(uuid.UUID(f.upload(f.login(), legacy_dump)))
-        until(lambda: f.api(f"/backup/netwatch/{discarded}", f.login())["phase"] == "ready",
-              "second staging ready for discard", timeout=50)
+        wait_for_staging(f, f.login(), discarded)
         removed = f.api(f"/backup/netwatch/{discarded}/discard", f.login(), {})
         assert removed["phase"] == "cancelled"
         discard = [e for e in f.audits() if e["object_id"] == discarded and e["action"] == "backup.netwatch.discard"]
@@ -408,12 +428,7 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
     token = f.login()
     job = str(uuid.UUID(f.upload(token, legacy_dump)))
 
-    def staged():
-        candidate = f.api(f"/backup/netwatch/{job}", token)
-        assert candidate["phase"] != "failed", candidate.get("error_code")
-        return candidate if candidate["phase"] == "ready" else None
-
-    ready = until(staged, "NetWatch staging verified", timeout=50)
+    ready = wait_for_staging(f, token, job)
     restored = ready["result"]
     target = "appmon_restore_ui_" + uuid.UUID(job).hex
     assert restored["database"] == target and restored["history_rows"] == 2

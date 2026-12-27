@@ -151,6 +151,17 @@ pub(crate) async fn set_restoring(
     Ok(())
 }
 
+/// Timescale resets the database default and the session running post_restore.
+/// Other sessions can still hide compressed rows. Retire the entire staging
+/// pool before verification, preserving its role and connection hooks.
+pub(crate) async fn finish_restore(pool: &PgPool, separated: bool) -> Result<PgPool, sqlx::Error> {
+    set_restoring(pool, false, separated).await?;
+    let options = pool.options().clone();
+    let connection = pool.connect_options();
+    pool.close().await;
+    options.connect_with((*connection).clone()).await
+}
+
 /// Transfer a verified staging database to the non-login owner.
 pub(crate) async fn seal_destination(pool: &PgPool) -> Result<(), sqlx::Error> {
     sqlx::query("SELECT appmon_restore_control.seal_destination()")
@@ -205,4 +216,69 @@ pub(crate) async fn create_staging(
             .map_err(ApiError::storage_from)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod restore_tests {
+    use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires disposable phase3_ TimescaleDB with CREATE DATABASE"]
+    async fn post_restore_replaces_all_sessions_before_reading_compressed_history() {
+        let mut url = url::Url::parse(&std::env::var("TEST_DATABASE_URL").unwrap()).unwrap();
+        assert!(url.path().starts_with("/phase3_"));
+        let admin = PgPool::connect(url.as_str()).await.unwrap();
+        let name = format!("phase3_be20_{}", uuid::Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE DATABASE {name} TEMPLATE template0"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        url.set_path(&format!("/{name}"));
+        let staging = restore_destination(url.as_str(), false).await.unwrap();
+        sqlx::raw_sql(
+            "CREATE EXTENSION timescaledb;
+             CREATE TABLE history(id int, checked_at timestamptz NOT NULL);
+             SELECT create_hypertable('history','checked_at',chunk_time_interval=>interval '1 day');
+             INSERT INTO history VALUES (1,'2025-01-01 UTC'),(2,'2025-01-02 UTC');
+             ALTER TABLE history SET(timescaledb.compress, timescaledb.compress_orderby='checked_at DESC');
+             SELECT compress_chunk(c) FROM show_chunks('history',older_than=>'2025-01-02 UTC'::timestamptz) c;",
+        )
+        .execute(&staging)
+        .await
+        .unwrap();
+        set_restoring(&staging, true, false).await.unwrap();
+        // Force both sessions to open after the database default changed.
+        // post_restore resets only the session executing it.
+        staging.close().await;
+        let staging = restore_destination(url.as_str(), false).await.unwrap();
+        let mut first = staging.acquire().await.unwrap();
+        let mut second = staging.acquire().await.unwrap();
+        for connection in [&mut first, &mut second] {
+            let restoring: bool =
+                sqlx::query_scalar("SELECT current_setting('timescaledb.restoring')::bool")
+                    .fetch_one(&mut **connection)
+                    .await
+                    .unwrap();
+            assert!(restoring);
+        }
+        drop((first, second));
+        let verified = finish_restore(&staging, false).await.unwrap();
+        let mut first = verified.acquire().await.unwrap();
+        let mut second = verified.acquire().await.unwrap();
+        for connection in [&mut first, &mut second] {
+            let result: (bool, Vec<i32>) = sqlx::query_as(
+                "SELECT current_setting('timescaledb.restoring')::bool, array_agg(id ORDER BY id) FROM history",
+            )
+            .fetch_one(&mut **connection)
+            .await
+            .unwrap();
+            assert_eq!(result, (false, vec![1, 2]));
+        }
+        drop((first, second));
+        verified.close().await;
+        sqlx::query(&format!("DROP DATABASE {name} WITH (FORCE)"))
+            .execute(&admin)
+            .await
+            .unwrap();
+    }
 }

@@ -307,16 +307,9 @@ async fn perform(id: Uuid, admin: &PgPool, state: &mut Value) -> Result<()> {
         "UPDATE _timescaledb_config.bgw_job SET scheduled=false",
     )
     .await?;
-    crate::database::set_restoring(&legacy, false, separated)
+    let legacy = crate::database::finish_restore(&legacy, separated)
         .await
         .map_err(|_| "RESTORE_PREPARE_FAILED")?;
-    // Open fresh sessions after Timescale clears the database-wide restore setting.
-    let legacy = if separated {
-        legacy.close().await;
-        pool(&source).await?
-    } else {
-        legacy
-    };
     phase(&path, state, "preparing")?;
     let mut physical = count(&legacy, "SELECT count(*) FROM ONLY public.check_history").await?;
     let mut compressed = 0;

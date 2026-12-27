@@ -144,9 +144,22 @@ Mulai dari [Worker dan scheduler](../backend/src/monitoring.rs), [status](../bac
 **Verifikasi akhir** [Perbandingan 12 skenario per versi](OFI-PHASE1-VERIFICATION.md) memakai `5b6f76f` dan `471b5ac`. Dalam 30 detik pada 1.000 domain, cakupan normal naik 208 → 1.000, lambat 216 → 273 dan timeout tetap 16. Setelah target pulih selama 60 detik, cakupan online mencapai 490 → 1.000. Semua 5.131 job selesai pada versi akhir memiliki satu hasil dan satu entri ledger. Laporan menyertakan P95, CPU, RAM, antrean, batas uji dan hasil restore.
 
 - [x] Ulangi profil beban yang sama sebelum dan sesudah perubahan. Sertakan lonjakan manual check, timeout serentak, kegagalan digest SSL dan restart saat job aktif.
-**Batas hasil restore** Tahap native lulus 6/6. NetWatch lulus 4/6 termasuk dua eksekusi terakhir tanpa benchmark. Satu ketidakcocokan histori dan satu timeout staging sebelum aktivasi masih perlu ditelusuri. Centang di bawah mencakup pemulihan antrean dan pelaporan kedua jalur, tanpa menyatakan reliabilitas restore 100%.
+
+**Restore BE-20** Sebelum perbaikan, native lulus 6/6 dan NetWatch 4/6. Setelah pool staging diperbarui, worker NetWatch lulus 12/12 dan kedua jalur lulus empat drill lengkap. Penyebab timeout 50 detik pada pengukuran awal belum diketahui. [Laporan rilis](OFI-PHASE1-RELEASE.md) memisahkan temuan tersebut dari selisih histori yang berhasil direproduksi.
 
 - [x] Antrean kembali normal setelah beban turun. Tidak ada hasil ganda atau job tertahan tanpa pemulihan. Laporkan P95, pemakaian sumber daya, kapasitas teruji dan hasil kedua jalur restore.
+
+### Checklist rilis umum · Fase 1
+
+[Bukti rilis BE-01–BE-24](OFI-PHASE1-RELEASE.md) mencakup versi kumulatif sampai Fase 6 dan perbaikan BE-20 di workspace. Hasil ini berlaku untuk pengujian lokal terisolasi.
+
+- [x] Petakan Preserve, Optimize, Extend, alasan, kompatibilitas dan bukti per ID.
+- [x] Catat kondisi awal, perubahan, hasil yang diharapkan dan regresi pada fixture sintetis.
+- [x] Periksa Rust, lint, tes dan build frontend serta tes database aplikasi dan importer terpisah. Seluruh 109 tes tambahan pilihan CI lulus dalam gabungan eksekusi lokal.
+- [x] Uji instalasi baru dan upgrade Compose memakai volume lama. Verifikasi histori, konfigurasi, pengguna dan WebShield.
+- [x] Uji restore native dan NetWatch, interupsi, aktivasi, observasi baru dan rollback. Fixture privat tidak tersedia.
+- [x] Dokumentasikan penonaktifan dan uji pemulihan snapshot tiga volume pada versi lama.
+- [x] Lampirkan hasil, metrik sebelum dan sesudah, batasan serta tindak lanjut tanpa data sensitif.
 
 <a id="fase-2"></a>
 

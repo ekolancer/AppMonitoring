@@ -90,7 +90,7 @@ Selama 60 detik setelah timeout serentak pada 1.000 domain, scheduler tetap berj
 | Native | 6/6 melewati tahap native | Interupsi, satu observasi awal, aktivasi salinan, satu observasi baru dan kembali ke sumber sebelum tahap NetWatch |
 | NetWatch | 4/6 selesai termasuk 2/2 setelah benchmark | Pada eksekusi sukses, staging terinterupsi dibersihkan, dua observasi termasuk satu dari chunk terkompresi diverifikasi, aktivasi berhasil, observasi baru tersimpan dan rollback lulus |
 
-**Risiko terbuka** Pada empat percobaan awal yang beririsan dengan pekerjaan uji lain di host, percobaan pertama berhenti saat staging dengan `RESTORE_HISTORY_MISMATCH`. Percobaan ketiga melewati batas tunggu staging 50 detik. Keduanya terjadi sebelum aktivasi NetWatch. Percobaan kedua dan keempat lulus. Penyebab belum terisolasi. Jangan menyimpulkan bahwa beban host adalah penyebab atau bahwa restore selalu berhasil. Tindak lanjut BE-20 perlu membandingkan jumlah baris fisik, ekspor, impor dan hasil baca ulang serta durasi tiap tahap pada kegagalan berikutnya. Pemeriksaan audit dan kebijakan jaringan opsional tidak diaktifkan.
+**Temuan sebelum perbaikan BE-20** Pada empat percobaan awal yang beririsan dengan pekerjaan uji lain di host, percobaan pertama berhenti saat staging dengan `RESTORE_HISTORY_MISMATCH`. Percobaan ketiga melewati batas tunggu staging 50 detik. Keduanya terjadi sebelum aktivasi NetWatch. Percobaan kedua dan keempat lulus. Pengukuran awal ini tidak mengaktifkan audit dan kebijakan jaringan opsional. [Verifikasi rilis](OFI-PHASE1-RELEASE.md) mereproduksi selisih histori pada sesi TimescaleDB lama dan menguji perbaikannya, termasuk satu drill dengan kedua opsi aktif. Penyebab timeout awal tidak dapat ditentukan dari log lama.
 
 ## Menjalankan ulang
 
