@@ -1,8 +1,8 @@
 pub mod alerts;
 pub mod app;
 pub mod config;
-pub mod database;
 mod daily_summary;
+pub mod database;
 mod delivery_history;
 
 pub mod admin_mfa;
@@ -33,13 +33,13 @@ pub mod incidents;
 pub mod monitor_status;
 mod notifications;
 
+pub mod analytics;
+pub mod backup;
+mod latency_anomaly;
+pub mod reports;
 mod scheduled_reports;
 mod sla_calendars;
 mod sla_targets;
-mod latency_anomaly;
-pub mod analytics;
-pub mod backup;
-pub mod reports;
 
 pub mod security_scanning;
 pub mod webshield;

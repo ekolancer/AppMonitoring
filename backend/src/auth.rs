@@ -791,18 +791,17 @@ async fn reauthenticate(
     if lock_session_user(&mut tx, &principal).await? != hash {
         return Err(ApiError::unauthorized());
     }
-    if principal.is_admin() {
-        if let Err(error) = crate::admin_mfa::verify(
+    if principal.is_admin()
+        && let Err(error) = crate::admin_mfa::verify(
             &mut tx,
             &state.configuration,
             principal.user_id,
             input.mfa_code.as_deref(),
         )
         .await
-        {
-            attempt.failure = error.code == "MFA_CODE_INVALID";
-            return Err(error);
-        }
+    {
+        attempt.failure = error.code == "MFA_CODE_INVALID";
+        return Err(error);
     }
     let updated = sqlx::query(
         "UPDATE auth_sessions SET reauthenticated_at=clock_timestamp()

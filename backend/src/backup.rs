@@ -92,7 +92,7 @@ fn private_directory(path: &Path) -> Result<PathBuf, ApiError> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o700))
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700))
             .map_err(|_| fail("BACKUP_DIRECTORY_UNAVAILABLE"))?;
     }
     fs::canonicalize(path).map_err(|_| fail("BACKUP_DIRECTORY_UNAVAILABLE"))
@@ -605,11 +605,11 @@ fn finalize_archive(
             .map_err(|_| fail("BACKUP_WRITE_FAILED"))?;
         let copy = secondary_directory(dir)?;
         write_manifest(dir, manifest)?;
-        if let Some(copy) = copy {
-            if let Err(error) = copy_archive(dir, &copy, manifest, cancel) {
-                let _ = fs::remove_file(dir.join(format!("{}.json", manifest.filename)));
-                return Err(error);
-            }
+        if let Some(copy) = copy
+            && let Err(error) = copy_archive(dir, &copy, manifest, cancel)
+        {
+            let _ = fs::remove_file(dir.join(format!("{}.json", manifest.filename)));
+            return Err(error);
         }
         Ok(())
     })();
@@ -2290,7 +2290,7 @@ mod operational_backup_tests {
         assert_eq!(failure.1, "BACKUP_DISK_BUDGET_EXCEEDED");
         let alert_key = format!("backup:job:{}", failure.0);
         enqueue_failure(
-            &mut *pool.acquire().await.unwrap(),
+            &mut pool.acquire().await.unwrap(),
             &alert_key,
             "arsip",
             "BACKUP_DISK_BUDGET_EXCEEDED",

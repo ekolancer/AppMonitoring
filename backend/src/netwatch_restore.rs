@@ -333,14 +333,13 @@ async fn upload_attempt(
         )
         .await;
         let worker_failed = !matches!(result,Ok(Ok(status)) if status.success());
-        if worker_failed {
-            if let Ok(mut status) = read_json(&dir.join("status.json"))
-                && status["phase"] != "failed"
-            {
-                status["phase"] = json!("failed");
-                status["error_code"] = json!("RESTORE_WORKER_FAILED");
-                let _ = write_json(&dir.join("status.json"), &status);
-            }
+        if worker_failed
+            && let Ok(mut status) = read_json(&dir.join("status.json"))
+            && status["phase"] != "failed"
+        {
+            status["phase"] = json!("failed");
+            status["error_code"] = json!("RESTORE_WORKER_FAILED");
+            let _ = write_json(&dir.join("status.json"), &status);
         }
         if let Ok(status) = read_json(&dir.join("status.json")) {
             let error_code = if worker_failed {

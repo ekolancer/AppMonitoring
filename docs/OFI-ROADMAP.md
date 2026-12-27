@@ -679,8 +679,75 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 
 ### Verifikasi fase 6
 
-- [ ] Uji data kosong, 1.000 domain sintetis, tab tersembunyi, koneksi putus lalu pulih, layar kecil, navigasi keyboard dan akun dengan izin berbeda.
-- [ ] Jumlah di kartu sesuai filter, status tidak mengandalkan warna saja dan data lama tetap ditandai. Ulangi pengukuran request dashboard agar fitur baru tidak menghapus penghematan fase 1.
+- [x] Uji data kosong, 1.000 domain sintetis, tab tersembunyi, koneksi putus lalu pulih, layar kecil, navigasi keyboard dan akun dengan izin berbeda.
+- [x] Jumlah di kartu sesuai filter, status tidak mengandalkan warna saja dan data lama tetap ditandai. Ulangi pengukuran request dashboard agar fitur baru tidak menghapus penghematan fase 1.
+
+#### Bukti verifikasi akhir Fase 6
+
+**Preserve** Uji Chrome dengan HTTP sintetis pada loopback mencakup 0 dan 16 domain untuk pengguna biasa pada 360 px serta 1.000 domain untuk admin pada 1.280 px. Ctrl + End mencapai domain terakhir, panah kanan dan Enter membuka aksi cepat, Escape mengembalikan fokus. Diagnostik hanya tampil untuk admin. Delapan kartu kesehatan masing-masing cocok dengan 125 baris berlabel teks pada tiga halaman. Pemeriksaan seluruh halaman menemukan 1.000 nama unik, termasuk 125 baris Stale. Kegagalan HTTP 503 dan pemutusan jaringan Chrome mempertahankan hasil serta waktu terakhir dan menampilkan peringatan. Filter kembali berlaku saat pulih.
+
+**Optimize** Pengukuran ulang memakai tampilan List dengan 1.000 domain per tab, interval 60 detik dan satu revisi massal pada detik ke-28 jendela aktif. Tiga detik awal dihitung terpisah. Jumlah permintaan mencakup semua rute API termasuk autentikasi dan respons 304. Byte dihitung pada soket respons HTTP tanpa kompresi, termasuk header dan frame SSE, tanpa aset statis. Frame pada koneksi terbuka tidak dihitung sebagai permintaan baru.
+
+| Versi | Request awal | Byte awal | Request / 60 detik aktif | Byte / 60 detik aktif | Umur observasi di akhir | Revisi hingga hasil diterima |
+|---|---:|---:|---:|---:|---:|---:|
+| Sebelum BE-07, `5b6f76f` | 9 | 347.875 | 64 | 4.166.570 | 33 dtk | 4.137 ms |
+| Fase 1 setelah BE-12, `2d8e066` | 11 | 348.203 | 20 | 259.339 | 33 dtk | 13 ms |
+| Fase 6 dengan APP-90 | 15 | 692.245 | 23 | 603.223 | 33 dtk | 16 ms |
+
+Trafik rutin Fase 6 turun **64,1%** dalam jumlah permintaan dan **85,5%** dalam byte terhadap baseline sebelum BE-07. Target minimal 60% terpenuhi untuk skenario ini. Dibandingkan Fase 1, ada tiga permintaan tambahan per menit untuk dua kelompok insiden dan jumlah notifikasi. Ukuran respons naik karena fixture Fase 6 menyertakan 16 sampel latensi per domain dan grade keamanan. Angka ini khusus skenario sintetis dengan SSE sehat dan satu revisi massal. Frekuensi revisi, ukuran payload dan kondisi jaringan produksi dapat berbeda.
+
+**Extend** Selama 61 detik simulasi tab tersembunyi melalui Page Visibility, tidak ada permintaan polling dashboard. Dua pemeriksaan sesi `/auth/me` tetap berjalan dan koneksi SSE yang sudah terbuka menerima frame. Saat tab aktif kembali, permintaan ringkasan berhasil. [Skrip regresi Fase 6](../frontend/netwatch-ui/scripts/phase6-dashboard.mjs) memakai Vite, Chrome dan Playwright. Jalankan `node scripts/phase6-dashboard.mjs` dari `frontend/netwatch-ui` dengan riwayat Git kedua revisi dan Playwright tersedia melalui modul lokal atau `PLAYWRIGHT_MODULE`. Opsi `--ui` dan `--measure` menjalankan tiap bagian terpisah. Sebanyak 117 tes frontend, pemeriksaan Impeccable dashboard dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
+
+### Checklist rilis umum · Fase 6
+
+Status berikut hanya berlaku untuk Fase 6. [Checklist lintas fase](#checklist-rilis-untuk-setiap-fase) tetap menjadi templat. Rentang sumber `d491bf3..cfb7514` ditambah perbaikan lokal hasil verifikasi.
+
+- [x] Kompatibilitas, alasan Preserve, Optimize, Extend dan bukti per ID termasuk migrasi serta pemulihan.
+- [x] Kondisi awal, hasil yang diharapkan dan regresi pada fixture sintetis tercatat per ID.
+- [x] Pemeriksaan Rust, dua database disposable dan frontend sesuai panduan pengujian. Hasil tes database digabung dari beberapa eksekusi.
+- [x] Compose baru dan upgrade dengan volume lama termasuk histori, konfigurasi, akun dan WebShield.
+- [x] Restore sintetis untuk perubahan data.
+- [x] Cara menonaktifkan fitur dan kembali ke versi serta data lama.
+- [x] Metrik, batasan dan tindak lanjut tercatat pada [verifikasi akhir](#bukti-verifikasi-akhir-fase-6) dan catatan di bawah.
+
+| ID dan bukti | Commit | Kondisi awal → kriteria regresi |
+|---|---|---|
+| [APP-83](#bukti-app-83) | `fd8633f` | Total berbasis baris → satu domain masuk sekali per dimensi |
+| [APP-84](#bukti-app-84) | `e081e06` | Insiden terpisah → total aktif dan 24 jam serta ID tujuan sesuai |
+| [APP-85](#bukti-app-85) | `2e9806c` | Filter terbatas → delapan hitungan sama dengan tabel |
+| [APP-86](#bukti-app-86) | `517185a` | Pencarian lokal → domain, tag dan insiden sesuai izin |
+| [APP-87](#bukti-app-87) | `14a2406` | Kesegaran tidak jelas → kegagalan terlihat dan hasil terakhir bertahan |
+| [APP-91](#bukti-app-91) | `ab98f5c` | Aksi tersebar → menu hanya menawarkan aksi yang diizinkan |
+| [APP-92](#bukti-app-92) | `c7208ac` | Detail terpisah → delapan bagian mengikuti domain terpilih |
+| [APP-93](#bukti-app-93) | `b579bd3` | Status mesin di halaman lain → indikator dan tautan mengikuti hak akses |
+| [APP-94](#bukti-app-94) | `d042532` | Jumlah belum sinkron → berubah saat notifikasi dibaca |
+| [APP-22](#bukti-app-22) | `29ec8f6` | Urutan umum → favorit akun sendiri tampil dahulu |
+| [APP-23](#bukti-app-23) | `add7530` | Filter sementara → pilihan tersimpan dan referensi hilang ditangani |
+| [APP-88](#bukti-app-88) | `4f65e98` | Latency terkini → grafik tidak menyambungkan celah observasi |
+| [APP-89](#bukti-app-89) | `3d9d8db` | Daftar panjang → tabel 1.000 domain dapat dijelajahi dengan keyboard |
+| [APP-90](#bukti-app-90) | `cfb7514` | Tampilan biasa → jam, koneksi dan pembaruan terlihat di layar penuh |
+
+**Preserve** Kontrak lama tetap digunakan untuk pembacaan hasil. Kolom tambahan `security_grade` dan `latency_samples` melengkapi respons. Deploy frontend dan backend bersama karena penyimpanan preferensi membutuhkan API baru. Migrasi 0065 dan 0066 menambahkan tabel favorit dan filter tanpa menulis ulang histori. Tidak ada perubahan retensi, format backup atau rumus SLA.
+
+**Optimize** `npm ci --ignore-scripts` dan `npm audit --audit-level=high` lulus setelah pembaruan transitif es-toolkit 1.45.1 → 1.54.0 (satu temuan tinggi → nol). `npm run lint:pilot` lulus untuk 97 berkas setelah memindahkan reset galat ke aksi coba lagi dan mengikat halaman revisi ke domain, revisi dan posisi. `npm test` lulus 117/117. Build produksi lulus dengan peringatan ukuran chunk di atas 500 kB. Evaluasi pemuatan bertahap serta biaya payload tambahan dibandingkan Fase 1 sebelum memperluas beban.
+
+**Extend** Uji ulang `node scripts/phase6-dashboard.mjs --ui` di Chrome lulus untuk 0, 16 dan 1.000 domain, koneksi terputus lalu pulih, serta tab tersembunyi. Fixture Chrome terpisah memeriksa coba lagi setelah gagal pada korelasi dan gangguan berulang, halaman revisi lama/terbaru serta membuka ulang panel. Impeccable detect tidak melaporkan temuan pada berkas dashboard dan panel yang diperiksa. Kontrol custom yang ada dipertahankan.
+
+**Pemeriksaan source** Rust 1.100.0 lulus `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings` dan `cargo test --locked --workspace` (167 lulus, 109 ditandai ignored). Koreksi format, penyederhanaan kondisi dan referensi serta alias tipe di tes mengikuti lint tanpa menonaktifkan aturan. Perubahan ini juga menyentuh modul autentikasi, backup, restore dan pemilihan role migrasi.
+
+**Database** 108/108 tes terpilih lulus secara gabungan di TimescaleDB 2.17.2 dan PostgreSQL 16 dengan YARA. Seleksi mengikuti `cargo test --locked --workspace --no-fail-fast -- --ignored --skip pilot_test::serve --test-threads=1`. URL aplikasi dan impor menunjuk ke database disposable berbeda (`phase3_be19` dan `phase3_importer`). Hasil eksekusi utama 102 lulus dan enam gagal. Enam hasil uji ulang berikut melengkapi bukti tanpa menghitung ulang tes yang sama.
+
+- Backup BE-19 lulus pada instance khusus dengan dua lokasi penyimpanan terpisah. Uji `migration_and_schema_readiness` lulus pada `phase3_f6clean` yang kosong karena tes backup telah memigrasikan database awal.
+- Tiga tes scheduler lulus dengan sertifikat wildcard fixture DER dan kunci PKCS#8 DER. BE-01 dan kapasitas endpoint memakai jendela standar 30 detik setelah 10 detik terbukti terlalu pendek. BE-03 memakai 10 detik dan minimum 45 detik pada skenario manual. Kedua skenario endpoint mengamati 101 domain termasuk domain lama.
+- Tes impor streaming gagal saat pembersihan karena satu sesi masih terhubung. Pembersihan kini memakai `WITH (FORCE)` hanya pada database UUID buatan tes seperti pada `migration_shadow`. Dua eksekusi ulang berurutan lulus.
+
+**Batas verifikasi** Ini hasil lokal, belum membuktikan workflow CI dapat lulus dalam satu eksekusi. Siapkan sertifikat DER, isolasikan BE-19 dengan dua mount, dan sediakan database kosong untuk uji kesiapan skema di CI. Tes server interaktif dikecualikan sesuai workflow. Tidak ada persetujuan deployment produksi dalam checklist ini.
+
+**Compose** [Uji instalasi](../deploy/production/tests/repository-compose-smoke.cjs) lulus dari volume baru, build ulang dan force-recreate. Login, API histori, penanda backup serta sidik kunci tetap sama. Uji upgrade terpisah memakai Compose loopback dari arsip Git `d491bf3`. Setelah login MFA dan verifikasi konfigurasi, stack dihentikan dan ketiga volume disalin. Versi baru memakai volume lama (0064 → 0066). ID dan peran admin, status aktif, ID domain, satu baris histori, interval 300 detik, sidik kunci, login, API histori dan pembacaan WebShield (aturan, agen, statistik) lolos di skema baru dan salinan pemulihan 0064. Favorit dan filter yang ditulis ke tabel baru bertahan setelah restart backend. Salinan 0064 tidak memuat kedua tabel. Dua percobaan awal menggunakan konfigurasi sintetis tidak valid dan gagal readiness. Fixture akhir memakai pasangan `scheduler_interval=300` dan `scheduler_interval_label="5m"` yang diverifikasi sebelum migrasi.
+
+**Restore** [Drill sintetis BE-20](../deploy/production/tests/restore-roundtrip-fixture.py) lulus dengan image hasil build akhir. Satu observasi native dan dua observasi NetWatch termasuk satu chunk terkompresi terverifikasi. Kedua jalur menerima observasi baru. Interupsi, pembersihan staging, aktivasi dan rollback lulus. Uji backup BE-19 terpisah lulus dengan klien PostgreSQL 16, database kosong dan dua perangkat penyimpanan berbeda. Pemeriksaan menolak salinan di perangkat yang sama atau dengan ruang tidak cukup. Tidak ada simulasi di instalasi aktif. Dump privat tidak digunakan atau diverifikasi. Uji UI dump privat, audit dan kebijakan jaringan opsional tidak termasuk dalam hasil ini.
+
+**Pemulihan** Tidak ada sakelar global Fase 6. Hentikan penulisan dan simpan salinan konsisten volume database, configuration dan backups sebelum upgrade. Untuk mundur, hentikan stack baru, pertahankan volumenya untuk rekonsiliasi dan jalankan image lama dari `d491bf3` pada salinan volume sebelum upgrade dengan kunci yang sesuai. Jangan menjalankan backend lama pada ledger 0066. Periksa readiness, login MFA, histori, konfigurasi dan WebShield sebelum mengalihkan trafik. Perubahan setelah snapshot, termasuk preferensi baru, tidak ikut kembali. Jangan menghapus volume instalasi.
 
 ## Checklist rilis untuk setiap fase
 

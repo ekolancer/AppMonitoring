@@ -152,7 +152,9 @@ async fn streamed_import_is_atomic_tamper_resistant_and_empty_target_only() {
     );
     assert_eq!(count(&pool, "check_history").await, 300);
     pool.close().await;
-    sqlx::query(&format!("DROP DATABASE {database}"))
+    // TimescaleDB can retain a worker after the client pool closes.
+    // Only target the disposable UUID database created by this test.
+    sqlx::query(&format!("DROP DATABASE {database} WITH (FORCE)"))
         .execute(&admin)
         .await
         .unwrap();

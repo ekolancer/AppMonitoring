@@ -1212,13 +1212,14 @@ async fn ssl_inventory_change_survives_unchanged_unverified_and_alternate_port_c
         }
         assert_eq!(flags(&result["ssl_certificate_change"]), last_change);
     }
-    let history: Vec<(
+    type SslRenewalRow = (
         i64,
         String,
         String,
         chrono::DateTime<chrono::Utc>,
         chrono::DateTime<chrono::Utc>,
-    )> = sqlx::query_as(
+    );
+    let history: Vec<SslRenewalRow> = sqlx::query_as(
         "SELECT observation_seq,previous_fingerprint,fingerprint,previous_not_after,not_after
              FROM monitor_ssl_renewals WHERE domain_id=$1 ORDER BY observation_seq",
     )
@@ -2372,7 +2373,7 @@ async fn investigation_notes_keep_server_attribution_and_incident_scope() {
     assert!(chrono::DateTime::parse_from_rfc3339(first["created_at"].as_str().unwrap()).is_ok());
 
     observed(&pool, did, 2, 2, true, 50.0).await;
-    assert_eq!(
+    assert!(
         sqlx::query_scalar::<_, bool>(
             "SELECT resolved FROM monitor_incidents WHERE incident_id=$1"
         )
@@ -2380,7 +2381,6 @@ async fn investigation_notes_keep_server_attribution_and_incident_scope() {
         .fetch_one(&pool)
         .await
         .unwrap(),
-        true,
     );
     let (status, second) = command_request(
         &router,

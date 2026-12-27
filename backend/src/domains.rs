@@ -1005,8 +1005,18 @@ async fn save_dashboard_filter(
 ) -> Result<Json<Value>, ApiError> {
     if !matches!(
         input.status.as_str(),
-        "all" | "healthy" | "degraded" | "unstable" | "down" | "application_error"
-            | "maintenance" | "unknown" | "stale" | "online" | "offline" | "ssl-warn"
+        "all"
+            | "healthy"
+            | "degraded"
+            | "unstable"
+            | "down"
+            | "application_error"
+            | "maintenance"
+            | "unknown"
+            | "stale"
+            | "online"
+            | "offline"
+            | "ssl-warn"
     ) || input.tag.as_ref().is_some_and(|tag| {
         tag.trim().is_empty() || tag.len() > 4096 || tag.chars().any(char::is_control)
     }) {

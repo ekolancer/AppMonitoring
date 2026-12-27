@@ -383,7 +383,6 @@ function IncidentCorrelations({ incidentId }) {
   useEffect(() => {
     if (!attempt) return;
     const controller = new AbortController();
-    setError(null);
     api.getIncidentCorrelations(incidentId, { signal: controller.signal }).then(value => {
       if (!controller.signal.aborted) setResult(value);
     }).catch(failure => {
@@ -398,7 +397,7 @@ function IncidentCorrelations({ incidentId }) {
     }}>
       <summary>Indikasi insiden terkait</summary>
       {error ? <p role="alert" className="inc-error">{error} <button type="button" className="inc-button"
-        onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
+        onClick={() => { setError(null); setAttempt(value => value + 1); }}>Coba lagi</button></p>
         : !result ? <p role="status">Memuat indikasi…</p>
           : result.candidates.length === 0 ? <p className="inc-muted">Belum ada indikasi dari bukti yang tersedia.</p>
             : <>
@@ -426,7 +425,6 @@ function IncidentRecurrence({ incidentId }) {
   useEffect(() => {
     if (!attempt) return;
     const controller = new AbortController();
-    setError(null);
     api.getIncidentRecurrence(incidentId, { signal: controller.signal }).then(value => {
       if (!controller.signal.aborted) setResult(value);
     }).catch(failure => {
@@ -441,7 +439,7 @@ function IncidentRecurrence({ incidentId }) {
     }}>
       <summary>Gangguan berulang</summary>
       {error ? <p role="alert" className="inc-error">{error} <button type="button" className="inc-button"
-        onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
+        onClick={() => { setError(null); setAttempt(value => value + 1); }}>Coba lagi</button></p>
         : !result ? <p role="status">Memuat riwayat gangguan berulang…</p>
           : !result.failure_kind ? <p className="inc-muted">Jenis kegagalan belum tercatat.</p>
           : <>
@@ -591,7 +589,7 @@ function IncidentTimeline({ incidentId, domain }) {
       <Dialog.Title>Timeline insiden</Dialog.Title>
       <Dialog.Description className="inc-dialog-target">{domain ?? page.domain ?? incidentId}</Dialog.Description>
       <IncidentRecurrence key={incidentId} incidentId={incidentId} />
-      <IncidentCorrelations incidentId={incidentId} />
+      <IncidentCorrelations key={`correlations-${incidentId}`} incidentId={incidentId} />
       {Number.isInteger(page.rca_revision) && <IncidentRca incidentId={incidentId} rca={page.rca}
         revision={page.rca_revision} onSaved={rca => setPage(previous =>
           previous.rca_revision > rca.rca_revision ? previous : { ...previous, ...rca })}

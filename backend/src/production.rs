@@ -320,8 +320,8 @@ pub fn early(args: &[String]) -> Option<Result<()>> {
                     values.insert(name.into(), value);
                 }
             }
-            if let Some(url) = crate::database::role_url("APPMON_MIGRATION_DATABASE_URL_FILE")? {
-                if args.get(1).is_some_and(|arg| {
+            if let Some(url) = crate::database::role_url("APPMON_MIGRATION_DATABASE_URL_FILE")?
+                && args.get(1).is_some_and(|arg| {
                     matches!(
                         arg.as_str(),
                         "setup-production"
@@ -330,9 +330,9 @@ pub fn early(args: &[String]) -> Option<Result<()>> {
                             | "import-legacy"
                             | "import-legacy-stream"
                     )
-                }) {
-                    values.insert("DATABASE_URL".into(), url);
-                }
+                })
+            {
+                values.insert("DATABASE_URL".into(), url);
             }
             let error = std::process::Command::new(
                 std::env::current_exe().map_err(|_| "EXECUTABLE_UNAVAILABLE")?,
