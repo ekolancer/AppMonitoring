@@ -1,10 +1,11 @@
+import { DomainTable } from "../components/DomainTable";
 import { DashboardPreferenceBar } from "../components/DashboardPreferenceBar";
 import { useCallback, useRef, useLayoutEffect, useMemo, useState, useEffect } from "react";
 import { IncidentSummary } from "../components/IncidentSummary";
 import { MonitoringFreshness } from "../components/MonitoringFreshness";
 import { MonitoringEngineHealth } from "../components/MonitoringEngineHealth";
 import {
-  RefreshCw, Satellite, Zap, LayoutGrid, List,
+  RefreshCw, Satellite, Zap, LayoutGrid, List, Table2,
   CircleCheck, CircleX, Info, TriangleAlert
 } from "lucide-react";
 import {
@@ -97,7 +98,12 @@ export function DashboardPage({
   const warnDays = config?.ssl_warn_days ?? 30;
   const criticalDays = config?.ssl_critical_days ?? 7;
   const [groupBy, setGroupBy] = useState("none");
-  const [layout, setLayout] = useState(() => { try { return localStorage.getItem("appmon-dashboard-layout") === "list" ? "list" : "cards"; } catch { return "cards"; } });
+  const [layout, setLayout] = useState(() => {
+    try {
+      const stored = localStorage.getItem("appmon-dashboard-layout");
+      return ["list", "table"].includes(stored) ? stored : "cards";
+    } catch { return "cards"; }
+  });
   const [sortOrder, setSortOrder] = useState(() => { try { return localStorage.getItem("appmon-dashboard-sort") === "desc" ? "desc" : "asc"; } catch { return "asc"; } });
   const [trendError, setTrendError] = useState(null);
   const [trend, setTrend] = useState(null); // null = loading, [] = no data, [...] = real points
@@ -389,6 +395,7 @@ export function DashboardPage({
               <div className="dashboard-layout-toggle" role="group" aria-label="Layout domain">
                 <button type="button" aria-pressed={layout === "cards"} onClick={() => setDashboardLayout("cards")}><LayoutGrid size={16} aria-hidden="true" /><span>Kartu</span></button>
                 <button type="button" aria-pressed={layout === "list"} onClick={() => setDashboardLayout("list")}><List size={16} aria-hidden="true" /><span>List</span></button>
+                <button type="button" aria-pressed={layout === "table"} onClick={() => setDashboardLayout("table")}><Table2 size={16} aria-hidden="true" /><span>Tabel</span></button>
               </div>
             </div>
           </div>
@@ -418,6 +425,10 @@ export function DashboardPage({
                 </button>
               )}
             </div>
+          ) : layout === "table" ? (
+            <DomainTable key={JSON.stringify([filter, activeTag, activeDomain, sortOrder, groupBy])}
+              groups={groups} saving={saving} onFavorite={toggleFavorite} onSelect={onSelect}
+              onActions={setActionTarget} warnDays={warnDays} criticalDays={criticalDays} />
           ) : (
             groups.map((group) => (
               <section key={group.key} aria-label={group.label ?? "Semua domain"}>

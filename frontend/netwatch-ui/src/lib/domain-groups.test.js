@@ -1,3 +1,4 @@
+import { tableTarget } from "./table-navigation.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { groupDomains, dashboardGroups } from "./domain-groups.js";
@@ -52,4 +53,18 @@ test("favorite partition keeps 1000 unique rows and never collides with named gr
   assert.equal(groups[1].entries.length, 750);
   assert.notEqual(groups[0].key, groups[1].key);
   assert.equal(new Set(groups.flatMap(group => group.entries)).size, rows.length);
+});
+
+test("compact table navigation stays inside partial pages and skips between controls", () => {
+  const target = (key, index, column = 1, control = false) => tableTarget(key, index, 103, column, control);
+  assert.equal(target("ArrowDown", 49).index, 50);
+  assert.equal(target("ArrowUp", 50).index, 49);
+  assert.equal(target("End", 51).index, 99);
+  assert.equal(target("Home", 102).index, 100);
+  assert.equal(target("End", 0, 1, true).index, 102);
+  assert.equal(target("PageDown", 88).index, 102);
+  assert.equal(target("PageUp", 0).index, 0);
+  assert.equal(target("ArrowRight", 10, 2).column, 2);
+  assert.equal(target("ArrowLeft", 10, 1).column, 0);
+  assert.equal(target("Tab", 10), null);
 });

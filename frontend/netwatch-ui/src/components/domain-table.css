@@ -1,0 +1,118 @@
+.fleet-table {
+  container-type: inline-size;
+  min-width: 0;
+  border: 1px solid var(--nw-border-strong);
+  border-radius: 12px;
+  background: var(--nw-surface);
+  color: var(--nw-text);
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.fleet-tools, .fleet-tools nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.fleet-tools { justify-content: space-between; padding: 8px 12px; flex-wrap: wrap; font-weight: 600; }
+.fleet-tools nav span { padding-inline: 6px; }
+.fleet-table button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  appearance: none;
+  color: var(--nw-text-secondary);
+  border-radius: 6px;
+  scroll-margin-block: 52px 12px;
+}
+.fleet-table button svg { width: 16px; height: 16px; }
+.fleet-table button:disabled { opacity: .4; }
+.fleet-table button:enabled:hover { background: var(--nw-surface-2); color: rgb(var(--nw-info-ink-rgb)); }
+.fleet-table button:focus-visible { outline: 2px solid rgb(var(--nw-info-ink-rgb)); outline-offset: -2px; }
+.fleet-table button[aria-pressed="true"], .fleet-row [data-tone="amber"], .ft-ssl[data-ssl="warning"] { color: #ffd084; }
+[data-theme="light"] .fleet-table :is(button[aria-pressed="true"],[data-tone="amber"],[data-ssl="warning"]) { color: #855501; }
+.fleet-row [data-tone="green"] { color: rgb(var(--nw-success-ink-rgb)); }
+.fleet-row :is([data-tone="red"],[data-ssl="critical"],[data-ssl="invalid"]) { color: rgb(var(--nw-danger-ink-rgb)); }
+#fleet-keys { margin: 0; padding: 0 12px 10px; color: var(--nw-text-secondary); font-size: 12px; }
+.fleet-scroll {
+  max-height: 66dvh;
+  overflow: auto;
+  scrollbar-color: var(--nw-border-strong) var(--nw-surface-2);
+  scrollbar-width: thin;
+}
+.fleet-head, .fleet-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 42px minmax(140px, 1fr) 108px 44px 78px minmax(88px, .55fr) 74px 100px 36px;
+  column-gap: 9px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--nw-border);
+}
+.fleet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--nw-surface-2);
+  color: var(--nw-text-secondary);
+  padding-block: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.fleet-row { overflow-wrap: anywhere; scroll-margin-top: 40px; }
+.fleet-row:nth-child(odd) { background: color-mix(in srgb, var(--nw-surface-2) 35%, var(--nw-surface)); }
+.fleet-row:is(:hover,:focus-within) { background: color-mix(in srgb, var(--nw-info) 10%, var(--nw-surface)); }
+.ft-name { min-width: 0; }
+.ft-name button { width: 100%; text-align: left; justify-items: start; color: var(--nw-text); font-weight: 600; }
+.ft-name:has(small) button { min-height: 24px; }
+.ft-name small, .ft-age { color: var(--nw-text-secondary); font-size: 12px; }
+.ft-state { font-weight: 600; }
+.ft-ms, .fleet-head > :nth-child(5) { text-align: right; }
+.ft-chart .domain-trace { display: block; padding: 0; }
+.ft-chart .domain-trace svg { display: block; height: 24px; }
+.ft-chart .domain-trace span { display: none; }
+.ft-chart .domain-trace.empty { font-size: 11px; }
+.fleet-row span small { display: none; }
+@container (max-width: 805px) {
+  .fleet-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fleet-row {
+    grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 36px;
+    grid-template-areas:
+      "pin name name state menu"
+      "chart chart ms http http"
+      "chart chart ssl age age";
+    gap: 4px 7px;
+    padding: 7px 10px;
+  }
+  .ft-pin { grid-area: pin; }
+  .ft-name { grid-area: name; }
+  .ft-menu { grid-area: menu; }
+  .ft-state { grid-area: state; text-align: right; }
+  .ft-http { grid-area: http; }
+  .ft-age { grid-area: age; }
+  .ft-ms { grid-area: ms; text-align: left; }
+  .ft-ssl { grid-area: ssl; }
+  .ft-chart { grid-area: chart; }
+  .fleet-row span small { display: inline; color: var(--nw-text-secondary); font-size: 11px; }
+  .fleet-table button, .fleet-row { scroll-margin-block: 8px; }
+}
+@container (max-width: 460px) {
+  .fleet-tools { justify-content: center; }
+  .fleet-row {
+    grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 36px;
+    grid-template-areas:
+      "pin name name menu"
+      "state state age age"
+      "http http ssl ssl"
+      "ms ms chart chart";
+  }
+  .ft-state { text-align: left; }
+  .ft-age, .ft-ssl { text-align: right; }
+}
+@media (pointer: coarse) {
+  .fleet-table button { min-height: 44px; }
+  .fleet-tools button { width: 44px; }
+  #fleet-keys { position: absolute; clip-path: inset(50%); }
+}

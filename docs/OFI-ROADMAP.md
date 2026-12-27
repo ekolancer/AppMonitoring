@@ -576,7 +576,7 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - [x] **APP-22** Simpan domain favorit per pengguna dan tampilkan di bagian atas daftar.
 - [x] **APP-23** Simpan filter per pengguna dan tangani tag atau domain yang sudah dihapus.
 - [x] **APP-88** Tambahkan grafik kecil latency per domain dan tandai celah observasi.
-- [ ] **APP-89** Sediakan tabel ringkas untuk banyak domain sambil menjaga keterbacaan dan akses keyboard.
+- [x] **APP-89** Sediakan tabel ringkas untuk banyak domain sambil menjaga keterbacaan dan akses keyboard.
 - [ ] **APP-90** Tambahkan mode layar penuh dengan waktu, status koneksi dan pembaruan terakhir.
 
 ### Bukti APP-83
@@ -662,6 +662,13 @@ Mulai dari [Dashboard](../frontend/netwatch-ui/src/pages/DashboardPage.jsx), [de
 - **Optimize** [Ringkasan monitoring](../backend/src/history.rs) menyertakan maksimal 16 pasangan waktu dan latensi dalam 24 jam terakhir per domain pada generasi aktif. Respons delta hanya mengambil seri untuk domain yang berubah. Tidak ada request histori per kartu.
 - **Extend** [Grafik SVG custom](../frontend/netwatch-ui/src/components/DomainLatency.jsx) di kartu dan daftar memakai jarak waktu aktual, rentang ms dan titik untuk sampel tunggal. Garis terputus dan tanda celah muncul bila latensi kosong atau jarak observasi melewati interval efektif ditambah toleransi 30 detik. Data kedaluwarsa ditandai di ujung grafik kecuali saat monitoring dijeda.
 - **Verifikasi** 116 tes frontend dan 5 tes integrasi histori TimescaleDB terisolasi lulus, termasuk batas sampel, pemisahan generasi, pembaruan delta dan ambang celah. Chrome dengan API simulasi pada 360, 390, 1.150, 1.200, 1.440 dan 1.920 piksel memverifikasi kedua tampilan, garis terputus, satu titik 0 ms dan keadaan kosong. ESLint berkas terkait, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
+
+### Bukti APP-89
+
+- **Preserve** Tabel memakai hasil filter, urutan, grup, favorit, tren latensi dan dialog aksi cepat yang sama dengan Kartu dan List. Pilihan tampilan tersimpan di browser.
+- **Optimize** Hanya 50 baris domain per halaman yang dirender. Pergantian halaman menggunakan data dashboard tanpa request tambahan. Fokus mengikuti identitas domain ketika favorit berpindah halaman.
+- **Extend** [Tabel ringkas](../frontend/netwatch-ui/src/components/DomainTable.jsx) memakai header tetap pada layar lebar dan susunan berlabel pada layar kecil. Panah atas/bawah berpindah baris, kiri/kanan memilih kontrol, Home/End menuju batas halaman, Ctrl + Home/End menuju batas tabel, dan Page Up/Down berpindah halaman.
+- **Verifikasi** 117 tes frontend lulus. Chrome dengan API simulasi dan 1.000 domain pada lebar 360, 768, 1.200 dan 1.440 piksel memverifikasi 50 baris per halaman, navigasi hingga domain terakhir, pergantian tampilan, fokus setelah Escape dan perubahan favorit, filter, detail serta izin aksi cepat dua peran. ESLint berkas terkait, detektor Impeccable dan build produksi lulus. Peringatan ukuran bundel Vite tetap ada.
 
 ### Verifikasi fase 6
 
