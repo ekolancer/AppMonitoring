@@ -1,5 +1,17 @@
 ARG TIMESCALE_BASE=timescale/timescaledb:2.17.2-pg16@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12
-FROM ${TIMESCALE_BASE}
-RUN apk del --no-network postgresql16-plpython3 py3-re2 py3-re2-pyc py3-pybind11 py3-pybind11-pyc python3 \
-    && ! command -v python3 && ! command -v python \
-    && test -x /usr/local/bin/postgres && test -x /usr/local/bin/timescaledb-tune
+# Retain the extension ABI and SQL for existing volumes. Only copy the tune CLI from the newer release.
+FROM ${TIMESCALE_BASE} AS extension
+FROM timescale/timescaledb:2.32.3-pg16@sha256:753531ae62fe50d3c9c0820b495521fac46652da6b6f21de634ab081114a8f7b AS tools
+
+FROM postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+COPY --from=extension /usr/local/lib/postgresql/timescaledb*.so /usr/local/lib/postgresql/
+COPY --from=extension /usr/local/share/postgresql/extension/timescaledb* /usr/local/share/postgresql/extension/
+COPY --from=extension /docker-entrypoint-initdb.d/ /docker-entrypoint-initdb.d/
+COPY --from=tools /usr/local/bin/timescaledb-tune /usr/local/bin/
+RUN echo "shared_preload_libraries = 'timescaledb'" >> /usr/local/share/postgresql/postgresql.conf.sample \
+    && timescaledb-tune --version && ! command -v python3 && ! command -v python
+# Keep the upstream UID drop on both regular starts and init-only runs.
+RUN apk add --no-cache su-exec \
+    && sed -i 's/exec gosu postgres /exec su-exec postgres /g' /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-ensure-initdb.sh \
+    && rm /usr/local/bin/gosu \
+    && ! grep -w gosu /usr/local/bin/docker-*.sh

@@ -42,4 +42,4 @@ Uji lokal memakai adaptasi sementara runner Compose dengan port loopback, dua re
 
 ## Pekerjaan tersisa
 
-CI hosted dan pemindaian dependensi baru tidak dijalankan dalam verifikasi lokal ini. [Baseline SEC-11](DEPENDENCY-MONITORING.md) mencatat P0 pada image database, backend dan agent. Prioritaskan triage dan pemindaian ulang sebelum keputusan produksi. Hasil lokal tidak menetapkan status kerentanan image terkini. Verifikasi CA dan HSTS dari perangkat pengguna tetap diperlukan sebelum aktivasi produksi.
+CI hosted dan pemindaian dependensi baru tidak dijalankan dalam verifikasi lokal ini. [Baseline SEC-11](DEPENDENCY-MONITORING.md) mencatat P0 pada image database, backend dan agent. Tindak lanjut [pemindaian dan remediasi pra-produksi](DEPENDENCY-MONITORING.md#sec11-runtime) telah memverifikasi nol P0 pada ketiga image runtime yang diuji. Verifikasi CA dan HSTS dari perangkat pengguna tetap diperlukan sebelum aktivasi produksi.

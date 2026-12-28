@@ -43,3 +43,23 @@ Scan lokal memakai workflow helper yang sama dan database advisory Trivy yang di
 - Drill dengan image hasil build meluluskan HTTPS, HSTS, API, SSE, dan verifikasi unggahan NetWatch.
 
 Verifikasi ini berjalan lokal dengan komponen CI yang ada di repository. GitHub Actions akan menghasilkan run dan artefak hosted setelah workflow dipublikasikan. Baseline ini mencatat prioritas pembaruan, sementara versi aplikasi dan pin image produksi tetap seperti semula.
+
+<a id="sec11-runtime"></a>
+
+## SEC-11 · Verifikasi pra-produksi 28 Desember 2026
+
+[Hasil per image, advisory dan SHA-256](SEC11-RUNTIME-SCAN.md) mencatat scan ulang image lama dan kandidat Linux AMD64 dengan Trivy 0.77.0 dan database advisory yang sama. Jalankan `bash deploy/ci/scan-dependencies.sh image <direktori-per-image> <image>` dan `bash deploy/ci/check-runtime-image.sh <database|backend|agent> <image>`. Periksa inventaris, jumlah CRITICAL dan status EOSL secara terpisah karena exit code scanner saja tidak membuktikan nol P0.
+
+- [x] Database 40 → 0 entri kritis. Alpine 3.21.2 → 3.25.1, tanpa penanda akhir dukungan pada hasil akhir.
+- [x] Backend 4 → 0 dan agent 4 → 0. Smoke test ketiga image lulus, termasuk kompilasi aturan bawaan agent sebagai UID 65532.
+- [x] Instalasi baru, migrasi, upgrade volume lama, rollback, backup dan kedua jalur restore lulus pada fixture lokal terisolasi.
+
+**Preserve** [Database](../deploy/production/Dockerfile.db) memakai PostgreSQL 16.16 menggantikan 16.6. Stage lama hanya memasok pustaka ekstensi, SQL dan skrip inisialisasi TimescaleDB 2.17.2. Image 2.32.3 hanya memasok timescaledb-tune 0.19.1. Tidak ada ALTER EXTENSION. Backend mempertahankan path pg_dump dan pg_restore 16, age, YARA dan UID runtime. Simpan ketiga volume secara konsisten sebelum rollout. Untuk membatalkan, hentikan penulisan dan gunakan image terdahulu dengan salinan database, konfigurasi dan backup pra-upgrade. Rekonsiliasi perubahan setelah snapshot sebelum membuka trafik.
+
+**Optimize** Database memakai su-exec untuk beralih ke pengguna postgres. Runtime tidak lagi membawa gosu lama, paket Python tertinggal atau timescaledb-parallel-copy. Kandidat backend berbasis server PostgreSQL Trixie masih memuat libxml2 yang ditandai CVE-2026-6653. [Backend](../Dockerfile) kini hanya mengambil dua alat klien dari image PostgreSQL dan memasang dependensi runtime pada Debian Trixie slim. [Agent](../agent/Dockerfile) memakai basis minimal yang sama dengan sertifikat CA. Alat server dan psql tidak tersedia di kedua image aplikasi. Gunakan container database untuk administrasi SQL.
+
+**Extend** [Uji Compose](../deploy/production/tests/repository-compose-smoke.cjs) memeriksa build ulang dan force-recreate. Database baru melaporkan server_version_num 160016, ekstensi 2.17.2 dan migrasi 66. Uji upgrade terpisah pada skema 66 memeriksa login MFA, histori, domain, konfigurasi, kunci, backup, WebShield, target SLA, insiden dan outbox setelah upgrade, restart dan pemulihan snapshot 16.6. Preferensi yang ditulis setelah upgrade bertahan saat restart.
+
+[Drill BE-20](../deploy/production/tests/restore-roundtrip-fixture.py) memakai APPMON_RESTORE_FIXTURE_IMAGE untuk backend dan kini menerima APPMON_RESTORE_FIXTURE_DATABASE untuk database. Uji backend baru pada database lama dan baru meluluskan backup native, restore satu observasi native serta dua NetWatch termasuk satu terkompresi, observasi baru, interupsi, aktivasi, rollback, audit dan kebijakan jaringan.
+
+**Batas bukti** Hasil berlaku pada image runtime yang dipindai. Trivy tidak menjamin cakupan seluruh biner salinan, termasuk pustaka TimescaleDB. Pin lama masih dipakai untuk sumber ekstensi dan service CI. Tahap build, image pengujian, frontend, CI hosted dan produksi di luar verifikasi ini. Masih ada 124 entri P1 pada tiga image akhir. Tinjau perbaikan vendor dan ulangi scan pada digest yang akan dirilis.

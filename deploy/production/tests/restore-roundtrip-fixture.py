@@ -14,7 +14,7 @@ import uuid
 
 REPO = Path(__file__).resolve().parents[3]
 BACKEND_IMAGE = os.environ.get("APPMON_RESTORE_FIXTURE_IMAGE", "appmon-repo-backend:local")
-DB_IMAGE = "appmon-repo-db:local"
+DB_IMAGE = os.environ.get("APPMON_RESTORE_FIXTURE_DATABASE", "appmon-repo-db:local")
 PROBE_IMAGE = "appmon-repo-frontend:local"
 REQUIRE_AUDIT = os.environ.get("APPMON_RESTORE_FIXTURE_REQUIRE_AUDIT") == "1"
 REQUIRE_NETWORK_POLICY = os.environ.get("APPMON_RESTORE_FIXTURE_REQUIRE_NETWORK_POLICY") == "1"
