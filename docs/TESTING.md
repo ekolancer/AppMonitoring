@@ -19,6 +19,8 @@ Tes database ignored membutuhkan PostgreSQL/TimescaleDB disposable, TEST_DATABAS
 
 Dari root: `node deploy/production/tests/repository-compose-smoke.cjs`. Runner membangun source, menguji login/history, build ulang dan force-recreate container, lalu membandingkan history, file backup, credential/key fingerprint dan volume. Project memakai prefix `appmon-compose-check-`, default port39224; APPMON_TEST_PORT dapat diganti. Nama project produksi ditolak. Hasil JSON default `/tmp/appmon-repository-compose-result.json`; fixture dibiarkan untuk inspeksi dan runner mencetak cleanup khusus project tersebut. Jangan mengganti cleanup dengan project instalasi aktif.
 
+Runner juga memeriksa kesesuaian seluruh versi migrasi SQLx dengan sumber setelah instalasi, build ulang dan pembuatan ulang container. Untuk menguji cache lintas revisi, gunakan dua salinan sumber bertanggal commit dan tag image berbeda dengan cache Cargo yang sama. Terapkan langkah build backend dari Dockerfile yang diuji pada kedua salinan. Uji skema asal pada volume kosong sebelum upgrade. Jika daftar migrasi berbeda, hentikan pengujian sebelum memakai volume lama, periksa revisi dan log kompilasi backend, lalu bangun ulang image dari sumber yang benar. Jangan mengedit tabel migrasi untuk meloloskan pemeriksaan.
+
 ## Restore NetWatch melalui UI
 
 Siapkan Docker lokal, Node, Python untuk harness, playwright-core dan Chromium headless. Set `APPMON_UI_TEST_ROOT` ke direktori temporary baru, `APPMON_TEST_BACKUP` ke dump NetWatch tepercaya, dan `PLAYWRIGHT_MODULE`/`PLAYWRIGHT_BROWSERS_PATH` bila diperlukan.
@@ -270,6 +272,55 @@ cargo +1.100.0 test --locked -p app-mon-backend --lib -- --ignored alerts::diges
 ```
 
 Cocokkan `BASELINE_RESULT` dan `PHASE3_ENDPOINT_CAPACITY` per profil. Hitung domain unik dari `domains_observed`. Nilai `completed` mencakup pemeriksaan ulang serta domain lama tanpa endpoint. Hanya observasi domain yang dikonfigurasi dengan tiga endpoint masuk penghitungan `endpoint_passed`. Pastikan `all_valid` benar dan tes lulus hingga pemeriksaan histori serta profil domain lama selesai.
+
+### Verifikasi penutup Fase 4
+
+Gunakan TimescaleDB disposable dengan nama database berawalan `phase3_` melalui `TEST_DATABASE_URL`. Tes kompatibilitas alert lama mewajibkan host `127.0.0.1` atau `localhost`. Di Docker, jalankan biner tes yang sudah dikompilasi dalam namespace jaringan database uji dengan `--network container:<nama-container-db-uji>` dan gunakan URL loopback. Siapkan dependensi sebelum memutus akses jaringan eksternal. Seluruh pengiriman menggunakan penerima simulasi tanpa token atau tujuan Telegram aktif. Tes insiden lintas fase berada di target `alerts_phase5`.
+
+```sh
+cargo +1.100.0 fmt --all -- --check
+cargo +1.100.0 test --locked -p app-mon-backend --lib --test alerts_phase5 -- --test-threads=1
+cargo +1.100.0 test --locked -p app-mon-backend --lib -- --ignored alert_delivery:: alert_jobs:: alerts:: incidents:: --test-threads=1
+cargo +1.100.0 test --locked -p app-mon-backend --test alerts_phase5 -- --ignored --test-threads=1
+(cd frontend/netwatch-ui && npm test)
+```
+
+- Cocokkan urutan observasi dengan jumlah insiden, waktu kegagalan pertama dan konfirmasi. Periksa bukti setelah pemulihan, flapping sampai stabil dan reset konfirmasi pemulihan ketika pemeriksaan gagal lagi.
+- Untuk gangguan berkorelasi, periksa tautan setiap anggota serta pemisahan domain dengan status berbeda atau di luar jendela. Bandingkan pesan sebelum dan sesudah retry. Simulasikan restart sebelum pengiriman dan sesudah penerimaan yang belum terkonfirmasi.
+- Periksa histori selama mute secara terpisah dari perhitungan SLA. Saat maintenance berakhir dengan insiden terbuka, pastikan dua proses peringkasan hanya menghasilkan satu ringkasan. Verifikasi pengiriman pesan tertunda, tanda terima tersimpan dan tidak ada klaim ulang ketika antrean siap.
+
+### Verifikasi penutup Fase 5
+
+Gunakan Rust 1.100.0 dan TimescaleDB disposable dengan `TEST_DATABASE_URL` pada loopback, nama database berawalan `phase3_`, dan izin membuat database sumber serta tujuan sintetis untuk `migration_shadow`. Isolasi jaringan setelah dependensi siap. Gunakan penerima notifikasi simulasi. Buat direktori baru yang dapat ditulis tes backend dan dibaca runner Chromium. Jika pengujian berjalan di dua container atau mesin berbeda, salin hanya artefak sintetis dari eksekusi yang sama.
+
+```sh
+export APP_MON_PHASE5_FIXTURE_OUTPUT="$(mktemp -d)"
+cargo +1.100.0 test --locked -p app-mon-backend --lib -- --test-threads=1
+cargo +1.100.0 test --locked -p app-mon-backend --lib -- --ignored analytics:: reports:: alert_delivery:: alerts::digest_tests:: --test-threads=1
+cargo +1.100.0 test --locked -p app-mon-backend --test alerts_phase5 --test migration_shadow -- --ignored --test-threads=1
+(cd frontend/netwatch-ui && npm run lint:pilot && npm test && npm run build)
+PLAYWRIGHT_MODULE=/jalur/ke/playwright-core CHROME_EXECUTABLE=/jalur/ke/chromium \
+  node deploy/production/tests/phase5-sla-browser.cjs "$APP_MON_PHASE5_FIXTURE_OUTPUT"
+```
+
+Jalankan seluruh target `alerts_phase5` agar `phase5_sla_reconciles_netwatch_and_runtime_history_with_pdf` menghasilkan daftar, detail, `sla.pdf` dan `sla-domain.pdf`, serta `application_performance_pdf_reuses_percentiles_and_marks_important_changes` menghasilkan `performance.pdf`. Runner menghitung ulang metrik dari jadwal fixture November WIB, menyajikan respons API tersebut ke halaman React dan membandingkan byte unduhan sesuai cakupan. PDF ringkas `include=sla` diperiksa terpisah di Rust.
+
+Periksa juga periode tanpa sampel acknowledge di `monthly_repair_and_acknowledgement_metrics_use_explicit_period_boundaries`. Nilai MTTA harus null dengan jumlah sampel nol. Jangan menyamakan persentase cakupan 0% dengan availability 0%.
+
+### Verifikasi penutup Fase 6
+
+Dari `frontend/netwatch-ui`, gunakan Chrome lokal, dependensi frontend dan riwayat Git yang memuat `5b6f76f` serta `2d8e066`. Runner memakai HTTP sintetis pada loopback dan profil Chrome sementara. Jika Playwright tidak tersedia di proyek, arahkan `PLAYWRIGHT_MODULE` ke berkas modul ESM seperti `playwright-core/index.mjs`.
+
+```sh
+npm run lint:pilot
+npm test
+npm run build
+node scripts/phase6-dashboard.mjs
+```
+
+- Opsi `--ui` menjalankan matriks kosong, 16 dan 1.000 domain. Cocokkan delapan kartu dengan seluruh halaman tabel dan label teks. Saat HTTP 503, periksa kode HTTP terakhir pada baris yang terlihat dan pesan filter dijeda. Pastikan filter kembali aktif setelah pemulihan. Selama 61 detik tersembunyi, hanya pemeriksaan sesi boleh membuat request baru. Frame SSE tetap dihitung sebagai byte. Pastikan ringkasan diminta kembali saat tab aktif.
+- Opsi `--measure` menjalankan tiga versi tampilan List secara bersamaan, masing-masing satu tab berisi 1.000 domain. Tanpa opsi, kedua bagian dijalankan berurutan. Pisahkan tiga detik awal dari 60 detik aktif dan kirim revisi massal pada detik ke-28. Hitung penurunan dengan rumus `100 × (1 − aktif_sekarang / aktif_5b6f76f)`. Ambang 60% berlaku untuk jumlah request aktif. Catat juga byte respons, umur observasi dan jeda penerimaan revisi. Jangan menjumlahkan trafik tiga tab.
+- Gunakan keluaran JSON tiap versi. Bandingkan daftar rute dalam `active.counts` untuk menjelaskan selisih. Byte mencakup header respons, 304 dan frame SSE tanpa kompresi. Nilai `frameBytes` sudah termasuk dalam `bytes`. Jangan menjumlahkannya lagi. Waktu dicatat saat penulisan, sedangkan selisih `socket.bytesWritten` dibaca pada `process.nextTick` setelah Node mengeluarkan buffer. Pada koneksi stabil dengan enam heartbeat dan satu revisi, hitungan pembanding untuk frame setelah pembukaan stream adalah 6 × 18 + 75 = 183 byte termasuk pembingkaian HTTP. Aset statis tidak dihitung. Respons versi terbaru memuat 16 sampel latensi dan grade keamanan per domain. Pengukuran ini tidak mewakili latensi backend produksi.
 
 ## Agent
 

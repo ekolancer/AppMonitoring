@@ -16,6 +16,15 @@ function docker(args, options = {}) {
 }
 function dc(args, options) { return docker(['compose', '-p', project, ...args], options); }
 function sql(query) { return dc(['exec', '-T', 'db', 'psql', '-X', '-qAt', '-U', 'appmon', '-d', 'appmon', '-c', query]); }
+function checkMigrations() {
+  const expected = fs.readdirSync(path.join(root, 'backend', 'migrations'))
+    .filter(name => /^\d+_.*\.sql$/.test(name) && !name.endsWith('.down.sql'))
+    .map(name => Number(name.split('_')[0]))
+    .sort((a, b) => a - b);
+  assert(expected.length > 0);
+  const applied = sql('SELECT json_agg(version ORDER BY version) FROM _sqlx_migrations WHERE success');
+  assert.deepEqual(JSON.parse(applied), expected, 'Applied migrations differ from the backend source');
+}
 function keyFingerprint() {
   dc(['exec', '-T', 'backend', 'test', '-s', '/run/appmon/credentials/runtime.env']);
   return dc(['exec', '-T', 'backend', 'sh', '-c', 'find /run/appmon/credentials -type f -exec sha256sum {} + | sort | sha256sum']).split(' ')[0];
@@ -36,6 +45,7 @@ function fixtureTotp(setupKey) {
 (async () => {
   dc(['config', '--quiet']);
   dc(['up', '-d', '--build', '--wait', '--wait-timeout', '180'], {stdio: 'inherit'});
+  checkMigrations();
   const beforeKeys = keyFingerprint(), beforeMounts = mounts();
   assert(beforeMounts.every(n => n.startsWith(project + '_')));
   const marker = 'compose-' + crypto.randomUUID() + '.invalid';
@@ -62,16 +72,18 @@ function fixtureTotp(setupKey) {
   await checkHTTP(fixtureTotp(enrollment.setup_key));
   assert.equal(recoveryCodes.length, 8);
   dc(['up', '-d', '--build', '--wait', '--wait-timeout', '180'], {stdio: 'inherit'});
+  checkMigrations();
   await checkHTTP(recoveryCodes.shift());
   // Recreate all service containers while keeping the same named volumes.
   dc(['up', '-d', '--force-recreate', '--wait', '--wait-timeout', '180'], {stdio: 'inherit'});
+  checkMigrations();
   await checkHTTP(recoveryCodes.shift());
   assert.equal(sql(`SELECT count(*) FROM check_history WHERE domain='${marker}'`), '1');
   assert.equal(keyFingerprint(), beforeKeys);
   assert.deepEqual(mounts(), beforeMounts);
   assert.equal(dc(['exec', '-T', 'backend', 'cat', '/var/lib/appmon/backups/compose-smoke-marker.txt']), 'compose-backup-marker');
   for (const service of ['backend', 'db', 'frontend']) dc(['exec', '-T', service, 'sh', '-c', '! command -v python3 && ! command -v python']);
-  const report = {status: 'PASS', project, port: Number(port), source_build: true, repeated_build_up: true, force_recreate: true, history_preserved: true, backup_volume_preserved: true, credentials_and_keys_unchanged: true, login_after_recreate: true, history_api: true, production_python_absent: true, server_accessed: false};
+  const report = {status: 'PASS', project, port: Number(port), source_build: true, migrations_match_source: true, repeated_build_up: true, force_recreate: true, history_preserved: true, backup_volume_preserved: true, credentials_and_keys_unchanged: true, login_after_recreate: true, history_api: true, production_python_absent: true, server_accessed: false};
   fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
   console.log('Fixture retained. Clean up only this disposable project: docker compose -p ' + project + ' down --volumes');

@@ -69,7 +69,11 @@ async function fixture(browser, assets, { count = 1000, role = "user", width = 1
     if (!socket) return;
     const before = socket.bytesWritten;
     fn();
-    logs.push({ path, time: Date.now(), bytes: socket.bytesWritten - before, code: res.statusCode });
+    // Node can buffer res.write() until the next tick, especially SSE frames.
+    // Keep the original timestamp for the measurement window.
+    const entry = { path, time: Date.now(), bytes: 0, code: res.statusCode };
+    logs.push(entry);
+    process.nextTick(() => { entry.bytes = socket.bytesWritten - before; });
   }
   function emit(res, heartbeat = false) {
     res.write(heartbeat ? ": heartbeat\n\n" : "id: " + revision(clock.version) + "\nevent: revision\ndata: {}\n\n");
@@ -167,7 +171,8 @@ function metrics(logs) {
   const counts = {};
   for (const { path } of logs) if (path !== "frame") counts[path] = (counts[path] || 0) + 1;
   return { requests: Object.values(counts).reduce((a,b) => a+b,0),
-    bytes: logs.reduce((sum, item) => sum + item.bytes, 0), counts };
+    bytes: logs.reduce((sum, item) => sum + item.bytes, 0),
+    frameBytes: logs.reduce((sum, item) => sum + (item.path === "frame" ? item.bytes : 0), 0), counts };
 }
 
 async function measure(browser, ref, assets) {
@@ -194,6 +199,7 @@ async function measure(browser, ref, assets) {
       active: metrics(active), ageSeconds: (start + 60000 - lastObserved) / 1000,
       firstResultAfterRevisionMs: received - emittedAt };
     assert(Number.isFinite(result.firstResultAfterRevisionMs));
+    if (!ref) assert(result.active.frameBytes > 0, "Missing active SSE frame bytes");
     console.log(JSON.stringify(result));
     return result;
   } finally { await f.close(); }
@@ -261,7 +267,18 @@ async function verify(browser, assets, count, width, role) {
     await page.locator(".wall-link[data-failed=true]").waitFor();
     assert.equal(await stamp.getAttribute("datetime"), before);
     assert.match(await page.locator(".monitor-sync").innerText(), /Hasil terakhir tetap ditampilkan/);
+    assert.match(await page.locator(".monitor-sync").innerText(), /Filter .* dijeda/);
     assert.match(await rows.first().innerText(), /Gagal refresh/);
+    // A failed refresh must preserve actual readings, not just the row count.
+    const retained = await rows.evaluateAll(items => items.map(row => [
+      row.querySelector(".ft-name button").textContent, row.querySelector(".ft-http").textContent,
+    ]));
+    assert(retained.length > 0);
+    for (const [domain, http] of retained) {
+      const kind = Number(domain.match(/\d+/)[0]) % 8;
+      const status = kind === 3 || kind === 6 ? "—" : kind === 4 ? "503" : "200";
+      assert.equal(http.trim(), "HTTP " + status, domain);
+    }
     assert.equal(await page.locator(".fleet-scroll").getAttribute("aria-rowcount"), String(count + 1));
     f.clock.failed = false;
     await button("Coba lagi").first().click();
@@ -294,7 +311,10 @@ async function verify(browser, assets, count, width, role) {
       const marker = logs.length;
       f.revise();
       await wait(61000);
-      const hidden = metrics(logs.slice(marker));
+      const duringPause = logs.slice(marker);
+      const hidden = metrics(duringPause);
+      assert(duringPause.some(entry => entry.path === "frame" && entry.bytes > 0),
+        "Expected SSE activity while dashboard polling was paused");
       console.log("hidden", hidden);
       // AuthContext checks session revocation even when dashboard polling pauses.
       assert.deepEqual(Object.keys(hidden.counts), ["/auth/me"]);
@@ -324,6 +344,13 @@ try {
     const versions = ["5b6f76f", "2d8e066", null];
     const builds = await Promise.all(versions.map(ref => ref ? bundle(ref) : current));
     const results = await Promise.all(versions.map((ref, i) => measure(browser, ref, builds[i])));
-    assert(results[2].active.requests <= results[0].active.requests * 0.4);
+    const [baseline, , currentRun] = results;
+    const reduction = key => 100 * (1 - currentRun.active[key] / baseline.active[key]);
+    console.log("Active traffic reduction vs 5b6f76f", {
+      requestsPct: reduction("requests").toFixed(2),
+      bytesPct: reduction("bytes").toFixed(2),
+    });
+    assert(currentRun.active.requests <= baseline.active.requests * 0.4,
+      "Active dashboard requests must decrease by at least 60% vs 5b6f76f");
   }
 } finally { await browser.close(); }

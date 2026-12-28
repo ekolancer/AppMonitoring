@@ -3773,6 +3773,15 @@ async fn maintenance_schedules_groups_mutes_and_excludes_marked_sla_windows() {
     ] {
         observed(&pool, did, seq, minute, online, 10.0).await;
     }
+    // Muting notifications and excluding SLA windows must preserve every sample.
+    let observations: Vec<bool> = sqlx::query_scalar(
+        "SELECT http_online FROM check_history WHERE domain_id=$1 ORDER BY observation_seq",
+    )
+    .bind(did)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(observations, [true, false, false, false, true]);
     let alerts: Vec<String> =
         sqlx::query_scalar("SELECT event_type FROM alert_outbox WHERE domain_id=$1")
             .bind(did)
@@ -5956,17 +5965,15 @@ async fn phase5_sla_reconciles_netwatch_and_runtime_history_with_pdf() {
         assert!(empty[key].is_null(), "{key}");
     }
 
-    let download = |include| {
+    let download = |query| {
         router.clone().oneshot(
-            Request::get(format!(
-                "/report/sla/pdf?year=2026&month=11&include={include}"
-            ))
-            .header("authorization", format!("Bearer {reader}"))
-            .body(Body::empty())
-            .unwrap(),
+            Request::get(format!("/report/sla/pdf?year=2026&month=11{query}"))
+                .header("authorization", format!("Bearer {reader}"))
+                .body(Body::empty())
+                .unwrap(),
         )
     };
-    let detailed = download("all").await.unwrap();
+    let detailed = download("").await.unwrap();
     assert_eq!(detailed.status(), StatusCode::OK);
     let bytes = to_bytes(detailed.into_body(), 2_097_152).await.unwrap();
     let content = String::from_utf8_lossy(&bytes);
@@ -5988,7 +5995,29 @@ async fn phase5_sla_reconciles_netwatch_and_runtime_history_with_pdf() {
             "{label} {value}"
         );
     }
-    let summary = download("sla").await.unwrap();
+    let single = download("&domain=reconcile.example").await.unwrap();
+    assert_eq!(single.status(), StatusCode::OK);
+    let single = to_bytes(single.into_body(), 2_097_152).await.unwrap();
+    let single_content = String::from_utf8_lossy(&single);
+    assert!(content.contains("no-observations.example"));
+    assert!(single_content.contains("reconcile.example"));
+    assert!(!single_content.contains("no-observations.example"));
+    for (label, key) in [
+        ("Time availability %", "availability_time_pct"),
+        ("Time coverage %", "coverage_pct"),
+        ("MTTR seconds", "mttr_secs"),
+        ("MTTA seconds", "mtta_secs"),
+        ("Latency P95 ms", "p95_latency_ms"),
+    ] {
+        let value = format!("{:.4}", report[key].as_f64().unwrap());
+        assert!(
+            single_content
+                .lines()
+                .any(|line| line.contains(label) && line.contains(&value)),
+            "{label} {value}"
+        );
+    }
+    let summary = download("&include=sla").await.unwrap();
     assert_eq!(summary.status(), StatusCode::OK);
     let summary = to_bytes(summary.into_body(), 2_097_152).await.unwrap();
     assert!(String::from_utf8_lossy(&summary).lines().any(|line| {
@@ -6009,6 +6038,7 @@ async fn phase5_sla_reconciles_netwatch_and_runtime_history_with_pdf() {
             serde_json::to_vec(&report).unwrap(),
         )
         .unwrap();
+        std::fs::write(output.join("sla-domain.pdf"), &single).unwrap();
         std::fs::write(output.join("sla.pdf"), &bytes).unwrap();
     }
     pool.close().await;
@@ -6082,6 +6112,13 @@ async fn application_performance_pdf_reuses_percentiles_and_marks_important_chan
                 .any(|line| line.contains(label) && line.contains(value)),
             "{label} {value}"
         );
+    }
+    if let Some(output) = std::env::var_os("APP_MON_PHASE5_FIXTURE_OUTPUT") {
+        std::fs::write(
+            std::path::PathBuf::from(output).join("performance.pdf"),
+            &pdf,
+        )
+        .unwrap();
     }
     let range = "start_date=2026-10-31&end_date=2026-11-01&as_of=2026-10-31T17%3A03%3A00Z";
     let (status, custom) = request(

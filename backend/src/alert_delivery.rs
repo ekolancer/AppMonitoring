@@ -1727,16 +1727,16 @@ mod tests {
             (retry.id, retry.event, &retry.payload),
             (leader.id, leader.event, &leader.payload)
         );
+        let retry_text = notification_text(&retry.payload, &credentials, retry.event);
+        assert_eq!(retry_text, message);
+        let sink = ReceiptSink(std::sync::atomic::AtomicUsize::new(0));
         assert!(begin_dispatch(&pool, &retry).await.unwrap());
         assert!(
-            finish(
-                &pool,
-                &retry,
-                Delivery::Sent(Some("fixture-receipt".into()))
-            )
-            .await
-            .unwrap()
+            finish(&pool, &retry, sink.send(&credentials, &retry_text).await)
+                .await
+                .unwrap()
         );
+        assert_eq!(sink.0.load(std::sync::atomic::Ordering::SeqCst), 1);
         let pending_recovery: String =
             sqlx::query_scalar("SELECT status FROM alert_outbox WHERE id=$1")
                 .bind(recovery)
@@ -1818,7 +1818,31 @@ mod tests {
             summary,
             json!({"online":0,"offline":1,"unknown":0,"open_incidents_at_end":1})
         );
-        assert_eq!(claim(&pool).await.unwrap().unwrap().id, outbox);
+        let released = claim(&pool).await.unwrap().unwrap();
+        assert_eq!(released.id, outbox);
+        let sink = ReceiptSink(std::sync::atomic::AtomicUsize::new(0));
+        let credentials = Credentials {
+            token: "fixture-token".into(),
+            chat: "fixture-chat".into(),
+        };
+        let text = notification_text(&released.payload, &credentials, released.event);
+        assert!(begin_dispatch(&pool, &released).await.unwrap());
+        assert!(
+            finish(&pool, &released, sink.send(&credentials, &text).await)
+                .await
+                .unwrap()
+        );
+        let receipt: (String, String, bool) = sqlx::query_as(
+            "SELECT status,sent_provider_id,sent_at IS NOT NULL FROM alert_outbox WHERE id=$1",
+        )
+        .bind(outbox)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(receipt, ("sent".into(), "local-receipt".into(), true));
+        ready(&pool).await;
+        assert!(claim(&pool).await.unwrap().is_none());
+        assert_eq!(sink.0.load(std::sync::atomic::Ordering::SeqCst), 1);
 
         pool.close().await;
         sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
