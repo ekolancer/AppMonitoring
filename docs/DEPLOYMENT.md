@@ -75,6 +75,18 @@ Nginx menerima TLS 1.2 dan 1.3 di port HTTPS. Akses GET dan HEAD ke port HTTP di
 
 Verifikasi dari perangkat yang sudah mempercayai CA internal. Buka URL HTTPS, login, periksa API, unggah fixture restore yang sah, dan konfirmasi update realtime muncul. Sesudah rotasi file sertifikat, restart frontend dengan kedua file Compose dan verifikasi chain baru dari klien.
 
+### Pemeriksaan dari perangkat pengguna
+
+Sebelum mengaktifkan HSTS, gunakan nama DNS yang benar-benar dibuka pengguna. Nama internal cukup jika perangkat dapat me-resolve nama tersebut dan mempercayai CA penerbit. Port HTTP dan HTTPS harus sesuai dengan alamat yang dijangkau pengguna. Jalankan [pemeriksaan klien](../deploy/production/tests/https-device.py) pada jaringan pengguna dengan Python 3 dan curl. Ganti nama contoh dan port sesuai instalasi.
+
+```sh
+python3 -B deploy/production/tests/https-device.py appmon.internal.example --https-port 443 --http-port 3223 --expect-hsts off
+```
+
+Perintah ini memakai DNS perangkat dan kepercayaan bawaan curl tanpa proxy, CA tambahan, pengabaian galat TLS, atau kredensial. Pada macOS, perintah memakai `/usr/bin/curl`. Periksa juga sertifikat di browser pengguna tanpa pengecualian, termasuk SAN, masa berlaku, rantai intermediate dan penerbit. Selesaikan login MFA dan pemeriksaan UI sebelum menyetujui aktivasi. Jika akses wajib melalui proxy, uji juga jalur browser yang sebenarnya.
+
+Parameter `--expect-hsts` hanya memeriksa respons. Setelah perubahan mode yang disetujui, jalankan kembali dengan `on` atau `clear` sesuai konfigurasi. Jangan memakai hasil fixture atau CA eksplisit sebagai bukti bahwa perangkat sudah mempercayai CA instalasi.
+
 ### Header keamanan dan HSTS
 
 Nginx mengirim CSP, Permissions-Policy, X-Content-Type-Options, X-Frame-Options, dan Referrer-Policy di HTTP dan HTTPS. CSP membatasi script, API, dan SSE ke origin AppMon. Stylesheet Google Fonts, font dari domain Google Fonts, dan style inline yang dipakai UI tetap diizinkan. Aset bernama hash mempertahankan cache immutable.

@@ -178,7 +178,7 @@ Drill memulai PostgreSQL disposable, memindahkan objek dari pemilik lama, lalu m
 
 ### Header keamanan HTTP dan HSTS SEC-10
 
-Gunakan prasyarat yang sama dengan [drill HTTPS SEC-01](#drill-https-internal-sec-01). Uji browser juga memerlukan Node, Playwright Core, dan Chromium.
+Gunakan prasyarat yang sama dengan [drill HTTPS SEC-01](#drill-https-internal-sec-01). Uji browser juga memerlukan Node, Playwright Core, Chromium, curl dan Python dengan dukungan TLS 1.3 pada host. Pada ketiga mode HSTS, [klien host](../deploy/production/tests/https-device.py) memakai port loopback sementara untuk memeriksa penolakan CA asing, validasi CA sintetis, SAN, TLS 1.2 dan 1.3, serta redirect GET dan HEAD. [Verifikasi instalasi nyata](DEPLOYMENT.md#pemeriksaan-dari-perangkat-pengguna) memakai DNS dan kepercayaan bawaan tanpa pemetaan loopback.
 
 ```sh
 docker compose build frontend backend db

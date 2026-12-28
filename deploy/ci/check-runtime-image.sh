@@ -3,14 +3,22 @@ set -euo pipefail
 
 component=$1
 image=$2
+input=/dev/null
+rules=$(dirname "$0")/../../agent/rules/default.yar
 case "$component" in
     backend)
+        input=$rules
         command='
             test -x /usr/local/bin/app-mon-backend
-            age --version
+            test "$(id -u)" = 65532
+            /usr/bin/age --version
+            /usr/bin/age-keygen --version
             pg_dump --version | grep "PostgreSQL) 16[.]"
             pg_restore --version | grep "PostgreSQL) 16[.]"
             yara --version
+            cat > /tmp/smoke.yar
+            /usr/bin/yarac /tmp/smoke.yar /tmp/smoke.yarc
+            yara -C /tmp/smoke.yarc /tmp/smoke.yar >/dev/null
         '
         ;;
     frontend)
@@ -26,16 +34,17 @@ case "$component" in
         '
         ;;
     agent)
-        exec docker run --rm -i --platform linux/amd64 --network none --entrypoint sh "$image" -ec '
+        input=$rules
+        command='
             test "$(id -u)" = 65532
             appmon-agent --version
             cat > /tmp/smoke.yar
             appmon-agent compile-rules --rules /tmp/smoke.yar
-        ' < "$(dirname "$0")/../../agent/rules/default.yar"
+        '
         ;;
     *)
         echo "Unknown runtime image" >&2
         exit 2
         ;;
 esac
-docker run --rm --platform linux/amd64 --network none --entrypoint sh "$image" -ec "$command"
+docker run --rm -i --platform linux/amd64 --network none --entrypoint sh "$image" -ec "$command" < "$input"

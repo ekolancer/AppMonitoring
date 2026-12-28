@@ -1,7 +1,10 @@
 ARG TIMESCALE_BASE=timescale/timescaledb:2.17.2-pg16@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12
-# Retain the extension ABI and SQL for existing volumes. Only copy the tune CLI from the newer release.
+# Retain the extension ABI and SQL for existing volumes. Rebuild the same tune CLI with the patched Go runtime.
 FROM ${TIMESCALE_BASE} AS extension
-FROM timescale/timescaledb:2.32.3-pg16@sha256:753531ae62fe50d3c9c0820b495521fac46652da6b6f21de634ab081114a8f7b AS tools
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS tools
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go install github.com/timescale/timescaledb-tune/cmd/timescaledb-tune@v0.19.1 \
+    && cp "$(find /go/bin -name timescaledb-tune -type f)" /usr/local/bin/timescaledb-tune
 
 FROM postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
 COPY --from=extension /usr/local/lib/postgresql/timescaledb*.so /usr/local/lib/postgresql/
@@ -11,7 +14,7 @@ COPY --from=tools /usr/local/bin/timescaledb-tune /usr/local/bin/
 RUN echo "shared_preload_libraries = 'timescaledb'" >> /usr/local/share/postgresql/postgresql.conf.sample \
     && timescaledb-tune --version && ! command -v python3 && ! command -v python
 # Keep the upstream UID drop on both regular starts and init-only runs.
-RUN apk add --no-cache su-exec \
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client krb5-libs && apk add --no-cache su-exec \
     && sed -i 's/exec gosu postgres /exec su-exec postgres /g' /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-ensure-initdb.sh \
     && rm /usr/local/bin/gosu \
     && ! grep -w gosu /usr/local/bin/docker-*.sh

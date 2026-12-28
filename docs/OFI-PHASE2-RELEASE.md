@@ -43,3 +43,16 @@ Uji lokal memakai adaptasi sementara runner Compose dengan port loopback, dua re
 ## Pekerjaan tersisa
 
 CI hosted dan pemindaian dependensi baru tidak dijalankan dalam verifikasi lokal ini. [Baseline SEC-11](DEPENDENCY-MONITORING.md) mencatat P0 pada image database, backend dan agent. Tindak lanjut [pemindaian dan remediasi pra-produksi](DEPENDENCY-MONITORING.md#sec11-runtime) telah memverifikasi nol P0 pada ketiga image runtime yang diuji. Verifikasi CA dan HSTS dari perangkat pengguna tetap diperlukan sebelum aktivasi produksi.
+
+## Verifikasi pra-produksi SEC-01 dan SEC-10
+
+28 Desember 2026, pada Mac penguji. Instalasi aktif hanya memublikasikan HTTP pada 127.0.0.1 port 3223. HEAD halaman utama dan GET readiness menghasilkan 200 tanpa redirect HTTPS. Tidak ada perubahan konfigurasi instalasi, trust store atau HSTS produksi.
+
+- [x] Fixture lokal. curl bawaan menolak CA sintetis sebelum CA diberikan secara eksplisit. OpenSSL memverifikasi SAN dan rantai uji pada TLS 1.2 dan 1.3. Klien Docker menolak nama yang salah. GET dan HEAD HTTP menghasilkan 308, POST HTTP ditolak dengan 426.
+- [x] Fixture lokal. Header HSTS tidak ada saat off, bernilai `max-age=300` saat on dan `max-age=0` saat clear. HTTP tidak mengirim HSTS. Login MFA, API, dua observasi NetWatch, SSE dan PDF lulus tanpa pelanggaran CSP pada uji Chrome. Chrome memakai pin sintetis.
+**Ditunda sampai deployment atas keputusan pengguna.** Kedua pemeriksaan berikut tetap terbuka.
+
+- [ ] Perangkat pengguna. Verifikasi DNS instalasi, SAN, masa berlaku, rantai CA dan UI tanpa pin di browser pengguna. Nama DNS instalasi dan sertifikat yang dilayani belum tersedia untuk pengujian.
+- [ ] Setelah aktivasi yang disetujui, periksa HSTS pada URL aktual dan perilaku browser. Biarkan mode off sampai prasyarat dipenuhi.
+
+[Pemeriksaan klien](DEPLOYMENT.md#pemeriksaan-dari-perangkat-pengguna) memisahkan kepercayaan bawaan perangkat dari CA eksplisit fixture. Pada uji awal, curl macOS mengembalikan kode 4 saat versi TLS dipaksa. Pengujian ulang memisahkan negosiasi versi dengan OpenSSL dari pemeriksaan HTTP dengan curl dan lulus pada ketiga mode.

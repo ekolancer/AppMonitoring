@@ -221,7 +221,7 @@ def drill(root):
 
     def start_https(mode=None, publish=False):
         settings = ["-e", f"APPMON_HSTS_MODE={mode}"] if mode else []
-        ports = ["--network", browser_network, "-p", "127.0.0.1::8443"] if publish else []
+        ports = ["--network", browser_network, "-p", "127.0.0.1::8443", "-p", "127.0.0.1::8080"] if publish else []
         docker("run", *frontend_args(frontend), "--network-alias", HOST,
                "--network-alias", "wrong.fixture.test", "-e", f"APPMON_TLS_HOST={HOST}",
                "-e", "APPMON_HTTPS_PORT=8443", *settings, *ports,
@@ -232,6 +232,16 @@ def drill(root):
                            "http://127.0.0.1:8082/api/health/ready", check=False).returncode == 0,
             "isolated frontend readiness",
         )
+
+        if publish:
+            def published_port(port):
+                address = docker("port", frontend, f"{port}/tcp").stdout.decode().strip()
+                return int(address.rsplit(":", 1)[1])
+
+            module_from("https-device.py").check_device(
+                HOST, 8443, 8080, mode or "off",
+                fixture=(client / "ca.pem", published_port(8443), published_port(8080)),
+            )
 
     def client_check(*args):
         result = docker("run", "--pull", "never", "--rm", "--network", fixture.network,
@@ -250,13 +260,13 @@ def drill(root):
         (client / "netwatch.dump").write_bytes(fixture.source_dump())
         fixture.start_backend(network_alias="backend")
         docker("run", *frontend_args(legacy), "--network-alias", "legacy-http", FRONTEND_IMAGE)
-        start_https()
+        start_https(publish=BROWSER)
         setup = json.loads(fixture.cli("mfa-enroll", "fixture-native").splitlines()[-1])
         (client / "mfa_code").write_text(fixtures.fixture_totp(setup["setup_key"]))
         client_check("client")
         for mode in ("on", "clear"):
             docker("rm", "-f", frontend)
-            start_https(mode, publish=BROWSER and mode == "on")
+            start_https(mode, publish=BROWSER)
             client_check("hsts", mode)
             if BROWSER and mode == "on":
                 username = "fixture-browser"
