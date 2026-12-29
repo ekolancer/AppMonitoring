@@ -345,7 +345,7 @@ Dari `frontend/netwatch-ui`, jalankan `npm run build -- --manifest && node scrip
 
 - [x] Ukur kedua build dengan backend Rust dan database Docker yang sama tanpa simulasi API. Periksa respons login, status, ringkasan hasil dan daftar domain serta tampilan baris domain dari database.
 - [x] Formulir login tampil lebih cepat pada 10 dari 10 pasangan.
-- [ ] Percepatan dashboard setelah submit belum terbukti. Hanya 1 dari 10 pasangan lebih cepat.
+- [x] Percepatan dashboard setelah submit terverifikasi pada uji ulang terhadap build asli di bagian verifikasi regresi. Uji awal di bawah hanya mencatat 1 dari 10 pasangan lebih cepat.
 
 Gunakan dua direktori dist produksi dengan dependensi yang sama. Dari root repo, jalankan `python3 deploy/production/tests/bundle-timing.py /path/before/dist /path/after/dist` dengan Docker Compose, Python 3.10+, Node, PLAYWRIGHT_MODULE dan CHROME_EXECUTABLE. Fixture menyajikan dua HTML dan aset ber-hash melalui satu Nginx. Compose menggunakan proyek dan volume sementara. Pengujian memakai APPMON_COMPOSE_FIXTURE_BACKEND=appmon-mfatest:backend, APPMON_COMPOSE_FIXTURE_DATABASE=appmon-rsafix-db:local dan frontend appmon-repo-frontend:local. Database berisi 50 domain uji tanpa pemantauan aktif dengan satu observasi per domain.
 
@@ -358,3 +358,41 @@ Chrome 159 headless, 1440 × 900, konteks baru per percobaan, font eksternal dib
 | Jumlah per percobaan tanpa waktu mengisi formulir | 377,2 | 376,3 | 397,0 | 399,0 |
 
 Waktu tampil menggunakan frame berikutnya setelah elemen memiliki ukuran. Median respons autentikasi sejak submit berubah dari 233,2 menjadi 247,2 ms dan ringkasan hasil dari 261,2 menjadi 284,3 ms. Pengukuran lokal ini tidak mengisolasi penyebab selisih atau menunjukkan percepatan total yang meyakinkan. Data mentah lokal tersimpan di `artifacts/tests/frontend-bundle/docker.jsonl`.
+
+### Verifikasi regresi dashboard setelah login
+
+Skrip `deploy/production/tests/bundle-timing.py` kini memeriksa nama berkas JS utama dari kedua HTML sehingga dua build dengan pemisahan modul dapat dibandingkan. Gunakan prosedur Docker di atas dengan 50 domain, 10 pasangan setelah pemanasan dan Chrome 159. Setiap pasangan memakai backend, Nginx, database dan batas login yang sama. Waktu dihitung dari event submit hingga frame setelah tombol favorit pertama terlihat.
+
+- [x] Terhadap build terpisah `index-CdvRxceh.js` dari `ea44bae`, median dashboard build `index-De82WW1p.js` turun 5,1% pada uji lokal. Sebanyak 7 dari 10 pasangan lebih cepat. P90 hampir sama.
+- [x] Fixture memeriksa respons login, daftar domain, status dan hasil monitoring. Tidak ada permintaan monitoring yang tercatat sebelum respons autentikasi selesai. Jumlah skrip tetap 25 dan ukuran terbesar 316.918 byte.
+
+| Interval dalam ms | Median sebelum | Median sesudah | P90 sebelum | P90 sesudah |
+|---|---:|---:|---:|---:|
+| Navigasi sampai formulir login | 53,9 | 53,1 | 59,9 | 65,4 |
+| Submit sampai permintaan login mulai dikirim | 4,8 | 0,5 | 5,6 | 0,5 |
+| Respons login sampai baris domain | 70,8 | 67,2 | 88,0 | 74,2 |
+| Submit sampai baris domain | 324,4 | 308,0 | 333,7 | 332,9 |
+| Navigasi sampai baris domain termasuk pengisian otomatis | 436,5 | 426,9 | 467,5 | 460,6 |
+
+Saat fokus masuk ke kata sandi, browser mulai mengunduh kode statis dashboard meski pengguna mungkin membatalkan login. Unduhan JS terakhir pada median bergeser dari 5,9 ms setelah submit menjadi 30,3 ms sebelumnya. Untuk pengisian otomatis tanpa fokus, aplikasi mengirim login dahulu. React memakai komponen yang sudah siap dan memulai permintaan awal monitoring sebelum efek pasif. Hasil ini mengukur perubahan gabungan. Data lokal ada di `artifacts/tests/dashboard-regression/docker.jsonl`.
+
+**Pembanding sebelum pemisahan modul** memakai rangkaian Docker terpisah dengan prosedur sama. Terhadap `index-DgW0LkQO.js`, median submit hingga baris domain turun dari 314,6 menjadi 300,9 ms (4,4%, 8 dari 10 pasangan lebih cepat). P90 turun dari 331,6 menjadi 305,6 ms. Median formulir login turun dari 75,8 menjadi 47,5 ms dan navigasi sampai baris domain termasuk pengisian otomatis dari 458,5 menjadi 417,0 ms. Data tersimpan di `artifacts/tests/dashboard-regression/original.jsonl`. Bandingkan hanya dalam tiap rangkaian karena waktu autentikasi dan beban mesin bervariasi. Hasil ini berlaku untuk Docker lokal.
+
+### Jumlah permintaan JavaScript dashboard
+
+- [x] Chrome meminta 7 skrip saat login dan 25 sampai dashboard pada build `index-De82WW1p.js`. Pada build `index-BYPNw9fU.js` jumlahnya 2 dan 7. Semua daftar berkas cocok dengan manifest tanpa duplikasi pada 10 pasangan dan satu pasangan pemanasan.
+- [x] Jalankan `npm run build -- --manifest && node scripts/check-bundle.mjs` dari `frontend/netwatch-ui`. Pemeriksaan menolak build lama dengan 25 skrip dan menerima build baru. Anggaran lokal adalah 7 skrip kumulatif, pemuatan dashboard terpisah dari login dan maksimum 500.000 byte per berkas JS. Berkas terbesar saat ini 343.117 byte.
+
+Pengukuran mengikuti prosedur Docker di atas dengan backend Rust, database berisi 50 domain, Chrome 159 dan cache baru. Fixture membaca nama skrip utama dari salinan HTML yang disajikan Nginx. `loginScripts` menghitung respons JS sebelum mengisi formulir. `scripts` dan `files` mencakup login sampai baris pertama dashboard. Hasil lokal ada di `artifacts/tests/dashboard-requests/docker.jsonl`. Angka gzip dihitung per berkas dengan Node zlib, bukan pengukuran transfer jaringan.
+
+| Metrik | Sebelum | Sesudah |
+|---|---:|---:|
+| JS login + dashboard setelah minifikasi | 823.186 B | 823.316 B |
+| JS login + dashboard gzip | 263.037 B | 259.077 B |
+| Median formulir login | 51,9 ms | 53,5 ms |
+| Median submit sampai baris domain | 315,2 ms | 299,7 ms |
+| P90 submit sampai baris domain | 327,7 ms | 310,5 ms |
+| Median respons login sampai baris domain | 66,4 ms | 66,7 ms |
+| Median navigasi sampai baris domain termasuk pengisian otomatis | 434,8 ms | 422,8 ms |
+
+Pada 8 dari 10 pasangan, dashboard tampil lebih cepat sejak submit. Interval ini mencakup autentikasi. Interval setelah respons login hampir sama sehingga pengujian tidak membuktikan percepatan render. Manifest tetap memiliki 14 modul dinamis. Untuk tautan langsung insiden, perhitungan manifest berubah dari 14 menjadi 5 skrip dengan ukuran 413.337 menjadi 417.110 byte. Waktu muat insiden tidak diuji.

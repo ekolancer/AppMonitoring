@@ -19,19 +19,25 @@ function include(key) {
 }
 
 function report(name, files) {
-  let bytes = 0, gzip = 0;
+  let requests = 0, bytes = 0, gzip = 0;
   for (const file of files) {
+    requests++;
     bytes += sizes.get(file).bytes;
     gzip += sizes.get(file).gzip;
   }
-  console.log(name, { bytes, gzip });
+  console.log(name, { requests, bytes, gzip });
 }
 
 include("index.html");
 report("Login", loaded);
-if (manifest["src/pages/DashboardPage.jsx"]) include("src/pages/DashboardPage.jsx");
+const dashboard = "src/pages/DashboardPage.jsx";
+if (!manifest[dashboard]?.isDynamicEntry || loaded.has(manifest[dashboard].file)) {
+  throw new Error("Dashboard must remain separate from login");
+}
+include(dashboard);
 report("Login + dashboard", loaded);
 report("All JavaScript", sizes.keys());
 const [largest, size] = [...sizes].sort((a, b) => b[1].bytes - a[1].bytes)[0];
 console.log("Largest", largest, size);
 if (size.bytes > 500_000) throw new Error("JavaScript chunk exceeds 500 kB");
+if (loaded.size > 7) throw new Error("Login + dashboard exceeds 7 JavaScript requests");

@@ -2,7 +2,7 @@ import { useWallboard } from "./components/useWallboard";
 import { WallboardHeader } from "./components/WallboardHeader";
 import { useDashboardFilter } from "./components/useDashboardFilter";
 import { useUnreadNotifications } from "./components/useUnreadNotifications";
-import { Component, lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Component, lazy, Suspense, useState, useLayoutEffect, useEffect, useCallback, useMemo, useRef } from "react";
 import { RefreshCw } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AuthProvider, useAuth, useRole } from "./context/AuthContext";
@@ -20,14 +20,8 @@ import { observationInterval, monitoringNow, observationAge, observationState } 
 import { incidentIdFromPath } from "./lib/incident-navigation.js";
 
 const loadDashboard = () => import("./pages/DashboardPage");
-const DashboardPage = lazy(() => loadDashboard().then(m => ({ default: m.DashboardPage })));
+const LazyDashboard = lazy(() => loadDashboard().then(m => ({ default: m.DashboardPage })));
 
-function prepareDashboard() {
-  // Fetch static code only. Monitoring requests still require an authenticated session.
-  if (!incidentIdFromPath(window.location.pathname)) {
-    loadDashboard().catch(() => {}); // ModuleBoundary handles failures on navigation.
-  }
-}
 const DomainAnalyticsPage = lazy(() => import("./pages/DomainAnalyticsPage").then(m => ({ default: m.DomainAnalyticsPage })));
 const DetailPage = lazy(() => import("./pages/DetailPage").then(m => ({ default: m.DetailPage })));
 const DomainManagementPage = lazy(() => import("./pages/DomainManagementPage").then(m => ({ default: m.DomainManagementPage })));
@@ -77,7 +71,7 @@ function preserveFavorites(incoming, current) {
     ? { ...item, favorite: favorites.get(item.domain) } : item);
 }
 
-function AppInner() {
+function AppInner({ DashboardPage }) {
   const { auth, signOut, authNotice } = useAuth();
   const { isAdmin } = useRole();
   const unread = useUnreadNotifications();
@@ -210,7 +204,8 @@ function AppInner() {
     }
   }, []);
 
-  useEffect(() => {
+  // Start the initial snapshot before passive effects compete for browser connections.
+  useLayoutEffect(() => {
     alive.current = true;
     metadataRefreshedAt.current = null;
     resultSet.current = { revision: null, results: [] };
@@ -468,6 +463,17 @@ function AppInner() {
 }
 function AuthGate() {
   const { auth, isAuth } = useAuth();
-  return isAuth ? <AppInner key={auth.sessionId} /> : <LoginPage onAuthenticating={prepareDashboard} />;
+  const [DashboardPage, setDashboardPage] = useState(() => LazyDashboard);
+
+  function prepareDashboard() {
+    if (DashboardPage !== LazyDashboard || incidentIdFromPath(window.location.pathname)) return;
+    // Resolve static code on password focus. Keep lazy loading for direct links and slow networks.
+    loadDashboard().then(module => setDashboardPage(() => module.DashboardPage))
+      .catch(() => {}); // ModuleBoundary handles failures on navigation.
+  }
+
+  return isAuth
+    ? <AppInner key={auth.sessionId} DashboardPage={DashboardPage} />
+    : <LoginPage onLoginIntent={prepareDashboard} />;
 }
 export default function App() { return <AuthProvider><AuthGate /></AuthProvider>; }

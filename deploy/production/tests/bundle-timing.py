@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix="appmon-bundle-") as directory:
         assert app.sql("SELECT count(*) FROM check_history WHERE domain LIKE 'bench-%.invalid'") == "50"
         password = app.compose("run", "--rm", "--no-deps", "-T", "config-init",
                                "initial-admin-password").stdout.decode().strip()
-        subprocess.run(["node", str(here / "bundle-timing.cjs")], text=True, check=True,
+        subprocess.run(["node", str(here / "bundle-timing.cjs"), str(web)], text=True, check=True,
                        input=json.dumps(dict(origin=f"http://127.0.0.1:{app.port}", password=password)),
                        timeout=220)
     finally:

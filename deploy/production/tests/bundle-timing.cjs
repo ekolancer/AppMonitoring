@@ -30,6 +30,7 @@ async function measure(browser, build) {
   try {
     await page.goto(origin + '/' + build + '.html', {waitUntil:'domcontentloaded'});
     await page.waitForFunction(() => window.metrics.login);
+    const loginScripts = scripts.length;
     await page.fill('#login-username','admin');
     await page.fill('#login-password',password);
     await page.getByRole('button',{name:'Masuk',exact:true}).click();
@@ -38,14 +39,24 @@ async function measure(browser, build) {
     assert.ok(m.start && m.ready > m.start);
     for (const path of ['/api/auth/login','/api/monitor/results/summary','/api/monitor/domains','/api/monitor/status'])
       assert.ok(ok.has(path),path);
-    assert.equal(scripts.some(s => s.includes('/DashboardPage-')),build === 'after');
+    const expected = require('node:fs').readFileSync(process.argv[2] + "/" + build + ".html",'utf8')
+      .match(/src="(\/assets\/index-[^"]+\.js)"/)[1];
+    assert.ok(scripts.includes(expected),expected);
     assert.deepEqual(errors,[]);
     const timing = await page.evaluate(() => {
       const entries = performance.getEntriesByType('resource');
       const end = test => Math.max(...entries.filter(e => test.test(e.name)).map(e => e.responseEnd)) - window.metrics.start;
-      return { auth:end(/auth\/login$/), data:end(/monitor\/results\/summary/), js:end(/\.js$/) };
+      const login = entries.find(e => e.name.endsWith('/api/auth/login'));
+      const summary = entries.find(e => e.name.includes('/api/monitor/results/summary'));
+      const monitoring = entries.filter(e => e.name.includes('/api/monitor/'));
+      if (monitoring.some(e => e.startTime < login.responseEnd)) throw Error('Premature monitoring request');
+      return { entry:window.metrics.ready, submit:window.metrics.start,
+        authStart:login.requestStart-window.metrics.start,
+        monitorStart:summary.startTime-login.responseEnd,
+        render:window.metrics.ready-summary.responseEnd, auth:end(/auth\/login$/), data:end(/monitor\/results\/summary/), js:end(/\.js$/) };
     });
-    return {build,...timing,login:m.login,dashboard:m.ready-m.start,scripts:scripts.length};
+    assert.equal(new Set(scripts).size, scripts.length, 'duplicate JS download');
+    return {build,...timing,login:m.login,dashboard:m.ready-m.start,loginScripts,scripts:scripts.length,files:scripts};
   } catch(e) {
     console.error(errors, [...ok].slice(-16), (await page.locator('body').innerText()).slice(-240));
     throw e;

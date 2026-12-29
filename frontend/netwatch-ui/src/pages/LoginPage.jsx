@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { cn } from "@/lib/utils";
 import { api } from "../lib/api";
 
-export function LoginPage({ onAuthenticating }) {
+export function LoginPage({ onLoginIntent }) {
   const { login, sessionMessage, recoveryCodes, clearRecovery } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -40,8 +40,9 @@ export function LoginPage({ onAuthenticating }) {
     setLoading(true);
     setError("");
     try {
-      onAuthenticating?.();
-      const data = await api.login(username.trim(), password, { mfaCode: mfaCode.trim() });
+      const request = api.login(username.trim(), password, { mfaCode: mfaCode.trim() });
+      onLoginIntent?.();
+      const data = await request;
       setPassword("");
       setMfaCode("");
       const { recovery_codes: codes, ...session } = data;
@@ -136,6 +137,7 @@ export function LoginPage({ onAuthenticating }) {
                 <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-nw-text-secondary" />
                 <input
                   id="login-password"
+                  onFocus={onLoginIntent}
                   required
                   disabled={loading}
                   aria-invalid={!!error}
