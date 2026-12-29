@@ -33,7 +33,7 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 ```
 
-Ignored Rust tests have extra prerequisites. CI prepares two isolated databases for some of these tests. Never point tests at operational data.
+Ignored Rust tests have extra prerequisites. CI uses four disposable databases for general integration tests, imports, schema readiness, and scheduled backups. The backup test uses two separate tmpfs mounts. Scheduler tests use a temporary wildcard certificate and WebShield tests use the locally built rule checker. Never point tests at operational data.
 
 To run the backend directly, prepare PostgreSQL 16 with TimescaleDB as in the [database Dockerfile](../../deploy/production/Dockerfile.db). Export settings from [.env.example](../../.env.example) to the process. DATABASE_URL must include a password of at least 16 bytes. Use independent keys for JWT_SIGNING_KEYS_JSON and CONFIG_MASTER_KEY_B64. Set matching JWT_ACTIVE_KID and CONFIG_MASTER_KEY_ID values. Supply BOOTSTRAP_ADMIN_USERNAME and BOOTSTRAP_ADMIN_PASSWORD only for bootstrapping.
 
