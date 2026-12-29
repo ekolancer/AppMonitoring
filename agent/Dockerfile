@@ -1,4 +1,4 @@
-FROM cgr.dev/chainguard/wolfi-base@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc AS build
+FROM cgr.dev/chainguard/wolfi-base@sha256:046a67617955321254c25dcffa15f1e0d237249e244286edebf0e3a4ea526a22 AS build
 ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo
 ENV PATH="/usr/local/cargo/bin:${PATH}"
 RUN apk add --no-cache ca-certificates build-base rustup perl pkgconf
@@ -11,7 +11,7 @@ COPY backend ./backend
 COPY agent ./agent
 RUN --mount=type=cache,id=appmon-phase9-cargo,target=/usr/local/cargo/registry --mount=type=cache,id=appmon-phase9-target,target=/build/target \
     touch agent/src/lib.rs agent/src/main.rs && cargo build --locked --release -p appmon-agent --bin appmon-agent && cp /build/target/release/appmon-agent /usr/local/bin/appmon-agent
-FROM cgr.dev/chainguard/wolfi-base@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc
+FROM cgr.dev/chainguard/wolfi-base@sha256:046a67617955321254c25dcffa15f1e0d237249e244286edebf0e3a4ea526a22
 RUN apk add --no-cache ca-certificates libgcc
 COPY --from=build /usr/local/bin/appmon-agent /usr/local/bin/appmon-agent
 USER 65532:65532
