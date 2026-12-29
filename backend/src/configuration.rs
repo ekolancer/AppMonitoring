@@ -97,6 +97,12 @@ impl ConfigurationService {
         }
         self.open(name, envelope)
     }
+    pub(crate) fn seal_setup(&self, sid: uuid::Uuid, value: &str) -> Result<String, ApiError> {
+        self.seal(&format!("mfa-setup:{sid}"), value)
+    }
+    pub(crate) fn open_setup(&self, sid: uuid::Uuid, value: &str) -> Result<String, ApiError> {
+        self.open(&format!("mfa-setup:{sid}"), value)
+    }
     pub(crate) fn seal_mfa_seed(&self, user: uuid::Uuid, seed: &str) -> Result<String, ApiError> {
         self.seal(&format!("admin-mfa:{user}"), seed)
     }

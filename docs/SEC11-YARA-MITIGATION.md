@@ -42,7 +42,7 @@ python3 -B deploy/production/tests/rule-validator.py "$IMAGE"
 
 - [x] Mitigasi CVE-2026-88340, CVE-2026-88341 dan CVE-2019-19648 pada image baru. Ekspor filesystem backend tidak berisi yara, yarac, libyara atau berkas .yarc. Loader validator hanya melaporkan libc, libgcc_s dan loader glibc. Metadata Debian hanya mencakup klien PostgreSQL dan libpq5.
 - [x] Trivy 0.77.0 dengan basis advisory 28 Desember 2026 pukul 01.20 UTC menghasilkan nol P0–P3 pada delapan tahap build serta empat runtime. Inventaris runtime mencakup 45 paket backend, 25 agent, 46 database dan 71 frontend. Pemindaian ini terbatas pada paket yang terdeteksi. Trivy memperingatkan Alpine 3.25 belum ada di daftar EOL.
-- [x] Scan 498 paket Cargo.lock tidak melaporkan YARA-X. Tetap ada satu P2 terpisah pada rsa 0.9.10 (CVE-2023-49092), sesuai [catatan dependensi](DEPENDENCY-MONITORING.md).
+- [x] Scan 498 paket Cargo.lock tidak melaporkan YARA-X. Pemindaian saat itu mencatat satu P2 terpisah pada rsa 0.9.10. Lihat [tindak lanjut CVE-2023-49092](SEC11-RSA.md).
 - [x] 30 tes pustaka agent dan 10 uji validator lulus. Aturan bawaan, batas ukuran dan jumlah, penolakan format nonteks serta perlindungan aturan terakhir yang valid teruji.
 - [x] Compose baru, build ulang dan pembuatan ulang container lulus. API menolak sintaks salah, simbol duplikat dan NUL tanpa perubahan manifest. Pemeriksaan batch dari psql lulus pada fixture.
 - [x] Upgrade dari image YARA 4.6.0 dengan satu aturan sintetis aktif, publikasi aturan kedua, restart dan rollback snapshot lulus. Aturan produksi belum diperiksa.

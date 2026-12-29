@@ -708,9 +708,21 @@ async fn admin_mfa_enrollment_recovery_replay_and_reset() {
     };
 
     let before = login(None).await;
-    assert_eq!(before.0, StatusCode::FORBIDDEN);
-    assert_eq!(before.1["code"], "MFA_ENROLLMENT_REQUIRED");
-    assert!(before.1.get("access_token").is_none());
+    assert_eq!(before.0, StatusCode::OK);
+    assert_eq!(before.1["mfa_enabled"], false);
+    let original = before.1["access_token"].as_str().unwrap();
+    assert_eq!(
+        request(
+            &router,
+            "POST",
+            "/auth/reauthenticate",
+            Some(original),
+            Some(json!({"password":password}))
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
     let id: uuid::Uuid =
         sqlx::query_scalar("SELECT user_id FROM users WHERE username='administrator'")
             .fetch_one(&pool)
@@ -725,7 +737,7 @@ async fn admin_mfa_enrollment_recovery_replay_and_reset() {
             "sub":"administrator","user_id":id,"role":"admin","auth_revision":1,
             "iat":now,"exp":now+3600,"iss":"auth-tests","aud":"dashboard",
         }),
-        &jsonwebtoken::EncodingKey::from_secret(&[41; 32]),
+        &jsonwebtoken::EncodingKey::from_secret(&[41; 32]).unwrap(),
     )
     .unwrap();
     assert_eq!(
@@ -738,6 +750,12 @@ async fn admin_mfa_enrollment_recovery_replay_and_reset() {
     let setup = admin_mfa::provision(&pool, &state.configuration, "administrator", false)
         .await
         .unwrap();
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(original), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
     let seed = setup["setup_key"].as_str().unwrap();
     assert!(setup["otpauth_uri"].as_str().unwrap().contains(seed));
     assert!(
@@ -1039,4 +1057,148 @@ async fn session_history_expiry_revocation_and_sensitive_step_up() {
         .await
         .unwrap();
     admin.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated phase3_ PostgreSQL database"]
+async fn optional_mfa_self_service_and_session_binding() {
+    let (pool, admin, schema) = isolated_pool().await;
+    let auth = Arc::new(auth_service());
+    let password = "fixture-optional-mfa-password";
+    auth::bootstrap(&pool, &auth, "owner", password.into())
+        .await
+        .unwrap();
+    let router = app::router(AppState::new(
+        pool.clone(),
+        auth,
+        Arc::new(ConfigurationService::new([2; 32], "test".into()).unwrap()),
+    ));
+    let owner = login(&router, "owner", password).await;
+    let post = |path: &'static str, token: String, body: Value| {
+        let router = router.clone();
+        async move { request(&router, "POST", path, Some(&token), Some(body)).await }
+    };
+    let creds = json!({"password":password});
+    assert_eq!(
+        post("/auth/reauthenticate", owner.clone(), creds.clone())
+            .await
+            .0,
+        204
+    );
+    assert_eq!(
+        post(
+            "/auth/users",
+            owner.clone(),
+            json!({"username":"reader","password":password,"role":"user"})
+        )
+        .await
+        .0,
+        200
+    );
+    let reader = login(&router, "reader", password).await;
+    let setup = post("/auth/mfa/setup", reader.clone(), creds.clone()).await;
+    assert_eq!(setup.0, 200);
+    let setup = setup.1;
+    let second = login(&router, "reader", password).await;
+    let seed = setup["setup_key"].as_str().unwrap();
+    let confirm = json!({"challenge":setup["challenge"],"mfa_code":fixture_totp(seed)});
+    assert_eq!(
+        post("/auth/mfa/confirm", second.clone(), confirm.clone())
+            .await
+            .1["code"],
+        "MFA_SETUP_EXPIRED"
+    );
+    assert_eq!(
+        post(
+            "/auth/mfa/confirm",
+            reader.clone(),
+            json!({"challenge":setup["challenge"],"mfa_code":"invalid"})
+        )
+        .await
+        .1["code"],
+        "MFA_CODE_INVALID"
+    );
+    let enabled = post("/auth/mfa/confirm", reader.clone(), confirm).await;
+    assert_eq!(enabled.0, 200);
+    let codes = enabled.1["recovery_codes"].as_array().unwrap();
+    assert_eq!(codes.len(), 8);
+    for token in [&reader, &second] {
+        assert_eq!(
+            request(&router, "GET", "/auth/me", Some(token), None)
+                .await
+                .0,
+            401
+        );
+    }
+    assert_eq!(
+        request(&router, "GET", "/auth/sessions", Some(&owner), None)
+            .await
+            .1["mfa_enabled"],
+        false
+    );
+    let signin = |code: Value| {
+        request(
+            &router,
+            "POST",
+            "/auth/login",
+            None,
+            Some(json!({"username":"reader","password":password,"mfa_code":code})),
+        )
+    };
+    assert_eq!(signin(Value::Null).await.1["code"], "MFA_CODE_REQUIRED");
+    let active = signin(codes[0].clone()).await.1;
+    assert_eq!(active["mfa_enabled"], true);
+    let token = active["access_token"].as_str().unwrap().to_owned();
+    assert_eq!(
+        post("/auth/reauthenticate", token.clone(), creds.clone())
+            .await
+            .1["code"],
+        "MFA_CODE_REQUIRED"
+    );
+    assert_eq!(
+        post("/auth/mfa/disable", token.clone(), creds.clone())
+            .await
+            .1["code"],
+        "MFA_CODE_REQUIRED"
+    );
+    assert_eq!(
+        post(
+            "/auth/mfa/disable",
+            token.clone(),
+            json!({"password":password,"mfa_code":codes[1]})
+        )
+        .await
+        .0,
+        204
+    );
+    assert_eq!(
+        request(&router, "GET", "/auth/me", Some(&token), None)
+            .await
+            .0,
+        401
+    );
+    assert_eq!(signin(Value::Null).await.1["mfa_enabled"], false);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM admin_mfa_recovery_codes")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        0
+    );
+    let audit: String = sqlx::query_scalar("SELECT json_agg(a)::text FROM audit_events a")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(
+        audit.contains("auth.mfa.enable")
+            && audit.contains("auth.mfa.disable")
+            && !audit.contains(seed)
+            && !audit.contains(password)
+            && !audit.contains(codes[1].as_str().unwrap())
+    );
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
 }

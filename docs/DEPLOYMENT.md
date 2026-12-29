@@ -33,7 +33,7 @@ Username awal `admin`. Baca password secara privat:
 docker compose run --rm --no-deps config-init initial-admin-password
 ```
 
-Ganti melalui pengelolaan pengguna. Perintah ini membaca password bootstrap, bukan mereset akun. Instalasi pertama kosong. Key dan credential dibuat sekali pada volume configuration; startup berikutnya memvalidasi dan mempertahankannya. Data project/instalasi lama tidak otomatis dipakai oleh project baru.
+Masuk dengan kata sandi awal, lalu ganti melalui pengelolaan pengguna. Akun baru tidak memerlukan pendaftaran MFA untuk login pertama. Untuk mengaktifkannya, buka **Sesi saya → Aktifkan MFA**. Perintah ini membaca password bootstrap, bukan mereset akun. Instalasi pertama kosong. Key dan credential dibuat sekali pada volume configuration; startup berikutnya memvalidasi dan mempertahankannya. Data project/instalasi lama tidak otomatis dipakai oleh project baru.
 
 HTTP internal diizinkan. Izin target monitoring private harus disetujui secara eksplisit di Konfigurasi; pesan “Target is not allowed by network policy” berarti izin target belum sesuai. TLS target monitoring tetap diverifikasi. Panduan ini untuk jaringan internal; akses internet publik memerlukan konfigurasi dan pengujian tersendiri.
 
@@ -157,25 +157,32 @@ Pemeriksaan manual memakai satu unit per domain dengan biaya minimum lima unit p
 
 Kode HTTP `429` menyertakan `Retry-After`. Polling job, status dan hasil monitoring, SSE, readiness, serta scheduler reguler berjalan di luar kuota pengajuan manual. Refresh agregasi manual mempunyai batas serentak sendiri, terpisah dari pembacaan analitik.
 
-## MFA administrator
+## MFA per akun
 
-Setiap administrator wajib memakai MFA. Siapkan pendaftaran untuk setiap akun admin dari terminal privat pada host deployment. Pakai project dan file Compose yang sama dengan instalasi.
+MFA bersifat opsional dan awalnya nonaktif untuk akun baru, termasuk admin. Setiap pengguna mengelola faktor miliknya sendiri. Upgrade mempertahankan MFA aktif. Akun yang sudah dilindungi tetap memerlukan kode saat login dan verifikasi ulang. Gunakan koneksi HTTPS tepercaya sebelum memasukkan kata sandi atau menampilkan kunci pribadi.
+
+1. Klik ikon perisai **Sesi saya** pada bilah atas. Pilih **Aktifkan MFA**, masukkan kata sandi saat ini, lalu pilih **Tampilkan kode QR**.
+2. Pindai QR dengan aplikasi autentikator atau masukkan kunci pribadi secara manual. QR dibuat di browser. Konfirmasikan kode enam digit dalam lima menit pada sesi yang sama. Membatalkan sebelum konfirmasi tidak mengubah login.
+3. Setelah berhasil, semua sesi berakhir. Simpan delapan kode pemulihan yang ditampilkan satu kali di tempat privat, terpisah dari autentikator. Masuk kembali dengan kata sandi dan kode baru. Setiap kode pemulihan dapat menggantikan satu kode autentikator dan hanya bisa digunakan sekali.
+4. Untuk berhenti, pilih **Sesi saya → Nonaktifkan MFA**. Konfirmasi dengan kata sandi dan kode autentikator baru atau kode pemulihan. Tindakan ini menghapus faktor dan sisa kode, lalu mencabut semua sesi akun.
+
+### Pemulihan oleh operator
+
+Jika autentikator hilang dan tidak ada kode pemulihan, operator dapat menyiapkan pendaftaran ulang dari terminal privat di host deployment. Gunakan project dan file Compose instalasi yang sama. Ganti `admin` dengan nama akun terkait.
 
 ```sh
-docker compose run --rm --no-deps -T -e APPMON_MAINTENANCE=1 maintenance configured mfa-enroll admin
+docker compose run --rm --no-deps -T -e APPMON_MAINTENANCE=1 maintenance configured mfa-enroll admin --reset
 ```
 
-Masukkan `setup_key` dari keluaran perintah ke aplikasi autentikator sebagai kunci berbasis waktu. Dalam 30 menit, masuk ke AppMon dengan kata sandi dan kode enam digit. AppMon menampilkan delapan kode pemulihan sekali setelah pendaftaran. Simpan kode di tempat terpisah dari autentikator dan hindari menyalin keluaran perintah ke log bersama.
+Reset mencabut sesi dan mengganti faktor lama. Lindungi keluaran terminal. Masukkan `setup_key` ke autentikator lalu login dalam 30 menit dengan kata sandi dan kode enam digit. Pendaftaran melalui CLI mengharuskan penyelesaian langkah ini. Jika kedaluwarsa, operator perlu menerbitkan kunci baru. Jangan gunakan reset untuk instalasi baru atau upgrade rutin.
 
-Jika autentikator tidak tersedia, masukkan salah satu kode pemulihan pada kolom MFA. Setiap kode berlaku untuk satu login. Jika perangkat hilang atau kode habis, operator yang memiliki akses ke host dapat menambahkan `--reset` pada perintah tersebut. Reset mencabut sesi admin terkait dan menghapus faktor serta kode lama. Administrator kemudian mendaftar ulang dengan kata sandinya.
-
-Setelah update, sesi admin dari versi sebelumnya perlu login ulang dengan MFA. Setelah pemulihan native atau impor NetWatch, jalankan pendaftaran untuk setiap administrator pada database yang dipulihkan. Backup lama dapat memuat kode yang telah digunakan sehingga restore native menghapus faktor dari salinan yang dipulihkan. Alur login pengguna biasa tetap memakai kata sandi.
+Restore native mencabut sesi dan membuang kode pemulihan lama. Akun yang memiliki faktor pada snapshot tetap memerlukan pendaftaran ulang melalui operator karena snapshot bisa berisi kredensial yang sudah dicabut. Akun tanpa faktor tetap dapat memakai kata sandi. Setelah impor NetWatch, periksa status MFA setiap akun pada database tujuan.
 
 ## Sesi dan riwayat login
 
-Buka **Sesi dan riwayat login** dari bilah atas. Panel menampilkan sesi aktif akun dan hingga 50 login berhasil dalam 30 hari terakhir, mulai dari login setelah update. Klien dengan token sebelum update dapat masuk kembali untuk memperoleh sesi yang tercatat.
+Buka **Sesi saya** dari bilah atas. Panel menampilkan sesi aktif akun dan hingga 50 login berhasil dalam 30 hari terakhir, mulai dari login setelah update. Klien dengan token sebelum update dapat masuk kembali untuk memperoleh sesi yang tercatat.
 
-**Keluar** mencabut sesi yang dipakai di perangkat tersebut. **Keluar dari semua perangkat** mencabut semua sesi akun, termasuk sesi yang meminta pencabutan. Server meminta autentikasi ulang untuk pencabutan semua sesi, pembuatan, perubahan dan penghapusan akun, serta aktivasi hasil restore NetWatch. Masukkan kata sandi akun. Administrator juga memasukkan kode autentikator yang baru atau kode pemulihan yang belum dipakai. Tunggu kode berikutnya jika kode autentikator baru saja dipakai untuk login.
+**Keluar** mencabut sesi yang dipakai di perangkat tersebut. **Keluar dari semua perangkat** mencabut semua sesi akun, termasuk sesi yang meminta pencabutan. Server meminta autentikasi ulang untuk pencabutan semua sesi, pembuatan, perubahan dan penghapusan akun, serta aktivasi hasil restore NetWatch. Masukkan kata sandi akun. Pengguna dengan MFA aktif juga memasukkan kode autentikator yang baru atau kode pemulihan yang belum dipakai. Tunggu kode berikutnya jika kode autentikator baru saja dipakai untuk login.
 
 Autentikasi ulang berlaku selama lima menit pada sesi yang memintanya. Masa berlaku token dihitung sejak login. Restore native mencabut sesi pada salinan database sebelum aktivasi.
 
@@ -186,6 +193,7 @@ Autentikasi ulang berlaku selama lima menit pada sesi yang memintanya. Masa berl
 | Dashboard, domain, histori, laporan, insiden, dan status keamanan | Lihat | Lihat |
 | Acknowledge insiden terbuka, catatan investigasi, RCA, tindakan korektif, dan penanda perubahan | Jalankan | Jalankan |
 | Status notifikasi dan antrean alert | Lihat dan kelola | Lihat |
+| MFA akun sendiri | Aktifkan dan nonaktifkan | Aktifkan dan nonaktifkan |
 | Sesi dan riwayat login akun sendiri | Lihat dan cabut | Lihat dan cabut |
 | Perubahan domain, pemeriksaan manual, dan pemindaian keamanan | Jalankan | Ditolak |
 | Konfigurasi sistem, pengguna, aturan dan kredensial agent WebShield | Kelola | Ditolak |
@@ -210,7 +218,7 @@ Perubahan akun dan kebijakan yang diminta lewat API dibatalkan jika catatan kebe
 SELECT created_at, actor, action, object_id, details
 FROM audit_events
 WHERE action LIKE 'auth.user_%'
-   OR action IN ('auth.bootstrap', 'auth.mfa.provision', 'auth.revoke_all_sessions', 'config.network_policy', 'config.key.rotate')
+   OR action IN ('auth.bootstrap', 'auth.mfa.provision', 'auth.mfa.setup', 'auth.mfa.enable', 'auth.mfa.disable', 'auth.revoke_all_sessions', 'config.network_policy', 'config.key.rotate')
    OR action LIKE 'backup.restore%'
    OR action LIKE 'backup.netwatch.%'
 ORDER BY id DESC

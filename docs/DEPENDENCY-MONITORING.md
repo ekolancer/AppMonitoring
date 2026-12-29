@@ -33,7 +33,7 @@ Scan lokal memakai workflow helper yang sama dan database advisory Trivy yang di
 1. **P0 database**. Image yang memuat PostgreSQL 16.6 dan TimescaleDB 2.17.2 memakai Alpine 3.21.2. Dukungan reguler cabang Alpine 3.21 berakhir 1 November 2026. Utamakan pin database pada basis OS yang didukung. Periksa juga komponen bawaan yang terdeteksi scanner dan pastikan paket yang dilaporkan memang masuk dalam jalur runtime. [Siklus rilis Alpine](https://alpinelinux.org/releases/)
 2. **P0 backend dan agent**. Tinjau basis PostgreSQL Bookworm bersama. Trivy melaporkan temuan kritis pada paket `zlib1g`, `libsqlite3-0`, `libxml2`, dan dependensi biner `gosu`. Bandingkan hasil scan dengan image kandidat dan status perbaikan vendor sebelum mengganti digest.
 3. **P1 frontend**. Tinjau digest Nginx/Alpine yang memuat perbaikan untuk paket yang dilaporkan, termasuk BusyBox dan libxml2. Ulangi tes HTTPS, SSE dan upload NetWatch sebelum rollout.
-4. **P2 Rust**. Lacak satu advisory medium untuk `rsa 0.9.10` pada lockfile. Evaluasi pembaruan melalui dependensi induk yang relevan dan uji regresi autentikasi. Scan Trivy npm dan `npm audit` menghasilkan nol temuan pada baseline ini.
+4. **P2 Rust**. Baseline mencatat satu advisory medium untuk `rsa 0.9.10`. [Remediasi CVE-2023-49092](SEC11-RSA.md) memperbarui dependensi induk dan mencatat hasil pengujian autentikasi. Scan Trivy npm dan `npm audit` menghasilkan nol temuan pada baseline ini.
 
 ## Hasil regresi
 

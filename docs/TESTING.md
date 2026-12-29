@@ -97,7 +97,7 @@ python3 -B deploy/production/tests/https-fixture.py
 
 Runner memakai CA dan arsip NetWatch sintetis di jaringan Docker internal. Tes mencakup verifikasi chain dan nama DNS, redirect HTTP ke nama tetap, penolakan POST melalui HTTP, login dan otorisasi API melalui HTTPS, unggahan NetWatch sampai histori staging terverifikasi, serta frame SSE dan delta aktual melalui Nginx. Runner juga memeriksa mode HTTP dasar. Gunakan `APPMON_HTTPS_FIXTURE_IMAGE` untuk menguji tag frontend lain dari source yang sama.
 
-### MFA administrator SEC-02
+### MFA per akun SEC-02
 
 Gunakan PostgreSQL atau TimescaleDB khusus pengujian untuk `TEST_DATABASE_URL`. Tes integrasi membuat schema sementara.
 
@@ -105,13 +105,21 @@ Gunakan PostgreSQL atau TimescaleDB khusus pengujian untuk `TEST_DATABASE_URL`. 
 cargo test --locked -p app-mon-backend --test auth_phase3 -- --ignored --test-threads=1
 ```
 
-Tes mencakup login admin sebelum pendaftaran, konfirmasi TOTP, penolakan token admin lama dan replay TOTP, dua login paralel dengan kode pemulihan yang sama, serta reset yang mencabut sesi dan kode lama. Jalankan juga drill HTTPS dan restore dengan image backend yang memuat migrasi MFA. Drill restore memeriksa faktor dan kode yang terhapus dari salinan native serta login admin setelah pendaftaran ulang.
+Uji akun admin dan pengguna biasa tanpa MFA, penolakan konfirmasi dari sesi lain, kode salah, aktivasi TOTP, penonaktifan, pencabutan sesi, penolakan replay, konsumsi paralel kode pemulihan dan reset operator. Periksa juga bahwa restore native menghapus kode lama dan menuntut pendaftaran ulang untuk akun yang memiliki faktor sebelum pemulihan.
+
+Untuk uji browser, gunakan image kandidat pada `APPMON_COMPOSE_FIXTURE_BACKEND`, `APPMON_COMPOSE_FIXTURE_FRONTEND` dan `APPMON_COMPOSE_FIXTURE_DATABASE`, serta Playwright dan Chromium lokal. Untuk uji upgrade gunakan tag backend lama yang berbeda dalam `APPMON_MFA_PREVIOUS_BACKEND`. Fixture membuat project dan volume sementara.
+
+```sh
+python3 -B deploy/production/tests/mfa-browser-fixture.py
+python3 -B deploy/production/tests/mfa-upgrade-fixture.py
+python3 -B deploy/production/tests/phase2-browser-fixture.py
+```
 
 ### Sesi dan autentikasi ulang SEC-03
 
 Jalankan matriks autentikasi `auth_phase3` dengan database `phase3_` disposable seperti pada bagian SEC-02. Tes sesi membuat beberapa login, memeriksa pemisahan riwayat antar akun, dan memajukan waktu kedaluwarsa sesi serta verifikasi ulang dengan timestamp fixture. Tes juga memeriksa bahwa persetujuan satu sesi tidak berlaku pada sesi lain, keluar biasa hanya mencabut satu sesi, dan pencabutan seluruh sesi tetap mengizinkan login baru.
 
-Ulangi drill restore dengan backend SEC-03. Periksa aktivasi NetWatch ditolak sebelum autentikasi ulang, lalu berhasil sesudahnya. Drill juga memeriksa sesi pada salinan native sudah dicabut. Di browser, buka **Sesi dan riwayat login**, jalankan **Keluar dari semua perangkat**, uji kredensial salah, lalu verifikasi kredensial benar mengembalikan pengguna ke halaman login.
+Ulangi drill restore dengan backend SEC-03. Periksa aktivasi NetWatch ditolak sebelum autentikasi ulang, lalu berhasil sesudahnya. Drill juga memeriksa sesi pada salinan native sudah dicabut. Di browser, buka **Sesi saya**, jalankan **Keluar dari semua perangkat**, uji kredensial salah, lalu verifikasi kredensial benar mengembalikan pengguna ke halaman login.
 
 ### Matriks hak akses dan impor SEC-04
 

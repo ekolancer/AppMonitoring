@@ -18,8 +18,9 @@ scanner='ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a8
 case "$component" in
     rust)
         [[ $# == 2 ]]
-        mkdir -p "$working/input/backend" "$working/input/agent"
+        mkdir -p "$working/input/backend/migration-bundle" "$working/input/agent"
         cp Cargo.toml Cargo.lock "$working/input/"
+        cp backend/migration-bundle/Cargo.toml "$working/input/backend/migration-bundle/"
         cp backend/Cargo.toml "$working/input/backend/"
         cp agent/Cargo.toml "$working/input/agent/"
         scan=(filesystem --include-dev-deps /input)

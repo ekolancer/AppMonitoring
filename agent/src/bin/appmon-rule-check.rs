@@ -14,7 +14,11 @@ fn validate(input: impl Read) -> Result<(), ()> {
         return Err(());
     }
     let batch: Vec<String> = serde_json::from_slice(&bytes).map_err(|_| ())?;
-    if batch.is_empty() || batch.iter().any(|s| s.trim().is_empty() || s.contains('\0')) {
+    if batch.is_empty()
+        || batch
+            .iter()
+            .any(|s| s.trim().is_empty() || s.contains('\0'))
+    {
         return Err(());
     }
     let sources: Vec<_> = batch.into_iter().map(|s| (String::new(), s)).collect();

@@ -220,7 +220,7 @@ fi
             return self.admin_sessions[scope]
         payload = {"username": username, "password": self.login_password}
         status, auth = self.api("/auth/login", payload=payload, expected=None)
-        if status == 403 and auth["code"] == "MFA_ENROLLMENT_REQUIRED":
+        if (status == 200 and not auth.get("mfa_enabled")) or (status == 403 and auth["code"] == "MFA_ENROLLMENT_REQUIRED"):
             result = self.cli("mfa-enroll", username, database=self.login_scope[0])
             setup = json.loads(result.splitlines()[-1])
             payload["mfa_code"] = fixture_totp(setup["setup_key"])
@@ -367,7 +367,8 @@ INSERT INTO alert_outbox(domain,payload,severity,status) VALUES('{NATIVE}','fixt
         assert verified["object_id"] == native and verified["details"]["changed"]["outbox_held"]
 
     if native_report.get("admin_mfa_reenrollment_required"):
-        assert f.sql("SELECT count(*) FROM admin_mfa", native) == "0"
+        assert int(f.sql("SELECT count(*) FROM admin_mfa", native)) > 0
+        assert f.sql("SELECT count(*) FROM admin_mfa WHERE enrolled_at IS NOT NULL OR setup_expires_at>now()", native) == "0"
         assert f.sql("SELECT count(*) FROM admin_mfa_recovery_codes", native) == "0"
         assert int(f.sql("SELECT count(*) FROM admin_mfa")) > 0
     if native_report["schema_version"] >= 17:

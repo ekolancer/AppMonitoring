@@ -560,7 +560,8 @@ fn compile_rules(rules: &Value) -> Result<(), ApiError> {
             "Another rule batch is compiling",
         )
     })?;
-    let compiler = std::env::var("APPMON_RULE_CHECK_PATH").unwrap_or_else(|_| "/usr/local/bin/appmon-rule-check".into());
+    let compiler = std::env::var("APPMON_RULE_CHECK_PATH")
+        .unwrap_or_else(|_| "/usr/local/bin/appmon-rule-check".into());
     if !std::path::Path::new(&compiler).is_absolute() {
         return Err(ApiError::validation());
     }

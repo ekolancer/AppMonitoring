@@ -192,6 +192,9 @@ export const api = {
   me: (options) => apiRequest("/auth/me", options),
   listUsers: (options) => apiRequest("/auth/users", options),
   getSessions: (options = {}) => apiRequest("/auth/sessions", options),
+  setupMfa: password => apiRequest("/auth/mfa/setup", { method: "POST", body: { password } }),
+  confirmMfa: (challenge, mfa_code) => apiRequest("/auth/mfa/confirm", { method: "POST", body: { challenge, mfa_code } }),
+  disableMfa: (password, mfa_code) => apiRequest("/auth/mfa/disable", { method: "POST", body: { password, mfa_code } }),
   reauthenticate: (password, mfaCode, options = {}) => apiRequest("/auth/reauthenticate", {
     ...options, method: "POST", body: { password, ...(mfaCode ? { mfa_code: mfaCode } : {}) },
   }),

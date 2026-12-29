@@ -1,7 +1,7 @@
 use crate::config::Settings;
-use sqlx::{PgPool, migrate::Migrator, postgres::PgPoolOptions};
+pub use appmon_migrations::MIGRATOR;
+use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::time::Duration;
-pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 pub fn pool(settings: &Settings) -> PgPool {
     configured_pool(settings, 10, settings.db_timeout)
 }

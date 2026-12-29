@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { api } from "../lib/api";
 
 export function LoginPage() {
-  const { login, sessionMessage } = useAuth();
+  const { login, sessionMessage, recoveryCodes, clearRecovery } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [needsMfa, setNeedsMfa] = useState(false);
@@ -64,16 +64,17 @@ export function LoginPage() {
     }
   }
 
-  if (enrollment) return <main className="min-h-screen grid place-items-center bg-nw-bg p-6">
+  if (enrollment || recoveryCodes) return <main className="min-h-screen grid place-items-center bg-nw-bg p-6">
     <section className="w-full max-w-md space-y-4 rounded-md border border-nw-border bg-nw-surface p-6">
       <h1 className="text-xl font-semibold text-nw-text">Simpan kode pemulihan MFA</h1>
       <p className="text-sm text-nw-text-secondary">Simpan kode ini di tempat privat. Setiap kode hanya dapat dipakai sekali dan hanya ditampilkan sekarang.</p>
-      <ul className="space-y-1">{enrollment.codes.map(code => <li key={code}>
+      <ul className="space-y-1">{(enrollment?.codes ?? recoveryCodes).map(code => <li key={code}>
         <code className="break-all">{code.match(/.{4}/g).join("-")}</code>
       </li>)}</ul>
       <button type="button" className="nw-btn-primary" onClick={() => {
         setEnrollment(null);
-        login(enrollment.session);
+        if (enrollment) login(enrollment.session);
+        else clearRecovery();
       }}>Saya sudah menyimpan kode</button>
     </section>
   </main>;

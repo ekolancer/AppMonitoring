@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 
-export function ReauthenticationDialog({ admin, onConfirm, onCancel }) {
+export function ReauthenticationDialog({ mfaEnabled, onConfirm, onCancel }) {
   const [password, setPassword] = useState("");
   const [mfaCode, setMfaCode] = useState("");
   const [error, setError] = useState("");
@@ -44,7 +44,7 @@ export function ReauthenticationDialog({ admin, onConfirm, onCancel }) {
             <input className="nw-input mt-1 w-full" type="password" autoComplete="current-password"
               value={password} onChange={(event) => setPassword(event.target.value)} required disabled={busy} />
           </label>
-          {admin && <label className="block text-sm">
+          {mfaEnabled && <label className="block text-sm">
             Kode autentikator atau pemulihan
             <input className="nw-input mt-1 w-full" autoComplete="one-time-code" autoCapitalize="none"
               spellCheck={false} maxLength={40} value={mfaCode} onChange={(event) => setMfaCode(event.target.value)}

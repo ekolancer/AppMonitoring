@@ -10,7 +10,7 @@ futures-util = "0.3"
 serde_json = "1"
 chrono = { version = "0.4", features = ["serde"] }
 chrono-tz = "0.10"
-jsonwebtoken = { version = "=10.4.0", default-features = false, features = ["rust_crypto"] }
+jsonwebtoken = { version = "=12.0.0", default-features = false, features = ["rust_crypto"] }
 bcrypt = "0.17"
 argon2 = { version = "0.5.3", features = ["std"] }
 aes-gcm = "0.10.3"
@@ -32,7 +32,11 @@ percent-encoding = "2.3.2"
 axum = "0.8.9"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "net", "time", "io-util", "process"] }
 tokio-util = { version = "0.7", features = ["rt", "io"] }
-sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio-rustls", "postgres", "migrate", "macros", "chrono", "uuid", "json"] }
+# Enable migration and type support on PostgreSQL only. The umbrella
+# features also resolve the optional MySQL driver and its older RSA crate.
+sqlx = { version = "=0.8.6", default-features = false, features = ["runtime-tokio-rustls", "postgres", "derive"] }
+sqlx-postgres = { version = "=0.8.6", features = ["chrono", "uuid", "json", "migrate"] }
+appmon-migrations = { path = "migration-bundle" }
 serde = { version = "1", features = ["derive"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }

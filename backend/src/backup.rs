@@ -1592,7 +1592,9 @@ async fn restore_new(
  let mut reconcile=target.begin().await.map_err(|_|ApiError::storage())?;
  // A snapshot can contain credentials that were consumed or revoked after it was taken.
  if schema >= 16 {
-     sqlx::query("DELETE FROM admin_mfa").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
+     // Keep enrolled accounts locked until the operator provisions a fresh seed.
+     sqlx::query("DELETE FROM admin_mfa_recovery_codes").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
+     sqlx::query("UPDATE admin_mfa SET enrolled_at=NULL,setup_expires_at=now(),last_step=NULL").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;
  }
  if schema >= 17 {
      sqlx::query("UPDATE auth_sessions SET revoked_at=now() WHERE revoked_at IS NULL AND expires_at>now()").execute(&mut *reconcile).await.map_err(|_|ApiError::storage())?;

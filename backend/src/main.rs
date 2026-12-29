@@ -277,7 +277,7 @@ async fn run() -> Result<(), &'static str> {
         let (username, reset) = match &args[1..] {
             [username] => (username, false),
             [username, flag] if flag == "--reset" => (username, true),
-            _ => return Err("usage: mfa-enroll <administrator> [--reset]"),
+            _ => return Err("usage: mfa-enroll <username> [--reset]"),
         };
         let enrollment =
             app_mon_backend::admin_mfa::provision(&pool, &configuration, username, reset)

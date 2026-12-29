@@ -93,7 +93,7 @@ async function check({ origin, password, totp }) {
     const adminHeaders = authorization(session.access_token);
     assert.equal((await admin.request.get(path('/auth/users'), { headers: adminHeaders })).status(), 200);
 
-    await admin.getByRole('button', { name: 'Sesi dan riwayat login' }).click();
+    await admin.getByRole('button', { name: 'Sesi saya' }).click();
     await admin.getByRole('heading', { name: 'Sesi aktif', exact: true }).waitFor();
     await admin.getByRole('heading', { name: 'Riwayat login', exact: true }).waitFor();
     const sessions = await (await admin.request.get(path('/auth/sessions'), { headers: adminHeaders })).json();

@@ -199,13 +199,15 @@ impl AuthService {
             .signing_keys
             .get(&self.options.active_kid)
             .ok_or_else(ApiError::unauthorized)?;
-        encode(&header, claims, &EncodingKey::from_secret(key)).map_err(|_| {
-            ApiError::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "TOKEN_CREATION_FAILED",
-                "Authentication could not complete",
-            )
-        })
+        EncodingKey::from_secret(key)
+            .and_then(|key| encode(&header, claims, &key))
+            .map_err(|_| {
+                ApiError::new(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "TOKEN_CREATION_FAILED",
+                    "Authentication could not complete",
+                )
+            })
     }
     fn decode(&self, token: &str) -> Result<Claims, ApiError> {
         if token.len() > 4096 {
@@ -224,7 +226,8 @@ impl AuthService {
         validation.set_issuer(&[&self.options.issuer]);
         validation.set_audience(&[&self.options.audience]);
         validation.set_required_spec_claims(&["sub", "exp", "iat", "iss", "aud"]);
-        let claims = decode::<Claims>(token, &DecodingKey::from_secret(key), &validation)
+        let claims = DecodingKey::from_secret(key)
+            .and_then(|key| decode::<Claims>(token, &key, &validation))
             .map_err(|_| ApiError::unauthorized())?
             .claims;
         let now = Utc::now().timestamp().max(0) as u64;
@@ -392,17 +395,19 @@ pub(crate) fn bearer_token(headers: &axum::http::HeaderMap) -> Result<&str, ApiE
 impl Principal {
     pub(crate) async fn authenticate(state: &AppState, token: &str) -> Result<Self, ApiError> {
         let claims = state.auth.decode(token)?;
-        if claims.role == "admin" && !claims.mfa_verified {
+        if claims.role == "admin" && claims.sid.is_none() && !claims.mfa_verified {
             return Err(ApiError::unauthorized());
         }
         let valid: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM users u WHERE u.username=$1 AND u.user_id=$2
-             AND u.auth_revision=$3 AND u.role=$4 AND u.is_active AND ($5::uuid IS NULL OR EXISTS(
+             AND u.auth_revision=$3 AND u.role=$4 AND u.is_active
+             AND ($6 OR NOT EXISTS(SELECT 1 FROM admin_mfa WHERE user_id=u.user_id))
+             AND ($5::uuid IS NULL OR EXISTS(
                  SELECT 1 FROM auth_sessions s WHERE s.id=$5 AND s.user_id=u.user_id
                  AND s.auth_revision=u.auth_revision AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()
              )))",
         )
-        .bind(&claims.sub).bind(claims.user_id).bind(claims.auth_revision).bind(&claims.role).bind(claims.sid)
+        .bind(&claims.sub).bind(claims.user_id).bind(claims.auth_revision).bind(&claims.role).bind(claims.sid).bind(claims.mfa_verified)
         .fetch_one(&state.pool).await.map_err(ApiError::storage_from)?;
         if !valid {
             return Err(ApiError::unauthorized());
@@ -462,6 +467,7 @@ struct LoginRequest {
 }
 #[derive(Serialize)]
 struct LoginResponse {
+    mfa_enabled: bool,
     access_token: String,
     token_type: &'static str,
     username: String,
@@ -586,7 +592,7 @@ async fn login_accepted(
     if updated.rows_affected() != 1 {
         return Ok(None);
     }
-    let factor = if user.role == "admin" {
+    let factor = if crate::admin_mfa::configured(&mut tx, user.user_id).await? {
         Some(
             crate::admin_mfa::verify(
                 &mut tx,
@@ -608,13 +614,14 @@ async fn login_accepted(
     )
     .await?;
     let sid = uuid::Uuid::new_v4();
-    let claims = state.auth.session_claims(
+    let mut claims = state.auth.session_claims(
         &user.username,
         user.user_id,
         &user.role,
         user.auth_revision,
         Some(sid),
     );
+    claims.mfa_verified = factor.is_some();
     let access_token = state.auth.sign(&claims)?;
     sqlx::query("INSERT INTO auth_sessions(id,user_id,auth_revision,signed_in_at,expires_at,user_agent,factor)
                  VALUES($1,$2,$3,to_timestamp($4),to_timestamp($5),$6,$7)")
@@ -630,6 +637,7 @@ async fn login_accepted(
     .map_err(ApiError::storage_from)?;
     tx.commit().await.map_err(ApiError::storage_from)?;
     Ok(Some(LoginResponse {
+        mfa_enabled: factor.is_some(),
         access_token,
         token_type: "bearer",
         username: user.username,
@@ -687,9 +695,10 @@ async fn sessions(
     .fetch_all(&mut *tx)
     .await
     .map_err(ApiError::storage_from)?;
+    let enabled = crate::admin_mfa::configured(&mut tx, principal.user_id).await?;
     tx.commit().await.map_err(ApiError::storage_from)?;
     Ok(Json(
-        json!({"active":active,"history":rows,"current_tracked":principal.session_id.is_some()}),
+        json!({"mfa_enabled":enabled,"active":active,"history":rows,"current_tracked":principal.session_id.is_some()}),
     ))
 }
 
@@ -753,6 +762,7 @@ pub(crate) async fn require_recent_auth(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Reauthentication {
     password: String,
     mfa_code: Option<String>,
@@ -765,6 +775,35 @@ async fn reauthenticate(
     Json(input): Json<Reauthentication>,
 ) -> Result<StatusCode, ApiError> {
     let sid = tracked_session(&principal)?;
+    let mut tx = check_credentials(&state, &principal, ip, input).await?;
+    let updated = sqlx::query(
+        "UPDATE auth_sessions SET reauthenticated_at=clock_timestamp()
+         WHERE id=$1 AND user_id=$2 AND auth_revision=$3 AND expires_at>clock_timestamp() AND revoked_at IS NULL",
+    )
+    .bind(sid).bind(principal.user_id).bind(principal.auth_revision)
+    .execute(&mut *tx).await.map_err(ApiError::storage_from)?;
+    if updated.rows_affected() != 1 {
+        return Err(ApiError::unauthorized());
+    }
+    crate::audit::record(
+        &mut tx,
+        &principal.username,
+        "auth.reauthenticate",
+        &principal.username,
+        &json!({}),
+    )
+    .await?;
+    tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn check_credentials<'a>(
+    state: &'a AppState,
+    principal: &Principal,
+    ip: Option<axum::Extension<ConnectInfo<SocketAddr>>>,
+    input: Reauthentication,
+) -> Result<sqlx::Transaction<'a, sqlx::Postgres>, ApiError> {
+    let sid = tracked_session(principal)?;
     if input.password.is_empty() || input.password.len() > 1024 {
         return Err(ApiError::validation());
     }
@@ -788,10 +827,10 @@ async fn reauthenticate(
         ));
     }
     let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
-    if lock_session_user(&mut tx, &principal).await? != hash {
+    if lock_session_user(&mut tx, principal).await? != hash {
         return Err(ApiError::unauthorized());
     }
-    if principal.is_admin()
+    if crate::admin_mfa::configured(&mut tx, principal.user_id).await?
         && let Err(error) = crate::admin_mfa::verify(
             &mut tx,
             &state.configuration,
@@ -803,25 +842,132 @@ async fn reauthenticate(
         attempt.failure = error.code == "MFA_CODE_INVALID";
         return Err(error);
     }
-    let updated = sqlx::query(
-        "UPDATE auth_sessions SET reauthenticated_at=clock_timestamp()
-         WHERE id=$1 AND user_id=$2 AND auth_revision=$3 AND expires_at>clock_timestamp() AND revoked_at IS NULL",
-    )
-    .bind(sid).bind(principal.user_id).bind(principal.auth_revision)
-    .execute(&mut *tx).await.map_err(ApiError::storage_from)?;
-    if updated.rows_affected() != 1 {
-        return Err(ApiError::unauthorized());
+    lock_tracked(&mut tx, principal, sid).await?;
+    Ok(tx)
+}
+
+async fn lock_tracked(
+    conn: &mut sqlx::PgConnection,
+    principal: &Principal,
+    sid: uuid::Uuid,
+) -> Result<(), ApiError> {
+    let valid:Option<bool>=sqlx::query_scalar("SELECT true FROM auth_sessions WHERE id=$1 AND user_id=$2 AND auth_revision=$3 AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR UPDATE")
+        .bind(sid).bind(principal.user_id).bind(principal.auth_revision).fetch_optional(conn).await.map_err(ApiError::storage_from)?;
+    valid.ok_or_else(ApiError::unauthorized)?;
+    Ok(())
+}
+
+async fn setup_mfa(
+    State(state): State<AppState>,
+    p: Principal,
+    ip: Option<axum::Extension<ConnectInfo<SocketAddr>>>,
+    Json(input): Json<Reauthentication>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let mut tx = check_credentials(&state, &p, ip, input).await?;
+    if crate::admin_mfa::configured(&mut tx, p.user_id).await? {
+        return Err(ApiError::conflict(
+            "MFA_ALREADY_PROVISIONED",
+            "MFA already enabled",
+        ));
     }
+    let data = crate::admin_mfa::setup(&state.configuration, tracked_session(&p)?, &p.username)?;
     crate::audit::record(
         &mut tx,
-        &principal.username,
-        "auth.reauthenticate",
-        &principal.username,
+        &p.username,
+        "auth.mfa.setup",
+        &p.username,
         &json!({}),
     )
     .await?;
     tx.commit().await.map_err(ApiError::storage_from)?;
+    Ok(Json(data))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Confirmation {
+    challenge: String,
+    mfa_code: String,
+}
+
+async fn confirm_mfa(
+    State(state): State<AppState>,
+    p: Principal,
+    ip: Option<axum::Extension<ConnectInfo<SocketAddr>>>,
+    Json(input): Json<Confirmation>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let sid = tracked_session(&p)?;
+    let mut attempt = admit_attempt(&state.auth, &p.username, ip)?;
+    let mut tx = state.pool.begin().await.map_err(ApiError::storage_from)?;
+    lock_session_user(&mut tx, &p).await?;
+    lock_tracked(&mut tx, &p, sid).await?;
+    if crate::admin_mfa::configured(&mut tx, p.user_id).await? {
+        return Err(ApiError::conflict(
+            "MFA_ALREADY_PROVISIONED",
+            "MFA already enabled",
+        ));
+    }
+    let codes = crate::admin_mfa::activate(
+        &mut tx,
+        &state.configuration,
+        p.user_id,
+        sid,
+        &input.challenge,
+        &input.mfa_code,
+    )
+    .await
+    .inspect_err(|_| attempt.failure = true)?;
+    finish_factor_change(tx, &p, "auth.mfa.enable").await?;
+    Ok(Json(json!({"recovery_codes":codes})))
+}
+
+async fn disable_mfa(
+    State(state): State<AppState>,
+    p: Principal,
+    ip: Option<axum::Extension<ConnectInfo<SocketAddr>>>,
+    Json(input): Json<Reauthentication>,
+) -> Result<StatusCode, ApiError> {
+    let mut tx = check_credentials(&state, &p, ip, input).await?;
+    if sqlx::query("DELETE FROM admin_mfa WHERE user_id=$1 AND enrolled_at IS NOT NULL")
+        .bind(p.user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?
+        .rows_affected()
+        != 1
+    {
+        return Err(ApiError::validation());
+    }
+    finish_factor_change(tx, &p, "auth.mfa.disable").await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn finish_factor_change(
+    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    p: &Principal,
+    event: &str,
+) -> Result<(), ApiError> {
+    sqlx::query("UPDATE users SET auth_revision=auth_revision+1 WHERE user_id=$1")
+        .bind(p.user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::storage_from)?;
+    sqlx::query(
+        "UPDATE auth_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",
+    )
+    .bind(p.user_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(ApiError::storage_from)?;
+    crate::audit::record(
+        &mut tx,
+        &p.username,
+        event,
+        &p.username,
+        &json!({"sessions_revoked":true}),
+    )
+    .await?;
+    tx.commit().await.map_err(ApiError::storage_from)
 }
 
 async fn logout(
@@ -1126,6 +1272,9 @@ async fn bootstrap_attempt(
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/auth/login", post(login))
+        .route("/auth/mfa/setup", post(setup_mfa))
+        .route("/auth/mfa/confirm", post(confirm_mfa))
+        .route("/auth/mfa/disable", post(disable_mfa))
         .route("/auth/me", get(me))
         .route("/auth/sessions", get(sessions))
         .route("/auth/reauthenticate", post(reauthenticate))
@@ -1193,21 +1342,41 @@ mod tests {
         assert!(auth.decode(&auth.sign(&future).unwrap()).is_err());
         let mut header = Header::new(Algorithm::HS256);
         header.kid = Some("previous".into());
-        let token = encode(&header, &value, &EncodingKey::from_secret(&[42; 32])).unwrap();
+        let token = encode(
+            &header,
+            &value,
+            &EncodingKey::from_secret(&[42; 32]).unwrap(),
+        )
+        .unwrap();
         assert!(auth.decode(&token).is_ok());
         let mut retired = options();
         retired.signing_keys.remove("previous");
         assert!(AuthService::new(retired).unwrap().decode(&token).is_err());
         header.alg = Algorithm::HS384;
-        let token = encode(&header, &value, &EncodingKey::from_secret(&[42; 32])).unwrap();
+        let token = encode(
+            &header,
+            &value,
+            &EncodingKey::from_secret(&[42; 32]).unwrap(),
+        )
+        .unwrap();
         assert!(auth.decode(&token).is_err());
         header.alg = Algorithm::HS256;
         header.kid = Some("unknown".into());
-        let token = encode(&header, &value, &EncodingKey::from_secret(&[42; 32])).unwrap();
+        let token = encode(
+            &header,
+            &value,
+            &EncodingKey::from_secret(&[42; 32]).unwrap(),
+        )
+        .unwrap();
         assert!(auth.decode(&token).is_err());
         let mut current = Header::new(Algorithm::HS256);
         current.kid = Some("current".into());
-        let forged = encode(&current, &value, &EncodingKey::from_secret(&[99; 32])).unwrap();
+        let forged = encode(
+            &current,
+            &value,
+            &EncodingKey::from_secret(&[99; 32]).unwrap(),
+        )
+        .unwrap();
         assert!(auth.decode(&forged).is_err());
         assert!(auth.decode("malformed").is_err());
         assert!(
@@ -1215,7 +1384,7 @@ mod tests {
                 &encode(
                     &Header::new(Algorithm::HS256),
                     &value,
-                    &EncodingKey::from_secret(&[41; 32])
+                    &EncodingKey::from_secret(&[41; 32]).unwrap()
                 )
                 .unwrap()
             )

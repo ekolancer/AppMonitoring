@@ -7,6 +7,7 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [auth, setAuth] = useState(null);
+  const [recoveryCodes, setRecoveryCodes] = useState(null);
   const [sessionMessage, setSessionMessage] = useState("");
   const [authNotice, setAuthNotice] = useState("");
   const current = useRef(null);
@@ -24,7 +25,8 @@ export function AuthProvider({ children }) {
     else pending.resolve();
   }, []);
 
-  const logout = useCallback((reason = "") => {
+  const logout = useCallback((reason = "", codes = null) => {
+    setRecoveryCodes(codes);
     finishChallenge(new Error("Sesi sudah berakhir."));
     current.current = null;
     setApiToken(null);
@@ -85,6 +87,7 @@ export function AuthProvider({ children }) {
       sessionId: ++sessionId.current,
       username: payload.username,
       role: payload.role,
+      mfaEnabled: payload.mfa_enabled === true,
       expiresAt: Date.now() + payload.expires_in * 1000,
     };
     restoring.current = false;
@@ -156,10 +159,10 @@ export function AuthProvider({ children }) {
   }, [auth?.token, auth?.expiresAt, logout]);
 
   return (
-    <AuthContext.Provider value={{ auth, isAuth: !!auth, login, logout, signOut, withRecentAuth, sessionMessage, authNotice }}>
+    <AuthContext.Provider value={{ auth, isAuth: !!auth, login, logout, signOut, withRecentAuth, sessionMessage, authNotice, recoveryCodes, clearRecovery: () => setRecoveryCodes(null) }}>
       {children}
       {showReauthentication && <ReauthenticationDialog
-        admin={auth?.role === "admin"}
+        mfaEnabled={auth?.mfaEnabled}
         onConfirm={confirmReauthentication}
         onCancel={() => finishChallenge(new Error("Tindakan dibatalkan."))}
       />}

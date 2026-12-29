@@ -13,7 +13,7 @@ COPY agent ./agent
 # embedded SQL migrations whenever Docker invalidates the source layer.
 RUN --mount=type=cache,id=appmon-backend-phase9-cargo,target=/usr/local/cargo/registry \
     --mount=type=cache,id=appmon-backend-phase9-target,target=/build/target \
-    touch backend/build.rs backend/src/lib.rs backend/src/main.rs && \
+    touch backend/migration-bundle/build.rs backend/migration-bundle/lib.rs backend/src/lib.rs backend/src/main.rs && \
     cargo build --locked --release -p app-mon-backend && \
     cp /build/target/release/app-mon-backend /usr/local/bin/app-mon-backend
 RUN --mount=type=cache,id=appmon-phase9-cargo,target=/usr/local/cargo/registry \

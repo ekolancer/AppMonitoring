@@ -3,6 +3,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dia
 import { useAuth } from "../../context/AuthContext";
 import { api } from "../../lib/api";
 
+import { AccountMfa } from "./AccountMfa";
+
 const date = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" });
 const factors = { password: "Kata sandi", enrollment: "Pendaftaran MFA", totp: "Autentikator", recovery_code: "Kode pemulihan" };
 const formatDate = (value) => date.format(new Date(value));
@@ -58,10 +60,11 @@ export function SessionsDialog({ onClose }) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
       <DialogContent className="bg-nw-surface border-nw-border text-nw-text max-h-[90dvh] overflow-auto">
-        <DialogTitle>Sesi dan riwayat login</DialogTitle>
-        <DialogDescription className="text-nw-text-secondary">Sesi akun Anda dan 50 login berhasil terakhir dalam 30 hari.</DialogDescription>
+        <DialogTitle>Sesi saya</DialogTitle>
+        <DialogDescription className="text-nw-text-secondary">Kelola MFA, perangkat aktif, dan 50 login terakhir dalam 30 hari.</DialogDescription>
         {error && <p role="alert" className="text-sm text-nw-danger">{error}</p>}
         {data ? <>
+          {data.current_tracked && typeof data.mfa_enabled === "boolean" && <AccountMfa enabled={data.mfa_enabled} busy={busy} setBusy={setBusy} />}
           {!data.current_tracked && <p className="text-sm">Masuk kembali agar sesi ini tercatat.</p>}
           <section className="space-y-2">
             <h2 className="font-medium">Sesi aktif</h2>
@@ -75,7 +78,7 @@ export function SessionsDialog({ onClose }) {
             <p className="text-sm">Semua perangkat, termasuk perangkat ini, akan keluar.</p>
             <button className="nw-btn-primary" onClick={revokeAll} disabled={busy}>Cabut semua sesi</button>
             <button className="nw-btn-ghost" onClick={() => setConfirming(false)} disabled={busy}>Batal</button>
-          </div> : <button className="nw-btn-secondary" onClick={() => setConfirming(true)}>Keluar dari semua perangkat</button>}
+          </div> : <button className="nw-btn-secondary" disabled={busy} onClick={() => setConfirming(true)}>Keluar dari semua perangkat</button>}
         </> : error ? <button className="nw-btn-secondary" onClick={() => { setError(""); setAttempt(attempt + 1); }}>Muat ulang</button>
           : <p role="status">Memuat sesi…</p>}
       </DialogContent>

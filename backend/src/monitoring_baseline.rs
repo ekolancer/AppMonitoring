@@ -1,6 +1,7 @@
 //! Isolated scheduler baseline. Run the ignored test with a disposable phase3_ database.
 use super::*;
-use sqlx::{migrate::Migrate, postgres::PgPoolOptions};
+use appmon_migrations::Migrate;
+use sqlx::postgres::PgPoolOptions;
 
 struct Scenario {
     domains: i32,
