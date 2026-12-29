@@ -193,8 +193,9 @@ async fn command(
     }
     let actor = format!("telegram:{user}");
     let message = match verb {
-        "/help" => "AppMon: /status, /help; admin: /check domain, /pause domain, /resume domain"
-            .to_owned(),
+        "/help" => {
+            "AppMon: /status, /help; admin: /check domain, /pause domain, /resume domain".to_owned()
+        }
         "/status" => {
             let row=sqlx::query("SELECT count(*) AS total,count(*) FILTER(WHERE is_active AND in_use) AS active FROM monitored_domains WHERE managed AND retired_at IS NULL").fetch_one(&mut **tx).await.map_err(|_|ApiError::storage())?;
             format!(
