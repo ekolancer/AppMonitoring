@@ -53,7 +53,7 @@ export function NetwatchRestore({ disabled, onBusyChange }) {
         if (phase === "activating") {
           const health = await api.health({ signal: controller.signal, timeoutMs: 5000 });
           if (health.restore_id === jobId) {
-            if (!controller.signal.aborted) { setJob(current => ({ ...current, phase: "completed" })); window.dispatchEvent(new Event("netwatch:restore-completed")); }
+            if (!controller.signal.aborted) { setJob(current => ({ ...current, phase: "completed" })); window.dispatchEvent(new Event("appmon:restore-completed")); }
             return;
           }
         } else {
@@ -112,7 +112,7 @@ export function NetwatchRestore({ disabled, onBusyChange }) {
       {job.phase === "completed" && <p className="text-sm">Histori hasil restore sudah digunakan. Hasil monitoring baru akan ditambahkan ke histori ini.</p>}
     </div>}
     <Dialog.Root open={confirming} onOpenChange={open => { if (!sending) setConfirming(open); }}><Dialog.Portal><Dialog.Overlay className="data-overlay" /><Dialog.Content className="data-dialog"><Dialog.Title className="font-semibold">Gunakan histori dari backup ini?</Dialog.Title><Dialog.Description className="text-sm text-nw-text-secondary mt-3">Aplikasi akan dimuat ulang dan menggunakan data hasil restore. Data aktif sebelumnya tetap disimpan. Histori setelah waktu backup tidak ikut masuk. Masuk kembali dengan akun NetWatch dari backup; notifikasi Telegram tetap nonaktif sampai Anda mengaktifkannya.</Dialog.Description><div className="flex flex-wrap gap-3 justify-end mt-5"><Dialog.Close className="data-action" disabled={sending}>Kembali</Dialog.Close><button className="data-action data-action-primary" disabled={sending} onClick={() => action(async () => {
-      await withRecentAuth((options) => api.activateNetwatchRestore(job.job_id, options)); setJob({ ...job, phase: "activating" }); setConfirming(false); window.dispatchEvent(new Event("netwatch:restore-starting"));
+      await withRecentAuth((options) => api.activateNetwatchRestore(job.job_id, options)); setJob({ ...job, phase: "activating" }); setConfirming(false); window.dispatchEvent(new Event("appmon:restore-starting"));
     })}>Ya, gunakan data ini</button></div></Dialog.Content></Dialog.Portal></Dialog.Root>
   </section>;
 }

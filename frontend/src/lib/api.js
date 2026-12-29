@@ -91,7 +91,7 @@ export async function apiRequest(path, { method = "GET", body, rawBody, signal, 
     verifyMetadataRead();
     if (!response.ok) {
       if (response.status === 401 && bearer && bearer === token && typeof window !== "undefined") {
-        window.dispatchEvent(new Event("netwatch:unauthorized"));
+        window.dispatchEvent(new Event("appmon:unauthorized"));
       }
       throw new ApiError(typeof data?.detail === "string" ? data.detail : `Request gagal (${response.status}).`, {
         status: response.status, code: data?.code || "HTTP_ERROR", request_id: data?.request_id || response.headers.get("x-request-id"),
@@ -228,7 +228,7 @@ export const api = {
       },
     });
     if (response.status === 401 && bearer && bearer === token && !signal?.aborted && typeof window !== "undefined") {
-      window.dispatchEvent(new Event("netwatch:unauthorized"));
+      window.dispatchEvent(new Event("appmon:unauthorized"));
     }
     return response;
   },

@@ -1,6 +1,6 @@
 export const T = {
   ID: {
-    appName: "Appmon",
+    appName: "AppMon",
     addDomain: "Tambah Domain",
     monitor: "Monitor",
     all: "Semua",
@@ -66,7 +66,7 @@ export const T = {
     allDomainHistory: "Riwayat Semua Domain",
     records: "record",
     noHistory: "Belum ada riwayat.",
-    loadingApp: "Memuat Appmon…",
+    loadingApp: "Memuat AppMon…",
     backendError2: (b) => `Tidak bisa terhubung ke backend (${b})`,
     addDomainTitle: "Tambah Domain",
     singleDomain: "Satu Domain",

@@ -15,7 +15,7 @@ export function HelpPage() {
   const results = useMemo(() => topics.filter(topic => `${topic[1]} ${topic[2]}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), [query]);
   return <section className="h-full overflow-auto p-4 sm:p-6" aria-labelledby="help-title">
     <div className="max-w-3xl mx-auto space-y-5">
-      <header><h1 id="help-title" className="text-xl font-semibold">{"Bantuan APPMON"}</h1><p className="text-sm text-nw-text-secondary mt-2">{"Panduan perilaku aplikasi Rust yang tersedia pada pilot saat ini."}</p></header>
+      <header><h1 id="help-title" className="text-xl font-semibold">{"Bantuan AppMon"}</h1><p className="text-sm text-nw-text-secondary mt-2">{"Panduan perilaku aplikasi Rust yang tersedia pada pilot saat ini."}</p></header>
       <div><label className="block text-sm mb-2" htmlFor="help-query">{"Cari topik bantuan"}</label><input id="help-query" className="nw-input" value={query} onChange={event => setQuery(event.target.value)} /></div>
       <p role="status" className="text-sm text-nw-text-secondary">{results.length} {"topik"}</p>
       {results.map(topic => <article key={topic[0]} className="border-b border-nw-border pb-5"><h2 className="text-base font-semibold mb-2">{topic[1]}</h2><p className="text-sm leading-relaxed text-nw-text-secondary">{topic[2]}</p></article>)}

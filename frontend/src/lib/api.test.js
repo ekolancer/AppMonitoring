@@ -35,7 +35,7 @@ test('typed 403 and config conflict retain request IDs without logging out', asy
 
 test('only current authenticated token 401 emits unauthorized; bad login and stale token do not', async () => {
   let unauthorized = 0;
-  globalThis.window = { dispatchEvent(event) { assert.equal(event.type, 'netwatch:unauthorized'); unauthorized++; } };
+  globalThis.window = { dispatchEvent(event) { assert.equal(event.type, 'appmon:unauthorized'); unauthorized++; } };
   setApiToken('current-token');
   globalThis.fetch = async (_url, options) => { assert.equal(options.headers.Authorization, undefined); return json({ code: 'INVALID_CREDENTIALS', detail: 'Invalid login' }, 401); };
   await assert.rejects(api.login('user', 'bad-password'));

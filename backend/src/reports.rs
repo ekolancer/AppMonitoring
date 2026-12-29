@@ -165,7 +165,7 @@ fn pdf(
         kids.push(format!("{page_id} 0 R"));
         objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents {stream_id} 0 R >>").into_bytes());
         let mut content = String::from("0.09 0.16 0.29 rg 40 788 515 20 re f\n1 1 1 rg\n");
-        text(&mut content, "F2", 10.0, 48.0, 795.0, "APP-MON / NETWATCH");
+        text(&mut content, "F2", 10.0, 48.0, 795.0, "AppMon");
         content.push_str("0.09 0.16 0.29 rg\n");
         text(&mut content, "F2", 16.0, 40.0, 761.0, title);
         text(
@@ -1128,7 +1128,7 @@ mod tests {
         assert!(s.starts_with("%PDF-1.4"));
         assert!(s.contains("[U+4E2D]"));
         assert!(s.contains("Literal \\(x\\) \\\\ line[U+000A]"));
-        assert_eq!(s.matches("APP-MON / NETWATCH").count(), 5);
+        assert_eq!(s.matches("AppMon").count(), 5);
         assert!(s.contains("Page 5 / 5"));
         let x = s
             .split("startxref\n")

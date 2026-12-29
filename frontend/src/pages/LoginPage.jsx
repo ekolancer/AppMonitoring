@@ -92,10 +92,10 @@ export function LoginPage({ onLoginIntent }) {
           <div className="flex flex-col items-center mb-8">
             <div className="w-16 h-16 rounded-md flex items-center justify-center mb-5 relative overflow-hidden"
               style={{ background: "rgba(60,80,224,0.15)", border: "1px solid rgba(60,80,224,0.3)" }}>
-              <img src="/NetwatchLogo.png" alt="Appmon" className="w-full h-full object-contain p-2.5" />
+              <img src="/AppMonLogo.png" alt="AppMon" className="w-full h-full object-contain p-2.5" />
             </div>
             <h1 className="text-2xl font-bold text-nw-text tracking-tight">
-              APPMON<span style={{ color: "#3C50E0" }}>.</span>
+              AppMon<span style={{ color: "#3C50E0" }}>.</span>
             </h1>
             <p className="text-xs font-medium text-nw-text-secondary mt-1.5 tracking-wide">
               Monitoring Domain & Infrastruktur

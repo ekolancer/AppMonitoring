@@ -1305,7 +1305,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
             </Tabs.Content>
           </Tabs.Root>
           <footer className="monitoring-footer">
-            Badan Nasional Penanggulangan Bencana · NetWatch v2.4.0
+            Badan Nasional Penanggulangan Bencana · AppMon v2.4.0
           </footer>
         </div>
       </ScrollArea>

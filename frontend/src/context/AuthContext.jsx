@@ -101,9 +101,9 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const starting = () => { restoring.current = true; setAuthNotice("Data hasil restore sedang diaktifkan. Aplikasi akan dimuat ulang."); };
     const completed = () => { if (restoring.current) { restoring.current = false; logout("Pemulihan selesai. Masuk menggunakan akun dari backup NetWatch."); } };
-    window.addEventListener("netwatch:restore-starting", starting);
-    window.addEventListener("netwatch:restore-completed", completed);
-    return () => { window.removeEventListener("netwatch:restore-starting", starting); window.removeEventListener("netwatch:restore-completed", completed); };
+    window.addEventListener("appmon:restore-starting", starting);
+    window.addEventListener("appmon:restore-completed", completed);
+    return () => { window.removeEventListener("appmon:restore-starting", starting); window.removeEventListener("appmon:restore-completed", completed); };
   }, [logout]);
 
   useEffect(() => {
@@ -111,8 +111,8 @@ export function AuthProvider({ children }) {
       if (event.detail?.token && event.detail.token !== current.current?.token) return;
       if (current.current) logout("Sesi sudah berakhir atau hak akses berubah. Silakan masuk kembali.");
     };
-    window.addEventListener("netwatch:unauthorized", unauthorized);
-    return () => window.removeEventListener("netwatch:unauthorized", unauthorized);
+    window.addEventListener("appmon:unauthorized", unauthorized);
+    return () => window.removeEventListener("appmon:unauthorized", unauthorized);
   }, [logout]);
 
   useEffect(() => {

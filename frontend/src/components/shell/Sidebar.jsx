@@ -9,7 +9,7 @@ export function Sidebar({ page, filter, stats, isAdmin, auth, loadError, connect
   const text = (en, id) => id;
   const item = (key, Icon, label) => <button type="button" key={key} onClick={() => onNavigate(key)} className={cn("shell-nav-item", page === key && "active")} aria-current={page === key ? "page" : undefined}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>;
   return <>
-    <div className="shell-brand"><img src="/NetwatchLogo.png" alt="" /><div><strong>APPMON</strong><p>Domain Monitoring</p></div></div>
+    <div className="shell-brand"><img src="/AppMonLogo.png" alt="" /><div><strong>AppMon</strong><p>Domain Monitoring</p></div></div>
     <nav className="shell-nav" aria-label={text("Main navigation", "Navigasi utama")}>
       {item("domain-management", Database, text("Domain Management", "Manajemen Domain"))}
       <p className="shell-section">Monitoring</p>

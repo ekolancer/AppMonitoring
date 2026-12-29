@@ -57,7 +57,7 @@ pub async fn process_one(pool: &PgPool) -> Result<bool, ApiError> {
                 "test",
                 "system",
                 None,
-                "NetWatch test notification",
+                "AppMon test notification",
                 None,
             )
             .await?;
@@ -193,12 +193,12 @@ async fn command(
     }
     let actor = format!("telegram:{user}");
     let message = match verb {
-        "/help" => "NetWatch: /status, /help; admin: /check domain, /pause domain, /resume domain"
+        "/help" => "AppMon: /status, /help; admin: /check domain, /pause domain, /resume domain"
             .to_owned(),
         "/status" => {
             let row=sqlx::query("SELECT count(*) AS total,count(*) FILTER(WHERE is_active AND in_use) AS active FROM monitored_domains WHERE managed AND retired_at IS NULL").fetch_one(&mut **tx).await.map_err(|_|ApiError::storage())?;
             format!(
-                "NetWatch: {} domain; {} aktif",
+                "AppMon: {} domain; {} aktif",
                 row.get::<i64, _>("total"),
                 row.get::<i64, _>("active")
             )

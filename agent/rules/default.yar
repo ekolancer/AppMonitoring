@@ -1,7 +1,7 @@
 rule IndoXploit_Webshell {
   meta:
     description = "Deteksi IndoXploit PHP webshell"
-    author      = "NetWatch WebShield"
+    author      = "AppMon WebShield"
     severity    = "critical"
   strings:
     $s1 = "IndoXploit" nocase
