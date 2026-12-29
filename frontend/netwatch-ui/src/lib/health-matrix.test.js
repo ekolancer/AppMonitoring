@@ -1,3 +1,4 @@
+import { jakartaDate, jakartaMonth } from "./period.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -10,6 +11,9 @@ import {
 test("Health Matrix uses WIB at the year boundary and respects leap days", () => {
   assert.equal(jakartaDateKey(new Date("2026-12-31T17:00:00Z")), "2027-01-01");
   assert.equal(jakartaDateKey(new Date("2026-12-31T16:59:59Z")), "2026-12-31");
+  const leapDay = new Date("2024-02-28T17:00:00Z");
+  assert.equal(jakartaDate(leapDay), "2024-02-29");
+  assert.equal(jakartaMonth(leapDay), "2024-02");
   assert.equal(monthLength(2024, 1), 29);
   assert.equal(monthLength(2026, 1), 28);
 });

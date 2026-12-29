@@ -1,13 +1,19 @@
-export function jakartaMonth(date = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit" }).formatToParts(date);
-  return `${parts.find(p => p.type === "year").value}-${parts.find(p => p.type === "month").value}`;
+// API keys must stay ISO-shaped even with a limited ICU locale set.
+const jakartaDateFormat = new Intl.DateTimeFormat("en", {
+  timeZone: "Asia/Jakarta",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function jakartaDate(date = new Date()) {
+  const parts = jakartaDateFormat.formatToParts(date);
+  return ["year", "month", "day"].map(type => parts.find(part => part.type === type).value).join("-");
 }
 
+export const jakartaMonth = (date = new Date()) => jakartaDate(date).slice(0, 7);
+
 export const wibTimestamp = value => value ? `${value}${value.length === 16 ? ":00" : ""}+07:00` : undefined;
-
-
-const jakartaDateFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta", dateStyle: "short" });
-export const jakartaDate = (date = new Date()) => jakartaDateFormat.format(date);
 
 export function reportDateRangeError(startDate, endDate, today) {
   const valid = value => {

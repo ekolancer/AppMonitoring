@@ -57,6 +57,7 @@ function fixtureTotp(setupKey) {
     'maintenance', 'configured', 'mfa-enroll', 'admin',
   ]));
   const recoveryCodes = [];
+  let ruleVersion;
   async function checkHTTP(mfaCode) {
     const base = 'http://127.0.0.1:' + port;
     assert.equal((await fetch(base, {headers: {Connection: 'close'}})).status, 200);
@@ -67,6 +68,22 @@ function fixtureTotp(setupKey) {
     if (session.recovery_codes) recoveryCodes.push(...session.recovery_codes);
     const token = session.access_token;
     assert(token);
+    const manifest = () => sql('SELECT version FROM webshield_rule_manifest WHERE singleton');
+    if (ruleVersion === undefined) {
+      const publish = (name, content) => fetch(base + '/api/v1/webshield/rules', {
+        method: 'POST',
+        headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Connection: 'close'},
+        body: JSON.stringify({name, content, is_active: true}),
+      });
+      const valid = await publish('compose_probe', 'rule compose_probe { condition: filesize < 1024 }');
+      assert.equal(valid.status, 200);
+      ruleVersion = String((await valid.json()).version);
+      const invalid = await publish('compose_invalid', 'rule compose_invalid { condition: }');
+      assert.equal(invalid.status, 422);
+      assert.equal((await invalid.json()).code, 'RULE_COMPILE_FAILED');
+    }
+    assert.equal(manifest(), ruleVersion);
+    assert.equal(sql("SELECT name FROM yara_rules WHERE name IN ('compose_probe','compose_invalid')"), 'compose_probe');
     assert.equal((await fetch(base + '/api/history?limit=1', {headers: {Authorization: 'Bearer ' + token, Connection: 'close'}})).status, 200);
   }
   await checkHTTP(fixtureTotp(enrollment.setup_key));
@@ -83,7 +100,7 @@ function fixtureTotp(setupKey) {
   assert.deepEqual(mounts(), beforeMounts);
   assert.equal(dc(['exec', '-T', 'backend', 'cat', '/var/lib/appmon/backups/compose-smoke-marker.txt']), 'compose-backup-marker');
   for (const service of ['backend', 'db', 'frontend']) dc(['exec', '-T', service, 'sh', '-c', '! command -v python3 && ! command -v python']);
-  const report = {status: 'PASS', project, port: Number(port), source_build: true, migrations_match_source: true, repeated_build_up: true, force_recreate: true, history_preserved: true, backup_volume_preserved: true, credentials_and_keys_unchanged: true, login_after_recreate: true, history_api: true, production_python_absent: true, server_accessed: false};
+  const report = {status: 'PASS', project, port: Number(port), source_build: true, migrations_match_source: true, repeated_build_up: true, force_recreate: true, history_preserved: true, yara_publish_and_rollback: true, backup_volume_preserved: true, credentials_and_keys_unchanged: true, login_after_recreate: true, history_api: true, production_python_absent: true, server_accessed: false};
   fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
   console.log('Fixture retained. Clean up only this disposable project: docker compose -p ' + project + ' down --volumes');

@@ -1,5 +1,15 @@
 # Deployment produksi internal
 
+## Sebelum mengganti image database
+
+Build [SEC-11](SEC11-BUILD-SCAN.md) hanya menyertakan pustaka TimescaleDB 2.17.2 untuk PostgreSQL 16. Sebelum memakai volume lama, buat snapshot yang dapat dipulihkan dan jalankan kueri berikut di **setiap database** pada server lama, termasuk `template1`.
+
+```sql
+SELECT current_database(), extversion FROM pg_extension WHERE extname = 'timescaledb';
+```
+
+Jika ada versi lain, pertahankan image lama dan selesaikan upgrade ekstensi sesuai jalur resmi terlebih dahulu. Database tanpa ekstensi tidak memerlukan upgrade ekstensi. Jika aktivasi gagal, pulihkan snapshot dengan image sebelumnya. Build dari sumber memerlukan BuildKit dan akses jaringan ke repositori paket serta GitHub.
+
 ## Instalasi dari repository
 
 Gunakan Docker dan Compose v2 yang mendukung dependency conditions dan `--wait`. Build mengambil base image dan dependensi dari internet. Jalankan dari root checkout App-Mon-Rust:

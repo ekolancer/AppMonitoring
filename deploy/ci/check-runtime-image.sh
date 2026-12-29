@@ -15,9 +15,13 @@ case "$component" in
             /usr/bin/age-keygen --version
             pg_dump --version | grep "PostgreSQL) 16[.]"
             pg_restore --version | grep "PostgreSQL) 16[.]"
-            yara --version
+            version=$(yara --version)
+            test "$version" = "$(yarac --version)"
+            test "$(printf "%s\n" 4.6.0 "$version" | sort -V | head -1)" = 4.6.0
+            echo "YARA $version"
+            test -s /usr/share/appmon/packages/libyara10.control
             cat > /tmp/smoke.yar
-            /usr/bin/yarac /tmp/smoke.yar /tmp/smoke.yarc
+            /usr/bin/yarac --fail-on-warnings /tmp/smoke.yar /tmp/smoke.yarc
             yara -C /tmp/smoke.yarc /tmp/smoke.yar >/dev/null
         '
         ;;

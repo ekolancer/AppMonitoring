@@ -4,7 +4,7 @@ Workflow **Dependency monitoring** berjalan setiap Senin pukul 02.23 UTC, saat p
 
 Setiap job menyimpan JSON lengkap dan ringkasan Markdown selama 30 hari. Ringkasan mencatat komponen dan versi terpasang, severity, versi perbaikan yang dilaporkan, dan 25 temuan pertama menurut prioritas. Job gagal jika pemindaian gagal, inventaris yang diharapkan kosong, atau smoke test gagal. Temuan advisory masuk ke antrean triage. CI aplikasi dan ambang `npm audit --audit-level=high` tetap berlaku.
 
-Dependabot memantau pembaruan Cargo, npm, Dockerfile, Compose fixture, dan GitHub Actions setiap minggu. Pin TimescaleDB yang disimpan dalam `ARG TIMESCALE_BASE` diperiksa manual bersama pin service TimescaleDB pada CI. Scan image database tetap memakai hasil build aktual. [Ekosistem Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories) · [Batas pemrosesan Dockerfile Dependabot](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configure-private-registries)
+Dependabot memantau pembaruan Cargo, npm, Dockerfile, Compose fixture, dan GitHub Actions setiap minggu. Versi dan SHA-256 arsip TimescaleDB serta kedua skrip inisialisasi di `deploy/production/Dockerfile.db` diperiksa manual bersama pin service TimescaleDB pada CI. Scan image database tetap memakai hasil build aktual. [Ekosistem Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories) · [Batas pemrosesan Dockerfile Dependabot](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configure-private-registries)
 
 ## Urutan triage
 

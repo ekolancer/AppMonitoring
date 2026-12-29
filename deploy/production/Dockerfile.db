@@ -1,15 +1,24 @@
-ARG TIMESCALE_BASE=timescale/timescaledb:2.17.2-pg16@sha256:4e459e217f00cbb09920c34d245501e63427e6767a495de57ce76823ff280f12
-# Retain the extension ABI and SQL for existing volumes. Rebuild the same tune CLI with the patched Go runtime.
-FROM ${TIMESCALE_BASE} AS extension
+FROM postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93 AS extension
+RUN apk upgrade --no-cache
+RUN apk add --no-cache build-base cmake openssl-dev
+# The compiler runs without the postgres entrypoint or its bundled Go helper.
+RUN rm /usr/local/bin/gosu
+ADD --checksum=sha256:b2fcc29e9975b88c5323aefb062346326694c391d52af46186f5a5ad09136d47 https://codeload.github.com/timescale/timescaledb/tar.gz/refs/tags/2.17.2 /src.tar.gz
+RUN mkdir /src && tar xzf /src.tar.gz --strip-components=1 -C /src \
+    && cmake -S /src -B /build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DREGRESS_CHECKS=OFF \
+    && cmake --build /build -j4 && cmake --install /build
+
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS tools
 ARG TARGETARCH
+RUN apk upgrade --no-cache
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go install github.com/timescale/timescaledb-tune/cmd/timescaledb-tune@v0.19.1 \
     && cp "$(find /go/bin -name timescaledb-tune -type f)" /usr/local/bin/timescaledb-tune
 
 FROM postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
 COPY --from=extension /usr/local/lib/postgresql/timescaledb*.so /usr/local/lib/postgresql/
 COPY --from=extension /usr/local/share/postgresql/extension/timescaledb* /usr/local/share/postgresql/extension/
-COPY --from=extension /docker-entrypoint-initdb.d/ /docker-entrypoint-initdb.d/
+ADD --chmod=0644 --checksum=sha256:60070842c076b438c44d9698a60a5f0bcab2a72884646a2feadd858b6099b92a https://raw.githubusercontent.com/timescale/timescaledb-docker/d7dbb90caa659d6eb5c7e9bf4546a8f299f96d8c/docker-entrypoint-initdb.d/000_install_timescaledb.sh /docker-entrypoint-initdb.d/000_install_timescaledb.sh
+ADD --chmod=0755 --checksum=sha256:028217464616bdff8c6016da411ca48d27a6fb7e3d9e9eecfbf80a85a83b94f5 https://raw.githubusercontent.com/timescale/timescaledb-docker/d7dbb90caa659d6eb5c7e9bf4546a8f299f96d8c/docker-entrypoint-initdb.d/001_timescaledb_tune.sh /docker-entrypoint-initdb.d/001_timescaledb_tune.sh
 COPY --from=tools /usr/local/bin/timescaledb-tune /usr/local/bin/
 RUN echo "shared_preload_libraries = 'timescaledb'" >> /usr/local/share/postgresql/postgresql.conf.sample \
     && timescaledb-tune --version && ! command -v python3 && ! command -v python

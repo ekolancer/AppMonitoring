@@ -9,14 +9,7 @@ export const HEALTH_LEVELS = [
   { key: "empty", label: "Tanpa data", color: "#394654" },
 ];
 
-export function jakartaDateKey(now = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
+export { jakartaDate as jakartaDateKey } from "./period.js";
 
 export function dateKey(year, month, day) {
   return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
