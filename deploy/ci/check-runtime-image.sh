@@ -7,7 +7,9 @@ input=/dev/null
 rules=$(dirname "$0")/../../agent/rules/default.yar
 case "$component" in
     backend)
-        input=$rules
+        input=$(mktemp)
+        trap 'rm -f -- "$input"' EXIT
+        python3 -c 'import json, sys; json.dump([sys.stdin.read()], sys.stdout)' < "$rules" > "$input"
         command='
             test -x /usr/local/bin/app-mon-backend
             test "$(id -u)" = 65532
@@ -15,14 +17,16 @@ case "$component" in
             /usr/bin/age-keygen --version
             pg_dump --version | grep "PostgreSQL) 16[.]"
             pg_restore --version | grep "PostgreSQL) 16[.]"
-            version=$(yara --version)
-            test "$version" = "$(yarac --version)"
-            test "$(printf "%s\n" 4.6.0 "$version" | sort -V | head -1)" = 4.6.0
-            echo "YARA $version"
-            test -s /usr/share/appmon/packages/libyara10.control
-            cat > /tmp/smoke.yar
-            /usr/bin/yarac --fail-on-warnings /tmp/smoke.yar /tmp/smoke.yarc
-            yara -C /tmp/smoke.yarc /tmp/smoke.yar >/dev/null
+            test ! -e /usr/bin/yara && test ! -e /usr/bin/yarac || exit 1
+            for path in /usr/lib/libyara* /usr/share/appmon/packages/*yara*; do
+                test ! -e "$path"
+            done
+            appmon-rule-check
+            echo "[\"rule a { condition: filesize < 256 }\",\"rule b { condition: filesize > 512 }\"]" | appmon-rule-check
+            for bad in "YARA" "[]" "[\"rule invalid { condition: }\"]" "[\"include \\\"other.yar\\\"\"]"; do
+                if echo "$bad" | appmon-rule-check; then exit 1; fi
+            done
+            echo "YARA-X rule validation passed"
         '
         ;;
     frontend)

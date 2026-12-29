@@ -81,9 +81,16 @@ function fixtureTotp(setupKey) {
       const invalid = await publish('compose_invalid', 'rule compose_invalid { condition: }');
       assert.equal(invalid.status, 422);
       assert.equal((await invalid.json()).code, 'RULE_COMPILE_FAILED');
+      // Each source is valid on its own. The agent must reject the duplicate in the batch.
+      const duplicate = await publish('compose_duplicate', 'rule compose_probe { condition: filesize > 512 }');
+      assert.equal(duplicate.status, 422);
+      assert.equal((await duplicate.json()).code, 'RULE_COMPILE_FAILED');
+      const binary = await publish('compose_binary', 'YARA\u0000');
+      assert.equal(binary.status, 422);
+      assert.equal((await binary.json()).code, 'VALIDATION_FAILED');
     }
     assert.equal(manifest(), ruleVersion);
-    assert.equal(sql("SELECT name FROM yara_rules WHERE name IN ('compose_probe','compose_invalid')"), 'compose_probe');
+    assert.equal(sql("SELECT name FROM yara_rules WHERE name IN ('compose_probe','compose_invalid','compose_duplicate','compose_binary')"), 'compose_probe');
     assert.equal((await fetch(base + '/api/history?limit=1', {headers: {Authorization: 'Bearer ' + token, Connection: 'close'}})).status, 200);
   }
   await checkHTTP(fixtureTotp(enrollment.setup_key));

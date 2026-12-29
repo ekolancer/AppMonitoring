@@ -560,7 +560,7 @@ fn compile_rules(rules: &Value) -> Result<(), ApiError> {
             "Another rule batch is compiling",
         )
     })?;
-    let compiler = std::env::var("APPMON_YARAC_PATH").unwrap_or_else(|_| "/usr/bin/yarac".into());
+    let compiler = std::env::var("APPMON_RULE_CHECK_PATH").unwrap_or_else(|_| "/usr/local/bin/appmon-rule-check".into());
     if !std::path::Path::new(&compiler).is_absolute() {
         return Err(ApiError::validation());
     }
@@ -579,25 +579,26 @@ fn compile_rules(rules: &Value) -> Result<(), ApiError> {
         }
     }
     let _cleanup = Cleanup(dir.clone());
-    let source = rules
+    let sources = rules
         .as_array()
         .ok_or_else(ApiError::validation)?
         .iter()
-        .map(|v| v["content"].as_str().unwrap_or_default())
-        .collect::<Vec<_>>()
-        .join("\n");
-    if source.len() > 1024 * 1024 || source.contains("include") {
+        .map(|v| v["content"].as_str().ok_or_else(ApiError::validation))
+        .collect::<Result<Vec<_>, _>>()?;
+    if sources.len() > 256
+        || sources.iter().map(|s| s.len()).sum::<usize>() > 1024 * 1024
+        || sources.iter().any(|s| s.contains("include"))
+    {
         return Err(ApiError::validation());
     }
-    let input = dir.join("batch.yar");
-    std::fs::write(&input, source).map_err(|_| ApiError::storage())?;
-    let output = dir.join("batch.yarc");
+    // Feed each source separately, exactly as the agent does. No compiled artifact.
+    let input = dir.join("batch.json");
+    let bytes = serde_json::to_vec(&sources).map_err(|_| ApiError::storage())?;
+    std::fs::write(&input, bytes).map_err(|_| ApiError::storage())?;
+    let file = std::fs::File::open(&input).map_err(|_| ApiError::storage())?;
     let mut child = std::process::Command::new(compiler)
         .env_clear()
-        .arg("--fail-on-warnings")
-        .arg(&input)
-        .arg(&output)
-        .stdin(std::process::Stdio::null())
+        .stdin(file)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
@@ -680,6 +681,12 @@ async fn change_rule(
     r: Option<Rule>,
 ) -> Result<Json<Value>, ApiError> {
     u.require_admin()?;
+    if r.as_ref()
+        .and_then(|rule| rule.content.as_ref())
+        .is_some_and(|source| source.contains('\0'))
+    {
+        return Err(ApiError::validation());
+    }
     let _rate = s
         .operations
         .admit(crate::rate_limit::Operation::RuleCompile, u.user_id, 1)?;
@@ -1073,7 +1080,7 @@ mod database_tests {
     };
     use std::{collections::BTreeMap, sync::Arc};
     #[tokio::test]
-    #[ignore = "requires isolated phase3_ PostgreSQL database and real yarac"]
+    #[ignore = "requires isolated phase3_ PostgreSQL database and appmon-rule-check"]
     async fn protocol_commit_replay_revoke_rules_and_triage() {
         let url = std::env::var("TEST_DATABASE_URL").unwrap();
         let db = url::Url::parse(&url).unwrap();

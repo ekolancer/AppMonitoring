@@ -1,5 +1,9 @@
 # Deployment produksi internal
 
+## Sebelum mengganti backend WebShield
+
+Uji [kompatibilitas aturan aktif dengan YARA-X](SEC11-YARA-MITIGATION.md#extend) pada salinan database. Image baru memuat validator terpisah. Instalasi tanpa Docker juga memerlukan biner `appmon-rule-check`.
+
 ## Sebelum mengganti image database
 
 Build [SEC-11](SEC11-BUILD-SCAN.md) hanya menyertakan pustaka TimescaleDB 2.17.2 untuk PostgreSQL 16. Sebelum memakai volume lama, buat snapshot yang dapat dipulihkan dan jalankan kueri berikut di **setiap database** pada server lama, termasuk `template1`.

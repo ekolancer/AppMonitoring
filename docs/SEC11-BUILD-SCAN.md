@@ -2,6 +2,8 @@
 
 28 Desember 2026 · Linux AMD64 · Trivy 0.77.0 · basis advisory 01.20 UTC. Lanjutan [baseline P1](SEC11-P1-SCAN.md). Angka per image dalam urutan P0/P1/P2/P3. Jangan menjumlahkan baris sebagai CVE unik karena lapisan dan paket dipakai bersama.
 
+> Pembaruan 29 Desember 2026. [Mitigasi AppMon](SEC11-YARA-MITIGATION.md) menghapus YARA klasik dari image baru. Angka dan status paket di bawah adalah baseline sebelum mitigasi.
+
 ## Preserve
 
 - [x] WebShield menerima aturan teks valid dan menolak aturan salah dengan HTTP 422 tanpa mengganti versi manifest. Versi bertahan setelah container dibuat ulang. Agent tetap memakai YARA-X.
