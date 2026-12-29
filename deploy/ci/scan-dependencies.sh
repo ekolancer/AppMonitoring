@@ -43,7 +43,12 @@ esac
 
 # Findings are triaged from artifacts. Tool failures still fail the CI step.
 scan_options=(--cache-dir /cache --scanners vuln --list-all-pkgs --format json --exit-code 0 --no-progress)
-docker run --rm --cap-drop ALL --security-opt no-new-privileges     --mount "type=bind,src=$working/input,dst=/input,readonly"     --mount "type=bind,src=$cache,dst=/cache"     "$scanner" "${scan[0]}" "${scan_options[@]}" "${scan[@]:1}" > "$working/report.json"
+# Match the owner of the runner's private input and cache directories.
+docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp \
+    --cap-drop ALL --security-opt no-new-privileges \
+    --mount "type=bind,src=$working/input,dst=/input,readonly" \
+    --mount "type=bind,src=$cache,dst=/cache" \
+    "$scanner" "${scan[0]}" "${scan_options[@]}" "${scan[@]:1}" > "$working/report.json"
 
 python3 deploy/ci/dependency-summary.py "$component" "$working/report.json" > "$working/summary.md"
 mv "$working/report.json" "$output/$component.json"
