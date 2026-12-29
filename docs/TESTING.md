@@ -333,3 +333,28 @@ node scripts/phase6-dashboard.mjs
 ## Agent
 
 `agent/tests/packaging-check.py`, `resource-check.py`, `linux-package-check.py` dan `integration-check.py` adalah runner aktif, bukan dokumen arsip. Image verifikasi memasang Python/systemd untuk tes; image produksi agent tetap terpisah. CI membangun agent dan menjalankan pemeriksaan Linux/Hub nyata. Compose pada `deploy/tests/compose.integration.yaml` hanya fixture tes, bukan entry point deployment.
+
+### Ukuran JavaScript frontend
+
+Dari `frontend/netwatch-ui`, jalankan `npm run build -- --manifest && node scripts/check-bundle.mjs`. Pemeriksaan gagal jika satu berkas JavaScript melebihi 500.000 byte setelah minifikasi. Perhitungan login dan dashboard mengikuti impor statis manifest dan menghitung dependensi bersama satu kali. Gzip memakai Node zlib per berkas.
+
+- [x] Build produksi sebelum dan sesudah pemisahan 11 halaman dan 3 dialog diuji dengan Vite yang sama. Berkas terbesar turun dari 1.244.610 menjadi 316.918 byte. Login memuat 344.801 byte dan login sampai dashboard 822.954 byte. Total semua fitur naik menjadi 1.264.763 byte.
+- [x] Chrome dengan API simulasi memuat login dan dashboard kosong, memeriksa ekspor 14 modul dinamis, lalu menguji navigasi kembali ke dashboard saat unduhan modul Bantuan gagal. Uji ini tidak mencakup semua interaksi tiap halaman atau waktu muat jaringan produksi.
+
+### Waktu muat dengan Docker lokal
+
+- [x] Ukur kedua build dengan backend Rust dan database Docker yang sama tanpa simulasi API. Periksa respons login, status, ringkasan hasil dan daftar domain serta tampilan baris domain dari database.
+- [x] Formulir login tampil lebih cepat pada 10 dari 10 pasangan.
+- [ ] Percepatan dashboard setelah submit belum terbukti. Hanya 1 dari 10 pasangan lebih cepat.
+
+Gunakan dua direktori dist produksi dengan dependensi yang sama. Dari root repo, jalankan `python3 deploy/production/tests/bundle-timing.py /path/before/dist /path/after/dist` dengan Docker Compose, Python 3.10+, Node, PLAYWRIGHT_MODULE dan CHROME_EXECUTABLE. Fixture menyajikan dua HTML dan aset ber-hash melalui satu Nginx. Compose menggunakan proyek dan volume sementara. Pengujian memakai APPMON_COMPOSE_FIXTURE_BACKEND=appmon-mfatest:backend, APPMON_COMPOSE_FIXTURE_DATABASE=appmon-rsafix-db:local dan frontend appmon-repo-frontend:local. Database berisi 50 domain uji tanpa pemantauan aktif dengan satu observasi per domain.
+
+Chrome 159 headless, 1440 × 900, konteks baru per percobaan, font eksternal diblokir. Satu pasangan pemanasan dikeluarkan. Urutan bergantian, jeda 6,1 detik, batas login tetap aktif. Percobaan awal yang terkena 429 tidak dihitung. Sebelum memakai index-DgW0LkQO.js dan sesudah memakai index-CdvRxceh.js. Build akhir memuat kode dashboard paralel dengan autentikasi. Login memerlukan 344.928 byte JS dan kumulatif sampai dashboard 823.081 byte, total semua fitur 1.264.890 byte. Terdapat 25 permintaan skrip hingga dashboard dibanding satu sebelumnya.
+
+| Pengukuran dalam ms | Median awal | Median akhir | P90 awal | P90 akhir |
+|---|---:|---:|---:|---:|
+| Navigasi sampai kolom kata sandi terlihat | 77,1 | 52,5 | 80,6 | 57,8 |
+| Submit sampai tombol favorit domain pertama tampil | 298,8 | 321,3 | 321,8 | 336,0 |
+| Jumlah per percobaan tanpa waktu mengisi formulir | 377,2 | 376,3 | 397,0 | 399,0 |
+
+Waktu tampil menggunakan frame berikutnya setelah elemen memiliki ukuran. Median respons autentikasi sejak submit berubah dari 233,2 menjadi 247,2 ms dan ringkasan hasil dari 261,2 menjadi 284,3 ms. Pengukuran lokal ini tidak mengisolasi penyebab selisih atau menunjukkan percepatan total yang meyakinkan. Data mentah lokal tersimpan di `artifacts/tests/frontend-bundle/docker.jsonl`.

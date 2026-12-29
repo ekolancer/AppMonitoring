@@ -4,24 +4,26 @@ import { wsApi } from "../../lib/webshield_api";
 
 export function ResultsTab() {
   const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [request, setRequest] = useState(null);
   const [filter, setFilter] = useState("");
   const [selectedResult, setSelectedResult] = useState(null);
   const [inspecting, setInspecting] = useState(false);
+  const loading = request?.filter !== filter;
 
   useEffect(() => {
-    fetchResults(filter);
+    const controller = new AbortController();
+    const { signal } = controller;
+    wsApi.getResults({ risk_level: filter }, { signal })
+      .then((data) => {
+        if (signal.aborted) return;
+        setResults(data);
+        setRequest({ filter, failed: false });
+      })
+      .catch(() => {
+        if (!signal.aborted) setRequest({ filter, failed: true });
+      });
+    return () => controller.abort();
   }, [filter]);
-
-  const fetchResults = async (riskLevel) => {
-    setLoading(true);
-    try {
-      const data = await wsApi.getResults(riskLevel);
-      setResults(data);
-    } catch {} finally {
-      setLoading(false);
-    }
-  };
 
   const handleAction = async (id, action) => {
     try {
@@ -73,6 +75,8 @@ export function ResultsTab() {
         <div className="overflow-x-auto min-h-[300px]">
           {loading ? (
              <div className="flex items-center justify-center h-[300px] text-[#8A99AF] text-[10px] font-bold uppercase tracking-widest animate-pulse">Pulling Telemetry...</div>
+          ) : request.failed ? (
+            <div role="alert" className="p-6 text-center text-sm text-amber-400">Unable to load scan results.</div>
           ) : (
           <table className="w-full text-left">
             <thead className="bg-[#1C2434]">
@@ -123,7 +127,7 @@ export function ResultsTab() {
                   </td>
                   <td className="p-4 text-right">
                     <div className="flex items-center justify-end gap-2">
-                      <button onClick={() => inspectResult(r.id)} className="p-1.5 bg-[#3C50E0]/10 hover:bg-[#3C50E0]/20 text-[#3C50E0] rounded-sm transition-colors" title="Inspect Findings"><Eye size={14}/></button>
+                      <button disabled={inspecting} onClick={() => inspectResult(r.id)} className="p-1.5 bg-[#3C50E0]/10 hover:bg-[#3C50E0]/20 text-[#3C50E0] rounded-sm transition-colors" title="Inspect Findings"><Eye size={14}/></button>
                       {r.status === "pending" && (
                         <>
                           <button onClick={() => handleAction(r.id, "quarantined")} className="p-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-sm transition-colors" title="Quarantine"><ShieldAlert size={14}/></button>

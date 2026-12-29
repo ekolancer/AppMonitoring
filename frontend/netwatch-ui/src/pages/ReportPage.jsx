@@ -16,10 +16,13 @@ export function ReportPage({ entries}) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setLoading(true);
-    api.getHistory(null, 200)
-      .then((d) => { setHistory(d.results || []); setLoading(false); })
-      .catch(() => setLoading(false));
+    const controller = new AbortController();
+    const { signal } = controller;
+    api.getHistory(null, 200, { signal })
+      .then((d) => { if (!signal.aborted) setHistory(d.results || []); })
+      .catch(() => { if (!signal.aborted) setHistory(null); })
+      .finally(() => { if (!signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, []);
 
   const latColor = (ms) =>

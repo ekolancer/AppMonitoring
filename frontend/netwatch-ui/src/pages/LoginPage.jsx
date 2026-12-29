@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { cn } from "@/lib/utils";
 import { api } from "../lib/api";
 
-export function LoginPage() {
+export function LoginPage({ onAuthenticating }) {
   const { login, sessionMessage, recoveryCodes, clearRecovery } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -40,6 +40,7 @@ export function LoginPage() {
     setLoading(true);
     setError("");
     try {
+      onAuthenticating?.();
       const data = await api.login(username.trim(), password, { mfaCode: mfaCode.trim() });
       setPassword("");
       setMfaCode("");

@@ -2,28 +2,14 @@ import { useWallboard } from "./components/useWallboard";
 import { WallboardHeader } from "./components/WallboardHeader";
 import { useDashboardFilter } from "./components/useDashboardFilter";
 import { useUnreadNotifications } from "./components/useUnreadNotifications";
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Component, lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { RefreshCw } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AuthProvider, useAuth, useRole } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
 import { MonitoringFreshness } from "./components/MonitoringFreshness";
-import { DashboardPage } from "./pages/DashboardPage";
-import { DomainAnalyticsPage } from "./pages/DomainAnalyticsPage";
-import { DetailPage } from "./pages/DetailPage";
-import { DomainManagementPage } from "./pages/DomainManagementPage";
-import { AnalyticsPage } from "./pages/AnalyticsPage";
-import { ReportsPage } from "./pages/ReportsPage";
-import { SecurityPage } from "./pages/SecurityPage";
-import { WebShieldPage } from "./pages/WebShieldPage";
-import { BackupPage } from "./pages/BackupPage";
-import { IncidentsPage } from "./pages/IncidentsPage";
-import { HelpPage } from "./pages/HelpPage";
 import { Sidebar } from "./components/shell/Sidebar";
 import { Topbar } from "./components/shell/Topbar";
-import { ConfigModal } from "./components/modals/ConfigModal";
-import { SessionsDialog } from "./components/modals/SessionsDialog";
-import { UserManageModal } from "./components/modals/UserManageModal";
 import { api } from "./lib/api";
 import { mergeMonitoringResults } from "./lib/monitoring-results.js";
 import { startMonitoringUpdates } from "./lib/monitoring-stream.js";
@@ -32,6 +18,50 @@ import { useTagFilter } from "./components/useTagFilter";
 import { observationInterval, monitoringNow, observationAge, observationState } from "./lib/observation-freshness.js";
 
 import { incidentIdFromPath } from "./lib/incident-navigation.js";
+
+const loadDashboard = () => import("./pages/DashboardPage");
+const DashboardPage = lazy(() => loadDashboard().then(m => ({ default: m.DashboardPage })));
+
+function prepareDashboard() {
+  // Fetch static code only. Monitoring requests still require an authenticated session.
+  if (!incidentIdFromPath(window.location.pathname)) {
+    loadDashboard().catch(() => {}); // ModuleBoundary handles failures on navigation.
+  }
+}
+const DomainAnalyticsPage = lazy(() => import("./pages/DomainAnalyticsPage").then(m => ({ default: m.DomainAnalyticsPage })));
+const DetailPage = lazy(() => import("./pages/DetailPage").then(m => ({ default: m.DetailPage })));
+const DomainManagementPage = lazy(() => import("./pages/DomainManagementPage").then(m => ({ default: m.DomainManagementPage })));
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage").then(m => ({ default: m.AnalyticsPage })));
+const ReportsPage = lazy(() => import("./pages/ReportsPage").then(m => ({ default: m.ReportsPage })));
+const SecurityPage = lazy(() => import("./pages/SecurityPage").then(m => ({ default: m.SecurityPage })));
+const WebShieldPage = lazy(() => import("./pages/WebShieldPage").then(m => ({ default: m.WebShieldPage })));
+const BackupPage = lazy(() => import("./pages/BackupPage").then(m => ({ default: m.BackupPage })));
+const IncidentsPage = lazy(() => import("./pages/IncidentsPage").then(m => ({ default: m.IncidentsPage })));
+const HelpPage = lazy(() => import("./pages/HelpPage").then(m => ({ default: m.HelpPage })));
+const ConfigModal = lazy(() => import("./components/modals/ConfigModal").then(m => ({ default: m.ConfigModal })));
+const SessionsDialog = lazy(() => import("./components/modals/SessionsDialog").then(m => ({ default: m.SessionsDialog })));
+const UserManageModal = lazy(() => import("./components/modals/UserManageModal").then(m => ({ default: m.UserManageModal })));
+
+class ModuleBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    const position = this.props.overlay ? "fixed inset-x-0 top-0 z-50 bg-nw-bg" : "";
+    if (this.state.failed) {
+      return <div role="alert" className={`p-6 text-sm ${position}`}>
+        Tampilan gagal dimuat.
+        <button className="nw-btn-secondary ml-3" onClick={() => window.location.reload()}>Muat ulang</button>
+      </div>;
+    }
+    return <Suspense fallback={<div role="status" className={`p-6 text-sm ${position}`}>Memuat tampilan…</div>}>
+      {this.props.children}
+    </Suspense>;
+  }
+}
 
 const terminal = (status) => ["completed", "failed", "cancelled", "unavailable"].includes(status);
 function readJobs(username) {
@@ -403,6 +433,7 @@ function AppInner() {
       {actionError && <div role="alert" className="p-3 text-sm bg-nw-danger/10 border-b border-nw-danger/30 flex gap-3"><span>{actionError}</span><button className="ml-auto" onClick={() => setActionError("")} aria-label={text("Dismiss error", "Tutup pesan error")}>×</button></div>}
       {jobs.length > 0 && <div className="border-b border-nw-border px-4 py-2 space-y-1 max-h-36 overflow-auto" aria-live="polite">{jobs.map((job) => <div key={job.id} className="text-xs flex flex-wrap gap-2 items-center"><RefreshCw size={12} className={!terminal(job.status) ? "animate-spin" : ""} /><span className="break-all">{job.domains.join(", ")}: {job.status}{job.progress ? ` ${job.progress.completed}/${job.progress.total}` : ""}{job.error ? ` · ${job.error}` : ""}</span><span className="text-nw-text-secondary">{job.id}</span>{terminal(job.status) && <button className="underline" onClick={() => setJobs((items) => items.filter((item) => item.id !== job.id))}>{text("Dismiss", "Tutup")}</button>}</div>)}</div>}
       <main className="flex-1 overflow-hidden relative min-h-0" aria-busy={loading || submitting}>
+        <ModuleBoundary key={page}>
         {loading && !snapshot ? <div role="status" className="p-8 text-sm">{text("Loading monitoring data…", "Memuat data monitoring…")}</div> : !snapshot ? (
           <div className="p-4 sm:p-6">
             <MonitoringFreshness entries={[]} now={observationNow}
@@ -427,15 +458,16 @@ function AppInner() {
             isAdmin={isAdmin} onMetadataSaved={updateDomainMetadata} onIncident={openIncident}
             serviceTypes={serviceTypes}
             canDiagnose={isAdmin && current.is_active && current.in_use} onOpenAnalytics={() => setAnalyticsDomain(current.domain)} onBack={() => navigate("dashboard")} onRecheck={isAdmin && !submitting ? () => check(current.domain) : null} onRemove={isAdmin ? () => removeDomain(current.domain) : null} config={settings} /> : <div className="p-8"><p>{text("Domain no longer available.", "Domain tidak lagi tersedia.")}</p><button className="nw-btn-secondary mt-4" onClick={() => navigate("dashboard")}>{text("Dashboard", "Dashboard")}</button></div>}
+        </ModuleBoundary>
       </main>
     </div>
-    {showConfig && isAdmin && snapshot && <ConfigModal onClose={() => setShowConfig(false)} config={snapshot.config} schedStatus={snapshot.status} onSave={saveConfig} intervalOptions={snapshot.intervals?.options || []} />}
-    {showSessions && <SessionsDialog onClose={() => setShowSessions(false)} />}
-    {showUsers && isAdmin && <UserManageModal onClose={() => setShowUsers(false)} />}
+    {showConfig && isAdmin && snapshot && <ModuleBoundary overlay><ConfigModal onClose={() => setShowConfig(false)} config={snapshot.config} schedStatus={snapshot.status} onSave={saveConfig} intervalOptions={snapshot.intervals?.options || []} /></ModuleBoundary>}
+    {showSessions && <ModuleBoundary overlay><SessionsDialog onClose={() => setShowSessions(false)} /></ModuleBoundary>}
+    {showUsers && isAdmin && <ModuleBoundary overlay><UserManageModal onClose={() => setShowUsers(false)} /></ModuleBoundary>}
   </div>;
 }
 function AuthGate() {
   const { auth, isAuth } = useAuth();
-  return isAuth ? <AppInner key={auth.sessionId} /> : <LoginPage />;
+  return isAuth ? <AppInner key={auth.sessionId} /> : <LoginPage onAuthenticating={prepareDashboard} />;
 }
 export default function App() { return <AuthProvider><AuthGate /></AuthProvider>; }

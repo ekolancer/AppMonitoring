@@ -4,6 +4,7 @@ import { wsApi } from "../../lib/webshield_api";
 
 export function RulesTab() {
   const [rules, setRules] = useState([]);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showEditor, setShowEditor] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -17,7 +18,10 @@ export function RulesTab() {
     try {
       const data = await wsApi.getRules();
       setRules(data);
-    } catch {} finally {
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
+    } finally {
       setLoading(false); 
     }
   };
@@ -102,7 +106,10 @@ export function RulesTab() {
       )}
 
       <div className="grid gap-4">
-        {rules.length === 0 ? (
+        {loadFailed && (
+          <div role="alert" className="p-4 text-center text-sm text-amber-400">Unable to refresh YARA signatures.</div>
+        )}
+        {!loadFailed && rules.length === 0 ? (
           <div className="text-center p-10 border border-dashed border-[#2E3A47] bg-[#24303F] rounded-sm text-[#8A99AF] text-[10px] font-bold uppercase tracking-widest">
             No YARA Signatures Defined in Registry
           </div>

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect } from "react";
+import React from "react";
 
 export const DarkCtx = React.createContext(true);
 export const useDark = () => React.useContext(DarkCtx);

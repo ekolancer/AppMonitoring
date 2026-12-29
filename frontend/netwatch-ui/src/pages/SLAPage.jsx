@@ -35,25 +35,23 @@ import {
   TooltipProvider,
 } from "@/components/ui/tooltip";
 
-export function SLAPage({ }) {
+export function SLAPage() {
   const t = T.ID;
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
-  const [slaData, setSlaData] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [report, setReport] = useState(null);
   const [expanded, setExpanded] = useState(null);
+  const loading = report?.year !== year || report?.month !== month;
+  const slaData = loading ? null : report.data;
 
   useEffect(() => {
-    setLoading(true);
-    setSlaData(null);
-    api
-      .getAllSLA(year, month)
-      .then((d) => {
-        setSlaData(d);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
+    const controller = new AbortController();
+    const { signal } = controller;
+    api.getAllSLA(year, month, { signal })
+      .then((data) => { if (!signal.aborted) setReport({ year, month, data }); })
+      .catch(() => { if (!signal.aborted) setReport({ year, month, data: null }); });
+    return () => controller.abort();
   }, [year, month]);
 
   const monthLabel = new Date(year, month - 1, 1).toLocaleString("en-US", {
