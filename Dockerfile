@@ -1,4 +1,4 @@
-FROM cgr.dev/chainguard/wolfi-base@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc AS build
+FROM cgr.dev/chainguard/wolfi-base@sha256:046a67617955321254c25dcffa15f1e0d237249e244286edebf0e3a4ea526a22 AS build
 ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo
 ENV PATH="/usr/local/cargo/bin:${PATH}"
 RUN apk add --no-cache ca-certificates build-base rustup perl pkgconf
@@ -22,7 +22,7 @@ RUN --mount=type=cache,id=appmon-phase9-cargo,target=/usr/local/cargo/registry \
     cargo build --locked --release -p appmon-agent --bin appmon-rule-check && \
     cp /build/target/release/appmon-rule-check /usr/local/bin/
 # Linux AMD64 deployment. Extract only the PostgreSQL client packages.
-FROM cgr.dev/chainguard/wolfi-base@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc AS unpack
+FROM cgr.dev/chainguard/wolfi-base@sha256:046a67617955321254c25dcffa15f1e0d237249e244286edebf0e3a4ea526a22 AS unpack
 RUN apk add --no-cache dpkg
 
 FROM unpack AS pgtools
@@ -34,7 +34,7 @@ ADD --checksum=sha256:b93ae6e06672919c28eb018e7e13af34f1a94fc357f21e28488d339faf
 RUN dpkg-deb -x /libpq5.deb /out && dpkg-deb -f /libpq5.deb > /libpq5.control && \
     cp -L /out/usr/lib/x86_64-linux-gnu/libpq.so.5 /tmp/libpq.so.5
 
-FROM cgr.dev/chainguard/wolfi-base@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc
+FROM cgr.dev/chainguard/wolfi-base@sha256:046a67617955321254c25dcffa15f1e0d237249e244286edebf0e3a4ea526a22
 RUN apk add --no-cache ca-certificates libgcc bash age liblz4-1 libzstd1 zlib \
     so:libldap.so.2 so:libgssapi_krb5.so.2 so:libssl.so.3
 COPY --from=runtime_tools /tmp/libpq.so.5 /usr/lib/
