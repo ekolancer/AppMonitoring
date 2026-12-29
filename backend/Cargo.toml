@@ -35,7 +35,7 @@ tokio-util = { version = "0.7", features = ["rt", "io"] }
 # Enable migration and type support on PostgreSQL only. The umbrella
 # features also resolve the optional MySQL driver and its older RSA crate.
 sqlx = { version = "=0.8.6", default-features = false, features = ["runtime-tokio-rustls", "postgres", "derive"] }
-sqlx-postgres = { version = "=0.8.6", features = ["chrono", "uuid", "json", "migrate"] }
+sqlx-postgres = { version = "=0.9.1", features = ["chrono", "uuid", "json", "migrate"] }
 appmon-migrations = { path = "migration-bundle" }
 serde = { version = "1", features = ["derive"] }
 tracing = "0.1"
