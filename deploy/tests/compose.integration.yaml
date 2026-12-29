@@ -57,7 +57,7 @@ services:
       db: {condition: service_healthy}
   frontend:
     image: app-mon-rust-frontend:phase10-amd64
-    build: {context: ../../frontend/netwatch-ui}
+    build: {context: ../../frontend}
     user: "101:101"
     ports: ["127.0.0.1:3223:8080"]
     platform: linux/amd64

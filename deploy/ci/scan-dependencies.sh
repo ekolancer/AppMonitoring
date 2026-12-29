@@ -27,7 +27,7 @@ case "$component" in
         ;;
     npm)
         [[ $# == 2 ]]
-        cp frontend/netwatch-ui/package.json frontend/netwatch-ui/package-lock.json "$working/input/"
+        cp frontend/package.json frontend/package-lock.json "$working/input/"
         scan=(filesystem --include-dev-deps /input)
         ;;
     image)

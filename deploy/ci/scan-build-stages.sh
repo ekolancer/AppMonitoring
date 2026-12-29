@@ -28,5 +28,5 @@ scan_stage pgtools Dockerfile pgtools .
 scan_stage runtime_tools Dockerfile runtime_tools .
 scan_stage extension deploy/production/Dockerfile.db extension .
 scan_stage tools deploy/production/Dockerfile.db tools .
-scan_stage frontend-build frontend/netwatch-ui/Dockerfile build frontend/netwatch-ui
+scan_stage frontend-build frontend/Dockerfile build frontend
 echo 'Also check the Debian package versions in /usr/share/appmon/packages against the vendor tracker.'

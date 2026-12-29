@@ -170,7 +170,7 @@
         }
       },
       "build": {
-        "context": "./frontend/netwatch-ui"
+        "context": "./frontend"
       },
       "healthcheck": {
         "test": [

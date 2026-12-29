@@ -30,7 +30,7 @@ jobs:
       - run: docker run --rm --entrypoint sh app-mon-rust-backend:phase10-amd64 -c '! command -v python3 && ! command -v python'
       - run: docker build -f deploy/production/Dockerfile.db -t appmon-database:ci .
       - run: docker run --rm --entrypoint sh appmon-database:ci -c '! command -v python3 && ! command -v python'
-      - run: docker build -t app-mon-rust-frontend:phase10-amd64 frontend/netwatch-ui
+      - run: docker build -t app-mon-rust-frontend:phase10-amd64 frontend
       - run: docker run --rm --entrypoint sh app-mon-rust-frontend:phase10-amd64 -c '! command -v python3 && ! command -v python'
       - run: python3 agent/tests/linux-package-check.py
       - run: python3 agent/tests/integration-check.py
@@ -46,14 +46,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: frontend/netwatch-ui
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20.20.2'
           cache: npm
-          cache-dependency-path: frontend/netwatch-ui/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=high
       - run: npm run lint:pilot

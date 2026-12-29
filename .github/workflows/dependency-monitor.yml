@@ -7,7 +7,7 @@ on:
       - Cargo.lock
       - '**/Cargo.toml'
       - rust-toolchain.toml
-      - frontend/netwatch-ui/package*.json
+      - frontend/package*.json
       - Dockerfile
       - '**/Dockerfile*'
       - '**/compose*.yaml'
@@ -21,7 +21,7 @@ on:
       - Cargo.lock
       - '**/Cargo.toml'
       - rust-toolchain.toml
-      - frontend/netwatch-ui/package*.json
+      - frontend/package*.json
       - Dockerfile
       - '**/Dockerfile*'
       - '**/compose*.yaml'
@@ -71,8 +71,8 @@ jobs:
             dockerfile: Dockerfile
             context: .
           - component: frontend
-            dockerfile: frontend/netwatch-ui/Dockerfile
-            context: frontend/netwatch-ui
+            dockerfile: frontend/Dockerfile
+            context: frontend
           - component: database
             dockerfile: deploy/production/Dockerfile.db
             context: .
