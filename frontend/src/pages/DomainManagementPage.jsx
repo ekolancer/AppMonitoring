@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   Globe,
+  LockKeyhole,
   RefreshCw,
   Search,
   Edit2,
@@ -55,6 +56,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import "./domain-management.css";
+import "./noc-dashboard.css";
+import "./noc-domains.css";
 import { api } from "../lib/api";
 import { ENVIRONMENT_LABELS, environmentLabel } from "../lib/domain-groups";
 import { parseDomainTags, tagKey, tagOptions } from "../lib/domain-tags";
@@ -790,6 +793,318 @@ export function DomainDetailPanel({
     },
   ];
 
+  const ownerFields = (
+    <>
+      {fields.map(({ key, label, icon: Icon, placeholder }) => (
+        <FieldRow key={key} icon={Icon} label={label}>
+          {editing ? (
+            <input
+              className="dm-input"
+              aria-label={label}
+              value={form[key]}
+              onChange={(event) => set(key, event.target.value)}
+              placeholder={placeholder}
+            />
+          ) : (
+            <span>{domain[key] || <Muted>—</Muted>}</span>
+          )}
+        </FieldRow>
+      ))}
+    </>
+  );
+  const httpFields = (
+    <>
+      <FieldRow icon={Globe} label="Status HTTP yang diterima">
+        {editing ? (
+          <input
+            className="dm-input"
+            aria-label="Status HTTP yang diterima"
+            value={httpCodes}
+            onChange={(event) => setHttpCodes(event.target.value)}
+            placeholder="200, 204 (kosong untuk kebijakan bawaan)"
+          />
+        ) : (
+          <span>{savedHttpCodes || "Kebijakan bawaan"}</span>
+        )}
+      </FieldRow>
+      <FieldRow icon={Globe} label="Keyword wajib HTTP">
+        {editing ? (
+          <input
+            className="dm-input"
+            aria-label="Keyword wajib HTTP"
+            value={form.required_http_keyword}
+            onChange={(event) => set("required_http_keyword", event.target.value)}
+            placeholder="Peka huruf besar dan kecil"
+          />
+        ) : (
+          <span>{domain.required_http_keyword || <Muted>—</Muted>}</span>
+        )}
+      </FieldRow>
+      <FieldRow icon={Globe} label="Keyword terlarang HTTP">
+        {editing ? (
+          <input
+            className="dm-input"
+            aria-label="Keyword terlarang HTTP"
+            value={form.forbidden_http_keyword}
+            onChange={(event) => set("forbidden_http_keyword", event.target.value)}
+            placeholder="Peka huruf besar dan kecil"
+          />
+        ) : (
+          <span>{domain.forbidden_http_keyword || <Muted>—</Muted>}</span>
+        )}
+      </FieldRow>
+      <FieldRow icon={Globe} label="Judul halaman HTML yang diharapkan">
+        {editing ? (
+          <input
+            className="dm-input"
+            aria-label="Judul halaman HTML yang diharapkan"
+            value={form.expected_http_title}
+            onChange={(event) => set("expected_http_title", event.target.value)}
+            placeholder="Peka huruf besar dan kecil"
+          />
+        ) : (
+          <span>{domain.expected_http_title || <Muted>—</Muted>}</span>
+        )}
+      </FieldRow>
+      <FieldRow icon={Globe} label="Deteksi perubahan judul">
+        {editing ? (
+          <div>
+            <div className="flex items-center gap-2">
+              <Toggle label="Pantau perubahan judul" value={trackTitle} onChange={setTrackTitle} disabled={saving} />
+              Pantau perubahan judul
+            </div>
+            {trackTitle && (
+              <label>
+                Pola regex yang diabaikan, satu per baris
+                <textarea className="dm-input" rows={3} value={titlePatterns}
+                  onChange={event => setTitlePatterns(event.target.value)}
+                  placeholder={String.raw`\b\d{4}-\d{2}-\d{2}\b`} />
+              </label>
+            )}
+          </div>
+        ) : (
+          <span>{Array.isArray(domain.http_title_tracking)
+            ? `Aktif · ${domain.http_title_tracking.length} pola pengecualian`
+            : "Nonaktif"}</span>
+        )}
+      </FieldRow>
+      <FieldRow icon={Globe} label="Elemen konten yang dipantau">
+        {editing ? (
+          <div>
+            <textarea className="dm-input" rows={3} aria-label="Elemen konten yang dipantau"
+              aria-describedby="stable-selector-hint"
+              value={stableSelectors} onChange={event => setStableSelectors(event.target.value)}
+              placeholder={"#pengumuman\nh1.status"} />
+            <small id="stable-selector-hint">
+              Maksimal tiga selektor tag, ID, atau kelas. Tulis satu per baris dan pilih tepat satu elemen untuk tiap selektor.
+            </small>
+          </div>
+        ) : (
+          <span>{domain.stable_html_selectors?.join(", ") || <Muted>—</Muted>}</span>
+        )}
+      </FieldRow>
+      <FieldRow icon={Globe} label="URL akhir yang diharapkan">
+        {editing ? (
+          <input
+            className="dm-input"
+            aria-label="URL akhir yang diharapkan"
+            value={form.expected_http_final_url}
+            onChange={(event) => set("expected_http_final_url", event.target.value)}
+            placeholder="https://example.com/health"
+          />
+        ) : (
+          <span>{domain.expected_http_final_url || <Muted>—</Muted>}</span>
+        )}
+      </FieldRow>
+      {RESPONSE_SIZE_FIELDS.map(([key, label]) => (
+        <FieldRow key={key} icon={Globe} label={label}>
+          {editing ? (
+            <input className="dm-input" aria-label={label} type="number" min={0} max={1048576}
+              value={form[key] ?? ""}
+              onChange={event => set(key, event.target.value === "" ? null : Number(event.target.value))}
+              placeholder="Tanpa batas konfigurasi" />
+          ) : (
+            <span>{domain[key] == null ? <Muted>—</Muted> : `${domain[key].toLocaleString("id-ID")} byte`}</span>
+          )}
+        </FieldRow>
+      ))}
+    </>
+  );
+  const endpointFields = (
+    <>
+      <FieldRow icon={Globe} label="Endpoint tambahan">
+        {editing ? (
+          <div>
+            <textarea
+              className="dm-input"
+              aria-label="Endpoint tambahan"
+              aria-describedby="dm-endpoint-note"
+              rows={3}
+              value={endpointPaths}
+              onChange={(event) => setEndpointPaths(event.target.value)}
+              placeholder={"/login\n!/api/health"}
+            />
+            <span id="dm-endpoint-note">
+              Maksimal tiga path, satu per baris. Awali dengan ! jika kegagalan endpoint memengaruhi status domain.
+            </span>
+            {[...new Set(endpointList.map(endpoint => endpoint.path).filter(Boolean))].slice(0, 3).map(path => (
+              <fieldset key={path}>
+                <legend>Validasi JSON {path}</legend>
+                <label>
+                  Penunjuk field
+                  <input className="dm-input" value={endpointRules[path]?.pointer ?? ""}
+                    onChange={event => editEndpointRule(path, "pointer", event.target.value)}
+                    placeholder="/status" maxLength={128} />
+                </label>
+                <label>
+                  Nilai yang diharapkan
+                  <input className="dm-input" value={endpointRules[path]?.expected ?? ""}
+                    onChange={event => editEndpointRule(path, "expected", event.target.value)}
+                    placeholder={'"ok"'} maxLength={256} />
+                </label>
+              </fieldset>
+            ))}
+          </div>
+        ) : (
+          (domain.monitoring_endpoints ?? []).length > 0
+            ? <ul>{domain.monitoring_endpoints.map(({ path, required, json_validation }) => (
+              <li key={path}>{path} · {required ? "Wajib" : "Opsional"}{json_validation && " · Validasi JSON"}</li>
+            ))}</ul>
+            : <Muted>—</Muted>
+        )}
+      </FieldRow>
+    </>
+  );
+  const policyFields = (
+    <>
+      <FieldRow icon={Activity} label="Kritikalitas domain">
+        {editing ? (
+          <MetadataChoice label="Kritikalitas domain" value={form.criticality}
+            options={{ default: "Bawaan", ...CRITICALITY_LABELS }} onChange={value => set("criticality", value)} />
+        ) : (
+          <span>{CRITICALITY_LABELS[domain.criticality] ?? "Bawaan"}</span>
+        )}
+      </FieldRow>
+      {!editing && domain.default_incident_severity && (
+        <FieldRow icon={AlertCircle} label="Severity bawaan insiden">
+          <span>{domain.default_incident_severity}</span>
+        </FieldRow>
+      )}
+      <FieldRow icon={Clock} label="Profil monitoring">
+        {editing ? (
+          <MetadataChoice label="Profil monitoring" value={form.monitoring_profile}
+            options={MONITORING_PROFILES} onChange={value => set("monitoring_profile", value)} />
+        ) : (
+          <span>{MONITORING_PROFILES[domain.monitoring_profile] ?? "Standard"}</span>
+        )}
+      </FieldRow>
+      {MONITORING_OVERRIDES.map(({ key, effective, label, min, max }) => (
+        <FieldRow key={key} icon={Clock} label={label}>
+          {editing ? (
+            <input
+              className="dm-input"
+              aria-label={label}
+              type="number"
+              min={min}
+              max={max}
+              step={1}
+              placeholder="Bawaan"
+              value={form[key] ?? ""}
+              onChange={(event) => set(key, event.target.value === "" ? null : Number(event.target.value))}
+            />
+          ) : (
+            <span>
+              {domain.effective_monitoring
+                ? domain.effective_monitoring[effective] ?? "Adaptif"
+                : domain[key] ?? "Bawaan"}
+              {domain[key] != null && " (override)"}
+            </span>
+          )}
+        </FieldRow>
+      ))}
+    </>
+  );
+  const metadataFields = (
+    <>
+      <FieldRow icon={Server} label="Alamat IP">
+        <span className="dm-mono">{resolvedIP || <Muted>—</Muted>}</span>
+      </FieldRow>
+      <FieldRow icon={Tag} label="Tags">
+        {editing ? (
+          <input
+            className="dm-input"
+            aria-label="Tags"
+            value={form.tags}
+            onChange={(event) => set("tags", event.target.value)}
+            placeholder={t.dmTagsPlaceholder}
+          />
+        ) : (
+          <div className="dm-tags">
+            {domainTags.map((tag) => (
+              <span key={tagKey(tag)}>{tag}</span>
+            ))}
+            {!domainTags.length && <Muted>—</Muted>}
+          </div>
+        )}
+      </FieldRow>
+      <FieldRow icon={Globe} label="Lingkungan">
+        {editing ? (
+          <MetadataChoice label="Lingkungan domain" value={form.environment}
+            options={{ default: "Tanpa lingkungan", ...ENVIRONMENT_LABELS }} onChange={value => set("environment", value)} />
+        ) : (
+          <span>{environmentLabel(domain.environment)}</span>
+        )}
+      </FieldRow>
+      <FieldRow icon={Server} label="Kategori layanan">
+        {editing ? (
+          <ServiceTypeCombobox
+            value={form.service_type}
+            onChange={(value) => set("service_type", value)}
+            options={serviceTypeOptions}
+          />
+        ) : (
+          <span>{domain.service_type || <Muted>—</Muted>}</span>
+        )}
+      </FieldRow>
+      <div className="dm-description">
+        <FieldRow icon={FileText} label={t.dmDescription}>
+          {editing ? (
+            <textarea
+              className="dm-input"
+              aria-label={t.dmDescription}
+              rows={4}
+              value={form.description}
+              onChange={(event) => set("description", event.target.value)}
+              placeholder={t.dmDescPlaceholder}
+            />
+          ) : (
+            <p>
+              {domain.description || <Muted>Belum ada keterangan.</Muted>}
+            </p>
+          )}
+        </FieldRow>
+      </div>
+      <div className="dm-description">
+        <FieldRow icon={FileText} label="Catatan operasional">
+          {editing ? (
+            <textarea className="dm-input" aria-label="Catatan operasional" rows={4}
+              maxLength={4000} value={form.operational_note}
+              onChange={(event) => set("operational_note", event.target.value)} />
+          ) : (
+            <p>{domain.operational_note || <Muted>Belum ada catatan.</Muted>}</p>
+          )}
+          {domain.operational_note_updated_at && domain.operational_note_updated_by && (
+            <small className="dm-note-editor">
+              Terakhir diubah oleh {domain.operational_note_updated_by} ·{" "}
+              <time dateTime={domain.operational_note_updated_at}>
+                {fmtDt(domain.operational_note_updated_at)} WIB
+              </time>
+            </small>
+          )}
+        </FieldRow>
+      </div>
+    </>
+  );
   return (
     <div className="dm-detail" aria-busy={saving}>
       <section className="dm-detail-hero">
@@ -797,7 +1112,7 @@ export function DomainDetailPanel({
           {onBack && <nav aria-label="Breadcrumb" className="dm-breadcrumb">
             <button onClick={onBack} disabled={saving}>
               <ArrowLeft size={13} />
-              Domain
+              Manajemen domain
             </button>
             <ChevronRight size={12} />
             <span>{editing ? "Edit" : "Detail"}</span>
@@ -809,7 +1124,7 @@ export function DomainDetailPanel({
                 className="dm-badge"
                 data-tone={currentActive ? "success" : "neutral"}
               >
-                {currentActive ? "Active" : "Paused"}
+                {onBack ? (currentActive ? "Aktif" : "Dijeda") : (currentActive ? "Active" : "Paused")}
               </span>
               <span className="dm-badge dm-service-badge">
                 {(editing ? form.service_type : domain.service_type) ||
@@ -852,7 +1167,7 @@ export function DomainDetailPanel({
                     onChange={(value) => set("is_active", value)}
                   />
                 )}
-                <span>{currentActive ? "Active" : "Paused"}</span>
+                <span>{onBack ? (currentActive ? "Aktif" : "Dijeda") : (currentActive ? "Active" : "Paused")}</span>
               </div>
             </div>
           </div>
@@ -928,302 +1243,20 @@ export function DomainDetailPanel({
         </p>
       )}
       <section className="dm-metadata">
-        <h3>Metadata Domain</h3>
+        {!onBack && <h3>Metadata Domain</h3>}
         {isAdmin && !editing && <ConfigRevisionHistory domain={domain.domain} revision={domain.metadata_revision} />}
         <fieldset className="dm-metadata-fields" disabled={saving}>
           <legend className="sr-only">Metadata {domain.domain}</legend>
-          {fields.map(({ key, label, icon: Icon, placeholder }) => (
-            <FieldRow key={key} icon={Icon} label={label}>
-              {editing ? (
-                <input
-                  className="dm-input"
-                  aria-label={label}
-                  value={form[key]}
-                  onChange={(event) => set(key, event.target.value)}
-                  placeholder={placeholder}
-                />
-              ) : (
-                <span>{domain[key] || <Muted>—</Muted>}</span>
-              )}
-            </FieldRow>
-          ))}
-          <FieldRow icon={Globe} label="Status HTTP yang diterima">
-            {editing ? (
-              <input
-                className="dm-input"
-                aria-label="Status HTTP yang diterima"
-                value={httpCodes}
-                onChange={(event) => setHttpCodes(event.target.value)}
-                placeholder="200, 204 (kosong untuk kebijakan bawaan)"
-              />
-            ) : (
-              <span>{savedHttpCodes || "Kebijakan bawaan"}</span>
-            )}
-          </FieldRow>
-          <FieldRow icon={Globe} label="Keyword wajib HTTP">
-            {editing ? (
-              <input
-                className="dm-input"
-                aria-label="Keyword wajib HTTP"
-                value={form.required_http_keyword}
-                onChange={(event) => set("required_http_keyword", event.target.value)}
-                placeholder="Peka huruf besar dan kecil"
-              />
-            ) : (
-              <span>{domain.required_http_keyword || <Muted>—</Muted>}</span>
-            )}
-          </FieldRow>
-          <FieldRow icon={Globe} label="Keyword terlarang HTTP">
-            {editing ? (
-              <input
-                className="dm-input"
-                aria-label="Keyword terlarang HTTP"
-                value={form.forbidden_http_keyword}
-                onChange={(event) => set("forbidden_http_keyword", event.target.value)}
-                placeholder="Peka huruf besar dan kecil"
-              />
-            ) : (
-              <span>{domain.forbidden_http_keyword || <Muted>—</Muted>}</span>
-            )}
-          </FieldRow>
-          <FieldRow icon={Globe} label="Judul halaman HTML yang diharapkan">
-            {editing ? (
-              <input
-                className="dm-input"
-                aria-label="Judul halaman HTML yang diharapkan"
-                value={form.expected_http_title}
-                onChange={(event) => set("expected_http_title", event.target.value)}
-                placeholder="Peka huruf besar dan kecil"
-              />
-            ) : (
-              <span>{domain.expected_http_title || <Muted>—</Muted>}</span>
-            )}
-          </FieldRow>
-          <FieldRow icon={Globe} label="Deteksi perubahan judul">
-            {editing ? (
-              <div>
-                <div className="flex items-center gap-2">
-                  <Toggle label="Pantau perubahan judul" value={trackTitle} onChange={setTrackTitle} disabled={saving} />
-                  Pantau perubahan judul
-                </div>
-                {trackTitle && (
-                  <label>
-                    Pola regex yang diabaikan, satu per baris
-                    <textarea className="dm-input" rows={3} value={titlePatterns}
-                      onChange={event => setTitlePatterns(event.target.value)}
-                      placeholder={String.raw`\b\d{4}-\d{2}-\d{2}\b`} />
-                  </label>
-                )}
-              </div>
-            ) : (
-              <span>{Array.isArray(domain.http_title_tracking)
-                ? `Aktif · ${domain.http_title_tracking.length} pola pengecualian`
-                : "Nonaktif"}</span>
-            )}
-          </FieldRow>
-          <FieldRow icon={Globe} label="Elemen konten yang dipantau">
-            {editing ? (
-              <div>
-                <textarea className="dm-input" rows={3} aria-label="Elemen konten yang dipantau"
-                  aria-describedby="stable-selector-hint"
-                  value={stableSelectors} onChange={event => setStableSelectors(event.target.value)}
-                  placeholder={"#pengumuman\nh1.status"} />
-                <small id="stable-selector-hint">
-                  Maksimal tiga selektor tag, ID, atau kelas. Tulis satu per baris dan pilih tepat satu elemen untuk tiap selektor.
-                </small>
-              </div>
-            ) : (
-              <span>{domain.stable_html_selectors?.join(", ") || <Muted>—</Muted>}</span>
-            )}
-          </FieldRow>
-          <FieldRow icon={Globe} label="URL akhir yang diharapkan">
-            {editing ? (
-              <input
-                className="dm-input"
-                aria-label="URL akhir yang diharapkan"
-                value={form.expected_http_final_url}
-                onChange={(event) => set("expected_http_final_url", event.target.value)}
-                placeholder="https://example.com/health"
-              />
-            ) : (
-              <span>{domain.expected_http_final_url || <Muted>—</Muted>}</span>
-            )}
-          </FieldRow>
-          {RESPONSE_SIZE_FIELDS.map(([key, label]) => (
-            <FieldRow key={key} icon={Globe} label={label}>
-              {editing ? (
-                <input className="dm-input" aria-label={label} type="number" min={0} max={1048576}
-                  value={form[key] ?? ""}
-                  onChange={event => set(key, event.target.value === "" ? null : Number(event.target.value))}
-                  placeholder="Tanpa batas konfigurasi" />
-              ) : (
-                <span>{domain[key] == null ? <Muted>—</Muted> : `${domain[key].toLocaleString("id-ID")} byte`}</span>
-              )}
-            </FieldRow>
-          ))}
-          <FieldRow icon={Globe} label="Endpoint tambahan">
-            {editing ? (
-              <div>
-                <textarea
-                  className="dm-input"
-                  aria-label="Endpoint tambahan"
-                  aria-describedby="dm-endpoint-note"
-                  rows={3}
-                  value={endpointPaths}
-                  onChange={(event) => setEndpointPaths(event.target.value)}
-                  placeholder={"/login\n!/api/health"}
-                />
-                <span id="dm-endpoint-note">
-                  Maksimal tiga path, satu per baris. Awali dengan ! jika kegagalan endpoint memengaruhi status domain.
-                </span>
-                {[...new Set(endpointList.map(endpoint => endpoint.path).filter(Boolean))].slice(0, 3).map(path => (
-                  <fieldset key={path}>
-                    <legend>Validasi JSON {path}</legend>
-                    <label>
-                      Penunjuk field
-                      <input className="dm-input" value={endpointRules[path]?.pointer ?? ""}
-                        onChange={event => editEndpointRule(path, "pointer", event.target.value)}
-                        placeholder="/status" maxLength={128} />
-                    </label>
-                    <label>
-                      Nilai yang diharapkan
-                      <input className="dm-input" value={endpointRules[path]?.expected ?? ""}
-                        onChange={event => editEndpointRule(path, "expected", event.target.value)}
-                        placeholder={'"ok"'} maxLength={256} />
-                    </label>
-                  </fieldset>
-                ))}
-              </div>
-            ) : (
-              (domain.monitoring_endpoints ?? []).length > 0
-                ? <ul>{domain.monitoring_endpoints.map(({ path, required, json_validation }) => (
-                  <li key={path}>{path} · {required ? "Wajib" : "Opsional"}{json_validation && " · Validasi JSON"}</li>
-                ))}</ul>
-                : <Muted>—</Muted>
-            )}
-          </FieldRow>
-          <FieldRow icon={Activity} label="Kritikalitas domain">
-            {editing ? (
-              <MetadataChoice label="Kritikalitas domain" value={form.criticality}
-                options={{ default: "Bawaan", ...CRITICALITY_LABELS }} onChange={value => set("criticality", value)} />
-            ) : (
-              <span>{CRITICALITY_LABELS[domain.criticality] ?? "Bawaan"}</span>
-            )}
-          </FieldRow>
-          {!editing && domain.default_incident_severity && (
-            <FieldRow icon={AlertCircle} label="Severity bawaan insiden">
-              <span>{domain.default_incident_severity}</span>
-            </FieldRow>
+          {onBack ? (
+            <>
+              <section><h3>Metadata domain</h3>{ownerFields}{metadataFields}</section>
+              <section><h3>Kebijakan monitoring</h3>{policyFields}</section>
+              <section><h3>Validasi HTTP</h3>{httpFields}</section>
+              <section><h3>Endpoint &amp; JSON</h3>{endpointFields}</section>
+            </>
+          ) : (
+            <>{ownerFields}{httpFields}{endpointFields}{policyFields}{metadataFields}</>
           )}
-          <FieldRow icon={Clock} label="Profil monitoring">
-            {editing ? (
-              <MetadataChoice label="Profil monitoring" value={form.monitoring_profile}
-                options={MONITORING_PROFILES} onChange={value => set("monitoring_profile", value)} />
-            ) : (
-              <span>{MONITORING_PROFILES[domain.monitoring_profile] ?? "Standard"}</span>
-            )}
-          </FieldRow>
-          {MONITORING_OVERRIDES.map(({ key, effective, label, min, max }) => (
-            <FieldRow key={key} icon={Clock} label={label}>
-              {editing ? (
-                <input
-                  className="dm-input"
-                  aria-label={label}
-                  type="number"
-                  min={min}
-                  max={max}
-                  step={1}
-                  placeholder="Bawaan"
-                  value={form[key] ?? ""}
-                  onChange={(event) => set(key, event.target.value === "" ? null : Number(event.target.value))}
-                />
-              ) : (
-                <span>
-                  {domain.effective_monitoring
-                    ? domain.effective_monitoring[effective] ?? "Adaptif"
-                    : domain[key] ?? "Bawaan"}
-                  {domain[key] != null && " (override)"}
-                </span>
-              )}
-            </FieldRow>
-          ))}
-          <FieldRow icon={Server} label="Alamat IP">
-            <span className="dm-mono">{resolvedIP || <Muted>—</Muted>}</span>
-          </FieldRow>
-          <FieldRow icon={Tag} label="Tags">
-            {editing ? (
-              <input
-                className="dm-input"
-                aria-label="Tags"
-                value={form.tags}
-                onChange={(event) => set("tags", event.target.value)}
-                placeholder={t.dmTagsPlaceholder}
-              />
-            ) : (
-              <div className="dm-tags">
-                {domainTags.map((tag) => (
-                  <span key={tagKey(tag)}>{tag}</span>
-                ))}
-                {!domainTags.length && <Muted>—</Muted>}
-              </div>
-            )}
-          </FieldRow>
-          <FieldRow icon={Globe} label="Lingkungan">
-            {editing ? (
-              <MetadataChoice label="Lingkungan domain" value={form.environment}
-                options={{ default: "Tanpa lingkungan", ...ENVIRONMENT_LABELS }} onChange={value => set("environment", value)} />
-            ) : (
-              <span>{environmentLabel(domain.environment)}</span>
-            )}
-          </FieldRow>
-          <FieldRow icon={Server} label="Kategori layanan">
-            {editing ? (
-              <ServiceTypeCombobox
-                value={form.service_type}
-                onChange={(value) => set("service_type", value)}
-                options={serviceTypeOptions}
-              />
-            ) : (
-              <span>{domain.service_type || <Muted>—</Muted>}</span>
-            )}
-          </FieldRow>
-          <div className="dm-description">
-            <FieldRow icon={FileText} label={t.dmDescription}>
-              {editing ? (
-                <textarea
-                  className="dm-input"
-                  aria-label={t.dmDescription}
-                  rows={4}
-                  value={form.description}
-                  onChange={(event) => set("description", event.target.value)}
-                  placeholder={t.dmDescPlaceholder}
-                />
-              ) : (
-                <p>
-                  {domain.description || <Muted>Belum ada keterangan.</Muted>}
-                </p>
-              )}
-            </FieldRow>
-          </div>
-          <div className="dm-description">
-            <FieldRow icon={FileText} label="Catatan operasional">
-              {editing ? (
-                <textarea className="dm-input" aria-label="Catatan operasional" rows={4}
-                  maxLength={4000} value={form.operational_note}
-                  onChange={(event) => set("operational_note", event.target.value)} />
-              ) : (
-                <p>{domain.operational_note || <Muted>Belum ada catatan.</Muted>}</p>
-              )}
-              {domain.operational_note_updated_at && domain.operational_note_updated_by && (
-                <small className="dm-note-editor">
-                  Terakhir diubah oleh {domain.operational_note_updated_by} ·{" "}
-                  <time dateTime={domain.operational_note_updated_at}>
-                    {fmtDt(domain.operational_note_updated_at)} WIB
-                  </time>
-                </small>
-              )}
-            </FieldRow>
-          </div>
         </fieldset>
         {error && (
           <p role="alert" className="dm-feedback dm-feedback-error">
@@ -1491,6 +1524,27 @@ function BulkDomainDialog({ domains, mode, sourceOptions, onClose, onSaved }) {
   );
 }
 
+function MonitoringSummary({ stats, unavailable }) {
+  const percent = !unavailable && stats.total ? Math.round(100 * stats.active / stats.total) : null;
+  return (
+    <section className="dm-overview" aria-label="Ringkasan status monitoring">
+      <dl>
+        <div><dt>Total domain</dt><dd>{unavailable ? "—" : stats.total}</dd></div>
+        <div><dt>Monitor aktif</dt><dd>{unavailable ? "—" : stats.active}</dd></div>
+        <div><dt>Dijeda</dt><dd>{unavailable ? "—" : stats.paused}</dd></div>
+      </dl>
+      <div className="dm-schedule">
+        <div>Jadwal monitoring aktif <strong>{percent == null ? "—" : percent + "%"}</strong></div>
+        <div aria-hidden="true" className="dm-meter" style={{
+          "--segments": Math.min(stats.total || 1, 24),
+          "--active": percent == null ? "0%" : (100 * stats.active / stats.total) + "%",
+        }} data-empty={percent == null} />
+        <p>Status online dan offline tersedia di Dashboard.</p>
+      </div>
+    </section>
+  );
+}
+
 function FilterPanel({
   search,
   setSearch,
@@ -1511,7 +1565,7 @@ function FilterPanel({
   totalCount,
   publicOptions,
 }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const filterId = useId();
   const count =
     filterStatuses.length +
@@ -1546,20 +1600,21 @@ function FilterPanel({
           )}
         </div>
         <button
-          className="dm-button dm-mobile-filter"
-          aria-expanded={mobileOpen}
+          className="dm-button dm-mobile-filter dm-filter-toggle"
+          aria-expanded={filtersOpen}
           aria-controls={filterId}
-          onClick={() => setMobileOpen((open) => !open)}
+          onClick={() => setFiltersOpen((open) => !open)}
         >
           <SlidersHorizontal size={15} />
           Filter{count > 0 && <span className="dm-filter-count">{count}</span>}
           <ChevronDown size={13} />
         </button>
+        <span className="dm-page-size">{PAGE_SIZE} domain per halaman</span>
       </div>
       <div
         id={filterId}
         className="dm-filter-controls"
-        data-expanded={mobileOpen}
+        data-expanded={filtersOpen}
       >
         <FilterDropdown
           label="Status Monitor"
@@ -1650,6 +1705,7 @@ function DomainTableRowFull({
     sslChange.issuer && "penerbit",
     sslChange.validity && "masa berlaku",
   ].filter(Boolean).join(", ");
+  const visibility = domain.public_label || (domain.is_public ? "Public" : "Internal");
   const issuer = entry?.ssl?.issuer;
   const days = entry?.ssl?.days_remaining;
   return (
@@ -1671,27 +1727,21 @@ function DomainTableRowFull({
         <button className="dm-domain-name" onClick={() => onEdit(domain)}>
           {domain.domain}
         </button>
-        {tags.length > 0 && (
-          <div className="dm-tags">
-            {tags.slice(0, 3).map((tag, index) => (
-              <span key={`${tag}-${index}`}>{tag}</span>
-            ))}
-            {tags.length > 3 && (
-              <span title={tags.slice(3).join(", ")}>+{tags.length - 3}</span>
-            )}
-          </div>
-        )}
-        {domain.environment && <span className="text-xs text-nw-text-secondary">{environmentLabel(domain.environment)}</span>}
-        <span className="dm-identity-ip dm-mono">{resolvedIP || "—"}</span>
-      </div>
-      <div className="dm-row-ip dm-cell">
-        <span className="dm-cell-label">Alamat IP</span>
-        <span className="dm-mono">{resolvedIP || "—"}</span>
+        <div className="dm-identity-meta">
+          <span className="dm-mono">{resolvedIP || "—"}</span>
+          {domain.environment && <span>{environmentLabel(domain.environment)}</span>}
+        </div>
+        <div className="dm-tags">
+          {tags.slice(0, 3).map((tag, index) => <span key={index}>{tag}</span>)}
+          {tags.length > 3 && <span title={tags.slice(3).join(", ")}>+{tags.length - 3}</span>}
+          <span className="dm-visibility">{visibility}</span>
+        </div>
       </div>
       <div className="dm-ssl-cell">
         <div className="dm-ssl-expiry dm-cell">
           <span className="dm-cell-label">Masa berlaku SSL</span>
           <span className="dm-ssl-days" style={{ color: sslDaysColor(days) }}>
+            <LockKeyhole aria-hidden="true" size={15} />
             {days == null
               ? "—"
               : days < 0
@@ -1741,7 +1791,7 @@ function DomainTableRowFull({
             onChange={(value) => onToggleField(domain, "in_use", value)}
           />
           <span className="dm-switch-label">
-            {inUse ? T.ID.dmStatInUse : T.ID.dmStatUnused}
+            {inUse ? "Digunakan" : "Tidak dipakai"}
           </span>
         </div>
         <div className="dm-row-monitor dm-cell">
@@ -1753,7 +1803,7 @@ function DomainTableRowFull({
             onChange={(value) => onToggleField(domain, "is_active", value)}
           />
           <span className="dm-switch-label">
-            {isActive ? "Active" : "Paused"}
+            {isActive ? "Aktif" : "Dijeda"}
           </span>
         </div>
       </div>
@@ -2212,7 +2262,7 @@ export function DomainManagementPage({
   const sortValue = `${sort.column || "default"}:${sort.direction}`;
 
   return (
-    <div className="dm-page">
+    <div className="dm-page noc-domains">
       <ScrollArea
         key={selectedDomain?.domain || "domain-list"}
         className="flex-1 min-h-0"
@@ -2240,8 +2290,8 @@ export function DomainManagementPage({
             <header className="dm-page-header">
               <div className="dm-page-heading">
                 <div>
-                  <h1>{t.domainManagement}</h1>
-                  <p>{t.dmSubtitle}</p>
+                  <h1>Manajemen domain</h1>
+                  <p>Kelola inventaris, pemantauan, dan kebijakan tiap domain.</p>
                 </div>
                 <div className="dm-page-actions">
                   <button
@@ -2267,36 +2317,13 @@ export function DomainManagementPage({
                       onClick={() => setShowAdd(true)}
                     >
                       <Plus size={17} />
-                      <span className="dm-add-desktop">{t.dmAddNew}</span>
-                      <span className="dm-add-mobile">Tambah Domain</span>
+                      <span className="dm-add-desktop">Tambah domain</span>
+                      <span className="dm-add-mobile">Tambah domain</span>
                     </button>
                   )}
                 </div>
               </div>
-              <div
-                className="dm-stats"
-                aria-label="Ringkasan status monitoring"
-              >
-                <span>
-                  <i className="dm-status-dot" />
-                  <strong>{stats.total}</strong>Total
-                </span>
-                <span>
-                  <i
-                    className="dm-status-dot"
-                    style={{ background: DT.success }}
-                  />
-                  <strong>{stats.active}</strong>Active
-                </span>
-                <span>
-                  <i className="dm-status-dot" />
-                  <strong>{stats.paused}</strong>Paused
-                </span>
-              </div>
-              <p className="dm-context">
-                Active berarti pemantauan terjadwal aktif. Status Online/Offline
-                tersedia di Dashboard.
-              </p>
+              <MonitoringSummary stats={stats} unavailable={loading || Boolean(error)} />
               <FilterPanel
                 search={search}
                 setSearch={setSearch}
@@ -2364,7 +2391,7 @@ export function DomainManagementPage({
                       onClick={() => setShowAdd(true)}
                     >
                       <Plus size={16} />
-                      {t.dmAddNew}
+                      Tambah domain
                     </button>
                   )}
                 </div>
