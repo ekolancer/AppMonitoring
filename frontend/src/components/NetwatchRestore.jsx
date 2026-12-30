@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { History } from "lucide-react";
-import { DataCheck, FilePicker, PanelIcon } from "./data-tools/Controls";
+import { Activity, CircleCheck, Clock3, Database } from "lucide-react";
+import { DataCheck, FilePicker } from "./data-tools/Controls";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
 
@@ -76,12 +76,13 @@ export function NetwatchRestore({ disabled, onBusyChange }) {
   }
   const blocked = disabled || loading || sending || pending(job);
   const result = job?.result;
-  return <section className="data-panel data-feature space-y-4" aria-labelledby="netwatch-restore-title">
+  const progress = ["ready", "activating", "completed"].includes(phase) ? 4 : phases.indexOf(phase);
+  return <div className="backup-panels backup-restore">
+    <section className="data-panel space-y-4" aria-labelledby="netwatch-restore-title">
     <div className="data-panel-title">
-      <PanelIcon icon={History} />
-      <div><h2 id="netwatch-restore-title">Pulihkan histori NetWatch</h2><p className="data-muted">Gunakan satu file .dump tepercaya. Histori diperiksa pada database terpisah sebelum diaktifkan.</p></div>
+      <div><h2 id="netwatch-restore-title"><Database />Pulihkan histori NetWatch</h2><p className="data-muted">Gunakan satu file .dump tepercaya. Histori diperiksa pada database terpisah sebelum diaktifkan.</p></div>
     </div>
-    <form className="data-rule flex flex-wrap items-center justify-between gap-3 pt-4" onSubmit={e => { e.preventDefault(); action(async () => {
+    <form className="flex flex-col items-start gap-5" onSubmit={e => { e.preventDefault(); action(async () => {
       if (!file || !trusted) throw new Error("Pilih file backup dan konfirmasikan sumbernya.");
       if (!file.name.toLowerCase().endsWith(".dump") || file.size > 50 * 1024 * 1024) throw new Error("Pilih file .dump maksimal 50 MiB.");
       const accepted = await api.uploadNetwatchBackup(file, { trusted });
@@ -101,18 +102,28 @@ export function NetwatchRestore({ disabled, onBusyChange }) {
       </button>
     </form>
     {error && !confirming && <p role="alert" className="text-sm text-nw-danger">{error}</p>}
-    {job && <div className="space-y-3 border-t border-nw-border pt-4">
-      <p role="status" aria-live="polite" className="text-sm font-medium">{labels[job.phase] || "Memeriksa status pemulihan"}</p>
-      <p className="text-sm text-nw-text-secondary break-all">{job.filename}</p>
-      {phases.includes(job.phase) && job.phase !== "ready" && <ol className="list-decimal pl-5 text-sm space-y-1">{phases.slice(0, 4).map((phase, index) => <li key={phase} aria-current={phase === job.phase ? "step" : undefined} className={index > phases.indexOf(job.phase) ? "text-nw-text-secondary" : ""}>{labels[phase]}{index < phases.indexOf(job.phase) ? " — selesai" : ""}</li>)}</ol>}
+    </section>
+    <section className="data-panel space-y-4" aria-labelledby="restore-progress">
+      <h2 id="restore-progress"><Activity />Status pemulihan</h2>
+      <p role="status" className="text-sm">{loading ? "Memeriksa status pemulihan…" : job
+        ? labels[phase] || "Memeriksa status pemulihan" : file?.name || "Belum ada file yang dipilih"}</p>
+      {job && <p className="data-muted break-all">{job.filename}</p>}
+      <ol className="restore-steps">
+        {phases.slice(0, 4).map((step, index) => <li key={step} aria-current={step === phase ? "step" : undefined}>
+          {index < progress ? <><CircleCheck size={17} /><span className="sr-only">Selesai · </span></> : <Clock3 size={17} />}
+          {labels[step]}
+        </li>)}
+      </ol>
+      {job && <div className="space-y-3">
       {job.phase === "failed" && <p role="alert" className="text-sm">Backup belum berhasil dipulihkan. Database aktif tidak berubah. Kode: {job.error_code}. Anda dapat mencoba file lain.</p>}
       {result && <><dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm"><div><dt className="text-nw-text-secondary">Histori terverifikasi</dt><dd className="font-semibold">{count(result.history_rows)}</dd></div><div><dt className="text-nw-text-secondary">Domain</dt><dd className="font-semibold">{count(result.domains)}</dd></div><div><dt className="text-nw-text-secondary">Pengguna</dt><dd className="font-semibold">{count(result.users)}</dd></div></dl><p className="text-sm text-nw-text-secondary">Rentang histori: {date(result.first_checked_at)} – {date(result.last_checked_at)} WIB.</p></>}
       {job.phase === "ready" && <div className="space-y-3"><p className="text-sm">Seluruh histori cocok dengan backup. Data ini belum menggantikan database aktif. Izin jaringan Rust yang berlaku tetap dipertahankan saat aktivasi.</p><div className="flex flex-wrap gap-3"><button className="data-action data-action-primary" disabled={sending || disabled} onClick={() => { setError(""); setConfirming(true); }}>Gunakan data hasil restore</button><button className="data-action" disabled={sending || disabled} onClick={() => action(async () => setJob(await api.discardNetwatchRestore(job.job_id)))}>Batalkan hasil restore</button></div></div>}
       {job.phase === "activating" && <p className="text-sm">Aplikasi sedang dimuat ulang. Setelah siap, masuk kembali menggunakan akun dari backup NetWatch.</p>}
       {job.phase === "completed" && <p className="text-sm">Histori hasil restore sudah digunakan. Hasil monitoring baru akan ditambahkan ke histori ini.</p>}
     </div>}
-    <Dialog.Root open={confirming} onOpenChange={open => { if (!sending) setConfirming(open); }}><Dialog.Portal><Dialog.Overlay className="data-overlay" /><Dialog.Content className="data-dialog"><Dialog.Title className="font-semibold">Gunakan histori dari backup ini?</Dialog.Title><Dialog.Description className="text-sm text-nw-text-secondary mt-3">Aplikasi akan dimuat ulang dan menggunakan data hasil restore. Data aktif sebelumnya tetap disimpan. Histori setelah waktu backup tidak ikut masuk. Masuk kembali dengan akun NetWatch dari backup; notifikasi Telegram tetap nonaktif sampai Anda mengaktifkannya.</Dialog.Description><div className="flex flex-wrap gap-3 justify-end mt-5"><Dialog.Close className="data-action" disabled={sending}>Kembali</Dialog.Close><button className="data-action data-action-primary" disabled={sending} onClick={() => action(async () => {
+    </section>
+    <Dialog.Root open={confirming} onOpenChange={open => { if (!sending) setConfirming(open); }}><Dialog.Portal><Dialog.Overlay className="data-overlay" /><Dialog.Content className="data-dialog backup-dialog"><Dialog.Title className="font-semibold">Gunakan histori dari backup ini?</Dialog.Title><Dialog.Description className="text-sm text-nw-text-secondary mt-3">Aplikasi akan dimuat ulang dan menggunakan data hasil restore. Data aktif sebelumnya tetap disimpan. Histori setelah waktu backup tidak ikut masuk. Masuk kembali dengan akun NetWatch dari backup; notifikasi Telegram tetap nonaktif sampai Anda mengaktifkannya.</Dialog.Description><div className="flex flex-wrap gap-3 justify-end mt-5"><Dialog.Close className="data-action" disabled={sending}>Kembali</Dialog.Close><button className="data-action data-action-primary" disabled={sending} onClick={() => action(async () => {
       await withRecentAuth((options) => api.activateNetwatchRestore(job.job_id, options)); setJob({ ...job, phase: "activating" }); setConfirming(false); window.dispatchEvent(new Event("appmon:restore-starting"));
     })}>Ya, gunakan data ini</button></div></Dialog.Content></Dialog.Portal></Dialog.Root>
-  </section>;
+  </div>;
 }

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Archive, Trash2 } from "lucide-react";
+import { Archive, CalendarDays, Database, ShieldCheck, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { NetwatchRestore } from "../components/NetwatchRestore";
-import { DataCheck, DataSelect, FilePicker, PanelIcon } from "../components/data-tools/Controls";
+import { DataCheck, DataSelect, FilePicker } from "../components/data-tools/Controls";
 
+import "./noc-dashboard.css";
+import "./noc-backup.css";
+
+const sections = ["Operasi", "AppMon Rust", "NetWatch"];
 const modes = [{ value: "interval", label: "Interval" }, { value: "daily", label: "Harian" }];
 const backupSteps = [
   "Verifikasi arsip tepercaya dan checksum.",
@@ -47,12 +51,12 @@ function BackupSchedule({ config, timezone, disabled, onSave }) {
     });
   }
 
-  return <form className="data-panel flex min-w-0 flex-col gap-4" onSubmit={submit} noValidate>
+  return <form className="data-panel backup-schedule" onSubmit={submit} noValidate>
     <div className="flex flex-wrap items-center justify-between gap-x-4">
-      <h2>Jadwal backup</h2>
+      <h2><CalendarDays />Jadwal backup</h2>
       <DataCheck name="enabled" defaultChecked={settings.auto_backup_enabled} disabled={disabled}>Jadwal otomatis</DataCheck>
     </div>
-    <fieldset className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4" disabled={disabled}>
+    <fieldset className="backup-fields" disabled={disabled}>
       <DataSelect label="Mode" options={modes} value={mode} onValueChange={setMode} disabled={disabled} />
       {[
         ["time", `Jam · ${timezone}`, settings.auto_backup_time, "text", "02:00"],
@@ -72,6 +76,9 @@ function BackupSchedule({ config, timezone, disabled, onSave }) {
   </form>;
 }
 
+const archiveTime = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Jakarta",
+});
 const relativeBackupAge = new Intl.RelativeTimeFormat("id-ID", { numeric: "always" });
 
 function backupAge(seconds) {
@@ -84,6 +91,8 @@ function backupAge(seconds) {
 
 const terminal = status => ["completed", "failed", "cancelled"].includes(status);
 export function BackupPage({ username }) {
+  const [section, setSection] = useState("Operasi");
+  const [notice, setNotice] = useState(null);
   const [data, setData] = useState(null); const [config, setConfig] = useState(null); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
   const [job, setJob] = useState(() => { try { return JSON.parse(sessionStorage.getItem(`appmon:backup:${username}`) || "null"); } catch { return null; } });
   const [deleting, setDeleting] = useState(null); const [dump, setDump] = useState(null); const [manifest, setManifest] = useState(null); const lock = useRef(false); const uploadForm = useRef(null);
@@ -116,85 +125,128 @@ export function BackupPage({ username }) {
     }, 30000);
     return () => { controller.abort(); clearInterval(timer); };
   }, [nativeBusy, job]);
-  async function action(fn) { if (lock.current || restoringNetwatch) return; lock.current = true; setBusy(true); setError(""); try { await fn(); await load(); } catch (e) { setError(e.message); } finally { lock.current = false; setBusy(false); } }
+  async function action(fn, message = "") {
+    if (lock.current || restoringNetwatch) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    setNotice(null);
+    try {
+      await fn();
+      setNotice({ section, message });
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
   async function upload() {
     if (!dump || !manifest) throw new Error("Pilih dump dan manifest JSON pendamping.");
     if (dump.size > 50 * 1024 * 1024 || manifest.size > 1024 * 1024) throw new Error("Dump maksimal 50 MiB; manifest maksimal 1 MiB.");
-    const parsed = JSON.parse(await manifest.text()); if (parsed.filename !== dump.name) throw new Error("Nama file dump berbeda dari manifest.");
+    const text = await manifest.text();
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error("Format JSON manifest tidak valid.");
+    }
+    if (parsed?.filename !== dump.name) throw new Error("Nama file dump berbeda dari manifest.");
     const content = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.onerror = () => reject(new Error("File tidak dapat dibaca.")); reader.readAsDataURL(dump); });
     await api.uploadBackup({ manifest: parsed, content_base64: content }); setDump(null); setManifest(null); uploadForm.current?.reset();
   }
+  function showSection(name) {
+    if (section !== name) setNotice(null);
+    setSection(name);
+  }
   const status = data?.status;
-  return <div className="data-page">
+  return <div className="data-page backup-noc">
     <div className="data-stack">
-      <header className="data-intro">
-        <h1>Backup & pemulihan</h1>
-        <p className="data-muted">Pulihkan histori dari NetWatch atau kelola arsip AppMon Rust.</p>
+      <header className="backup-intro">
+        <h1>Backup &amp; Pemulihan</h1><span className="backup-badge">Admin</span>
+        <p className="data-muted">Kelola arsip AppMon Rust atau pulihkan histori dari NetWatch.</p>
       </header>
-      <NetwatchRestore disabled={busy} onBusyChange={setRestoringNetwatch} />
-      {error && !deleting && <div role="alert" className="data-panel flex flex-wrap items-center justify-between gap-3">
+      <nav className="backup-nav" aria-label="Bagian backup">
+        {sections.map(name => <button key={name} type="button" aria-pressed={section === name}
+          onClick={() => showSection(name)}>{name}</button>)}
+      </nav>
+      {restoringNetwatch && section !== "NetWatch" && <button className="data-action" type="button"
+        onClick={() => showSection("NetWatch")}>Pemulihan NetWatch aktif · Lihat status</button>}
+      {/* Keep polling, file selections and drafts alive across section changes. */}
+      <div hidden={section !== "NetWatch"}>
+        <NetwatchRestore disabled={busy} onBusyChange={setRestoringNetwatch} />
+      </div>
+      {notice?.message && notice.section === section && !deleting && <p role="status" className="backup-notice">{notice.message}</p>}
+      {error && !deleting && section !== "NetWatch" && <div role="alert" className="data-panel flex flex-wrap items-center justify-between gap-3">
         <p className="break-all text-sm text-nw-danger">{error}</p>
         <button className="data-action" type="button" disabled={nativeBusy} onClick={() => action(async () => {})}>Muat ulang</button>
       </div>}
-      <section className="data-stack" aria-labelledby="appmon-backup-title">
-        <h2 id="appmon-backup-title" className="data-group-title">Backup AppMon Rust</h2>
+      <section hidden={section === "NetWatch"} className="data-stack" aria-labelledby="appmon-backup-title">
+        <h2 id="appmon-backup-title" className="sr-only">Backup AppMon Rust</h2>
         {!data ? !error && <p role="status" className="data-muted">Memuat backup…</p> : <>
-          <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
-            <section className="data-panel flex flex-col gap-4" aria-labelledby="backup-operations">
-              <h2 id="backup-operations">Operasi backup</h2>
-              <p className="data-muted">Deployment <strong className="text-nw-text">{status.deployment_enabled ? "aktif" : "nonaktif"}</strong>
-                {" · "}{modes.find(mode => mode.value === status.mode)?.label || status.mode}
-                {" · "}{status.timezone}{" · Retensi "}{status.keep_days} hari
-              </p>
-              <p className="data-muted">
-                Backup lokal terverifikasi terakhir <strong className="text-nw-text">{backupAge(status.last_valid_backup_age_seconds)}</strong>
-                {status.last_valid_backup_at && (
-                  <> · <time dateTime={status.last_valid_backup_at}>{new Date(status.last_valid_backup_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB</time></>
-                )}
-              </p>
-              <p className="data-muted">Salinan terpisah {status.secondary_copy_configured ? "dikonfigurasi" : "belum dikonfigurasi"}</p>
-              {status.last_error_present && <p role="alert" className="text-sm text-nw-danger">Backup terakhir gagal.</p>}
-              <div className="data-rule space-y-2 pt-4">
-                <h3 className="text-sm font-medium">Pekerjaan backup</h3>
-                {job ? <p role="status" className="data-muted break-all">
-                  Job {job.job_id}: {job.status}{job.error_code && ` · ${job.error_code}`}{job.result?.file && ` · ${job.result.file}`}
-                </p> : <p className="data-muted">ID, status, dan hasil muncul setelah pekerjaan dimulai.</p>}
-              </div>
-              <button className="data-action data-action-primary mt-auto self-start" type="button"
-                disabled={nativeBusy || !status.deployment_enabled || (job && !terminal(job.status))}
-                onClick={() => action(async () => { setJob(await api.createBackup()); })}>Buat backup</button>
-            </section>
-            {config && <BackupSchedule key={config.revision} config={config} timezone={status.timezone} disabled={nativeBusy}
-              onSave={settings => action(() => api.saveConfig({ settings }, config.revision))} />}
-          </div>
-          <section className="data-panel space-y-4" aria-labelledby="backup-archive">
-            <div className="data-panel-title"><PanelIcon icon={Archive} /><div>
-              <h2 id="backup-archive">Arsip backup</h2><p className="data-muted">Maksimal 100 arsip terbaru, dengan checksum per file.</p>
-            </div></div>
-            <div className="overflow-x-auto">
-              <table className="backup-table text-left text-sm">
-                <thead className="data-muted"><tr>{["File", "Ukuran", "Schema", "Waktu · WIB", "Tindakan"].map(label =>
-                  <th key={label} scope="col">{label}</th>)}</tr></thead>
-                <tbody>
-                  {data.files.length === 0 && <tr><td colSpan={5} className="data-muted">Belum ada backup yang tersedia.</td></tr>}
-                  {data.files.map(file => <tr key={file.file}>
-                    <th scope="row" className="min-w-44 break-all font-normal">
-                      <p>{file.file}</p><p className="data-muted">SHA-256 {file.sha256}</p>
-                    </th>
-                    <td className="whitespace-nowrap">{file.size_bytes} byte</td>
-                    <td>{file.schema_version}</td>
-                    <td className="whitespace-nowrap">{new Date(file.created_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}</td>
-                    <td><button className="data-action data-action-danger" type="button" aria-label={`Hapus ${file.file}`}
-                      disabled={nativeBusy} onClick={() => { setError(""); setDeleting(file.file); }}><Trash2 size={16} aria-hidden="true" />Hapus</button></td>
-                  </tr>)}
-                </tbody>
-              </table>
+          <div hidden={section !== "Operasi"} className="data-stack">
+            <div className="backup-panels">
+              <section className="data-panel backup-operations" aria-labelledby="backup-operations">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 id="backup-operations"><Database />Operasi backup</h2>
+                  <span className="backup-badge" data-inactive={!status.deployment_enabled}>
+                    <span className="sr-only">Deployment </span>{status.deployment_enabled ? "Aktif" : "Nonaktif"}
+                  </span>
+                </div>
+                <p className="data-muted">Backup lokal terverifikasi terakhir
+                  <strong className="backup-age">{backupAge(status.last_valid_backup_age_seconds)}</strong>
+                  {status.last_valid_backup_at && (
+                    <><time dateTime={status.last_valid_backup_at}>{archiveTime.format(new Date(status.last_valid_backup_at))} WIB</time></>
+                  )}
+                </p>
+                <p className="data-muted backup-copy"><ShieldCheck size={16} />Salinan terpisah {status.secondary_copy_configured ? "dikonfigurasi" : "belum dikonfigurasi"}</p>
+                <p className="data-muted">{modes.find(mode => mode.value === status.mode)?.label || status.mode}
+                  {" · "}{status.timezone}{" · Retensi "}{status.keep_days} hari</p>
+                {status.last_error_present && <p role="alert" className="text-sm text-nw-danger">Backup terakhir gagal.</p>}
+                <div className="data-rule space-y-2 pt-4">
+                  <h3 className="text-sm font-medium">Pekerjaan backup</h3>
+                  {job ? <p role="status" className="data-muted break-all">
+                    Job {job.job_id}: {job.status}{job.error_code && ` · ${job.error_code}`}{job.result?.file && ` · ${job.result.file}`}
+                  </p> : <p className="data-muted">ID, status, dan hasil muncul setelah pekerjaan dimulai.</p>}
+                </div>
+                <button className="data-action data-action-primary mt-auto self-start" type="button"
+                  disabled={nativeBusy || !status.deployment_enabled || (job && !terminal(job.status))}
+                  onClick={() => action(async () => { setJob(await api.createBackup()); })}>Buat backup</button>
+              </section>
+              {config && <BackupSchedule key={config.revision} config={config} timezone={status.timezone} disabled={nativeBusy}
+                onSave={settings => action(() => api.saveConfig({ settings }, config.revision), "Jadwal tersimpan.")} />}
             </div>
-          </section>
-          <div className="grid min-w-0 gap-5 xl:grid-cols-2">
-            <form ref={uploadForm} className="data-panel flex flex-col gap-4" onSubmit={e => { e.preventDefault(); action(upload); }}>
-              <div><h2>Unggah backup AppMon Rust</h2><p className="data-muted mt-1">Pilih dump beserta manifest JSON pendamping.</p></div>
-              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+            <section className="data-panel space-y-4" aria-labelledby="backup-archive">
+              <div>
+                <h2 id="backup-archive"><Archive />Arsip backup</h2><p className="data-muted">Maksimal 100 arsip terbaru, dengan checksum per file.</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="backup-table text-left text-sm">
+                  <thead className="data-muted"><tr>{["File", "Ukuran", "Schema", "Waktu · WIB", "Tindakan"].map(label =>
+                    <th key={label} scope="col">{label}</th>)}</tr></thead>
+                  <tbody>
+                    {data.files.length === 0 && <tr><td colSpan={5} className="data-muted">Belum ada backup yang tersedia.</td></tr>}
+                    {data.files.map(file => <tr key={file.file}>
+                      <th scope="row" className="min-w-44 break-all font-normal">
+                        <p>{file.file}</p><p className="data-muted">SHA-256 {file.sha256}</p>
+                      </th>
+                      <td className="whitespace-nowrap">{file.size_bytes.toLocaleString("id-ID")} byte</td>
+                      <td><span className="backup-mobile-label">Schema </span>{file.schema_version}</td>
+                      <td className="whitespace-nowrap">{archiveTime.format(new Date(file.created_at))}<span className="backup-mobile-label"> WIB</span></td>
+                      <td><button className="data-action data-action-danger" type="button" aria-label={`Hapus ${file.file}`}
+                        disabled={nativeBusy} onClick={() => { setError(""); setDeleting(file.file); }}><Trash2 size={16} aria-hidden="true" />Hapus</button></td>
+                    </tr>)}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <p className="data-muted">Aktivasi deployment memakai APPMON_BACKUPS_ENABLED=true. Kunci aplikasi dan identitas age untuk restore arsip terenkripsi disimpan terpisah. Arsip .dump.age dipulihkan lewat CLI maintenance.</p>
+          </div>
+          <div hidden={section !== "AppMon Rust"} className="backup-panels backup-upload">
+            <form ref={uploadForm} className="data-panel flex flex-col gap-4" onSubmit={e => { e.preventDefault(); action(upload, "Arsip berhasil diunggah."); }}>
+              <div><h2><Archive />Unggah backup AppMon Rust</h2><p className="data-muted mt-1">Pilih dump beserta manifest JSON pendamping.</p></div>
+              <div className="grid min-w-0 gap-3">
                 <div className="data-field"><span>Dump .dump · maks. 50 MiB</span>
                   <FilePicker label="Pilih dump" accept=".dump" file={dump} onChange={setDump} disabled={nativeBusy} />
                 </div>
@@ -206,28 +258,27 @@ export function BackupPage({ username }) {
               <button className="data-action mt-auto self-start" type="submit" disabled={nativeBusy || !dump || !manifest}>Validasi & unggah</button>
             </form>
             <section className="data-panel space-y-4">
-              <div><h2>Pemulihan native AppMon Rust</h2><p className="data-muted mt-1">Operator menjalankan pemulihan melalui CLI sesuai runbook.</p></div>
+              <div><h2><Database />Pemulihan AppMon Rust</h2><p className="data-muted mt-1">Operator menjalankan pemulihan melalui CLI sesuai runbook.</p></div>
               <ol className="backup-steps data-rule data-muted space-y-2 pt-4">
                 {backupSteps.map(step => <li key={step}>{step}</li>)}
               </ol>
               <p className="data-muted">CLI menolak database yang sudah ada. Database aktif tetap digunakan hingga hasil pemulihan diaktifkan.</p>
             </section>
           </div>
-          <p className="data-muted">Aktivasi deployment memakai APPMON_BACKUPS_ENABLED=true. Kunci aplikasi dan identitas age untuk restore arsip terenkripsi disimpan terpisah. Arsip .dump.age dipulihkan lewat CLI maintenance.</p>
         </>}
       </section>
     </div>
     <Dialog.Root open={!!deleting} onOpenChange={open => { if (!nativeBusy && !open) setDeleting(null); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="data-overlay" />
-        <Dialog.Content className="data-dialog space-y-4">
+        <Dialog.Content className="data-dialog backup-dialog space-y-4">
           <Dialog.Title>Hapus file backup?</Dialog.Title>
           <Dialog.Description className="data-muted break-all">{deleting} akan dihapus. Database aktif tidak berubah.</Dialog.Description>
           {error && <p role="alert" className="text-sm text-nw-danger">{error}</p>}
           <div className="flex flex-wrap justify-end gap-3">
             <Dialog.Close className="data-action" disabled={nativeBusy}>Batal</Dialog.Close>
             <button className="data-action data-action-danger" type="button" disabled={nativeBusy}
-              onClick={() => action(async () => { await api.deleteBackup(deleting); setDeleting(null); })}>Hapus backup</button>
+              onClick={() => action(async () => { await api.deleteBackup(deleting); setDeleting(null); }, "Arsip dihapus.")}>Hapus backup</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
