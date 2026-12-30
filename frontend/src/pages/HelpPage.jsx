@@ -1,4 +1,18 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+
+import {
+  Activity, Bell, ChartNoAxesCombined, ChevronRight, CircleX, Clock3,
+  Database, Globe, List, PanelsTopLeft, Search, ShieldCheck,
+} from "lucide-react";
+import "./noc-dashboard.css";
+import "./noc-help.css";
+
+const shortcuts = ["Domain", "SLA", "Telegram", "Backup"];
+const examples = [...shortcuts, "Job", "Tiket", "WebShield", "Navigasi"];
+const topicIcons = {
+  results: Activity, checks: Clock3, domains: Globe, sla: ChartNoAxesCombined,
+  alerts: Bell, webshield: ShieldCheck, backup: Database, shortcuts: PanelsTopLeft,
+};
 
 const topics = [
   ["results", "Hasil dan data lama", "Dashboard menampilkan hasil tersimpan. Belum pernah diperiksa, data lama, dan hasil gagal berbeda dari status online. Muat ulang tidak memulai pemeriksaan jaringan baru."],
@@ -10,16 +24,91 @@ const topics = [
   ["backup", "Backup dan pemulihan", "Admin dapat membuat backup dan memeriksa checksum. Restore dijalankan melalui CLI maintenance ke database baru, bukan menimpa database aktif dari dashboard. Simpan master key secara terpisah karena backup database saja tidak cukup untuk memulihkan secret."],
   ["shortcuts", "Navigasi dan tampilan", "Klik pencarian di header atau tekan Ctrl/Cmd+K untuk mencari domain, halaman, atau perintah. Gunakan panah, Enter, dan Escape. Aplikasi menggunakan bahasa Indonesia dan tema gelap."],
 ];
+
 export function HelpPage() {
   const [query, setQuery] = useState("");
-  const results = useMemo(() => topics.filter(topic => `${topic[1]} ${topic[2]}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), [query]);
-  return <section className="h-full overflow-auto p-4 sm:p-6" aria-labelledby="help-title">
-    <div className="max-w-3xl mx-auto space-y-5">
-      <header><h1 id="help-title" className="text-xl font-semibold">{"Bantuan AppMon"}</h1><p className="text-sm text-nw-text-secondary mt-2">{"Panduan perilaku aplikasi Rust yang tersedia pada pilot saat ini."}</p></header>
-      <div><label className="block text-sm mb-2" htmlFor="help-query">{"Cari topik bantuan"}</label><input id="help-query" className="nw-input" value={query} onChange={event => setQuery(event.target.value)} /></div>
-      <p role="status" className="text-sm text-nw-text-secondary">{results.length} {"topik"}</p>
-      {results.map(topic => <article key={topic[0]} className="border-b border-nw-border pb-5"><h2 className="text-base font-semibold mb-2">{topic[1]}</h2><p className="text-sm leading-relaxed text-nw-text-secondary">{topic[2]}</p></article>)}
-      {!results.length && <p className="text-sm">{"Tidak ada topik yang cocok. Ubah kata pencarian."}</p>}
-    </div>
-  </section>;
+  const [showExamples, setShowExamples] = useState(false);
+  const input = useRef(null);
+  const term = query.trim().toLocaleLowerCase();
+  const results = useMemo(() => topics.filter(([, title, body]) =>
+    `${title} ${body}`.toLocaleLowerCase().includes(term)
+  ), [term]);
+
+  function applyQuery(value) {
+    setQuery(value);
+    input.current?.focus();
+    setShowExamples(false);
+  }
+
+  return (
+    <section className="help-noc" aria-labelledby="help-title">
+      <header>
+        <h1 id="help-title">Bantuan &amp; Panduan</h1>
+        <p>Panduan perilaku aplikasi Rust yang tersedia pada pilot saat ini.</p>
+      </header>
+      <div className="help-search" role="search" aria-label="Bantuan AppMon">
+        <label htmlFor="help-query">Cari topik bantuan</label>
+        <span role="status" aria-live="polite">{results.length} topik</span>
+        <div className="help-field"
+          onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setShowExamples(false);
+          }}
+          onKeyDown={event => {
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              applyQuery(showExamples ? query : "");
+            }
+          }}>
+          <Search size={18} aria-hidden="true" />
+          <input id="help-query" ref={input} value={query} autoComplete="off"
+            placeholder="Cari judul atau isi panduan…"
+            onFocus={() => setShowExamples(!term)}
+            onClick={() => setShowExamples(!term)}
+            onChange={event => {
+              setQuery(event.target.value);
+              setShowExamples(false);
+            }} />
+          {query && <button type="button" aria-label="Kosongkan kolom pencarian" onClick={() => applyQuery("")}>
+            <CircleX size={17} />
+          </button>}
+          {showExamples && <div className="help-examples" role="group" aria-label="Contoh pencarian">
+            <strong>Contoh pencarian</strong>
+            {examples.map(word => <button key={word} type="button" onMouseDown={event => event.preventDefault()}
+              onClick={() => applyQuery(word)}>{word}<ChevronRight size={16} aria-hidden="true" /></button>)}
+          </div>}
+        </div>
+        <small>Pencarian mencakup judul dan isi topik.</small>
+        <div className="help-shortcuts" role="group" aria-label="Pencarian cepat">
+          {shortcuts.map(word => {
+            const active = term === word.toLocaleLowerCase();
+            return <button key={word} type="button" aria-pressed={active}
+              onClick={() => applyQuery(active ? "" : word)}>{word}</button>;
+          })}
+        </div>
+      </div>
+      <div className="help-heading">
+        <h2>{term ? "Hasil pencarian" : "Semua topik"}</h2>
+        {term && <button type="button" onClick={() => applyQuery("")}>Hapus pencarian</button>}
+      </div>
+      <div className="help-topics">
+        {results.map(([key, title, body]) => {
+          const Icon = topicIcons[key];
+          return <article key={key} data-topic={key}>
+            <h3>
+              <span><Icon size={18} aria-hidden="true" /></span>
+              {results.length > 1 ? <button type="button" onClick={() => applyQuery(title)}>
+                {title}<ChevronRight size={18} aria-hidden="true" />
+              </button> : title}
+            </h3>
+            <p>{body}</p>
+          </article>;
+        })}
+      </div>
+      {!results.length && <div className="help-empty">
+        <Search aria-hidden="true" />
+        <p>Tidak ada topik yang cocok. Ubah kata pencarian.</p>
+        <button type="button" onClick={() => applyQuery("")}><List size={16} />Tampilkan semua topik</button>
+      </div>}
+    </section>
+  );
 }
