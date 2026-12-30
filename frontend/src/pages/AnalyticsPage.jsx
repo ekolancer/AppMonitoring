@@ -3,12 +3,15 @@ import { jakartaMonth, wibTimestamp } from "../lib/period";
 import { api } from "../lib/api";
 import { MIN_STABILITY_COVERAGE, MIN_STABILITY_LATENCY_SAMPLES, rankSlaStability } from "../lib/sla-stability";
 import { useRole } from "../context/AuthContext";
-import { Activity, AlertCircle } from "lucide-react";
-import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Activity, AlertCircle, ArrowDownUp, ChevronLeft, ChevronRight, Clock3, Globe, TriangleAlert } from "lucide-react";
+import { Area, Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnalyticsMonthPicker, AnalyticsSelect } from "../components/AnalyticsFilters";
 import SlaCalendar from "../components/SlaCalendar";
 import { DomainSlaComparison } from "../components/DomainSlaComparison";
 import "../analytics.css";
+import "./noc-dashboard.css";
+import "./noc-sla.css";
+import { latencyBuckets } from "../lib/sla-chart";
 
 import { domainHealthLabels } from "../lib/helpers";
 import { domainHealthScore, healthIndicators, HEALTH_MIN_COVERAGE, HEALTH_MIN_LATENCY_SAMPLES, HEALTH_P95_REFERENCE_MS } from "../lib/domain-health-score";
@@ -93,19 +96,69 @@ const healthScoreReasons = {
 
 function CurrentHealth({ observation }) {
   return <span className="sla-status-group">{healthIndicators(observation).map(status =>
-    <span key={status} className={`sla-tag${["down", "application_error"].includes(status) ? " is-danger" :
+    <span key={status} data-health={status} className={`sla-tag${["down", "application_error"].includes(status) ? " is-danger" :
       ["unstable", "degraded"].includes(status) ? " is-warning" : ""}`}>
       {domainHealthLabels[status]}
     </span>,
   )}</span>;
 }
 
-function DomainHealthScore({ row, observation, period }) {
+function Summary({ items }) {
+  return <dl className="sla-overview">{items.map(([Icon, label, value, detail, tone]) =>
+    <div key={label} data-tone={tone}>
+      <dt><Icon size={17} aria-hidden="true" />{label}</dt>
+      <dd>{value}</dd>
+      <dd>{detail}</dd>
+    </div>
+  )}</dl>;
+}
+
+function Sections({ label, items, current, onChange }) {
+  return <nav className="sla-sections" aria-label={label}>
+    {items.map(([key, text]) => <button key={key} type="button" aria-pressed={key === current}
+      onClick={() => onChange(key)}>{text}</button>)}
+  </nav>;
+}
+
+function ServiceHealth({ row, observation, period }) {
+  const { score, reason } = domainHealthScore(row);
+  return <>
+    <Summary items={[
+      [Activity, "Kesehatan", score == null ? "—" : number(score), score == null ? healthScoreReasons[reason] : "Skor dari 100", "mint"],
+      [Globe, "Status terkini", <CurrentHealth observation={observation} />, "Pemeriksaan terakhir", "mint"],
+      [Clock3, "Downtime", number(row.downtime_secs, " s"), "Dalam periode laporan", row.downtime_secs > 0 ? "rose" : "mint"],
+    ]} />
+    <div className="sla-pair">
+      <section className="sla-panel">
+        <h2>Ketersediaan</h2>
+        <dl className="sla-values">
+          <div><dt>Availability</dt><dd>{number(row.availability_time_pct, "%")}</dd></div>
+          <div><dt>Cakupan</dt><dd>{number(row.coverage_pct, "%")}</dd></div>
+          <div><dt>Uptime sampel</dt><dd>{number(row.uptime_pct, "%")}</dd></div>
+          <div><dt>Target SLA</dt><dd>{targetLabel(row)}</dd></div>
+          <div><dt>Toleransi</dt><dd><DowntimeTolerance value={row.downtime_tolerance} /></dd></div>
+        </dl>
+      </section>
+      <section className="sla-panel">
+        <h2>Respons insiden</h2>
+        <dl className="sla-values">
+          <div><dt>Insiden baru</dt><dd>{number(row.started_incident_count)}</dd></div>
+          <div><dt>MTTR</dt><dd>{number(row.mttr_secs, " s")}</dd></div>
+          <div><dt>MTTA</dt><dd>{number(row.mtta_secs, " s")}</dd></div>
+          <div><dt>Belum diakui</dt><dd><Unacknowledged row={row} /></dd></div>
+          <div><dt>MTBF</dt><dd>{number(row.mtbf_secs, " s")}</dd></div>
+        </dl>
+      </section>
+    </div>
+    <DomainHealthScore row={row} period={period} />
+  </>;
+}
+
+function DomainHealthScore({ row, period }) {
   const { score, components, reason } = domainHealthScore(row);
   return <section className="sla-panel" aria-labelledby="sla-health-title">
     <div className="sla-panel-heading">
-      <h2 id="sla-health-title">Skor kesehatan · {row.domain}</h2>
-      <span>Status terkini <CurrentHealth observation={observation} /></span>
+      <h2 id="sla-health-title">Komponen skor kesehatan</h2>
     </div>
     <p>Bulan {period} WIB · <strong>{score == null ? healthScoreReasons[reason] : number(score, " / 100")}</strong></p>
     <div className="sla-table-scroll" role="region" aria-label="Kontribusi skor kesehatan" tabIndex={0}>
@@ -115,7 +168,7 @@ function DomainHealthScore({ row, observation, period }) {
         )}</tr></thead>
         <tbody>{components.map(component => <tr key={component.id}>
           <th scope="row" className={cell}>{component.label}</th>
-          <td className={cell}>{number(component.weight, "%")}</td>
+          <td className={cell}>{number(component.weight, "%")}<span className="sla-meter-track"><span style={{width: component.weight + "%"}} /></span></td>
           <td className={cell}>{number(component.score, " / 100")}</td>
           <td className={cell}>{number(component.contribution, " poin")}</td>
         </tr>)}</tbody>
@@ -127,21 +180,81 @@ function DomainHealthScore({ row, observation, period }) {
   </section>;
 }
 
-function MonthlySla({ records, domain, onDomainChange, sort, onSortChange, observations }) {
-  const byStability = sort === "stability";
-  const rows = byStability ? rankSlaStability(records) : records.map(row => ({ row }));
-  const downtimeCount = records.filter(row => row.downtime_secs > 0).length;
-  const partialCount = records.filter(row => row.completeness === "partial").length;
+function Unacknowledged({ row }) {
+  return <>{number(row.unacknowledged_incident_count)}
+    {row.unknown_acknowledgement_count > 0 && <small className="sla-quality-note">{row.unknown_acknowledgement_count} tidak diketahui</small>}
+  </>;
+}
 
+const targetLabel = row => row.sla_target_periods?.length > 1 ? "Bervariasi" : slaTargetLabel(row.sla_target_pct);
+const metricGroups = [
+  ["monthly", "SLA bulanan"], ["recovery", "Pemulihan"], ["latency", "Latensi"],
+];
+const domainSections = [
+  ["health", "Kesehatan"], ["target", "Target SLA"], ["coverage", "Cakupan"],
+  ["series", "Time-series"], ["network", "Jaringan"], ["period", "Periode"],
+];
+
+function monthlyCells(row, group, rank, reason) {
+  if (group === "stability") return {
+    Peringkat: rank ?? <span className="sla-muted">{stabilityExclusions[reason]}</span>,
+    "Insiden baru": number(row.started_incident_count),
+    Downtime: number(row.downtime_secs, " s"),
+    P95: number(row.p95_latency_ms, " ms"),
+    MTTR: number(row.mttr_secs, " s"),
+  };
+  if (group === "recovery") return {
+    Downtime: <span className={row.downtime_secs > 0 ? "sla-downtime" : undefined}>{number(row.downtime_secs, " s")}</span>,
+    MTTR: number(row.mttr_secs, " s"),
+    MTTA: number(row.mtta_secs, " s"),
+    "Belum diakui": <Unacknowledged row={row} />,
+    MTBF: number(row.mtbf_secs, " s"),
+  };
+  if (group === "latency") return {
+    P50: number(row.p50_latency_ms, " ms"),
+    P95: number(row.p95_latency_ms, " ms"),
+    P99: number(row.p99_latency_ms, " ms"),
+    Sampel: number(row.latency_sample_count),
+    Riwayat: row.completeness === "partial" ? "Parsial" : "Lengkap",
+  };
+  return {
+    "Skor / 100": <strong className="sla-score">{number(domainHealthScore(row).score)}</strong>,
+    "Target SLA": targetLabel(row),
+    Availability: <MetricBar value={row.availability_time_pct} />,
+    Coverage: <>
+      <MetricBar coverage value={row.coverage_pct} partial={row.completeness === "partial"} />
+      <span className={row.coverage_pct == null ? "sla-quality-note" : "sr-only"}>
+        {row.completeness === "partial" ? "Riwayat parsial" : "Riwayat lengkap"}
+      </span>
+      {row.unknown_secs > 0 && <span className="sla-quality-note">Tanpa data {number(row.unknown_secs, " s")}</span>}
+      {row.incident_metrics_complete === false && <span className="sla-quality-note">Insiden perlu rekonsiliasi</span>}
+      {row.sample_identity_complete === false && <span className="sla-quality-note">Timestamp sampel ganda</span>}
+    </>,
+    "Uptime sampel": number(row.uptime_pct, "%"),
+  };
+}
+
+function MonthlySla({ records, domain, onDomainChange, sort, onSortChange, observations, picker }) {
+  const [metric, setMetric] = useState("monthly");
+  const byStability = sort === "stability";
+  const group = byStability && metric === "monthly" ? "stability" : metric;
+  const rows = byStability ? rankSlaStability(records) : records.map(row => ({ row }));
+  const headings = rows.length ? Object.keys(monthlyCells(rows[0].row, group, rows[0].rank, rows[0].reason)) : [];
   return (
-    <section className="sla-panel" aria-labelledby="sla-monthly-title">
+    <section className="sla-inventory" aria-labelledby="sla-monthly-title">
+      <Summary items={[
+        [Globe, "Domain", number(records.length), "Dalam laporan"],
+        [TriangleAlert, "Downtime", number(records.filter(row => row.downtime_secs > 0).length), "Domain terdampak", "rose"],
+        [Clock3, "Riwayat parsial", number(records.filter(row => row.completeness === "partial").length), "Periksa cakupan sebelum membandingkan", "amber"],
+      ]} />
+      <Sections label="Metrik laporan" current={metric} items={metricGroups} onChange={setMetric} />
       <div className="sla-panel-heading">
         <h2 id="sla-monthly-title">SLA bulanan per domain</h2>
-        <AnalyticsSelect label="Urutan domain SLA" value={sort} onChange={onSortChange} options={slaSortOptions} />
-        <div className="sla-status-group">
-          {downtimeCount > 0 && <span className="sla-tag is-danger">{downtimeCount} domain · downtime</span>}
-          {partialCount > 0 && <span className="sla-tag is-warning">{partialCount} domain · riwayat parsial</span>}
-        </div>
+        {picker}
+        <AnalyticsSelect label="Urutan domain SLA" value={sort} onChange={value => {
+          onSortChange(value);
+          if (value === "stability") setMetric("monthly");
+        }} options={slaSortOptions} />
       </div>
       {byStability && <p className="sla-muted">
         Urutan dari terkecil berdasarkan downtime, jumlah insiden baru, P95, lalu MTTR.
@@ -151,50 +264,30 @@ function MonthlySla({ records, domain, onDomainChange, sort, onSortChange, obser
       {records.length === 0 ? <p className="sla-muted">Belum ada domain terkelola.</p> : (
         <div className="sla-table-scroll" role="region" aria-label="Tabel perbandingan SLA" tabIndex={0}>
           <table className="sla-monthly-table">
-            <thead><tr>{["Domain", "Status terkini", "Skor kesehatan", ...(byStability ? ["Peringkat", "Insiden baru"] : []), "Target SLA", "Availability", "Coverage", "Uptime sampel", "Downtime", "Toleransi downtime", "MTTR", "MTTA", "Tanpa acknowledge", "MTBF",
-              ...latencyPercentiles.map(label => `${label} (ms)`), "Sampel latency"].map(label =>
-              <th scope="col" key={label}>{label}</th>,
+            <thead><tr>{["Domain", "Status terkini", ...headings, "Detail"].map(label =>
+              <th scope="col" key={label}>{label === "Detail" ? <span className="sr-only">{label}</span> : label}</th>
             )}</tr></thead>
             <tbody>{rows.map(({ row, rank, reason }) => (
-              <tr key={row.domain} className={row.domain === domain ? "is-selected" : undefined}>
+              <tr key={row.domain} data-state={row.downtime_tolerance?.status} className={row.domain === domain ? "is-selected" : undefined}>
                 <th scope="row">
                   <button type="button" aria-pressed={row.domain === domain} onClick={() => onDomainChange(row.domain)}>
                     {row.domain}
                   </button>
+                  <DowntimeTolerance value={row.downtime_tolerance} />
                 </th>
                 <td><CurrentHealth observation={observations.get(row.domain)} /></td>
-                <td>{number(domainHealthScore(row).score, " / 100")}</td>
-                {byStability && <>
-                  <td>{rank ?? <span className="sla-muted">{stabilityExclusions[reason]}</span>}</td>
-                  <td>{number(row.started_incident_count)}</td>
-                </>}
-                <td>{row.sla_target_periods?.length > 1 ? "Bervariasi" : slaTargetLabel(row.sla_target_pct)}</td>
-                <td><MetricBar value={row.availability_time_pct} /></td>
-                <td>
-                  <MetricBar coverage value={row.coverage_pct} partial={row.completeness === "partial"} />
-                  <span className={row.coverage_pct == null ? "sla-quality-note" : "sr-only"}>
-                    {row.completeness === "partial" ? "Riwayat parsial" : "Riwayat lengkap"}
-                  </span>
-                  {row.unknown_secs > 0 && <span className="sla-quality-note">Tanpa data {number(row.unknown_secs, " s")}</span>}
-                  {row.incident_metrics_complete === false && <span className="sla-quality-note">Insiden perlu rekonsiliasi</span>}
-                  {row.sample_identity_complete === false && <span className="sla-quality-note">Timestamp sampel ganda</span>}
-                </td>
-                <td>{number(row.uptime_pct, "%")}</td>
-                <td className={row.downtime_secs > 0 ? "sla-downtime" : undefined}>{number(row.downtime_secs, " s")}</td>
-                <td><DowntimeTolerance value={row.downtime_tolerance} /></td>
-                <td>{number(row.mttr_secs, " s")}</td>
-                <td>{number(row.mtta_secs, " s")}</td>
-                <td>{number(row.unacknowledged_incident_count)}
-                  {row.unknown_acknowledgement_count > 0 && <small className="sla-quality-note">{row.unknown_acknowledgement_count} tidak diketahui</small>}
-                </td>
-                <td>{number(row.mtbf_secs, " s")}</td>
-                {latencyPercentiles.map(label => <td key={label}>{number(row[`${label.toLowerCase()}_latency_ms`])}</td>)}
-                <td>{number(row.latency_sample_count)}</td>
+                {Object.entries(monthlyCells(row, group, rank, reason)).map(([label, value]) =>
+                  <td key={label} data-label={label}>{value}</td>
+                )}
+                <td><button type="button" aria-label={`Detail SLA ${row.domain}`} onClick={() => onDomainChange(row.domain)}>
+                  <ChevronRight size={17} />
+                </button></td>
               </tr>
             ))}</tbody>
           </table>
         </div>
       )}
+      <p className="sla-muted">Pilih domain untuk melihat target, toleransi downtime, dan time-series 24 jam. Status terkini dapat berbeda dari laporan bulanan.</p>
     </section>
   );
 }
@@ -300,6 +393,9 @@ function ErrorBudget({ budget, projection }) {
   const partial = budget.partial_observations;
   return <section className="sla-target-periods" aria-labelledby="sla-error-budget-title">
     <h3 id="sla-error-budget-title">Error budget periode SLA</h3>
+    {budget.used_pct != null && <span className="sla-meter-track sla-budget-bar">
+      <span style={{width: Math.min(100, Math.max(0, budget.used_pct)) + "%"}} />
+    </span>}
     <dl className="sla-latency-metrics">
       <div><dt>{partial ? "Terpakai minimum" : "Terpakai"}</dt><dd>{number(budget.used_secs, " s")}
         {budget.used_pct != null && <> · {number(budget.used_pct, "%")}</>}</dd></div>
@@ -328,7 +424,9 @@ function SlaTargetPeriods({ domain, period, row, isAdmin, onSaved }) {
       </dl>}
       {row && <DowntimeTolerance value={row.downtime_tolerance} detail />}
       {row && <ErrorBudget budget={row.error_budget} projection={row.error_budget_projection} />}
-      {isAdmin && <SlaTargetEditor key={domain} domain={domain} onSaved={onSaved} />}
+      {isAdmin && <details key={domain}><summary>Edit target</summary>
+        <SlaTargetEditor domain={domain} onSaved={onSaved} />
+      </details>}
       <SlaCalendar domain={domain} row={row} isAdmin={isAdmin} onSaved={onSaved} formatTime={fmtTargetTime} />
     </section>
   );
@@ -547,6 +645,32 @@ function HistoricalLatencyBaseline({ domain }) {
   </details>;
 }
 
+const hourWib = new Intl.DateTimeFormat("id-ID", {
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Jakarta",
+});
+
+function LatencyBuckets({ aggregate }) {
+  const points = latencyBuckets(aggregate.buckets);
+  if (!points.some(p => p.avg_ms != null)) return <p>Tidak ada sampel latensi untuk sumber ini.</p>;
+  const ticks = points.map(point => point.at);
+  return <div className="sla-plot" aria-label="Latensi per jam dalam milidetik">
+    <ResponsiveContainer width="100%" height="100%">
+      <ComposedChart data={points} margin={{ top: 18, right: 22, bottom: 4 }}>
+        <CartesianGrid vertical={false} stroke="var(--nw-border)" strokeDasharray="4 4" />
+        <XAxis type="number" dataKey="at" domain={points.length === 1 ? [ticks[0] - 1800000, ticks[0] + 1800000] : ["dataMin", "dataMax"]}
+          ticks={ticks} interval="preserveStartEnd" tickFormatter={hourWib.format}
+          tickLine={false} axisLine={false} stroke="var(--nw-text-secondary)" minTickGap={24} />
+        <YAxis width={60} unit=" ms" tickLine={false} axisLine={false} stroke="var(--nw-text-secondary)" />
+        <Tooltip labelFormatter={at => wibDateTime.format(at) + " WIB"}
+          formatter={ms => [number(ms, " ms"), "Rata-rata"]}
+          contentStyle={{ background: "var(--nw-surface)", borderColor: "var(--nw-border)", borderRadius: 10 }} />
+        <Area dataKey="avg_ms" stroke="var(--sla-blue)" strokeWidth={2} fill="var(--sla-blue)"
+          fillOpacity={0.14} dot={{ r: 2 }} connectNulls={false} isAnimationActive={false} />
+      </ComposedChart>
+    </ResponsiveContainer>
+  </div>;
+}
+
 function SeriesSummary({ domain, latency, windows }) {
   return (
     <section className="sla-panel sla-series" aria-labelledby="sla-series-title">
@@ -610,7 +734,7 @@ const networkStages = {
 };
 const networkStageOptions = Object.entries(networkStages).map(([value, { label }]) => ({ value, label }));
 
-export function NetworkStageTrend({ domain, period, dnsOnly = false }) {
+export function NetworkStageTrend({ domain, period, dnsOnly = false, visible = true }) {
   const [expanded, setExpanded] = useState(false);
   const [stage, setStage] = useState("dns");
   const metric = networkStages[stage];
@@ -648,7 +772,7 @@ export function NetworkStageTrend({ domain, period, dnsOnly = false }) {
             {number(data.observations - data.evidence_count)} observasi tanpa data tahap ini.
           </p>}
           {data.evidence_count === 0 ? <p className="sla-muted">Tidak ada data {metric.label} pada periode ini.</p> : <>
-            <div className="sla-network-stage-chart" aria-hidden="true">
+            {visible && <div className="sla-network-stage-chart" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={data.days}>
                   <CartesianGrid vertical={false} stroke="var(--nw-border)" />
@@ -657,12 +781,12 @@ export function NetworkStageTrend({ domain, period, dnsOnly = false }) {
                   {metric.failure && <YAxis yAxisId="failures" orientation="right" width={38} allowDecimals={false} />}
                   <Tooltip formatter={(value, label) => [number(value, label === metric.metric ? " ms" : ""), label]} />
                   <Legend />
-                  {metric.failure && <Bar yAxisId="failures" dataKey="failure_count" name={metric.failure} fill="var(--sla-rose)" isAnimationActive={false} />}
+                  {metric.failure && <Bar yAxisId="failures" dataKey="failure_count" name={metric.failure} fill="var(--sla-failures, var(--sla-rose))" isAnimationActive={false} />}
                   <Line yAxisId="duration" dataKey="avg_ms" name={metric.metric} stroke="var(--sla-blue)"
                     connectNulls={false} dot={{ r: 2 }} isAnimationActive={false} />
                 </ComposedChart>
               </ResponsiveContainer>
-            </div>
+            </div>}
             <button type="button" className="nw-btn-secondary" aria-expanded={expanded}
               onClick={() => setExpanded(value => !value)}>
               {expanded ? "Tutup" : "Lihat"} data {metric.label} per hari
@@ -731,43 +855,90 @@ export function AnalyticsPage({ domains = [], observations = [] }) {
     domainOptions.push({ value: `domain:${domain}`, label: domain });
   }
 
-  return <div className="sla-page">
+  const [comparing, setComparing] = useState(false);
+  const [view, setView] = useState("overview");
+  const [section, setSection] = useState("health");
+  const pageRef = useRef(null);
+  function changeView(next) {
+    setView(next);
+    pageRef.current?.scrollTo({ top: 0 });
+  }
+  function selectDomain(value) {
+    setDomain(value);
+    if (view === "overview") setSection("health");
+    changeView(value ? "domain" : "overview");
+  }
+  const picker = <AnalyticsSelect label="Domain time-series"
+    value={domain && view === "domain" ? `domain:${domain}` : "none"}
+    onChange={value => selectDomain(value === "none" ? "" : value.slice("domain:".length))}
+    options={domainOptions} />;
+  const showDetail = !comparing && view === "domain";
+  const missing = data && !selectedReport && <p role="status">Tidak ada laporan domain untuk bulan ini.</p>;
+
+  return <div className="sla-page sla-noc" ref={pageRef}>
     <header className="sla-page-header">
       <div>
-        <h1>SLA &amp; time-series</h1>
-        <p className="sla-muted">Bandingkan ketersediaan layanan dan kelengkapan riwayat per domain.</p>
+        <h1>SLA &amp; Time-series</h1>
+        <p className="sla-muted">Ketersediaan, pemulihan insiden, dan latensi per domain.</p>
       </div>
+      <button type="button" className="nw-btn-secondary" aria-pressed={comparing}
+        onClick={() => {
+          setComparing(!comparing);
+          pageRef.current?.scrollTo({ top: 0 });
+        }}>
+        {comparing ? <ChevronLeft size={16} /> : <ArrowDownUp size={16} />}
+        {comparing ? "Kembali ke SLA" : "Bandingkan"}
+      </button>
       <AnalyticsMonthPicker value={period} onChange={setPeriod} />
     </header>
-
-    <DomainSlaComparison domains={domains} month={period} />
-
-    {error ? <div role="alert" className="sla-panel"><p>{error}</p><button className="nw-btn-secondary mt-3" onClick={() => setReload(v => v + 1)}>Coba lagi</button></div>
-      : !data ? <p role="status">Memuat perhitungan SLA…</p>
-      : <MonthlySla records={records} domain={domain} onDomainChange={setDomain} sort={slaSort} onSortChange={setSlaSort} observations={currentObservations} />}
-
-    <section className="sla-detail" aria-label="Time-series domain">
-      <div className="sla-series-filters">
-        <AnalyticsSelect label="Domain time-series" value={domain ? `domain:${domain}` : "none"}
-          onChange={value => setDomain(value === "none" ? "" : value.slice("domain:".length))} options={domainOptions} />
-        <AnalyticsSelect label="Sumber bucket" value={source} onChange={setSource} options={sourceOptions} />
+    <div hidden={!comparing}><DomainSlaComparison domains={domains} month={period} /></div>
+    {!comparing && (error ? <div role="alert" className="sla-panel"><p>{error}</p>
+      <button className="nw-btn-secondary mt-3" onClick={() => setReload(v => v + 1)}>Coba lagi</button></div>
+      : !data && <p role="status">Memuat perhitungan SLA…</p>)}
+    <div hidden={comparing || view !== "overview"}>
+      {data ? <MonthlySla records={records} domain={domain} onDomainChange={selectDomain}
+        sort={slaSort} onSortChange={setSlaSort} observations={currentObservations} picker={picker} /> : picker}
+    </div>
+    {domain && <section hidden={!showDetail} className="sla-detail" aria-label="Time-series domain">
+      <div className="sla-panel-heading">
+        <button className="nw-btn-secondary" onClick={() => changeView("overview")}><ChevronLeft size={16} /> SLA</button>
+        <h2>{domain}</h2>
+        {picker}
       </div>
-      {domain && <SlaTargetPeriods domain={domain} period={period}
-        row={selectedReport} isAdmin={isAdmin} onSaved={() => setReload(value => value + 1)} />}
-      {selectedReport && <DomainHealthScore row={selectedReport} observation={currentObservations.get(domain)} period={period} />}
-      {selectedReport && <ObservationCoverage row={selectedReport} period={period} />}
-      {domain && <SlaComparison key={domain} domain={domain} period={period} reload={reload} />}
-      {domain && <HistoricalLatencyBaseline key={domain} domain={domain} />}
-      {!domain ? <p className="sla-muted">Pilih domain untuk melihat latency, anomali, dan ketersediaan.</p>
-        : seriesError ? <p role="alert">{seriesError} <button className="underline" onClick={() => setReload(v => v + 1)}>Coba lagi</button></p>
-        : series?.domain !== domain ? <p role="status">Memuat time-series…</p> : <>
+      <Sections label="Detail SLA" items={domainSections} current={section} onChange={setSection} />
+      {section === "health" && (selectedReport ? <ServiceHealth row={selectedReport}
+        observation={currentObservations.get(domain)} period={period} /> : missing)}
+      <div hidden={section !== "target"}>
+        <SlaTargetPeriods domain={domain} period={period} row={selectedReport}
+          isAdmin={isAdmin} onSaved={() => setReload(value => value + 1)} />
+      </div>
+      {section === "coverage" && (selectedReport ? <ObservationCoverage row={selectedReport} period={period} /> : missing)}
+      <div hidden={section !== "series"} className="sla-detail">
+        <div className="sla-panel">
+          <div className="sla-panel-heading">
+            <h2>Latensi rata-rata · 24 jam WIB</h2>
+            <AnalyticsSelect label="Sumber bucket" value={source} onChange={setSource} options={sourceOptions} />
+          </div>
+          {seriesError ? <p role="alert">{seriesError} <button className="underline" onClick={() => setReload(v => v + 1)}>Coba lagi</button></p>
+            : !series ? <p role="status">Memuat time-series…</p>
+            : section === "series" && showDetail && <LatencyBuckets aggregate={series.aggregate} />}
+        </div>
+        {series && !seriesError && <>
           <SeriesSummary domain={domain} latency={series.latency} windows={series.uptime.windows} />
-        <div className="nw-card overflow-x-auto"><p className="px-4 pt-4 text-sm text-nw-text-secondary">Kelengkapan bucket: {series.aggregate.completeness === "complete" ? "lengkap untuk observasi tersedia" : series.aggregate.completeness === "partial" ? "parsial" : "belum dapat dipastikan"}.{source === "hourly" && " Aggregate historis bergantung pada refresh; bandingkan Raw bila masih tersedia."}{series.aggregate.quality_reasons?.includes("raw_retention_boundary") && " Sebagian raw pada rentang ini dapat sudah dihapus oleh retention."}</p><table className="w-full text-sm"><caption className="text-left p-4">Bucket 60 menit · {series.aggregate.source} · jumlah observasi, bukan SLA lifecycle</caption><thead><tr>{["Waktu WIB", "Sampel", "Up", "Down", "Rata-rata (ms)"].map(s => <th scope="col" className={cell} key={s}>{s}</th>)}</tr></thead><tbody>{series.aggregate.buckets.map(b => <tr key={b.bucket}><th scope="row" className={cell}>{new Date(b.bucket).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}</th><td className={cell}>{b.total}</td><td className={cell}>{b.online}</td><td className={cell}>{b.offline}</td><td className={cell}>{number(b.avg_ms)}</td></tr>)}</tbody></table>{series.aggregate.buckets.length === 0 && <p className="p-4">Tidak ada bucket yang tersedia untuk sumber ini.</p>}</div>
+          <details className="sla-panel">
+            <summary>Bucket 60 menit · {series.aggregate.source} · {series.aggregate.completeness === "complete" ? "Lengkap" : series.aggregate.completeness === "partial" ? "Parsial" : "Belum diketahui"}</summary>
+            <div className="nw-card overflow-x-auto"><p className="px-4 pt-4 text-sm text-nw-text-secondary">Kelengkapan bucket: {series.aggregate.completeness === "complete" ? "lengkap untuk observasi tersedia" : series.aggregate.completeness === "partial" ? "parsial" : "belum dapat dipastikan"}.{source === "hourly" && " Aggregate historis bergantung pada refresh; bandingkan Raw bila masih tersedia."}{series.aggregate.quality_reasons?.includes("raw_retention_boundary") && " Sebagian raw pada rentang ini dapat sudah dihapus oleh retention."}</p><table className="w-full text-sm"><caption className="text-left p-4">Bucket 60 menit · {series.aggregate.source} · jumlah observasi, bukan SLA lifecycle</caption><thead><tr>{["Waktu WIB", "Sampel", "Up", "Down", "Rata-rata (ms)"].map(s => <th scope="col" className={cell} key={s}>{s}</th>)}</tr></thead><tbody>{series.aggregate.buckets.map(b => <tr key={b.bucket}><th scope="row" className={cell}>{new Date(b.bucket).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}</th><td className={cell}>{b.total}</td><td className={cell}>{b.online}</td><td className={cell}>{b.offline}</td><td className={cell}>{number(b.avg_ms)}</td></tr>)}</tbody></table>{series.aggregate.buckets.length === 0 && <p className="p-4">Tidak ada bucket yang tersedia untuk sumber ini.</p>}</div>
+          </details>
         </>}
-    </section>
-
-    {domain && <NetworkStageTrend domain={domain} period={period} />}
-
+        <HistoricalLatencyBaseline key={domain} domain={domain} />
+      </div>
+      <div hidden={section !== "network"}>
+        <NetworkStageTrend domain={domain} period={period} visible={showDetail && section === "network"} />
+      </div>
+      <div hidden={section !== "period"}>
+        <SlaComparison key={domain} domain={domain} period={period} reload={reload} />
+      </div>
+    </section>}
     <details className="sla-method">
       <summary>Cara metrik dihitung</summary>
       <ul>
