@@ -1,10 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { Settings, Save, RefreshCw, Send, Eye, EyeOff } from "lucide-react";
+import { ShieldCheck, Bell, KeyRound, Activity, Settings, Save, RefreshCw, Send, Eye, EyeOff } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { api } from "../../lib/api";
 import { ConfigRevisionHistory } from "../ConfigRevisionHistory";
+
+import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
+import "./noc-settings.css";
+
+function Choice({ id, value, options, onChange }) {
+  return <Select value={String(value ?? "")} onValueChange={onChange}>
+    <SelectTrigger id={id}><SelectValue /></SelectTrigger>
+    <SelectContent className="settings-menu">
+      {options.map(([key, label]) => <SelectItem key={key} value={String(key)}>{label}</SelectItem>)}
+    </SelectContent>
+  </Select>;
+}
 
 const SECRET_FIELDS = [
   ["telegram_bot_token", "Bot token"],
@@ -45,18 +57,24 @@ const control = `nw-input w-full min-h-10 text-sm ${inputFocus} focus-visible:ou
 function NumberField({ name, title, value, onChange, min = 0, max = 1000, step = 1 }) {
   return <label className="flex min-w-0 flex-col gap-2 text-xs text-nw-text-secondary" htmlFor={`config-${name}`}>
     {title}
+    <span className="settings-number">
     <Input className={inputFocus} id={`config-${name}`} type="number" value={value ?? ""} min={min} max={max} step={step}
       required onChange={(event) => onChange(name, event.target.value === "" ? "" : Number(event.target.value))} />
+    <small>{min.toLocaleString("id-ID")} – {max.toLocaleString("id-ID")}{step < 1 && " · langkah 0,1"}</small>
+    </span>
   </label>;
 }
 function Checkbox({ name, title, checked, onChange }) {
-  return <label className="flex items-center gap-3 py-2 text-sm text-nw-text" htmlFor={`config-${name}`}>
+  return <label className="settings-switch flex items-center gap-3 py-2 text-sm text-nw-text" htmlFor={`config-${name}`}>
     <input id={`config-${name}`} type="checkbox" className="h-4 w-4 accent-nw-primary" checked={!!checked}
       onChange={(event) => onChange(name, event.target.checked)} />{title}
   </label>;
 }
 
 export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOptions }) {
+  const [tab, setTab] = useState("monitoring");
+  const [section, setSection] = useState("telegram");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [baseline, setBaseline] = useState(config);
   const [draft, setDraft] = useState({ ...config?.settings });
   const [secrets, setSecrets] = useState(newSecrets);
@@ -94,6 +112,16 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
   const save = async (event) => {
     event.preventDefault();
     if (!available || saving || stale || !dirty) return;
+    const invalid = event.currentTarget.querySelector("input:invalid");
+    if (invalid) {
+      setTab(invalid.closest("[data-panel]").dataset.panel);
+      const group = invalid.closest("[data-section]");
+      if (group) setSection(group.dataset.section);
+      const details = invalid.closest("details");
+      if (details) details.open = true;
+      requestAnimationFrame(() => invalid.reportValidity());
+      return;
+    }
     setSaving(true); setMessage(null);
     try {
       let network, commands;
@@ -177,40 +205,46 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
   };
 
   return <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
-    <DialogContent className="flex flex-col p-0 overflow-hidden bg-nw-surface border-nw-border text-nw-text w-[calc(100vw-24px)] max-w-[840px] max-h-[92dvh] rounded-md [&_button:focus-visible]:outline-[#a5b4fc] [&_summary:focus-visible]:outline-[#a5b4fc]">
-      <DialogHeader className="px-5 sm:px-6 py-5 border-b border-nw-border pr-12 shrink-0">
-        <DialogTitle className="flex items-center gap-3"><Settings size={20} aria-hidden="true" />Konfigurasi</DialogTitle>
-        <DialogDescription className="text-nw-text-secondary text-xs leading-relaxed">Atur monitoring, TLS, dan alert. Perubahan diterapkan setelah tersimpan.</DialogDescription>
-        <ConfigRevisionHistory revision={baseline?.revision} />
+    <DialogContent className="settings-noc flex flex-col gap-0 p-0 overflow-hidden w-[calc(100vw-24px)] max-w-[944px] max-h-[92dvh]">
+      <DialogHeader className="settings-header shrink-0">
+        <DialogTitle className="flex items-center gap-3"><Settings size={22} aria-hidden="true" />Pengaturan <span>Admin</span></DialogTitle>
+        <DialogDescription>Atur monitoring, TLS, dan alert. Perubahan berlaku setelah disimpan.</DialogDescription>
+        <ConfigRevisionHistory revision={baseline?.revision} onToggle={setHistoryOpen} />
       </DialogHeader>
+      <div hidden={historyOpen} className="settings-body">
       {!available ? <div className="p-6 space-y-4"><p role="alert">Konfigurasi belum tersedia.</p><button className="nw-btn-secondary" type="button" onClick={reload} disabled={reloading}>Muat ulang</button></div>
-      : <form onSubmit={save} className="flex min-h-0 flex-col" aria-busy={saving}>
+      : <form noValidate onSubmit={save} className="flex min-h-0 flex-col" aria-busy={saving}>
         <fieldset disabled={saving || reloading} className="flex min-h-0 flex-col border-0 p-0 m-0">
-        <Tabs defaultValue="monitoring" className="flex min-h-0 flex-col">
+        <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-col">
           <div className="px-5 sm:px-6 pt-3 shrink-0"><TabsList className="grid w-full grid-cols-3 h-11" aria-label="Bagian konfigurasi">
             <TabsTrigger value="monitoring" className="min-h-9">Monitoring</TabsTrigger>
             <TabsTrigger value="tls" className="min-h-9">TLS</TabsTrigger>
             <TabsTrigger value="alerts" className="min-h-9">Alert</TabsTrigger>
           </TabsList></div>
-          <div className="min-h-0 overflow-y-auto px-5 sm:px-6 pb-5">
-            <TabsContent value="monitoring" className="space-y-5 pt-3">
-              <div className="rounded-md border border-nw-border bg-nw-surface-2 p-4 text-sm">
-                <p>Domain monitoring aktif: {schedStatus?.active_domains ?? "Belum tersedia"}</p>
-                <p className="mt-2 text-xs text-nw-text-secondary">Batas pilot: 8 check aktif, termasuk maksimal 2 check manual. Interval per-domain tetap berlaku jika diatur.</p>
+          <div className="settings-scroll min-h-0 overflow-y-auto px-5 sm:px-6 pb-5">
+            <TabsContent forceMount data-panel="monitoring" value="monitoring" className="space-y-5 pt-3">
+              <div className="settings-summary">
+                <div>Domain monitoring aktif<strong>{schedStatus?.active_domains ?? "Belum tersedia"}</strong></div>
+                <label htmlFor="config-interval">Interval monitoring default
+                  <Choice id="config-interval" value={draft.scheduler_interval}
+                    options={[
+                      ...(!choices.some(item => item.seconds === draft.scheduler_interval) && draft.scheduler_interval != null
+                        ? [[draft.scheduler_interval, draft.scheduler_interval + " detik"]] : []),
+                      ...choices.map(item => [item.seconds, item.label])
+                    ]}
+                    onChange={value => {
+                      const seconds = Number(value);
+                      const option = choices.find(item => item.seconds === seconds);
+                      setDraft(previous => ({ ...previous, scheduler_interval: seconds, scheduler_interval_label: option?.label || `${seconds}s` }));
+                    }} />
+                </label>
+                <p>Batas pilot · 8 pemeriksaan aktif, maksimal 2 manual</p>
               </div>
-              <label htmlFor="config-interval" className="flex flex-col gap-2 text-sm">Interval monitoring default
-                <select id="config-interval" className={control} value={draft.scheduler_interval} onChange={(event) => {
-                  const seconds = Number(event.target.value); const option = choices.find((item) => item.seconds === seconds);
-                  setDraft((previous) => ({ ...previous, scheduler_interval: seconds, scheduler_interval_label: option?.label || `${seconds}s` }));
-                }}>
-                  {!choices.some((item) => item.seconds === draft.scheduler_interval) && <option value={draft.scheduler_interval}>{draft.scheduler_interval} detik</option>}
-                  {choices.map((option) => <option key={option.seconds} value={option.seconds}>{option.label}</option>)}
-                </select>
-              </label>
+              <p className="text-xs text-nw-text-secondary">Interval per domain tetap berlaku jika diatur.</p>
               <section aria-labelledby="bnpb-policy-heading" className="space-y-2">
-                <h3 id="bnpb-policy-heading" className="text-sm font-semibold">Izin monitoring BNPB</h3>
+                <h3 id="bnpb-policy-heading" className="text-sm font-semibold"><ShieldCheck />Izin monitoring BNPB</h3>
                 <Checkbox name="bnpb-domains" title="Izinkan bnpb.go.id dan seluruh subdomainnya" checked={bnpbEnabled} onChange={setBnpb} />
-                <p className="text-sm text-nw-text">{bnpbEnabled ? "Domain BNPB diizinkan, termasuk IP internal" : "Izin otomatis domain BNPB belum aktif"}</p>
+                <p className={bnpbEnabled ? "settings-ok" : "settings-warning"}>{bnpbEnabled ? "Domain BNPB diizinkan, termasuk IP internal" : "Izin otomatis domain BNPB belum aktif"}</p>
                 <p className="text-xs text-nw-text-secondary leading-relaxed">Cukup tambahkan domain melalui menu Domain. HTTP 80 dan HTTPS 443 diizinkan; alamat khusus tetap ditolak. Izin ini tidak mendaftarkan subdomain secara otomatis. Perubahan berlaku setelah disimpan.</p>
               </section>
               <details className="rounded-md border border-nw-border p-4"><summary className="cursor-pointer text-sm font-semibold">Pengaturan jaringan lanjutan</summary>
@@ -218,12 +252,10 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
                 <label htmlFor="config-network" className="sr-only">Kebijakan jaringan target internal</label>
                 <textarea id="config-network" rows={9} className={`${control} font-mono text-xs resize-y`} value={networkText} onChange={(event) => setNetworkText(event.target.value)} aria-describedby="network-help" spellCheck={false} />
               </details>
-              <div className="border-t border-nw-border pt-4 space-y-3">
-                <p className="text-xs text-nw-text-secondary">Security scan dan WebShield tersedia melalui menu navigasi.</p>
-                <p className="text-sm text-nw-text-secondary">Jadwal dan file backup tersedia melalui menu Backup &amp; pemulihan.</p>
-              </div>
+              <p className="text-xs text-nw-text-secondary">Security Scan dan WebShield tersedia di navigasi. Jadwal dan file backup ada di Backup &amp; Pemulihan.</p>
             </TabsContent>
-            <TabsContent value="tls" className="space-y-5 pt-3">
+            <TabsContent forceMount data-panel="tls" value="tls" className="space-y-5 pt-3">
+              <h3><ShieldCheck />Masa berlaku sertifikat</h3>
               <p className="text-xs text-nw-text-secondary leading-relaxed">Sertifikat yang perlu perhatian masuk digest harian pukul 07.00 WIB. Gunakan batas kritis yang tidak melebihi batas peringatan.</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <NumberField name="ssl_warn_days" title="Peringatan sebelum kedaluwarsa (hari)" value={draft.ssl_warn_days} onChange={set} max={10000} />
@@ -234,9 +266,13 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
                 <div className="grid gap-4 mt-4 sm:grid-cols-2 lg:grid-cols-3">{GRADE_FIELDS.map(([name, title]) => <NumberField key={name} name={name} title={title} value={draft[name]} onChange={set} />)}</div>
               </details>
             </TabsContent>
-            <TabsContent value="alerts" className="space-y-5 pt-3">
-              <section className="space-y-3" aria-labelledby="telegram-heading">
-                <h3 id="telegram-heading" className="text-sm font-semibold">Telegram</h3>
+            <TabsContent forceMount data-panel="alerts" value="alerts" className="space-y-5 pt-3">
+              <div className="settings-groups" role="group" aria-label="Kategori alert">
+                {Object.entries({telegram: "Telegram", credentials: "Kredensial & bot", offline: "Offline & flapping", latency: "Latensi"}).map(([key, label]) =>
+                  <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</button>)}
+              </div>
+              <section hidden={section !== "telegram"} data-section="telegram" className="space-y-3" aria-labelledby="telegram-heading">
+                <h3 id="telegram-heading" className="text-sm font-semibold"><Bell />Pengiriman Telegram</h3>
                 <Checkbox name="telegram_alerts_enabled" title="Aktifkan pengiriman alert Telegram" checked={draft.telegram_alerts_enabled} onChange={set} />
                 <Checkbox name="telegram_daily_summary_enabled" title="Jadwalkan ringkasan harian pukul 07.00 WIB" checked={draft.telegram_daily_summary_enabled} onChange={set} />
                 <Checkbox name="telegram_weekly_summary_enabled" title="Jadwalkan ringkasan mingguan setiap Senin pukul 07.00 WIB" checked={draft.telegram_weekly_summary_enabled} onChange={set} />
@@ -247,22 +283,25 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
                   value={draft.incident_link_base_url ?? ""} maxLength={255}
                   onChange={event => set("incident_link_base_url", event.target.value.trim())} />
                 <small className="text-nw-text-secondary">Isi alamat dasar AppMon untuk mengaktifkan pengelompokan alert gangguan.</small>
-                <p className="text-xs text-nw-text-secondary leading-relaxed">Secret hanya dapat diganti atau dihapus. Nilai tersimpan tidak pernah ditampilkan. Simpan perubahan sebelum mengirim pesan uji.</p>
-                {SECRET_FIELDS.map(([key, title]) => <div key={key} className="rounded-md border border-nw-border p-3 space-y-3">
-                  <div className="flex flex-wrap justify-between gap-2"><label htmlFor={`secret-action-${key}`} className="text-sm font-semibold">{title}</label><span className="text-xs text-nw-text-secondary">{configured(key) ? "Sudah dikonfigurasi" : "Belum dikonfigurasi"}</span></div>
-                  <select id={`secret-action-${key}`} className={control} value={secrets[key].op} onChange={(event) => setSecrets((previous) => ({ ...previous, [key]: { op: event.target.value, value: "" } }))}>
-                    <option value="none">Jangan ubah nilai tersimpan</option><option value="set">Ganti dengan nilai baru</option><option value="clear">Hapus nilai tersimpan saat disimpan</option>
-                  </select>
-                  {secrets[key].op === "set" && <div className="flex items-center gap-2"><label className="sr-only" htmlFor={`secret-value-${key}`}>Nilai baru {title}</label><Input className={inputFocus} id={`secret-value-${key}`} type={visible[key] ? "text" : "password"} value={secrets[key].value} autoComplete="new-password" spellCheck={false} required onChange={(event) => setSecrets((previous) => ({ ...previous, [key]: { ...previous[key], value: event.target.value } }))} /><button type="button" className="nw-btn-secondary min-h-10 px-3" aria-label={`${visible[key] ? "Sembunyikan" : "Tampilkan"} nilai baru ${title}`} aria-pressed={!!visible[key]} onClick={() => setVisible((previous) => ({ ...previous, [key]: !previous[key] }))}>{visible[key] ? <EyeOff size={16} /> : <Eye size={16} />}</button></div>}
-                  {secrets[key].op === "clear" && <p className="text-xs text-[#fcd34d]">Nilai ini akan dihapus setelah Anda menyimpan konfigurasi.</p>}
-                </div>)}
                 <button type="button" className="nw-btn-secondary gap-2" disabled={buttonDisabled || dirty || !draft.telegram_alerts_enabled || !configured("telegram_bot_token") || !configured("telegram_chat_id")} onClick={() => testTelegram()}><Send size={14} />Kirim pesan uji</button>
                 {dirty && <p className="text-xs text-nw-text-secondary">Simpan perubahan terlebih dahulu untuk menguji konfigurasi terbaru.</p>}
                 {(testMessage || job) && <div className="rounded-md bg-nw-surface-2 border border-nw-border p-3 space-y-2"><p role="status" className="text-xs text-nw-text">{testMessage}</p>{job?.job_id && <p className="text-xs text-nw-text-secondary break-all">Job: {job.job_id}</p>}{job?.job_id && !terminal(job) && !polling && <button type="button" className="nw-btn-secondary text-xs" onClick={() => testTelegram(job)}>Periksa status job</button>}</div>}
+              </section>
+              <section hidden={section !== "credentials"} data-section="credentials" className="space-y-3">
+                <h3><KeyRound />Kredensial Telegram</h3>
+                <p className="text-xs text-nw-text-secondary leading-relaxed">Secret hanya dapat diganti atau dihapus. Nilai tersimpan tidak pernah ditampilkan. Simpan perubahan sebelum mengirim pesan uji.</p>
+                {SECRET_FIELDS.map(([key, title]) => <div key={key} className="rounded-md border border-nw-border p-3 space-y-3">
+                  <div className="flex flex-wrap justify-between gap-2"><label htmlFor={`secret-action-${key}`} className="text-sm font-semibold">{title}</label><span className="text-xs text-nw-text-secondary">{configured(key) ? "Sudah dikonfigurasi" : "Belum dikonfigurasi"}</span></div>
+                  <Choice id={`secret-action-${key}`} value={secrets[key].op}
+                    options={[["none", "Jangan ubah nilai tersimpan"], ["set", "Ganti dengan nilai baru"], ["clear", "Hapus nilai tersimpan saat disimpan"]]}
+                    onChange={op => setSecrets(previous => ({ ...previous, [key]: { op, value: "" } }))} />
+                  {secrets[key].op === "set" && <div className="flex items-center gap-2"><label className="sr-only" htmlFor={`secret-value-${key}`}>Nilai baru {title}</label><Input className={inputFocus} id={`secret-value-${key}`} type={visible[key] ? "text" : "password"} value={secrets[key].value} autoComplete="new-password" spellCheck={false} required onChange={(event) => setSecrets((previous) => ({ ...previous, [key]: { ...previous[key], value: event.target.value } }))} /><button type="button" className="nw-btn-secondary min-h-10 px-3" aria-label={`${visible[key] ? "Sembunyikan" : "Tampilkan"} nilai baru ${title}`} aria-pressed={!!visible[key]} onClick={() => setVisible((previous) => ({ ...previous, [key]: !previous[key] }))}>{visible[key] ? <EyeOff size={16} /> : <Eye size={16} />}</button></div>}
+                  {secrets[key].op === "clear" && <p className="text-xs text-[#fcd34d]">Nilai ini akan dihapus setelah Anda menyimpan konfigurasi.</p>}
+                </div>)}
                 <details className="rounded-md border border-nw-border p-4"><summary className="cursor-pointer text-sm font-semibold">Izin perintah bot Telegram</summary><p id="command-help" className="text-xs text-nw-text-secondary my-3">Daftarkan pasangan chat_id dan user_id serta role user atau admin. User dapat membaca status; admin dapat menjalankan check, pause, dan resume.</p><label htmlFor="config-command-allowlist" className="sr-only">Allowlist perintah Telegram</label><textarea id="config-command-allowlist" className={`${control} font-mono text-xs resize-y`} rows={5} value={commandText} onChange={(event) => setCommandText(event.target.value)} spellCheck={false} aria-describedby="command-help" /></details>
               </section>
-              <section className="border-t border-nw-border pt-4 space-y-4" aria-labelledby="availability-heading"><h3 id="availability-heading" className="text-sm font-semibold">Offline dan flapping</h3><Checkbox name="flap_alert_enabled" title="Ringkas perubahan status berulang sebagai alert flapping" checked={draft.flap_alert_enabled} onChange={set} /><div className="grid gap-4 sm:grid-cols-2">{FLAP_FIELDS.map(([name, title, min, max]) => <NumberField key={name} name={name} title={title} min={min} max={max} value={draft[name]} onChange={set} />)}</div></section>
-              <section className="border-t border-nw-border pt-4 space-y-4" aria-labelledby="latency-heading"><h3 id="latency-heading" className="text-sm font-semibold">Anomali latency</h3><label htmlFor="config-latency-method" className="flex flex-col gap-2 text-xs text-nw-text-secondary">Metode<select id="config-latency-method" className={control} value={draft.latency_anomaly_method} onChange={(event) => set("latency_anomaly_method", event.target.value)}><option value="mad">MAD (median absolute deviation)</option><option value="multiplier">Pengali median</option></select></label><div className="grid gap-4 sm:grid-cols-2">{LATENCY_FIELDS.map(([name, title, min, max, step]) => <NumberField key={name} name={name} title={title} min={min} max={max} step={step} value={draft[name]} onChange={set} />)}</div></section>
+              <section hidden={section !== "offline"} data-section="offline" className="space-y-4" aria-labelledby="availability-heading"><h3 id="availability-heading" className="text-sm font-semibold"><Activity />Offline dan flapping</h3><Checkbox name="flap_alert_enabled" title="Ringkas perubahan status berulang sebagai alert flapping" checked={draft.flap_alert_enabled} onChange={set} /><div className="grid gap-4 sm:grid-cols-2">{FLAP_FIELDS.map(([name, title, min, max]) => <NumberField key={name} name={name} title={title} min={min} max={max} value={draft[name]} onChange={set} />)}</div></section>
+              <section hidden={section !== "latency"} data-section="latency" className="space-y-4" aria-labelledby="latency-heading"><h3 id="latency-heading" className="text-sm font-semibold"><Activity />Anomali latency</h3><label htmlFor="config-latency-method" className="flex flex-col gap-2 text-xs text-nw-text-secondary">Metode<Choice id="config-latency-method" value={draft.latency_anomaly_method} onChange={method => set("latency_anomaly_method", method)} options={[["mad", "MAD (median absolute deviation)"], ["multiplier", "Pengali median"]]} /></label><div className="grid gap-4 sm:grid-cols-2">{LATENCY_FIELDS.map(([name, title, min, max, step]) => <NumberField key={name} name={name} title={title} min={min} max={max} step={step} value={draft[name]} onChange={set} />)}</div></section>
             </TabsContent>
           </div>
         </Tabs>
@@ -273,6 +312,7 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
           <div className="flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-nw-text-secondary">Revisi {baseline.revision}{dirty ? " · Perubahan belum disimpan" : " · Tersimpan"}</span><div className="flex flex-wrap gap-2"><button type="button" className="nw-btn-secondary gap-2" onClick={reload} disabled={buttonDisabled}><RefreshCw size={14} />{stale || dirty ? "Muat terbaru, buang perubahan" : "Muat terbaru"}</button><button type="submit" className="nw-btn-primary gap-2" disabled={buttonDisabled || !dirty || stale}>{saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}{saving ? "Menyimpan..." : "Simpan"}</button></div></div>
         </footer>
       </form>}
+      </div>
     </DialogContent>
   </Dialog>;
 }

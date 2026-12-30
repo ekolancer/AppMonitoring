@@ -1,0 +1,344 @@
+/* Dialog and select menus render outside the NOC shell. */
+[role="dialog"].settings-noc,
+.settings-menu {
+  --nw-bg: #0d1521;
+  --nw-surface: #141f2e;
+  --nw-surface-2: #1b293b;
+  --nw-text: #f1f6fc;
+  --nw-text-secondary: #a4b5c9;
+  --nw-border: #273648;
+  --mint: #4cddba;
+  --line: #34465b;
+  background: var(--nw-bg);
+  color: var(--nw-text);
+  border: 1px solid var(--nw-border);
+  font-size: 14px;
+  line-height: 1.5;
+  border-radius: 16px;
+}
+.settings-noc [hidden],
+.settings-noc [data-panel][data-state="inactive"] {
+  display: none;
+}
+.settings-body:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.settings-noc fieldset {
+  display: contents;
+  min-width: 0;
+}
+.settings-noc .settings-header {
+  padding: 22px 64px 6px 24px;
+  text-align: left;
+  position: relative;
+}
+.settings-header h2 {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.settings-header h2 span {
+  font-size: 11px;
+  letter-spacing: 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #163939;
+  color: var(--mint);
+}
+.settings-header > p,
+.settings-noc small {
+  font-size: 13px;
+  color: var(--nw-text-secondary);
+}
+.settings-header > div > button {
+  position: absolute;
+  right: 64px;
+  top: 26px;
+}
+.settings-header:has(section) {
+  padding-right: 24px;
+  padding-bottom: 24px;
+}
+.settings-header section {
+  max-height: 58dvh;
+  margin-top: 24px;
+  border: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.settings-header li,
+.settings-summary {
+  background: var(--nw-surface);
+  border: 1px solid var(--nw-border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.settings-header li div {
+  color: #8ecaff;
+}
+.settings-noc [role="tablist"] {
+  border-radius: 0;
+  background: none;
+  border-bottom: 1px solid var(--line);
+  padding: 0;
+}
+.settings-noc [role="tab"] {
+  height: 100%;
+  color: var(--nw-text-secondary);
+  border-radius: 7px 7px 0 0;
+  font-weight: 600;
+}
+.settings-noc button[role="tab"][data-state="active"] {
+  background: #163939;
+  color: var(--mint);
+  box-shadow: inset 0 -2px var(--mint);
+}
+.settings-scroll {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.settings-noc h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.settings-noc :is(h3, h2) svg,
+.settings-noc .settings-ok {
+  color: var(--mint);
+  width: auto;
+  max-height: 22px;
+}
+.settings-noc .settings-warning {
+  color: #f6c26b;
+  font-size: 13px;
+}
+.settings-summary {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 14px;
+  color: var(--nw-text-secondary);
+  font-size: 13px;
+}
+.settings-summary strong {
+  display: block;
+  font-size: 30px;
+  color: var(--mint);
+}
+.settings-summary button {
+  margin-top: 6px;
+}
+.settings-summary p {
+  grid-column: 1/-1;
+}
+.settings-noc
+  :is(
+    .nw-btn-secondary,
+    [role="combobox"],
+    summary,
+    input:not([type="checkbox"]),
+    textarea,
+    .settings-groups button
+  ),
+.settings-menu {
+  background: var(--nw-surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--nw-text);
+  font-size: 13px;
+  min-height: 40px;
+}
+.settings-noc :is(.nw-btn-secondary, .nw-btn-primary) {
+  padding: 8px 14px;
+  font-size: 13px;
+  justify-content: center;
+}
+.settings-noc .nw-btn-primary {
+  background: var(--mint);
+  color: #082520;
+  border-radius: 8px;
+}
+.settings-noc button:disabled {
+  background: #1b293b;
+  color: #899ab1;
+  opacity: 1;
+  cursor: not-allowed;
+}
+.settings-noc :is(button:not(:disabled), summary):hover,
+.settings-menu [data-highlighted] {
+  background: #284258;
+  color: white;
+}
+.settings-noc :focus-visible,
+.settings-noc input:focus-visible {
+  outline: 2px solid #82caff;
+  outline-offset: 2px;
+}
+.settings-menu {
+  z-index: 100;
+  max-height: min(45dvh, var(--radix-select-content-available-height));
+}
+.settings-menu [role="option"] {
+  min-height: 38px;
+  cursor: pointer;
+}
+.settings-noc details {
+  padding: 0;
+  border: none;
+}
+.settings-noc summary {
+  padding: 10px 14px;
+  list-style: none;
+}
+.settings-noc summary:after {
+  content: "";
+  float: right;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  margin: 4px;
+}
+.settings-noc details[open] summary:after {
+  transform: rotate(225deg);
+}
+.settings-noc .settings-switch {
+  justify-content: space-between;
+  min-height: 40px;
+  margin-top: 4px;
+}
+.settings-switch input {
+  appearance: none;
+  order: 1;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  border-radius: 20px;
+  background: #41566c;
+  padding: 3px;
+  cursor: pointer;
+}
+.settings-switch input:before {
+  content: "";
+  display: block;
+  background: white;
+  border-radius: 50%;
+  height: 16px;
+  width: 16px;
+}
+.settings-switch input:checked {
+  background: var(--mint);
+}
+.settings-switch input:checked:before {
+  transform: translateX(18px);
+  background: #10212d;
+}
+.settings-number {
+  position: relative;
+  margin-top: auto;
+}
+.settings-number input {
+  padding-right: 47%;
+  appearance: textfield;
+}
+.settings-number input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.settings-number small {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  pointer-events: none;
+}
+.settings-groups {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.settings-groups button[aria-pressed="true"] {
+  border-color: #67b9f7;
+  background: #1b344b;
+  color: #9cd2ff;
+}
+.settings-noc footer {
+  max-height: 32dvh;
+  overflow: auto;
+}
+.settings-noc footer span {
+  color: var(--mint);
+}
+@media (max-width: 720px) {
+  [role="dialog"].settings-noc {
+    width: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .settings-noc .settings-header {
+    padding: 16px 44px 0 16px;
+  }
+  .settings-header > div > button {
+    position: static;
+    margin-top: 6px;
+  }
+  .settings-header h2 {
+    font-size: 21px;
+  }
+  .settings-header section {
+    max-height: 49dvh;
+    margin-top: 12px;
+  }
+  .settings-noc
+    :is(
+      .settings-scroll,
+      footer,
+      [data-orientation="horizontal"] > div:has(> [role="tablist"])
+    ) {
+    padding-inline: 16px;
+  }
+  .settings-noc footer {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .settings-noc footer > div > div {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .settings-noc footer button {
+    flex: auto;
+    line-height: 1.35;
+    padding-inline: 9px;
+  }
+  .settings-noc footer svg {
+    flex: none;
+  }
+  .settings-groups {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .settings-summary,
+  .settings-noc [data-panel] .grid {
+    grid-template-columns: 1fr;
+  }
+  .settings-noc [role="tab"] {
+    font-size: 13px;
+    padding-inline: 4px;
+  }
+  .settings-noc input:not([type="checkbox"]),
+  .settings-noc textarea {
+    font-size: 16px;
+  }
+}
+@media (max-height: 520px) {
+  [role="dialog"].settings-noc {
+    overflow-y: auto;
+    display: block;
+  }
+  .settings-noc footer,
+  .settings-header section {
+    max-height: none;
+  }
+}

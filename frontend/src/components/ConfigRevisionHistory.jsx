@@ -5,14 +5,14 @@ import { fmtDt } from "../lib/helpers";
 const display = (value) => Array.isArray(value) ? value.join(", ") : value == null ? "Kosong" : String(value);
 const label = (field) => field.replaceAll("_", " ");
 
-export function ConfigRevisionHistory({ domain, revision }) {
+export function ConfigRevisionHistory({ domain, revision, onToggle }) {
   const [open, setOpen] = useState(false);
   const [beforeId, setBeforeId] = useState(null);
   return (
     <div className="space-y-2">
       <button type="button" className="nw-btn-secondary" aria-expanded={open}
-        onClick={() => { setBeforeId(null); setOpen(!open); }}>
-        Riwayat konfigurasi
+        onClick={() => { setBeforeId(null); setOpen(!open); onToggle?.(!open); }}>
+        {open && onToggle ? "Tutup riwayat" : "Riwayat konfigurasi"}
       </button>
       {open && <RevisionPage key={JSON.stringify([domain, revision, beforeId])}
         domain={domain} beforeId={beforeId} setBeforeId={setBeforeId} />}
