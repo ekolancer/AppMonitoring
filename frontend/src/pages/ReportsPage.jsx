@@ -1,19 +1,20 @@
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { CalendarDays, ChevronDown, Download, FileText, LockKeyhole, Activity, Shield, Clock3, FileSearch, Globe2, Info } from "lucide-react";
+import { CalendarDays, ChevronDown, Download, ChartNoAxesCombined, LockKeyhole, Activity, ShieldCheck, Clock3, SlidersHorizontal, Globe2 } from "lucide-react";
 import { jakartaMonth } from "../lib/period";
 import { wsApi } from "../lib/webshield_api";
 import { api } from "../lib/api";
 import { saveDownload } from "../lib/download";
 import { ReportDateRangePicker } from "../components/AnalyticsFilters";
 import { DataSelect } from "../components/data-tools/Controls";
+import "./noc-dashboard.css";
 import "./reports.css";
 
 const reports = [
-  { kind: "WebShield", tone: "blue", category: "Keamanan & Temuan", icon: Shield, scope: "Semua temuan", description: "Temuan tersimpan dan keputusan operator." },
-  { kind: "Monitoring", tone: "green", category: "Uptime & Performa", icon: Activity, scope: "Ikuti filter domain", description: "100 observasi terbaru sesuai filter domain." },
-  { kind: "SLA", tone: "amber", category: "Ketersediaan & Insiden", icon: Clock3, scope: "Ikuti domain & periode", description: "Metrik dan insiden pada periode yang dipilih. Data kosong tetap berstatus tidak diketahui." },
-  { kind: "Performa", tone: "blue", category: "Performa aplikasi", icon: Activity, scope: "Pilih satu domain & periode", description: "Tren harian, persentil latensi, dan perubahan penting terhadap periode pembanding." },
+  { kind: "WebShield", tone: "blue", category: "Keamanan & temuan", icon: ShieldCheck, scope: "Semua temuan", description: "Temuan tersimpan dan keputusan operator." },
+  { kind: "Monitoring", tone: "green", category: "Uptime & performa", icon: Activity, scope: "Filter domain", description: "100 observasi terbaru sesuai filter domain." },
+  { kind: "SLA", tone: "amber", category: "Ketersediaan & insiden", icon: Clock3, scope: "Domain dan periode", description: "Metrik dan insiden pada periode yang dipilih. Data kosong tetap berstatus tidak diketahui." },
+  { kind: "Performa", tone: "blue", category: "Performa aplikasi", icon: ChartNoAxesCombined, scope: "Domain dan periode", description: "Tren harian, persentil latensi, dan perubahan penting terhadap periode pembanding." },
   { kind: "SSL", tone: "red", category: "Sertifikat & TLS", icon: LockKeyhole, scope: "Semua domain", description: "Domain dengan TLS tidak valid atau sertifikat yang berakhir dalam 30 hari." },
 ];
 const months = Array.from({ length: 12 }, (_, month) =>
@@ -25,9 +26,11 @@ function ReportMonth({ value, onChange, disabled }) {
   const [draftYear, setDraftYear] = useState(year);
   const [open, setOpen] = useState(false);
   const validYear = /^\d{4,}$/.test(draftYear) && Number.isSafeInteger(Number(draftYear)) && Number(draftYear) > 0;
-  return <Dialog.Root open={open} onOpenChange={next => { if (next) setDraftYear(year); setOpen(next); }}>
+  return <div className="data-field">
+    <span id="report-month-label">Bulan laporan · WIB</span>
+    <Dialog.Root open={open} onOpenChange={next => { if (next) setDraftYear(year); setOpen(next); }}>
       <Dialog.Trigger className="data-control report-filter" disabled={disabled} aria-labelledby="report-month-label report-month-value">
-        <span id="report-month-label" className="report-filter-label"><CalendarDays size={17} aria-hidden="true" />Bulan laporan · WIB</span>
+        <CalendarDays size={16} aria-hidden="true" />
         <span id="report-month-value" className="report-filter-value">{months[Number(month) - 1]} {year}</span><ChevronDown size={16} aria-hidden="true" />
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -38,6 +41,7 @@ function ReportMonth({ value, onChange, disabled }) {
           <label className="data-field"><span>Tahun</span>
             <input className="data-control" inputMode="numeric" value={draftYear} onChange={event => setDraftYear(event.target.value)} />
           </label>
+          {!validYear && <p role="alert">Masukkan tahun positif minimal empat digit.</p>}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {months.map((label, index) => {
               const key = String(index + 1).padStart(2, "0");
@@ -50,7 +54,8 @@ function ReportMonth({ value, onChange, disabled }) {
           <Dialog.Close className="data-action">Batal</Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>
-    </Dialog.Root>;
+    </Dialog.Root>
+  </div>;
 }
 
 export function ReportsPage({ domains = [] }) {
@@ -86,32 +91,36 @@ export function ReportsPage({ domains = [] }) {
   return <div className="data-page reports-page">
     <div className="data-stack">
       <header className="report-intro">
-        <span className="report-header-icon"><FileText size={19} aria-hidden="true" /></span>
         <h1>Laporan PDF</h1>
-        <p className="data-muted">Unduh laporan dari hasil tersimpan. Waktu observasi dan batas data tercantum di PDF.</p>
-        <span className="report-badge">{reports.length} jenis laporan tersedia · Format PDF</span>
+        <span className="report-badge">{reports.length} jenis</span>
+        <p className="data-muted">Unduh hasil tersimpan. Waktu observasi dan batas data tercantum di setiap PDF.</p>
       </header>
 
       <section className="report-scope" aria-labelledby="report-scope">
-        <div className="report-scope-title">
-          <FileSearch size={25} aria-hidden="true" />
-          <div><h2 id="report-scope">Cakupan laporan</h2><p className="data-muted">Filter domain berlaku untuk Monitoring, SLA, dan Performa. Periode berlaku untuk SLA dan Performa.</p></div>
-        </div>
+        <h2 id="report-scope"><SlidersHorizontal size={18} aria-hidden="true" />Cakupan laporan</h2>
         <div className="report-filters">
-          <DataSelect label="Domain laporan" inlineIcon={Globe2} options={domainOptions} value={domain ? "domain:" + domain : "all"}
-            onValueChange={value => setDomain(value === "all" ? "" : value.slice("domain:".length))} disabled={!!pending} />
+          <div className="report-domain">
+            <Globe2 size={16} aria-hidden="true" />
+            <DataSelect label="Domain laporan" options={domainOptions} value={domain ? "domain:" + domain : "all"}
+              onValueChange={value => setDomain(value === "all" ? "" : value.slice("domain:".length))} disabled={!!pending} />
+          </div>
           <ReportMonth value={period} onChange={value => { setPeriod(value); setRange(null); }} disabled={!!pending} />
-          <ReportDateRangePicker value={range} onChange={setRange} disabled={!!pending} />
-          <p className="report-badge report-filter-summary" aria-live="polite">
-            Filter aktif: {domain || "Semua domain"} · {periodLabel}
-          </p>
+          <div className="data-field report-range">
+            <span>Rentang tanggal · WIB</span>
+            <ReportDateRangePicker value={range} onChange={setRange} disabled={!!pending} placeholder="Gunakan rentang khusus" />
+            <ChevronDown size={16} aria-hidden="true" />
+          </div>
         </div>
+        <p className="report-filter-summary" aria-live="polite">
+          Aktif · {domain || "Semua domain"} / {periodLabel}{!range && " WIB"}
+        </p>
       </section>
 
       <section aria-labelledby="report-list">
         <div className="report-grid report-list-header">
           <h2 id="report-list">Pilih laporan</h2>
           <span className="data-muted report-scope-column" aria-hidden="true">Cakupan</span>
+          <span className="data-muted report-scope-column" aria-hidden="true">Dokumen PDF</span>
         </div>
         <ul className="report-list">
           {reports.map(({ kind, tone, category, icon: Icon, scope, description }) => <li key={kind} className="report-grid report-card" data-tone={tone}>
@@ -122,9 +131,9 @@ export function ReportsPage({ domains = [] }) {
                 <p className="data-muted">{description}</p>
               </div>
             </div>
-            <p className="report-badge report-accent report-card-scope"><span className="sr-only">Cakupan: </span>{scope}</p>
-            <button className="data-action report-download" type="button" disabled={!!pending || (kind === "Performa" && !domain)} onClick={() => download(kind)}>
-              <Download size={16} aria-hidden="true" />{pending === kind ? "Menyiapkan…" : `Unduh PDF ${kind}`}
+            <p className="report-badge report-card-scope" data-required={kind === "Performa" && !domain}><span className="sr-only">Cakupan: </span>{kind === "Performa" && !domain ? "Pilih satu domain" : scope}</p>
+            <button className="data-action report-download" aria-label={pending === kind ? "Menyiapkan PDF " + kind : "Unduh PDF " + kind} type="button" disabled={!!pending || (kind === "Performa" && !domain)} onClick={() => download(kind)}>
+              <Download size={16} aria-hidden="true" />{pending === kind ? "Menyiapkan…" : "Unduh PDF"}
             </button>
           </li>)}
         </ul>
@@ -133,7 +142,6 @@ export function ReportsPage({ domains = [] }) {
       {error && <p role="alert" className="data-panel text-nw-danger">{error}</p>}
       {success && <p role="status" className="data-panel">{success}</p>}
       <p className="report-note data-muted">
-        <Info size={18} aria-hidden="true" />
         <span>Laporan yang melebihi batas data ditolak. Laporan WebShield juga tersedia dari menu WebShield → Laporan.</span>
       </p>
     </div>

@@ -86,7 +86,7 @@ export function AnalyticsMonthPicker({ value, onChange, label = "Bulan laporan �
   );
 }
 
-export function ReportDateRangePicker({ value, onChange, disabled = false }) {
+export function ReportDateRangePicker({ value, onChange, disabled = false, placeholder = "Rentang tanggal · WIB" }) {
   const [open, setOpen] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -115,7 +115,7 @@ export function ReportDateRangePicker({ value, onChange, disabled = false }) {
   return <Dialog.Root open={open} onOpenChange={changeOpen}>
     <Dialog.Trigger className="sla-filter-trigger" disabled={disabled}>
       <CalendarDays size={16} aria-hidden="true" />
-      <span>{value ? `${value.startDate} – ${value.endDate} WIB` : "Rentang tanggal · WIB"}</span>
+      <span>{value ? `${value.startDate} – ${value.endDate} WIB` : placeholder}</span>
     </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="sla-picker-scrim" />
