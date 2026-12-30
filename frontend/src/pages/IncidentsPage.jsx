@@ -1,7 +1,8 @@
+import { IncidentChoice, IncidentDate } from "./IncidentFilters";
 import { severityLabels, failureLabels } from "../lib/incident-labels.js";
 import { useEffect, useId, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { AlertTriangle, Check, Clock3, Mail, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, Bell, Clock3, Radio, SlidersHorizontal, RefreshCw, Search } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { api } from "../lib/api";
 import { saveDownload } from "../lib/download";
@@ -12,6 +13,8 @@ import { NotificationCenter } from "./NotificationCenter";
 import { MaintenancePanel } from "./MaintenancePanel";
 import { DeliveryHistory } from "./DeliveryHistory";
 import "./incidents.css";
+import "./noc-dashboard.css";
+import "./noc-incidents.css";
 
 const PAGE_SIZE = 25;
 const filters = [["all", "Semua"], ["open", "Belum pulih"], ["acknowledged", "Diakui"], ["resolved", "Pulih"]];
@@ -30,7 +33,7 @@ function Badge({ children, tone = "neutral" }) {
   return <span className="inc-badge" data-tone={tone}><span aria-hidden="true" />{children}</span>;
 }
 
-function SummaryMetric({ icon: Icon, label, value, unit, tone, children }) {
+function SummaryMetric({ icon: Icon, label, value, unit, tone, meter, children }) {
   return (
     <div className="inc-summary-metric" data-tone={tone}>
       <dt>{label}<span className="inc-summary-icon"><Icon size={17} aria-hidden="true" /></span></dt>
@@ -38,6 +41,7 @@ function SummaryMetric({ icon: Icon, label, value, unit, tone, children }) {
         <div className="inc-summary-value">
           <strong>{value}</strong>
           {unit && <span>{unit}</span>}
+          {meter}
         </div>
         <div className="inc-summary-detail">{children}</div>
       </dd>
@@ -54,21 +58,26 @@ function OperationsSummary({ data, outbox, errors }) {
   return (
     <dl className="inc-summary" aria-label="Ringkasan operasional">
       <SummaryMetric icon={AlertTriangle} label="Insiden terbuka" value={open?.length ?? "—"}
-        unit={data ? "pada halaman ini" : undefined} tone={open?.length > 0 ? "danger" : "neutral"}>
+        unit={data ? "di halaman ini" : undefined} tone={open?.length > 0 ? "danger" : "neutral"}>
         {firstOpen ? <>
           <b>{firstOpen.domain}</b>
           <span>{firstOpen.trigger_reason === "HTTP unavailable" ? "HTTP tidak tersedia" : firstOpen.trigger_reason}</span>
         </> : <span>{data ? "Tidak ada insiden terbuka" : errors.incidents ? "Gagal dimuat" : "Memuat data"}</span>}
       </SummaryMetric>
-      <SummaryMetric icon={Mail} label="Notifikasi gagal" value={failedCount ?? "—"}
-        unit={failedCount != null ? "notifikasi" : undefined} tone={failedCount > 0 ? "danger" : "neutral"}>
+      <SummaryMetric icon={Bell} label="Notifikasi gagal" value={failedCount ?? "—"}
+        tone={failedCount > 0 ? "warning" : "neutral"}>
         {failed ? <>
           <b>#{failed.id} · {eventLabels[failed.event_type] ?? failed.event_type ?? "Event"}</b>
           <span>{failed.attempts} percobaan</span>
         </> : <span>{outbox ? (failedCount > 0 ? "Tidak ada di daftar terbaru" : "Tidak ada notifikasi gagal")
           : errors.outbox ? "Gagal dimuat" : "Memuat data"}</span>}
       </SummaryMetric>
-      <SummaryMetric icon={delivery ? Check : Mail} label="Pengiriman notifikasi"
+      <SummaryMetric icon={Radio} label="Pengiriman"
+        meter={outbox && <div className="inc-queue-bar" aria-hidden="true">
+          {Object.entries(outbox.counts ?? {}).filter(([, count]) => count > 0).map(([key, count]) => (
+            <span key={key} data-tone={deliveryStatuses[key]?.color ?? "neutral"} style={{ flexGrow: count }} />
+          ))}
+        </div>}
         value={outbox ? (delivery ? "Aktif" : "Nonaktif") : "—"}
         tone={outbox ? (delivery ? "success" : "warning") : "neutral"}>
         {outbox ? <>
@@ -588,15 +597,23 @@ function IncidentTimeline({ incidentId, domain }) {
     <>
       <Dialog.Title>Timeline insiden</Dialog.Title>
       <Dialog.Description className="inc-dialog-target">{domain ?? page.domain ?? incidentId}</Dialog.Description>
+      <div className="noc-investigation">
+      <section className="noc-analysis">
+      <h3>Investigasi</h3>
       <IncidentRecurrence key={incidentId} incidentId={incidentId} />
       <IncidentCorrelations key={`correlations-${incidentId}`} incidentId={incidentId} />
       {Number.isInteger(page.rca_revision) && <IncidentRca incidentId={incidentId} rca={page.rca}
         revision={page.rca_revision} onSaved={rca => setPage(previous =>
           previous.rca_revision > rca.rca_revision ? previous : { ...previous, ...rca })}
         onConflict={() => load(null)} />}
+      <details><summary>Catatan investigasi</summary>
       <InvestigationNoteForm incidentId={incidentId} timelineLoading={loading} onSaved={reloadTail} />
+      </details>
       <CorrectiveActionForm incidentId={incidentId} timelineLoading={loading} onSaved={reloadTail} />
       <ChangeMarkerForm incidentId={incidentId} timelineLoading={loading} onSaved={() => load(null)} />
+      </section>
+      <section className="noc-chronology">
+      <h3>Kronologi · WIB</h3>
       <ol className="inc-list inc-timeline">
         {page.events.map(event => {
           const detail = timelineDetail(event);
@@ -619,6 +636,8 @@ function IncidentTimeline({ incidentId, domain }) {
           </li>;
         })}
       </ol>
+      </section>
+      </div>
       {loading && <p role="status">Memuat timeline…</p>}
       {error && <p className="inc-error" role="alert">{error}</p>}
       {exportError && <p className="inc-error" role="alert">{exportError}</p>}
@@ -635,16 +654,26 @@ function IncidentTimeline({ incidentId, domain }) {
   );
 }
 
+function IncidentTime({ label, value }) {
+  const formatted = fmtDt(value);
+  const split = formatted.match(/^(.+?),? (\d{2}[.:]\d{2})$/);
+  return <td className="noc-event-time">
+    <span className="noc-event-label">{label}</span>
+    {split ? <><strong>{split[2]}</strong><small>{split[1]}</small></> : formatted}
+  </td>;
+}
+
 function IncidentTable({ incidents, onSelect, busy, onAcknowledge }) {
   const maxDuration = Math.max(0, ...incidents.map(item => item.duration_seconds ?? 0));
   const scaleSeconds = Math.max(1800, Math.ceil(maxDuration / 1800) * 1800);
   return (
-    <div className="inc-table-scroll" role="region" aria-label="Tabel insiden" tabIndex={0}>
+    <div className="inc-table-scroll noc-records" role="region" aria-label="Tabel insiden" tabIndex={0}>
       <table className="inc-table">
         <thead><tr>
           <th scope="col">Domain</th><th scope="col">Status</th>
-          <th scope="col">Gagal pertama (WIB)</th><th scope="col">Terkonfirmasi (WIB)</th><th scope="col">Pulih (WIB)</th>
+          <th scope="col">Gagal awal</th><th scope="col">Konfirmasi</th><th scope="col">Pulih</th>
           <th scope="col"><span className="inc-duration-heading">Durasi tercatat <small>Skala 0–{fmtSecs(scaleSeconds)}</small></span></th>
+          <th scope="col">Tindakan</th>
         </tr></thead>
         <tbody>{incidents.map(item => (
           <tr key={item.incident_id} data-open={!item.resolved}>
@@ -652,36 +681,26 @@ function IncidentTable({ incidents, onSelect, busy, onAcknowledge }) {
               {onSelect ? <button type="button" className="inc-domain-link" onClick={() => onSelect(item.domain)}>{item.domain}</button> : item.domain}
               <small className="inc-secondary">{failureLabels[item.failure_kind] ??
                 (item.trigger_reason === "HTTP unavailable" ? "HTTP tidak tersedia" : item.trigger_reason)}</small>
-              <Dialog.Root>
-                <Dialog.Trigger className="inc-button inc-timeline-trigger">Lihat timeline<span className="sr-only"> {item.domain}</span></Dialog.Trigger>
-                <Dialog.Portal>
-                  <Dialog.Overlay className="inc-dialog-scrim" />
-                  <Dialog.Content className="inc-dialog">
-                    <IncidentTimeline incidentId={item.incident_id} domain={item.domain} />
-                  </Dialog.Content>
-                </Dialog.Portal>
-              </Dialog.Root>
+              <div className="noc-flags">
+                {severityLabels[item.severity] && <Badge tone={({critical:"danger", high:"warning", medium:"info"})[item.severity]}>
+                  <span className="sr-only">Severity </span>{severityLabels[item.severity]}
+                </Badge>}
+                {item.recurring && <Badge tone="warning">Berulang</Badge>}
+              </div>
             </th>
             <td>
               <Badge tone={item.resolved ? "success" : item.acknowledged_at ? "warning" : "danger"}>
                 {item.resolved ? "Pulih" : item.acknowledged_at ? "Diakui" : "Terbuka"}
               </Badge>
-              {item.recurring && <small className="inc-secondary">Gangguan berulang</small>}
-              {severityLabels[item.severity] && <small className="inc-secondary">Severity {severityLabels[item.severity]}</small>}
               {item.acknowledged_at && <>
                 <small className="inc-secondary">Diakui oleh {item.acknowledged_by}</small>
                 <small className="inc-secondary">{fmtDt(item.acknowledged_at)} WIB</small>
               </>}
-              {!item.resolved && !item.acknowledged_at && <ConfirmAction
-                label="Akui insiden" title="Akui insiden" target={item.domain}
-                description="Nama akun dan waktu pengakuan akan dicatat."
-                busy={busy !== null} pending={busy === `ack:${item.incident_id}`}
-                onConfirm={() => onAcknowledge(item.incident_id)} />}
             </td>
-            <td>{fmtDt(item.first_failed_at)}</td>
-            <td>{fmtDt(item.confirmed_at ?? item.opened_at)}</td>
-            <td>{fmtDt(item.resolved_at)}</td>
-            <td>{item.duration_seconds == null ? <small className="inc-muted">Belum diketahui{!item.resolved && " · insiden terbuka"}</small> : (
+            <IncidentTime label="Gagal awal" value={item.first_failed_at} />
+            <IncidentTime label="Konfirmasi" value={item.confirmed_at ?? item.opened_at} />
+            <IncidentTime label="Pulih" value={item.resolved_at} />
+            <td>{item.duration_seconds == null ? <small className="inc-muted">Belum diketahui</small> : (
               <div className="inc-duration">
                 <span className="inc-duration-track" aria-hidden="true">
                   <span style={{ width: `${item.duration_seconds / scaleSeconds * 100}%` }} />
@@ -689,6 +708,22 @@ function IncidentTable({ incidents, onSelect, busy, onAcknowledge }) {
                 <strong>{fmtSecs(item.duration_seconds)}</strong>
               </div>
             )}</td>
+            <td className="noc-row-actions">
+              <Dialog.Root>
+                <Dialog.Trigger className="inc-button inc-timeline-trigger"><Clock3 size={15} aria-hidden="true" />Timeline<span className="sr-only"> {item.domain}</span></Dialog.Trigger>
+                <Dialog.Portal>
+                  <Dialog.Overlay className="inc-dialog-scrim" />
+                  <Dialog.Content className="inc-dialog">
+                    <IncidentTimeline incidentId={item.incident_id} domain={item.domain} />
+                  </Dialog.Content>
+                </Dialog.Portal>
+              </Dialog.Root>
+              {!item.resolved && !item.acknowledged_at && <ConfirmAction
+                label="Akui insiden" title="Akui insiden" target={item.domain}
+                description="Nama akun dan waktu pengakuan akan dicatat."
+                busy={busy !== null} pending={busy === `ack:${item.incident_id}`}
+                onConfirm={() => onAcknowledge(item.incident_id)} />}
+            </td>
           </tr>
         ))}</tbody>
       </table>
@@ -808,8 +843,19 @@ function NotificationQueue({ outbox, error, admin, busy, onRetry }) {
   );
 }
 
+const sections = [
+  ["incidents", "Insiden"], ["alerts", "Status alert"], ["queue", "Antrean"],
+  ["delivery", "Pengiriman"], ["maintenance", "Maintenance"],
+];
+
 export function IncidentsPage({ unread, notificationRequest, onSelect, linkedIncident, onDismissIncident }) {
   const { isAdmin } = useRole();
+  const [section, setSection] = useState(notificationRequest ? "notifications" : "incidents");
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (notificationRequest) setSection("notifications");
+    else setSection("incidents");
+  }, [notificationRequest, linkedIncident]);
   const [domain, setDomain] = useState("");
   const [status, setStatus] = useState("all");
   const [historyFilters, setHistoryFilters] = useState({ from: "", to: "", severity: "", failureKind: "" });
@@ -881,10 +927,11 @@ export function IncidentsPage({ unread, notificationRequest, onSelect, linkedInc
     finally { actionInFlight.current = false; setBusy(null); }
   }
   const incidents = data?.incidents ?? [];
+  const filterCount = Object.values(historyFilters).filter(Boolean).length;
 
   return (
-    <ScrollArea className="h-full custom-scrollbar">
-      <div className="inc-page">
+    <ScrollArea className="h-full custom-scrollbar noc-incident-view">
+      <div className="inc-page noc-incident-page">
         {linkedIncident && <Dialog.Root open onOpenChange={open => { if (!open) onDismissIncident(); }}>
           <Dialog.Portal>
             <Dialog.Overlay className="inc-dialog-scrim" />
@@ -894,10 +941,13 @@ export function IncidentsPage({ unread, notificationRequest, onSelect, linkedInc
           </Dialog.Portal>
         </Dialog.Root>}
         <header className="inc-header">
-          <div><h1>Insiden &amp; Alert</h1><p>Tinjau gangguan layanan, status alert, dan pengiriman notifikasi.</p></div>
+          <div><h1>Insiden &amp; Alert</h1><p>Pantau gangguan layanan, respons tim, dan pengiriman notifikasi.</p></div>
           <div className="inc-header-actions">
-            <a className="inc-button" href="#notification-center">Pusat notifikasi</a>
-          <button type="button" className="inc-button" onClick={() => { refresh(); unread.reload(); }}><RefreshCw size={15} aria-hidden="true" />Muat ulang</button>
+            <button type="button" className="inc-button" aria-label="Pusat notifikasi" aria-pressed={section === "notifications"}
+              onClick={() => setSection(section === "notifications" ? "incidents" : "notifications")}>
+              <Bell size={16} aria-hidden="true" /><span>Pusat notifikasi</span>
+            </button>
+          <button type="button" className="inc-button" aria-label="Muat ulang" onClick={() => { refresh(); unread.reload(); }}><RefreshCw size={15} aria-hidden="true" /><span>Muat ulang</span></button>
           </div>
         </header>
 
@@ -905,48 +955,50 @@ export function IncidentsPage({ unread, notificationRequest, onSelect, linkedInc
         {actionError && <p role="alert" className="inc-feedback inc-error">{actionError}</p>}
         {notice && <p role="status" className="inc-feedback inc-success">{notice}</p>}
 
-        <section className="inc-panel" aria-labelledby="inc-list-title">
+        <nav className="noc-incident-nav" aria-label="Bagian Insiden dan Alert">
+          {sections.map(([id, label]) => <button key={id} type="button" aria-pressed={section === id}
+            onClick={() => setSection(id)}>{label}</button>)}
+        </nav>
+        <section hidden={section !== "incidents"} className="noc-register" aria-labelledby="inc-list-title">
           <div className="inc-table-top">
-            <header className="inc-panel-heading">
-              <h2 id="inc-list-title">Daftar insiden</h2><p>Status dan waktu kejadian dalam WIB.</p>
+            <header className="sr-only">
+              <h2 id="inc-list-title">Daftar insiden dalam WIB</h2>
             </header>
             <div className="inc-filters">
               <label className="inc-domain-filter">
-                <span>Domain</span>
-                <span><Search size={15} aria-hidden="true" /><input type="text" placeholder="Semua domain" maxLength={253} value={domain}
+                <span className="sr-only">Domain</span>
+                <span><Search size={15} aria-hidden="true" /><input type="text" placeholder="Cari domain…" maxLength={253} value={domain}
                   onChange={event => { setDomain(event.target.value); setOffset(0); }} /></span>
               </label>
               <fieldset className="inc-status-filter">
-                <legend>Status insiden</legend>
+                <legend className="sr-only">Status insiden</legend>
                 <div>{filters.map(([value, label]) => <label key={value}>
                   <input type="radio" className="sr-only" name="incident-status" value={value} checked={status === value}
                     onChange={() => { setStatus(value); setOffset(0); }} />
                   <span>{label}</span>
                 </label>)}</div>
               </fieldset>
+              <button type="button" className="inc-button noc-filter-button" aria-controls="inc-advanced" aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}><SlidersHorizontal size={16} />Filter{filterCount ? ` (${filterCount})` : ""}</button>
+              <div id="inc-advanced" hidden={!expanded}>
               <fieldset className="inc-time-filter">
                 <legend>Waktu konfirmasi (WIB)</legend>
-                <label>Mulai (inklusif)<input type="datetime-local" name="from" value={historyFilters.from}
-                  onChange={updateHistoryFilter} aria-invalid={invalidRange || undefined} /></label>
-                <label>Sebelum (eksklusif)<input type="datetime-local" name="to" value={historyFilters.to}
-                  onChange={updateHistoryFilter} aria-invalid={invalidRange || undefined} /></label>
+                <IncidentDate name="from" label="Mulai (inklusif)" value={historyFilters.from} onChange={updateHistoryFilter} invalid={invalidRange} />
+                <IncidentDate name="to" label="Sebelum (eksklusif)" value={historyFilters.to} onChange={updateHistoryFilter} invalid={invalidRange} />
               </fieldset>
-              <label className="inc-select-filter">Severity
-                <select name="severity" value={historyFilters.severity} onChange={updateHistoryFilter}>
-                  <option value="">Semua tingkat</option>
-                  {Object.entries(severityLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-                </select>
-              </label>
-              <label className="inc-select-filter">Jenis gangguan
-                <select name="failureKind" value={historyFilters.failureKind} onChange={updateHistoryFilter}>
-                  <option value="">Semua jenis</option>
-                  {Object.entries(failureLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-                  <option value="unclassified">Belum diklasifikasikan</option>
-                </select>
-              </label>
+              <IncidentChoice name="severity" label="Severity" empty="Semua tingkat" options={severityLabels}
+                value={historyFilters.severity} onChange={updateHistoryFilter} />
+              <IncidentChoice name="failureKind" label="Jenis gangguan" empty="Semua jenis"
+                options={{ ...failureLabels, unclassified: "Belum diklasifikasikan" }}
+                value={historyFilters.failureKind} onChange={updateHistoryFilter} />
+              <button type="button" className="inc-button" onClick={() => {
+                setHistoryFilters({ from: "", to: "", severity: "", failureKind: "" });
+                setOffset(0);
+              }}>Reset filter</button>
+              </div>
             </div>
           </div>
-
+          <p className="noc-time-zone">Waktu kejadian · WIB</p>
           {invalidRange ? <p role="alert" className="inc-error">Waktu akhir harus setelah waktu mulai.</p>
             : errors.incidents ? <p role="alert" className="inc-error">Insiden gagal dimuat: {errors.incidents}</p>
             : data === null ? <p role="status" className="inc-muted">Memuat insiden…</p>
@@ -965,16 +1017,27 @@ export function IncidentsPage({ unread, notificationRequest, onSelect, linkedInc
           </footer>
         </section>
 
-        <MaintenancePanel admin={isAdmin} revision={revision} />
-        <NotificationCenter unread={unread} notificationRequest={notificationRequest} eventLabels={eventLabels} severityLabels={severityLabels} revision={revision} />
-
-        <div className="inc-support-grid">
+        {/* Keep panels mounted so drafts, pagination and filters survive navigation. */}
+        <div hidden={section !== "maintenance"}>
+          <MaintenancePanel admin={isAdmin} revision={revision} />
+        </div>
+        <div hidden={section !== "notifications"}>
+          <NotificationCenter unread={unread} active={section === "notifications"} notificationRequest={notificationRequest}
+            eventLabels={eventLabels} severityLabels={severityLabels} revision={revision} />
+        </div>
+        <div hidden={section !== "alerts"}>
+          {domain.trim() && <p className="inc-feedback">Filter domain · {domain.trim()}{" "}
+            <button type="button" className="inc-button" onClick={() => { setDomain(""); setOffset(0); }}>Hapus filter</button></p>}
           <AlertStates alerts={alerts} error={errors.alerts} admin={isAdmin} busy={busy}
             onReset={target => action(`reset:${target}`, () => api.resetAlert(target))} />
+        </div>
+        <div hidden={section !== "queue"}>
           <NotificationQueue outbox={outbox} error={errors.outbox} admin={isAdmin} busy={busy}
             onRetry={id => action(`retry:${id}`, () => api.retryAlert(id))} />
         </div>
-        <DeliveryHistory revision={revision} eventLabels={eventLabels} />
+        <div hidden={section !== "delivery"}>
+          <DeliveryHistory revision={revision} eventLabels={eventLabels} />
+        </div>
       </div>
     </ScrollArea>
   );

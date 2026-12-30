@@ -1,3 +1,4 @@
+import { IncidentChoice, IncidentDate } from "./IncidentFilters";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { fmtDt } from "../lib/helpers";
@@ -7,13 +8,13 @@ const PAGE_SIZE = 25;
 const EMPTY_FILTERS = { domain: "", severity: "", incidentStatus: "", read: "", from: "", to: "" };
 const incidentStatuses = { open: "Belum pulih", resolved: "Pulih", unlinked: "Tanpa insiden tertaut" };
 
-export function NotificationCenter({ unread, notificationRequest, eventLabels, severityLabels, revision }) {
+export function NotificationCenter({ active, unread, notificationRequest, eventLabels, severityLabels, revision }) {
   const heading = useRef(null);
   useEffect(() => {
-    if (!notificationRequest) return;
+    if (!active || !notificationRequest) return;
     heading.current.focus({ preventScroll: true });
     heading.current.scrollIntoView({ block: "start" });
-  }, [notificationRequest]);
+  }, [notificationRequest, active]);
 
   const [draft, setDraft] = useState(EMPTY_FILTERS);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -92,19 +93,10 @@ export function NotificationCenter({ unread, notificationRequest, eventLabels, s
         <label className="inc-select-filter">Domain
           <input name="domain" placeholder="Semua domain" maxLength={253} value={draft.domain} onChange={change} />
         </label>
-        <label className="inc-select-filter">Severity
-          <select name="severity" value={draft.severity} onChange={change}>
-            <option value="">Semua tingkat</option>
-            {Object.entries(severityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            <option value="info">Informasi</option>
-          </select>
-        </label>
-        <label className="inc-select-filter">Status gangguan
-          <select name="incidentStatus" value={draft.incidentStatus} onChange={change}>
-            <option value="">Semua status</option>
-            {Object.entries(incidentStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
+        <IncidentChoice name="severity" label="Severity" empty="Semua tingkat"
+          options={{ ...severityLabels, info: "Informasi" }} value={draft.severity} onChange={change} />
+        <IncidentChoice name="incidentStatus" label="Status gangguan" empty="Semua status"
+          options={incidentStatuses} value={draft.incidentStatus} onChange={change} />
         <fieldset className="inc-status-filter inc-read">
           <legend>Status baca</legend>
           <div>{[["", "Semua"], ["false", "Belum dibaca"], ["true", "Dibaca"]].map(([value, label]) =>
@@ -115,8 +107,8 @@ export function NotificationCenter({ unread, notificationRequest, eventLabels, s
         </fieldset>
         <fieldset className="inc-time-filter">
           <legend>Waktu notifikasi (WIB)</legend>
-          <label>Mulai<input type="datetime-local" name="from" value={draft.from} onChange={change} /></label>
-          <label>Sebelum<input type="datetime-local" name="to" value={draft.to} onChange={change} /></label>
+          <IncidentDate label="Mulai" name="from" value={draft.from} onChange={change} />
+          <IncidentDate label="Sebelum" name="to" value={draft.to} onChange={change} />
         </fieldset>
         <button className="inc-button" type="submit" disabled={Boolean(invalidRange)}>Terapkan filter</button>
       </form>

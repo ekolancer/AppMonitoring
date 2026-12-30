@@ -1,3 +1,4 @@
+import { IncidentDate } from "./IncidentFilters";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { fmtDt } from "../lib/helpers";
@@ -63,8 +64,8 @@ function MaintenanceForm({ onSaved }) {
         </select> : <input name="target" required maxLength={253} value={draft.target} onChange={change} />}
       </label>
       <fieldset className="inc-time-filter"><legend>Periode pertama (WIB)</legend>
-        <label>Mulai<input type="datetime-local" name="start" value={draft.start} onChange={change} required /></label>
-        <label>Berakhir<input type="datetime-local" name="end" value={draft.end} onChange={change} required /></label>
+        <IncidentDate label="Mulai" name="start" value={draft.start} onChange={change} required />
+        <IncidentDate label="Berakhir" name="end" value={draft.end} onChange={change} required />
       </fieldset>
       <label className="inc-select-filter">Pengulangan
         <select name="recurrence" value={draft.recurrence} onChange={change}>
