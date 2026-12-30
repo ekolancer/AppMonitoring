@@ -184,9 +184,9 @@ export function LatencyChart({ domain, checkedAt, baseline, config, onClose }) {
                   dot={({ cx, cy, index }) => {
                     if (!Number.isFinite(cx) || !Number.isFinite(cy) ||
                       !Number.isFinite(points[index]?.latency_ms)) return null;
-                    if (!raw && (Number.isFinite(points[index - 1]?.latency_ms) ||
+                    if (!raw && points.length > 48 && (Number.isFinite(points[index - 1]?.latency_ms) ||
                       Number.isFinite(points[index + 1]?.latency_ms))) return null;
-                    return <circle cx={cx} cy={cy} r={2.5} fill="var(--monitoring-chart-series)" />;
+                    return <circle key={index} cx={cx} cy={cy} r={2.5} fill="var(--monitoring-chart-series)" />;
                   }}
                   activeDot={{ r: 4, fill: "var(--monitoring-chart-series)" }} isAnimationActive={false} />
               </AreaChart>

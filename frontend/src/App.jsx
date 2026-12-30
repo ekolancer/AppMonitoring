@@ -411,12 +411,13 @@ function AppInner({ DashboardPage }) {
   // Failed refreshes invalidate live classifications. Keep the chosen filter for recovery.
   const requiresLiveData = !["all", "maintenance", "unknown", "stale"].includes(filter);
   const displayFilter = loadError && requiresLiveData && summary.total ? "all" : filter;
-  const navigation = <Sidebar page={page} filter={displayFilter} stats={summary.counts} isAdmin={isAdmin} auth={auth}
+  const noc = page === "dashboard" || (Boolean(current) && !analyticsDomain);
+  const navigation = <Sidebar noc={noc} page={page} filter={displayFilter} stats={summary.counts} isAdmin={isAdmin} auth={auth}
     loadError={loadError} connected={Boolean(snapshot)} systemHealth={systemHealth}
     worker={loadError ? null : snapshot?.status?.worker}
     onNavigate={navigate} onFilter={(key) => { setFilter(key); navigate("dashboard"); }} />;
 
-  return <div className="flex h-dvh overflow-hidden bg-nw-bg text-nw-text font-sans">
+  return <div data-noc={noc || undefined} className="flex h-dvh overflow-hidden bg-nw-bg text-nw-text font-sans">
     {!wall.active && <aside className="hidden lg:flex w-[var(--nw-shell-sidebar-width)] shrink-0 flex-col nw-sidebar">{navigation}</aside>}
     <Dialog.Root open={mobileNav} onOpenChange={setMobileNav}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 lg:hidden" /><Dialog.Content className="fixed left-0 top-0 bottom-0 w-[min(280px,90vw)] z-50 nw-sidebar flex flex-col lg:hidden"><Dialog.Title className="sr-only">{text("Navigation", "Navigasi")}</Dialog.Title><Dialog.Description className="sr-only">{text("Choose a monitoring page", "Pilih halaman monitoring")}</Dialog.Description><Dialog.Close className="absolute right-2 top-2 shell-control shell-drawer-close" aria-label={text("Close navigation", "Tutup navigasi")}>×</Dialog.Close>{navigation}</Dialog.Content></Dialog.Portal></Dialog.Root>
     <div className="flex flex-col min-w-0 flex-1">

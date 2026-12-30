@@ -8,6 +8,8 @@ import { jakartaMonth } from "../lib/period";
 import { useDiagnostics, useObservationPage } from "../components/useDomainChecks";
 import { useState, useEffect, useRef } from "react";
 import {
+  Database,
+  Server,
   Globe,
   LockKeyhole,
   Shield,
@@ -54,6 +56,7 @@ import { DomainTimeline } from "../components/DomainTimeline";
 import { HealthMatrix } from "../components/HealthMatrix";
 import { LatencyChart } from "../components/LatencyChart";
 import "./monitoring-detail.css";
+import "./noc-detail.css";
 
 const DNS_COMPARISON_LABELS = {
   baseline: "Acuan awal",
@@ -214,6 +217,34 @@ function MonitoringFields({ rows }) {
   );
 }
 
+function NetworkTimings({ timings }) {
+  const stages = NETWORK_STAGES.filter(([key]) => key !== "total_ms");
+  const peak = Math.max(0, ...stages.map(([key]) => Number.isFinite(timings?.[key]) ? timings[key] : 0));
+  const format = value => Number.isFinite(value)
+    ? `${displayNumber(Number(value.toFixed(2)))} ms` : "Tidak diukur";
+  return (
+    <section className="monitoring-panel noc-timing">
+      <header className="monitoring-panel-heading">
+        <h2><Activity size={18} aria-hidden="true" />Waktu jaringan</h2>
+        <strong title="Total pemeriksaan">{format(timings?.total_ms)}</strong>
+      </header>
+      <dl>
+        {stages.map(([key, label]) => {
+          const value = timings?.[key];
+          const ratio = peak && Number.isFinite(value) ? Math.max(0, value / peak) : 0;
+          return <div key={key}>
+            <dt>{label}</dt>
+            <dd>
+              <span aria-hidden="true"><i data-peak={ratio === 1} style={{ width: `${ratio * 100}%` }} /></span>
+              {format(value)}
+            </dd>
+          </div>;
+        })}
+      </dl>
+    </section>
+  );
+}
+
 function MetricSparkline({ values, tone, label, percent = false }) {
   const samples = values.filter((value) => value !== null);
   if (samples.length < 2) return null;
@@ -234,7 +265,7 @@ function MetricSparkline({ values, tone, label, percent = false }) {
   return (
     <svg
       className={`monitoring-sparkline tone-${tone}`}
-      viewBox="0 0 64 28"
+      viewBox="0 0 64 28" preserveAspectRatio="none"
       role="img"
       aria-label={label}
     >
@@ -274,6 +305,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
   const [fullDetail, setFullDetail] = useState(null);
   const [hdrsOpen, setHdrsOpen] = useState(false);
   const chartRef = useRef(null);
+  const [chartOpen, setChartOpen] = useState(true);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteState, setDeleteState] = useState({ busy: false, error: "" });
   const [pdfState, setPdfState] = useState({ pending: false, error: "" });
@@ -438,8 +470,8 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
   const totalHistory = currentHistory?.total;
   const metrics = [
     {
-      label: "Service Level Agreement (SLA)",
-      note: "Persentase dari observasi tersimpan",
+      label: "SLA",
+      note: "Observasi tersimpan",
       sparkline: (
         <MetricSparkline
           values={onlineTrend}
@@ -454,7 +486,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
           : `${displayNumber(histStats.uptime_pct)}%`,
     },
     {
-      label: "Rata-rata latency",
+      label: "Latensi rata-rata",
       note: "Rata-rata waktu respons",
       sparkline: (
         <MetricSparkline
@@ -519,13 +551,59 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
               <ChevronRight size={20} aria-hidden="true" />
               <span>Detail monitoring</span>
             </nav>
+            <div className="monitoring-identity">
+              <div className="monitoring-domain-heading">
+                <h1>{domain}</h1>
+              </div>
+              <div className="monitoring-identity-meta">
+                <div className="monitoring-identity-badges">
+                  <MonitoringBadge tone={statusPill}>
+                    {statusLabel}
+                  </MonitoringBadge>
+                  {paused && (
+                    <MonitoringBadge dot={false}>
+                      <PauseCircle size={14} />
+                      {t.paused}
+                    </MonitoringBadge>
+                  )}
+                  {ssl?.valid != null && (
+                    <MonitoringBadge tone={ssl.valid ? "green" : "red"} dot={false}>
+                      <LockKeyhole size={13} aria-hidden="true" />
+                      {ssl.valid ? t.sslValidLabel : t.sslWarningLabel}
+                    </MonitoringBadge>
+                  )}
+                  <MonitoringBadge dot={false}>
+                    <Shield size={13} aria-hidden="true" />
+                    Keamanan · {securityLabel}
+                  </MonitoringBadge>
+                  {dHttp?.server && (
+                    <MonitoringBadge dot={false}>
+                      {dHttp.server}
+                    </MonitoringBadge>
+                  )}
+                </div>
+                <p className="monitoring-checked-at">
+                  <Clock size={13} aria-hidden="true" />
+                  <span>
+                    {status === "never" ? (
+                      t.neverChecked
+                    ) : (
+                      <>
+                        {paused ? t.lastCheckedBeforePause : "Diperiksa"}{" "}
+                        {fmtDt(checked_at)} WIB{entry.ageLabel && ` · ${entry.ageLabel}`}
+                      </>
+                    )}
+                  </span>
+                </p>
+              </div>
+            </div>
             <div className="monitoring-actions">
               <button
                 className="monitoring-button"
                 onClick={onOpenAnalytics}
               >
                 <TrendingUp size={20} />
-                Buka Analitik
+                <span><span className="detail-long">Buka </span>Analitik</span>
               </button>
               <button
                 className="monitoring-button"
@@ -538,7 +616,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                 ) : (
                   <Download size={20} />
                 )}
-                {pdfState.pending ? "Menyiapkan…" : "Ekspor PDF"}
+                {pdfState.pending ? "Menyiapkan…" : <span><span className="detail-long">Ekspor </span>PDF</span>}
               </button>
               {onRecheck && (
                 <button
@@ -550,7 +628,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                     size={20}
                     className={cn(status === "checking" && "animate-spin")}
                   />
-                  {status === "checking" ? t.checking : "Periksa ulang"}
+                  {status === "checking" ? t.checking : <span>Periksa<span className="detail-long"> ulang</span></span>}
                 </button>
               )}
               {canDiagnose && (
@@ -560,19 +638,19 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                   onClick={runDiagnostics}
                 >
                   {diagnostic.busy ? "Menjalankan diagnostik…"
-                    : diagnostic.resumeId ? "Muat status diagnostik" : "Quick Diagnostics"}
+                    : diagnostic.resumeId ? "Muat status diagnostik" : <><span className="detail-long">Quick Diagnostics</span><span className="detail-short">Diagnostik</span></>}
                 </button>
               )}
               {onRemove && (
                 <button
-                  className="monitoring-button monitoring-button-danger"
+                  className="monitoring-button monitoring-button-danger" aria-label="Arsipkan domain"
                   onClick={() => {
                     setDeleteState({ busy: false, error: "" });
                     setDeleteOpen(true);
                   }}
                 >
                   <Archive size={20} />
-                  Arsipkan domain
+                  <span className="detail-archive-label">Arsipkan domain</span>
                 </button>
               )}
             </div>
@@ -661,53 +739,6 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
             className="monitoring-summary"
             aria-label="Identitas dan ringkasan monitoring"
           >
-            <div className="monitoring-identity">
-              <div className="monitoring-domain-heading">
-                <Globe size={28} aria-hidden="true" />
-                <h1>{domain}</h1>
-              </div>
-              <div className="monitoring-identity-meta">
-                <div className="monitoring-identity-badges">
-                  <MonitoringBadge tone={statusPill}>
-                    {statusLabel}
-                  </MonitoringBadge>
-                  {paused && (
-                    <MonitoringBadge dot={false}>
-                      <PauseCircle size={14} />
-                      {t.paused}
-                    </MonitoringBadge>
-                  )}
-                  {ssl?.valid != null && (
-                    <MonitoringBadge tone={ssl.valid ? "green" : "red"} dot={false}>
-                      <LockKeyhole size={13} aria-hidden="true" />
-                      {ssl.valid ? t.sslValidLabel : t.sslWarningLabel}
-                    </MonitoringBadge>
-                  )}
-                  <MonitoringBadge dot={false}>
-                    <Shield size={13} aria-hidden="true" />
-                    Keamanan · {securityLabel}
-                  </MonitoringBadge>
-                  {dHttp?.server && (
-                    <MonitoringBadge dot={false}>
-                      {dHttp.server}
-                    </MonitoringBadge>
-                  )}
-                </div>
-                <p className="monitoring-checked-at">
-                  <Clock size={13} aria-hidden="true" />
-                  <span>
-                    {status === "never" ? (
-                      t.neverChecked
-                    ) : (
-                      <>
-                        {paused ? t.lastCheckedBeforePause : "Diperiksa"}{" "}
-                        {fmtDt(checked_at)} WIB{entry.ageLabel && ` · ${entry.ageLabel}`}
-                      </>
-                    )}
-                  </span>
-                </p>
-              </div>
-            </div>
             <div
               className="monitoring-summary-stats"
               aria-busy={currentStats === null}
@@ -719,6 +750,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                     <dd className="monitoring-metric-value">
                       <span>{metric.value}</span>
                       {metric.sparkline}
+                      {metric.label === "Total observasi" && <Database size={28} aria-hidden="true" />}
                     </dd>
                     <dd className="monitoring-summary-note">{metric.note}</dd>
                   </div>
@@ -739,7 +771,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                 </Tabs.Trigger>
               )}
             </Tabs.List>
-            <Tabs.Content value="overview">
+            <Tabs.Content value="overview" className="noc-overview">
             <section
               className="monitoring-panel monitoring-technical-panel"
               aria-label="Respons HTTP"
@@ -747,8 +779,10 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
               <div className="monitoring-panel-heading">
                 <div className="monitoring-panel-title">
                   <Globe size={20} />
-                  <h2>HTTP</h2>
+                  <h2>Respons HTTP</h2>
                 </div>
+              </div>
+              <div className="noc-http-reading">
                 {dHttp && (
                   <MonitoringBadge
                     tone={
@@ -766,16 +800,48 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                       : dHttp.status_code === 200 && dHttp.online ? " OK" : ""}
                   </MonitoringBadge>
                 )}
+                {dHttp?.latency_ms != null && (
+                  <strong className={latColor(dHttp.latency_ms)}>
+                    {displayNumber(dHttp.latency_ms)} ms
+                  </strong>
+                )}
               </div>
-              <p className="monitoring-section-description">
-                Respons jaringan terbaru
-              </p>
               {!dHttp ? (
                 <p className="monitoring-empty">
                   {detailLoading ? "Memuat respons HTTP…" : t.noData}
                 </p>
               ) : (
                 <>
+                  <MonitoringFields
+                    rows={[
+                      { label: "Versi HTTP", value: dHttp.http_version },
+                      {
+                        label: "Timeout pemeriksaan",
+                        value: detail.evidence?.timeout_seconds != null
+                          ? `${detail.evidence.timeout_seconds} detik`
+                          : null,
+                      },
+                      { label: "Server web", value: dHttp.server },
+                      {
+                        label: "Tipe MIME",
+                        value: dHttp.content_type,
+                        spacious: true,
+                      },
+                      {
+                        label: "Ambang latensi",
+                        value: dHttp.latency_threshold_ms == null ? null :
+                          `${dHttp.latency_threshold_ms} ms${dHttp.latency_threshold_exceeded ? " (tercapai)" : ""}`,
+                        warn: dHttp.latency_threshold_exceeded,
+                      },
+                    ]}
+                  />
+                </>
+              )}
+            </section>
+            {dHttp && <>
+              <NetworkTimings timings={detail.evidence?.timings_ms} />
+              <section className="monitoring-panel monitoring-technical-panel">
+                <h2><ExternalLink size={18} aria-hidden="true" />Tujuan &amp; konten</h2>
                   {dHttp.keyword_validation && (
                     <p className="monitoring-section-description">
                       {{
@@ -806,73 +872,15 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                       }[dHttp.title_validation]}
                     </p>
                   )}
-                  {dHttp.latency_threshold_ms != null && (
-                    <p className="monitoring-section-description">
-                      Ambang latency {dHttp.latency_threshold_ms} ms
-                      {dHttp.latency_threshold_exceeded === true && " (tercapai)"}
-                    </p>
-                  )}
-                  {dHttp.latency_ms != null && (
-                    <div className="monitoring-measure">
-                      <div>
-                        <span>Latency transmisi</span>
-                        <strong
-                          className={cn(
-                            "monitoring-latency-value",
-                            latColor(dHttp.latency_ms),
-                          )}
-                        >
-                          {displayNumber(dHttp.latency_ms)} ms
-                        </strong>
-                      </div>
-                      <PBar
-                        value={dHttp.latency_ms}
-                        max={1000}
-                        v={
-                          dHttp.latency_ms < 200
-                            ? "blue"
-                            : dHttp.latency_ms < 600
-                              ? "amber"
-                              : "red"
-                        }
-                      />
-                    </div>
-                  )}
-                  <MonitoringFields
-                    rows={NETWORK_STAGES.map(([key, label]) => {
-                      const value = detail.evidence?.timings_ms?.[key];
-                      return {
-                        label,
-                        value: Number.isFinite(value)
-                          ? `${displayNumber(Number(value.toFixed(2)))} ms`
-                          : "Tidak diukur",
-                      };
-                    })}
-                  />
                   <MonitoringFields
                     rows={[
-                      { label: "Versi HTTP", value: dHttp.http_version },
-                      {
-                        label: "Timeout pemeriksaan",
-                        value: detail.evidence?.timeout_seconds != null
-                          ? `${detail.evidence.timeout_seconds} detik`
-                          : null,
-                      },
-                      { label: "Server web", value: dHttp.server },
-                      {
-                        label: "Tipe MIME",
-                        value: dHttp.content_type,
-                        spacious: true,
-                      },
                       ...responseSizeRows(dHttp),
                       ...titleComparisonRows(dHttp.title_comparison),
                       ...contentElementRows(dHttp.content_elements),
                       {
                         label: "Jumlah pengalihan",
                         value:
-                          dHttp.redirect_count !== 0
-                            ? dHttp.redirect_count
-                            : null,
+                          dHttp.redirect_count === 0 ? "Tidak ada" : dHttp.redirect_count,
                       },
                       {
                         label: "Rantai redirect",
@@ -887,24 +895,6 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                       },
                     ]}
                   />
-                  <EndpointResults endpoints={detail.endpoints} />
-                  {detail.http_header_change && (
-                    <div className="monitoring-technical-notes">
-                      <p className="monitoring-section-description">
-                        Perubahan header HTTP terakhir ·{" "}
-                        <time dateTime={detail.http_header_change.observed_at}>
-                          {fmtDt(detail.http_header_change.observed_at)} WIB
-                        </time>
-                      </p>
-                      <MonitoringFields rows={detail.http_header_change.changes.map(change => ({
-                        label: change.field,
-                        value: change.redacted ? "Nilai berubah" :
-                          [change.before, change.after].map(value =>
-                            value == null ? "Tidak ada" : value === "present" ? "Ada" : value
-                          ).join(" → "),
-                      }))} />
-                    </div>
-                  )}
                   {detail.redirect_change && (
                     <p className="monitoring-section-description">
                       {{
@@ -942,10 +932,31 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                       )}
                     </div>
                   )}
-                </>
-              )}
-            </section>
-
+              </section>
+              <section className="monitoring-panel monitoring-technical-panel">
+                <h2><Server size={18} aria-hidden="true" />Endpoint &amp; perubahan</h2>
+                  <EndpointResults endpoints={detail.endpoints} />
+                  {detail.http_header_change && (
+                    <div className="monitoring-technical-notes">
+                      <p className="monitoring-section-description">
+                        Perubahan header HTTP terakhir ·{" "}
+                        <time dateTime={detail.http_header_change.observed_at}>
+                          {fmtDt(detail.http_header_change.observed_at)} WIB
+                        </time>
+                      </p>
+                      <MonitoringFields rows={detail.http_header_change.changes.map(change => ({
+                        label: change.field,
+                        value: change.redacted ? "Nilai berubah" :
+                          [change.before, change.after].map(value =>
+                            value == null ? "Tidak ada" : value === "present" ? "Ada" : value
+                          ).join(" → "),
+                      }))} />
+                    </div>
+                  )}
+                {!detail.endpoints?.length && !detail.http_header_change &&
+                  <p className="monitoring-empty">Belum ada hasil endpoint tambahan atau perubahan header.</p>}
+              </section>
+            </>}
           {dHttp?.headers && Object.keys(dHttp.headers).length > 0 && (
             <section className="monitoring-panel monitoring-headers">
               <button
@@ -994,13 +1005,19 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
               tabIndex={-1}
               className="monitoring-chart-anchor"
             >
+              {!chartOpen && <button className="monitoring-button" onClick={() => setChartOpen(true)}>
+                <TrendingUp size={16} />Tampilkan tren latency
+              </button>}
+              <div hidden={!chartOpen}>
               <LatencyChart
                 key={domain}
+                onClose={() => setChartOpen(false)}
                 domain={domain}
                 checkedAt={checked_at}
                 baseline={histStats?.avg_latency}
                 config={config}
               />
+              </div>
             </div>
 
           {historyError && (
@@ -1037,6 +1054,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                   className="monitoring-button"
                   aria-controls="domain-latency-chart"
                   onClick={() => {
+                    setChartOpen(true);
                     chartRef.current?.scrollIntoView({ block: "start" });
                     chartRef.current?.focus({ preventScroll: true });
                   }}
@@ -1149,16 +1167,23 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
               <DomainIncidents domain={domain} checkedAt={checked_at} onIncident={onIncident} />
             </Tabs.Content>
             <Tabs.Content value="dns">
-              <section className="monitoring-panel domain-data">
-                <h2>Resolusi DNS</h2>
-                <MonitoringFields rows={[
-                  { label: "IP respons", value: dHttp?.resolved_ip || "Tidak tersedia" },
-                  { label: "DNS A", value: dnsRecordSummary(detail.dns_comparison?.a) },
-                  { label: "DNS AAAA", value: dnsRecordSummary(detail.dns_comparison?.aaaa) },
-                  { label: "Durasi resolusi", value: Number.isFinite(detail.evidence?.timings_ms?.dns_ms)
-                    ? displayNumber(detail.evidence.timings_ms.dns_ms) + " ms" : "Tidak diukur" },
-                ]} />
-              </section>
+              <div className="noc-pair">
+                <section className="monitoring-panel domain-data">
+                  <h2>Resolusi DNS</h2>
+                  <MonitoringFields rows={[
+                    { label: "IP respons", value: dHttp?.resolved_ip || "Tidak tersedia" },
+                    { label: "Durasi resolusi", value: Number.isFinite(detail.evidence?.timings_ms?.dns_ms)
+                      ? displayNumber(detail.evidence.timings_ms.dns_ms) + " ms" : "Tidak diukur" },
+                  ]} />
+                </section>
+                <section className="monitoring-panel domain-data">
+                  <h2>Rekaman DNS</h2>
+                  <MonitoringFields rows={[
+                    { label: "DNS A", value: dnsRecordSummary(detail.dns_comparison?.a) },
+                    { label: "DNS AAAA", value: dnsRecordSummary(detail.dns_comparison?.aaaa) },
+                  ]} />
+                </section>
+              </div>
               <div className="sla-page domain-dns">
                 <NetworkStageTrend domain={domain} period={jakartaMonth()} dnsOnly />
               </div>
@@ -1218,49 +1243,61 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                       />
                     </div>
                   )}
-                  <MonitoringFields
-                    rows={[
-                      { label: "Nama umum (CN)", value: dSsl.subject },
-                      { label: "Penerbit", value: dSsl.issuer },
-                      {
-                        label: "Berlaku hingga",
-                        value: dSsl.expiry_date,
-                        warn: sslV === "red" || sslV === "amber",
-                      },
-                      { label: "Protokol TLS", value: dSsl.tls_version },
-                      {
-                        label: "Cipher suite",
-                        value: dSsl.cipher_suite,
-                        spacious: true,
-                      },
-                      {
-                        label: "Kekuatan cipher",
-                        value: dSsl.cipher_bits
-                          ? `${dSsl.cipher_bits} bit`
-                          : null,
-                      },
-                      {
-                        label: "Wildcard",
-                        value: dSsl.wildcard ? t.statusActive : t.disabledLabel,
-                      },
-                    ]}
-                  />
-                  {dSsl.san_domains?.length > 0 && (
-                    <div className="monitoring-san">
-                      <h3>Nama alternatif subjek (SAN)</h3>
-                      <div>
-                        {dSsl.san_domains.map((name, index) => (
-                          <MonitoringBadge
-                            key={`${name}-${index}`}
-                            tone="blue"
-                            dot={false}
-                          >
-                            {name}
-                          </MonitoringBadge>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <div className="noc-pair noc-certificate">
+                    <section>
+                      <h3>Identitas sertifikat</h3>
+                      <MonitoringFields
+                        rows={[
+                          { label: "Nama umum (CN)", value: dSsl.subject },
+                          { label: "Penerbit", value: dSsl.issuer },
+                          {
+                            label: "Berlaku hingga",
+                            value: dSsl.expiry_date,
+                            warn: sslV === "red" || sslV === "amber",
+                          },
+                          {
+                            label: "Wildcard",
+                            value: dSsl.wildcard ? t.statusActive : t.disabledLabel,
+                          },
+                        ]}
+                      />
+                    </section>
+                    <section>
+                      <h3>Enkripsi TLS</h3>
+                      <MonitoringFields
+                        rows={[
+                          { label: "Protokol TLS", value: dSsl.tls_version },
+                          {
+                            label: "Cipher suite",
+                            value: dSsl.cipher_suite,
+                            spacious: true,
+                          },
+                          {
+                            label: "Kekuatan cipher",
+                            value: dSsl.cipher_bits
+                              ? `${dSsl.cipher_bits} bit`
+                              : null,
+                          },
+                        ]}
+                      />
+                      {dSsl.san_domains?.length > 0 && (
+                        <div className="monitoring-san">
+                          <h3>Nama alternatif subjek (SAN)</h3>
+                          <div>
+                            {dSsl.san_domains.map((name, index) => (
+                              <MonitoringBadge
+                                key={`${name}-${index}`}
+                                tone="blue"
+                                dot={false}
+                              >
+                                {name}
+                              </MonitoringBadge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </section>
+                  </div>
                   {dSsl.error && (
                     <p className="monitoring-notice tone-red">{dSsl.error}</p>
                   )}
@@ -1284,6 +1321,8 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                   <MonitoringFields rows={[
                     { label: "Waktu pemindaian", value: security.data.scanned_at ? fmtDt(security.data.scanned_at) + " WIB" : "—" },
                     { label: "Skor", value: security.data.overall_score ?? "—" },
+                  ]} />
+                  <MonitoringFields rows={[
                     { label: "Header HTTP", value: security.data.headers?.grade ?? "—" },
                     { label: "Port terbuka", value: Array.isArray(security.data.ports?.open)
                       ? security.data.ports.open.map(item => item?.port ?? item).join(", ") || "Tidak teramati" : "—" },

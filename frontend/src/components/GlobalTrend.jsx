@@ -8,7 +8,7 @@ const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "
 const monthName = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
 const decimal = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 const signedDecimal = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1, signDisplay: "exceptZero" });
-const scaleSteps = 10;
+const scaleSteps = 14;
 
 function summarizeMonths(year, days) {
   // Each observed day has equal weight within its month.
@@ -33,16 +33,18 @@ function display(value) {
   return value === null ? "—" : `${decimal.format(value)}%`;
 }
 
-function MonthColumn({ month, selected, onSelect }) {
+function MonthColumn({ month, selected, onSelect, onPreview }) {
   const height = Math.round((month.value ?? 0) * scaleSteps / 100);
   return (
     <button type="button" className="dashboard-trend-month"
+      onMouseEnter={() => onPreview(month.index)} onMouseLeave={() => onPreview(null)}
+      onFocus={() => onPreview(month.index)} onBlur={() => onPreview(null)}
       aria-pressed={selected} onClick={onSelect}
       aria-label={`${month.label}, ${month.value === null ? "tanpa data" : display(month.value) + " online"}`}>
       <span className="dashboard-trend-dots" aria-hidden="true">
-        {Array.from({ length: scaleSteps * 3 }, (_, index) => {
-          const level = scaleSteps - Math.floor(index / 3);
-          const tip = month.value !== null && level === Math.max(1, height) && index % 3 === 1;
+        {Array.from({ length: scaleSteps }, (_, index) => {
+          const level = scaleSteps - index;
+          const tip = month.value !== null && level === Math.max(1, height);
           return <i key={index} data-filled={level <= height} data-zero={height === 0 && tip}
             data-edge={level === height || level === height - 1} data-tip={tip} />;
         })}
@@ -55,6 +57,7 @@ function MonthColumn({ month, selected, onSelect }) {
 export function GlobalTrend() {
   const currentYear = Number(jakartaMonth().slice(0, 4));
   const [year, setYear] = useState(currentYear);
+  const [preview, setPreview] = useState(null);
   const [selection, setSelection] = useState(null);
   const [result, setResult] = useState(null);
   const [retry, setRetry] = useState(0);
@@ -75,7 +78,7 @@ export function GlobalTrend() {
   const series = snapshot?.months ?? [];
   const observed = series.filter(month => month.value !== null);
   const average = observed.length ? observed.reduce((sum, month) => sum + month.value, 0) / observed.length : null;
-  const active = selection === null ? null : series[selection];
+  const active = series[preview ?? selection];
   const previous = active ? series[active.index - 1] : null;
   const change = active?.value != null && previous?.value != null ? active.value - previous.value : null;
 
@@ -84,6 +87,7 @@ export function GlobalTrend() {
       <header>
         <h2>Global Trend</h2>
         <Select value={String(year)} onValueChange={value => {
+          setPreview(null);
           setYear(Number(value));
           setSelection(null);
         }}>
@@ -100,7 +104,7 @@ export function GlobalTrend() {
       <div className="dashboard-trend-summary">
         <div className="dashboard-trend-reading">
           <div><strong>{display(average)}</strong><span>Uptime tahunan</span></div>
-          <span>Persentase online bulanan</span>
+
         </div>
         {active && <div className="dashboard-trend-detail" aria-live="polite">
             <div>
@@ -120,8 +124,12 @@ export function GlobalTrend() {
         </div> : <>
           <div className="dashboard-trend-year" aria-label="Rata-rata persentase online per bulan">
             {series.map(month => <MonthColumn key={month.index} month={month}
-              selected={active?.index === month.index} onSelect={() => setSelection(selected => selected === month.index ? null : month.index)} />)}
+              selected={selection === month.index} onPreview={setPreview} onSelect={() => setSelection(selected => selected === month.index ? null : month.index)} />)}
           </div>
+          {observed.length > 0 && <div className="noc-extremes">
+            <span>Tertinggi {display(Math.max(...observed.map(m => m.value)))}</span>
+            <span>Terendah {display(Math.min(...observed.map(m => m.value)))}</span>
+          </div>}
           {observed.length === 0 && <p className="dashboard-trend-empty" role="status">Belum ada data untuk tahun ini.</p>}
         </>}
     </section>

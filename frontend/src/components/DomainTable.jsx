@@ -51,7 +51,7 @@ export function DomainTable({ groups, onSelect, onFavorite, saving, onActions, w
   }
 
   return <section className="fleet-table" aria-label="Tabel ringkas domain">
-    <div className="fleet-tools">
+    {rows.length > PAGE_SIZE && <div className="fleet-tools">
       <span role="status">{start + 1}–{end} dari {rows.length} domain</span>
       <nav aria-label="Halaman tabel domain">
         <button aria-label="Halaman pertama" disabled={!start} onClick={() => move(0)}><ChevronsLeft /></button>
@@ -61,8 +61,8 @@ export function DomainTable({ groups, onSelect, onFavorite, saving, onActions, w
         <button aria-label="Halaman terakhir" disabled={end === rows.length}
           onClick={() => move(Math.floor((rows.length - 1) / PAGE_SIZE) * PAGE_SIZE)}><ChevronsRight /></button>
       </nav>
-    </div>
-    <p id="fleet-keys">Panah atas/bawah untuk baris, kiri/kanan untuk aksi. Page Up/Down untuk halaman. Ctrl + Home/End ke awal atau akhir tabel.</p>
+    </div>}
+    <p className="sr-only" id="fleet-keys">Panah atas/bawah untuk baris, kiri/kanan untuk aksi. Page Up/Down untuk halaman. Ctrl + Home/End ke awal atau akhir tabel.</p>
     <div className="fleet-scroll" role="table" ref={body} aria-label="Monitoring domain" aria-describedby="fleet-keys"
       aria-rowcount={rows.length + 1}>
       <div className="fleet-head" role="row" aria-rowindex={1}>
@@ -96,7 +96,7 @@ export function DomainTable({ groups, onSelect, onFavorite, saving, onActions, w
             <DomainLatency samples={entry.latency_samples} interval={entry.interval}
               paused={entry.monitoring_paused} stale={entry.observationState === "stale"} />
           </div>
-          <span role="cell" className="ft-ssl" data-ssl={ssl}><small>SSL </small>{sslLabels[ssl]}</span>
+          <span role="cell" className="ft-ssl" data-ssl={ssl} title={sslLabels[ssl]}><small>SSL </small>{ssl === "valid" || ssl === "warning" || ssl === "critical" ? entry.ssl.days_remaining + " hari" : sslLabels[ssl]}</span>
           <span role="cell" className="ft-age">{entry.refreshFailed ? "Gagal refresh · " : ""}{entry.ageLabel}</span>
           <div role="cell" className="ft-menu">
             <button tabIndex={tabIndex} aria-label={`Aksi cepat ${domain}`} aria-haspopup="dialog"

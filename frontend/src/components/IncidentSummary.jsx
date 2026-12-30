@@ -46,10 +46,28 @@ export function IncidentSummary({ observedAt, onIncident }) {
     };
   }, [minute, retry]);
 
+  const [expanded, setExpanded] = useState(false);
   const view = selection ?? (data?.active.total === 0 && data.recent.total ? "recent" : "active");
   const page = data?.[view];
-  return (
-    <section className="incident-watch" aria-label="Ringkasan insiden">
+  const first = data?.active.incidents[0];
+  return <>
+    <div className="noc-incidents" data-alert={Boolean(first)}>
+      <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <RadioTower size={17} />{data ? data.active.total + " insiden aktif" : "Insiden"}
+        <ChevronRight size={15} />
+      </button>
+      {first && <a href={`/incidents/${first.incident_id}`} onClick={event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onIncident(first.incident_id);
+      }}>
+        <strong>{first.domain}</strong>
+        <span>{failureLabels[first.failure_kind] ?? "Belum diklasifikasi"} · {stamp.format(Date.parse(first.opened_at))} WIB</span>
+        <b>Lihat timeline <ArrowUpRight size={16} /></b>
+      </a>}
+      {!first && data && <button type="button" onClick={() => onIncident(null)}>Semua insiden <ArrowUpRight size={16} /></button>}
+    </div>
+    {(expanded || failed || !data) && <section className="incident-watch" aria-label="Ringkasan insiden">
       <header>
         <h2><RadioTower size={18} aria-hidden="true" /> Insiden</h2>
         <button type="button" onClick={() => onIncident(null)}>Semua insiden <ChevronRight size={16} /></button>
@@ -88,6 +106,6 @@ export function IncidentSummary({ observedAt, onIncident }) {
         <footer><span>{page.total > page.incidents.length && `${page.incidents.length} terbaru dari ${page.total} · `}Waktu konfirmasi (WIB)</span>
           <span>Per {stamp.format(Date.parse(data.to))} WIB</span></footer>
       </>}
-    </section>
-  );
+    </section>}
+  </>;
 }

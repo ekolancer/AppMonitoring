@@ -11,7 +11,10 @@ const stamp = new Intl.DateTimeFormat("id-ID", {
 export function MonitoringFreshness({ entries, updatedAt, now, error, onRetry, suspendedFilter }) {
   const [retrying, setRetrying] = useState(false);
   const latest = newestObservation(entries);
-  const Icon = error ? TriangleAlert : CircleCheck;
+  if (!error) return <details className="noc-freshness">
+    <summary><CircleCheck size={15} />Pembaruan terakhir {Number.isFinite(updatedAt) ? stamp.format(updatedAt) + " WIB" : "belum tersedia"}</summary>
+    <p>Umur observasi terbaru · {observationAge(latest, now)}</p>
+  </details>;
   async function retry() {
     setRetrying(true);
     try { await onRetry(); } finally { setRetrying(false); }
@@ -20,7 +23,7 @@ export function MonitoringFreshness({ entries, updatedAt, now, error, onRetry, s
   return (
     <section className="monitor-sync" aria-label="Kesegaran data monitoring" data-failed={Boolean(error)}>
       <div className="monitor-sync-state" role="status">
-        <Icon size={18} aria-hidden="true" />
+        <TriangleAlert size={18} aria-hidden="true" />
         {error ? "Pembaruan gagal" : "Pembaruan berhasil"}
       </div>
       <dl>

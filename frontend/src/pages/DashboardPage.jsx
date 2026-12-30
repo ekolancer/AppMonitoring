@@ -6,7 +6,7 @@ import { MonitoringFreshness } from "../components/MonitoringFreshness";
 import { MonitoringEngineHealth } from "../components/MonitoringEngineHealth";
 import {
   Maximize2, RefreshCw, Satellite, Zap, LayoutGrid, List, Table2,
-  CircleCheck, CircleX, Info, TriangleAlert
+  ChevronDown, SlidersHorizontal
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
@@ -25,21 +25,19 @@ import { MonitorRow } from "../components/MonitorRow";
 import { TagFilterBar } from "../components/TagFilter";
 import { dashboardGroups } from "../lib/domain-groups";
 
-function StatusBreakdown({ categories, label }) {
-  return <>
-    <dl className="dashboard-status-badges">
-      {categories.map(({ name, count, tone, icon: Icon, range }) => (
-        <div key={name} className="dashboard-status-badge" data-tone={tone}>
-          <dt>{name}{range && <> · {range}</>}</dt>
-          <dd><Icon size={15} aria-hidden="true" />{count}</dd>
-        </div>
-      ))}
-    </dl>
-    <div className="dashboard-status-bar" role="img" aria-label={label}>
-      {categories.filter(({ count }) => count > 0).map(({ name, count, tone }) =>
-        <span key={name} data-tone={tone} style={{ flexGrow: count }} />)}
+import "./noc-dashboard.css";
+
+function Metric({ title, value, segments, children }) {
+  return <div className="noc-metric">
+    <h2>{title}</h2>
+    <div><strong>{value}</strong>
+      <span className="noc-meter" aria-hidden="true">
+        {segments.map(([count, color], i) => count > 0 &&
+          <i key={i} style={{ flex: count, background: color }} />)}
+      </span>
     </div>
-  </>;
+    <p>{children}</p>
+  </div>;
 }
 
 function SummaryPanel({ title, counts, labels }) {
@@ -97,12 +95,13 @@ export function DashboardPage({
   const actionEntry = actionTarget && fleet.entries.find(item => item.domain === actionTarget.domain);
   const warnDays = config?.ssl_warn_days ?? 30;
   const criticalDays = config?.ssl_critical_days ?? 7;
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [groupBy, setGroupBy] = useState("none");
   const [layout, setLayout] = useState(() => {
     try {
       const stored = localStorage.getItem("appmon-dashboard-layout");
-      return ["list", "table"].includes(stored) ? stored : "cards";
-    } catch { return "cards"; }
+      return ["list", "cards"].includes(stored) ? stored : "table";
+    } catch { return "table"; }
   });
   const [sortOrder, setSortOrder] = useState(() => { try { return localStorage.getItem("appmon-dashboard-sort") === "desc" ? "desc" : "asc"; } catch { return "asc"; } });
   const [trendError, setTrendError] = useState(null);
@@ -196,8 +195,10 @@ export function DashboardPage({
   const chartData = trend || [];
   const hasTrend = chartData.some((point) => Number.isFinite(point.latency_ms));
   const singleTime = chartData.length === 1 ? chartData[0].ts : null;
+  const day = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta" });
+  const showDate = chartData.length > 1 && day.format(chartData[0].ts) !== day.format(chartData.at(-1).ts);
   const axisTime = new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta", day: "numeric", month: "short",
+    timeZone: "Asia/Jakarta", ...(showDate && { day: "numeric", month: "short" }),
     hour: "2-digit", minute: "2-digit",
   });
 
@@ -216,7 +217,7 @@ export function DashboardPage({
 
   return (
     <ScrollArea className="h-full custom-scrollbar">
-      <div className="p-4 sm:p-6 space-y-6">
+      <div className="noc-dashboard">
 
         {actionEntry && <DomainActions key={actionEntry.domain} entry={actionEntry}
           metadata={metadata.get(actionEntry.domain)} isAdmin={isAdmin} onSaved={onMetadataSaved}
@@ -224,10 +225,11 @@ export function DashboardPage({
           onClose={() => setActionTarget(null)} />}
 
         {/* ── Page Header ── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3 duration-500">
+        <div className="noc-heading">
           <div>
             <h1 className="text-xl font-semibold text-nw-text">{t.dashboard || "Dashboard"}</h1>
-            <p className="text-sm text-nw-text-secondary mt-0.5">{t.dashboardSub}</p>
+            <MonitoringFreshness entries={entries} updatedAt={updatedAt} now={now}
+              error={refreshError} onRetry={onRetry} suspendedFilter={suspendedFilter} />
           </div>
           <div className="flex items-center flex-wrap gap-2">
             <button type="button" className="wall-button" hidden={wallActive} onClick={onFullscreen}>
@@ -236,7 +238,7 @@ export function DashboardPage({
             {fleet.total > 0 && recheckAll && (
               <button
                 onClick={recheckAll}
-                className="nw-btn-secondary flex items-center gap-2 text-sm self-start sm:self-auto hover:scale-102 transition-transform"
+                className="noc-check"
               >
                 <RefreshCw size={14} />
                 {t.recheckAll || "Recheck All"}
@@ -245,79 +247,51 @@ export function DashboardPage({
           </div>
         </div>
 
-        <MonitoringFreshness entries={entries} updatedAt={updatedAt} now={now}
-          error={refreshError} onRetry={onRetry} suspendedFilter={suspendedFilter} />
         <IncidentSummary observedAt={schedStatus?.observed_at} onIncident={onIncident} />
-        <MonitoringEngineHealth status={schedStatus} systemHealth={systemHealth}
-          onBackup={isAdmin ? () => onSelect("backups") : null} />
-
         {fleet.total > 0 && (
           <div className="dashboard-overview">
-            <div className="dashboard-spotlight">
-              <section className="dashboard-panel dashboard-spotlight-domains" aria-labelledby="dashboard-total-title">
-                <header className="dashboard-panel-heading"><h2 id="dashboard-total-title">Total Domain</h2></header>
-                <div className="dashboard-count-body">
-                  <div className="dashboard-count"><strong>{stats.total}</strong><p>{dashboardFilters[filter]}{activeDomain && " · " + activeDomain}{activeTag && " · " + activeTag}</p></div>
-                  <StatusBreakdown label={`Proporsi hasil terkini: ${stats.online} online, ${stats.offline} offline`}
-                    categories={[
-                      { name: "Online", count: stats.online, tone: "online", icon: CircleCheck },
-                      { name: "Offline", count: stats.offline, tone: "offline", icon: CircleX },
-                    ]} />
-                  <p className="dashboard-count-note">Cakupan observasi terkini · {stats.total ? `${coverage.current}/${stats.total} domain` : "—"}</p>
-                  <p className="dashboard-count-note">{coverage.paused > 0 && <>{coverage.paused} dijeda · </>}{coverage.stale} lama · {coverage.missing} belum diperiksa · {coverage.unknown} tidak diketahui</p>
-                </div>
-              </section>
-              <section className="dashboard-panel dashboard-spotlight-gauge" aria-labelledby="dashboard-gauge-title">
-                <header className="dashboard-panel-heading"><h2 id="dashboard-gauge-title">Ketersediaan Domain</h2></header>
-                <div className="dashboard-gauge-body">
-                  <div className="dashboard-gauge-figure">
-                    <svg viewBox="0 0 372 166" aria-hidden="true">
-                      {Array.from({ length: 47 }, (_, index) => {
-                        const angle = Math.PI * index / 46;
-                        const filled = uptime > 0 && index / 46 <= uptime / 100;
-                        return [178, 171, 164].map(radius => (
-                          <circle key={`${index}-${radius}`}
-                            cx={186 - radius * Math.cos(angle)} cy={160 - radius * .86 * Math.sin(angle)}
-                            r={2.35} className={filled ? "dashboard-gauge-filled" : "dashboard-gauge-track"} />
-                        ));
-                      })}
+            <details className="noc-summary">
+              <summary>
+                <div className="noc-availability">
+                  <div className="noc-dial" data-health={healthTone}>
+                    <svg viewBox="0 0 140 140" aria-hidden="true">
+                      {Array.from({ length: 48 }, (_, i) =>
+                        <path key={i} d="M70 5v9" transform={`rotate(${-128 + i * 256 / 47} 70 70)`}
+                          stroke={i < Math.round(uptime * .48) ? "var(--mint)" : "#394c61"} strokeWidth="4" />)}
                     </svg>
-                    <div className="dashboard-gauge-reading">
-                      <strong aria-label={uptime === null ? "Persentase online belum tersedia" : `${uptimeDisplay} online dari hasil pemeriksaan yang masih berlaku`}>{uptimeDisplay}</strong>
-                      <p>Ketersediaan domain</p>
-                      <span className="dashboard-gauge-status" data-health={healthTone}>{healthLabel}</span>
-                    </div>
-                    <div className="dashboard-gauge-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
+                    <strong>{uptimeDisplay}</strong>
+                    <span>{healthTone === "critical" ? "Critical" : healthTone === "unknown" ? "—" : healthLabel}</span>
                   </div>
-                  <p className="dashboard-gauge-scan">Auto Scan · {autoScanStatus}</p>
-                  {schedStatus && <p className="dashboard-worker">
-                    Interval: {schedStatus.interval_label} · Worker: {schedStatus.worker?.responsive
-                      ? (schedStatus.worker.error_code ? `${schedStatus.worker.failure_stage}: ${schedStatus.worker.error_code}` : "berjalan")
-                      : "belum terkonfirmasi"}
-                  </p>}
+                  <div><h2>Ketersediaan</h2>
+                    <p>{observed ? `${stats.online} dari ${observed} domain online` : healthLabel}</p>
+                    <small>Auto scan {schedStatus?.enabled && schedStatus.interval_label ? "setiap " + schedStatus.interval_label : autoScanStatus}</small>
+                  </div>
                 </div>
-              </section>
-              <section className="dashboard-panel dashboard-spotlight-schedule" aria-labelledby="dashboard-ssl-title">
-                <header className="dashboard-panel-heading"><h2 id="dashboard-ssl-title">Peringatan SSL</h2></header>
-                <div className="dashboard-count-body">
-                  <div className="dashboard-count"><strong>{sslWarn}</strong><p>Domain dengan peringatan</p></div>
-                  <StatusBreakdown label={`Proporsi peringatan SSL: ${ssl.warning} informasi, ${ssl.critical} kritis, ${ssl.invalid} tidak valid`}
-                    categories={[
-                      { name: "Tidak valid", count: ssl.invalid, tone: "offline", icon: CircleX },
-                      { name: "Informasi", count: ssl.warning, tone: "info", icon: Info,
-                        range: warnDays > criticalDays ? `${criticalDays + 1}–${warnDays} hari` : undefined },
-                      { name: "Kritis", count: ssl.critical, tone: "critical", icon: TriangleAlert, range: `≤ ${criticalDays} hari` },
-                    ]} />
-                  <p className="dashboard-count-note">{ssl.valid} valid di luar ambang · {ssl.unknown} tidak diketahui</p>
-                </div>
-              </section>
-            </div>
-
-            <div className="grid gap-4 lg:grid-cols-2">
+                <Metric title="Total domain" value={stats.total}
+                  segments={[[stats.online,"var(--mint)"],[stats.offline,"var(--red)"],[stats.total-observed,"var(--nw-border)"]]}>
+                  {stats.online} online · {stats.offline} offline{stats.total > observed && ` · ${stats.total-observed} lainnya`}
+                </Metric>
+                <Metric title="Peringatan SSL" value={sslWarn}
+                  segments={[[ssl.invalid+ssl.critical,"var(--red)"],[ssl.warning,"#ffca74"],[stats.total-sslWarn,"var(--nw-border)"]]}>
+                  {ssl.critical} kritis · {ssl.warning} informasi{ssl.invalid > 0 && ` · ${ssl.invalid} tidak valid`}
+                </Metric>
+                <Metric title="Kesehatan aplikasi" value={stats.counts.healthy}
+                  segments={[[stats.counts.healthy,"#77baff"],[stats.total-stats.counts.healthy,"var(--nw-border)"]]}>
+                  Healthy · {stats.total-stats.counts.healthy} lainnya
+                </Metric>
+                <ChevronDown size={16} aria-label="Rincian dan filter kesehatan" />
+              </summary>
+              <div className="noc-facts">
+                <p>{dashboardFilters[filter]} · {coverage.current}/{stats.total} terkini · {coverage.paused} dijeda · {coverage.stale} lama · {coverage.missing} belum diperiksa · {coverage.unknown} tidak diketahui</p>
+                <p>SSL · {ssl.valid} valid di luar ambang · {ssl.invalid} tidak valid · {ssl.unknown} tidak diketahui · Kritis ≤ {criticalDays} hari{warnDays > criticalDays && ` · Informasi ${criticalDays+1}–${warnDays} hari`}</p>
+                <p>Auto scan · {autoScanStatus} · Interval {schedStatus?.interval_label ?? "—"} · Worker {schedStatus?.worker?.responsive ? schedStatus.worker.error_code ? schedStatus.worker.failure_stage + " · " + schedStatus.worker.error_code : "berjalan" : "belum terkonfirmasi"}</p>
+              </div>
+              <div className="grid gap-4 lg:grid-cols-2">
               <HealthFilters counts={scope.counts} filter={filter} onFilter={onFilter} />
               <SummaryPanel title={refreshFailed ? "Keamanan · gagal memperbarui, hasil terakhir" : "Keamanan · pemindaian terakhir"} counts={security}
                 labels={{ A: "Grade A", B: "Grade B", C: "Grade C", partial: "Parsial", unknown: "Tanpa nilai" }} />
-            </div>
+              </div>
+            </details>
 
             <div className="dashboard-insights">
               <section className="dashboard-panel dashboard-latency" aria-label="Latensi domain">
@@ -330,14 +304,14 @@ export function DashboardPage({
                     </div>
                   </div>
                   <div className="dashboard-latency-history">
-                    <p>Histori semua domain{hasTrend ? ` · ${chartData.length} interval` : ""}</p>
+                    <p>Semua domain · WIB{hasTrend ? ` · ${chartData.length} interval` : ""}</p>
                   </div>
                 </header>
                 {hasTrend ? (
                   <div className="dashboard-latency-chart">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                        <CartesianGrid syncWithTicks stroke="var(--dashboard-chart-grid)" />
+                        <CartesianGrid vertical={false} syncWithTicks stroke="var(--dashboard-chart-grid)" />
                         <XAxis dataKey="ts" type="number" scale="time"
                           domain={singleTime == null ? ["dataMin", "dataMax"] : [singleTime - 60000, singleTime + 60000]}
                           ticks={singleTime == null ? undefined : [singleTime]} tickCount={5}
@@ -352,14 +326,13 @@ export function DashboardPage({
                           labelFormatter={value => `${new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB`} />
                         <Area type="linear" dataKey="latency_ms"
                           stroke="var(--dashboard-latency-series)" strokeWidth={2.5}
-                          fill="var(--dashboard-latency-series)" fillOpacity={0.15}
+                          fill="var(--dashboard-latency-series)" fillOpacity={0.13}
                           baseValue={0} connectNulls={false}
                           dot={({ cx, cy, index }) => {
                             if (!Number.isFinite(cx) || !Number.isFinite(cy) ||
-                              !Number.isFinite(chartData[index]?.latency_ms) ||
-                              Number.isFinite(chartData[index - 1]?.latency_ms) ||
-                              Number.isFinite(chartData[index + 1]?.latency_ms)) return null;
-                            return <circle cx={cx} cy={cy} r={2.5} fill="var(--dashboard-latency-series)" />;
+                              !Number.isFinite(chartData[index]?.latency_ms)) return null;
+                            return <circle key={index} cx={cx} cy={cy} r={3} strokeWidth={2}
+                              fill="var(--nw-surface)" stroke="var(--dashboard-latency-series)" />;
                           }}
                           isAnimationActive={false} />
                       </AreaChart>
@@ -381,22 +354,22 @@ export function DashboardPage({
           </div>
         )}
 
-        {/* ── Filter & Discovery ── */}
+        <MonitoringEngineHealth status={schedStatus} systemHealth={systemHealth}
+          onBackup={isAdmin ? () => onSelect("backups") : null} />
+
+
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-3 duration-500">
-          <div className="dashboard-selection">
-            <FilterChoice label="Filter status domain" value={filter} onChange={onFilter}
-              options={Object.fromEntries(Object.entries(dashboardFilters).map(([id, name]) => [id, name + " · " + scope.counts[id]]))} />
-            <DashboardPreferenceBar preferences={preferences} />
-            <span role="status">{filtered.length} dari {fleet.total} domain{activeTag && " · " + activeTag}</span>
-            {(preferences.filter.status !== "all" || activeTag !== null || preferences.filter.domain_id) && <button type="button" onClick={resetFilters}>Hapus filter</button>}
-          </div>
           <div className="dashboard-toolbar">
+            <h2 className="noc-domain-title">Domain <small>{filtered.length} hasil</small></h2>
             <div className="dashboard-toolbar-tags"><TagFilterBar entries={domainScope.rows[filter]} activeTag={activeTag} onTagChange={setActiveTag} /></div>
             <div className="dashboard-toolbar-actions">
               <FilterChoice label="Urutkan domain" value={sortOrder} onChange={setDashboardSort}
                 options={{ asc: "Nama A–Z", desc: "Nama Z–A" }} />
               <FilterChoice label="Kelompokkan domain" value={groupBy} onChange={setGroupBy}
                 options={{ none: "Tanpa grup", environment: "Lingkungan", service_type: "Kategori layanan" }} />
+              <button className="noc-filter" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+                <SlidersHorizontal size={15} />Filter{filter !== "all" || activeDomain ? " aktif" : ""}
+              </button>
               <div className="dashboard-layout-toggle" role="group" aria-label="Layout domain">
                 <button type="button" aria-pressed={layout === "cards"} onClick={() => setDashboardLayout("cards")}><LayoutGrid size={16} aria-hidden="true" /><span>Kartu</span></button>
                 <button type="button" aria-pressed={layout === "list"} onClick={() => setDashboardLayout("list")}><List size={16} aria-hidden="true" /><span>List</span></button>
@@ -405,6 +378,15 @@ export function DashboardPage({
             </div>
           </div>
 
+          {(filtersOpen || preferences.phase.endsWith("error") || preferences.missing.length > 0) && (
+          <div className="dashboard-selection">
+            <FilterChoice label="Filter status domain" value={filter} onChange={onFilter}
+              options={Object.fromEntries(Object.entries(dashboardFilters).map(([id, name]) => [id, name + " · " + scope.counts[id]]))} />
+            <DashboardPreferenceBar preferences={preferences} />
+            <span role="status">{filtered.length} dari {fleet.total} domain{activeTag && " · " + activeTag}</span>
+            {(preferences.filter.status !== "all" || activeTag !== null || preferences.filter.domain_id) && <button type="button" onClick={resetFilters}>Hapus filter</button>}
+          </div>
+          )}
           {favoriteError && <p role="alert" className="favorite-error">{favoriteError}</p>}
           {/* ── Monitor Grid ── */}
           {filtered.length === 0 ? (

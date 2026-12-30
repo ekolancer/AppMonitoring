@@ -257,6 +257,7 @@ export function HealthMatrix({ entry, config }) {
         onKeyDown={(event) => moveFocus(event, key, calendar)}
       >
         <span className="health-day-shape" aria-hidden="true" />
+        {calendar && <span aria-hidden="true">{day}</span>}
       </button>
     );
   };
