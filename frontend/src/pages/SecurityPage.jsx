@@ -1,6 +1,101 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { useRole } from "../context/AuthContext";
+import {
+  ChevronRight, FileText, Globe, LayoutGrid, List, LockKeyhole, PanelsTopLeft,
+  RefreshCw, Server, ShieldCheck, TriangleAlert,
+} from "lucide-react";
+import { AnalyticsSelect } from "../components/AnalyticsFilters";
+import "../analytics.css";
+import "./noc-dashboard.css";
+import "./noc-security.css";
+
+const sections = [
+  ["issues", "Temuan · Issues", TriangleAlert, "Daftar temuan"],
+  ["tls", "TLS", LockKeyhole, "Sertifikat dan koneksi"],
+  ["headers", "Headers", List, "Header respons"],
+  ["paths", "Paths", PanelsTopLeft, "Hasil pemeriksaan path"],
+  ["ports", "Ports", Server, "Hasil pemeriksaan port"],
+  ["evidence", "Bukti · Evidence", FileText, "Bukti observasi"],
+];
+
+const observationTime = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Jakarta",
+});
+
+function formatTime(value) {
+  if (!value) return "Tidak diketahui";
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? observationTime.format(date) + " WIB" : value;
+}
+
+function SecurityResults({ data, domain }) {
+  const score = data.overall_score;
+  const completeness = data.completeness;
+  const partial = completeness === "partial";
+  const observed = data.scanned_at || data.checked_at || data.timestamp;
+  const findings = Array.isArray(data.issues) ? data.issues.length : null;
+  const available = sections.filter(([key]) => data[key] != null);
+  return <section className="security-results" aria-label="Hasil security scan">
+    <div className="security-summary security-panel" data-quality={completeness ?? "unknown"}>
+      <div className="security-score">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          {Array.from({ length: 60 }, (_, i) => (
+            <circle key={i} cx="60" cy="6" r="2.1" transform={`rotate(${i * 6} 60 60)`}
+              fill={score != null && i < Math.round(score * 0.6) ? "currentColor" : "var(--nw-border-strong)"} />
+          ))}
+        </svg>
+        <strong>{score ?? "—"}</strong>
+        <span>Skor</span>
+      </div>
+      <div className="security-domain">
+        <h2>{domain}</h2>
+        <span className="security-badge">Grade {data.overall_grade ?? "—"}</span>
+      </div>
+      <div className="security-quality">
+        <span>Kelengkapan</span>
+        <strong>{partial ? "Parsial" : completeness === "complete" ? "Lengkap" :
+          !completeness || completeness === "unknown" ? "Tidak diketahui" : completeness}</strong>
+      </div>
+      <div className="security-time">
+        <span>Waktu observasi</span>
+        <strong title={observed}>{formatTime(observed)}</strong>
+      </div>
+      <p>{partial && "Hasil parsial tidak membuktikan target bersih. "}Skor adalah indikator. Tinjau bukti sebelum mengambil keputusan.</p>
+    </div>
+    <header><h2>Detail pemeriksaan</h2><span>Data JSON</span></header>
+    {!available.length && <p>Detail pemeriksaan belum tersedia.</p>}
+    {available.map(([key, label, Icon, description]) => {
+      const issues = key === "issues";
+      return <details key={key} className="security-panel" open={issues}>
+        <summary>
+          <span className="security-icon" data-warning={issues && findings > 0}><Icon size={18} /></span>
+          <strong>{label}</strong>
+          <span>{issues && findings != null ? findings ? findings + " temuan untuk ditinjau" : "Daftar temuan kosong" : description}</span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </summary>
+        <pre>{JSON.stringify(data[key], null, 2).split("\n").map((line, index) =>
+          <span key={index}>{line}{"\n"}</span>
+        )}</pre>
+      </details>;
+    })}
+  </section>;
+}
+
+function JobStatus({ job }) {
+  const completed = job.progress?.completed ?? job.completed ?? 0;
+  const total = job.progress?.total ?? job.total;
+  const failed = job.progress?.failed ?? job.failed ?? 0;
+  const labels = { pending: "Antrean", running: "Berjalan", completed: "Selesai", failed: "Gagal", cancelled: "Dibatalkan" };
+  return <div className="security-job" role="status">
+    <header><strong>Job {job.id}</strong>
+      <span className="security-badge" data-status={job.status}>{labels[job.status] ?? job.status}</span>
+    </header>
+    <p>{completed} / {total ?? "—"} selesai · {failed} gagal {job.error_code && " · " + job.error_code}</p>
+    {total > 0 && <progress aria-label="Progres pekerjaan" max={total} value={completed} />}
+  </div>;
+}
+
 const finished = status => ["completed", "failed", "cancelled"].includes(status);
 export function SecurityPage({ domains = [], username }) {
   const { isAdmin } = useRole();
@@ -43,10 +138,37 @@ export function SecurityPage({ domains = [], username }) {
     catch (e) { setError(e.message); } finally { setBusy(false); }
   }
   const data = result?.domain === domain ? result.value : null;
-  return <div className="h-full overflow-y-auto p-4 sm:p-8 space-y-6"><header><h1 className="text-xl font-semibold">Security scan</h1><p className="text-sm text-nw-text-secondary mt-2">TLS, header, path dan port pada domain terdaftar mengikuti kebijakan target admin. Skor adalah indikator; periksa evidence sebelum mengambil keputusan.</p></header>
-    <section className="nw-card p-5 space-y-4" aria-label="Kontrol security scan"><div className="flex flex-wrap items-end gap-3"><label className="text-sm min-w-0 flex-1">Domain scan<select className="nw-input block w-full mt-2 min-h-11" value={domain} onChange={e => setDomain(e.target.value)}><option value="">Pilih domain</option>{domains.map(d => <option key={d.domain}>{d.domain}</option>)}</select></label><button className="nw-btn-secondary min-h-11" onClick={() => setReload(n => n + 1)}>Muat hasil</button>{isAdmin && <><button className="nw-btn-primary min-h-11" disabled={busy || !!pendingId || !domain} onClick={() => scan(false)}>Scan domain</button><button className="nw-btn-secondary min-h-11" disabled={busy || !!pendingId || !domains.length} onClick={() => scan(true)}>Scan semua</button></>}</div>
-      {job && <div role="status" className="text-sm break-words"><p>Job {job.id}: {job.status}</p><p>Progress {job.progress?.completed ?? job.completed ?? 0}/{job.progress?.total ?? job.total ?? "unknown"} · gagal {job.progress?.failed ?? job.failed ?? 0}</p>{job.error_code && <p>{job.error_code}</p>}</div>}{notice && <p role="status" className="text-sm">{notice}</p>}{error && <p role="alert" className="text-sm">{error}</p>}
+  const options = [
+    { value: "none", label: "Pilih domain" },
+    ...domains.map(item => ({ value: "domain:" + item.domain, label: item.domain })),
+  ];
+  return <div className="security-noc">
+    <header>
+      <h1>Security Scan</h1>
+      <span className="security-badge">{isAdmin ? "Admin" : "Operator"}</span>
+      <p>Periksa hasil TLS, header, path, dan port untuk domain terdaftar sesuai kebijakan admin.</p>
+    </header>
+    <section className="security-panel security-controls" aria-label="Kontrol security scan">
+      <div className="security-toolbar">
+        <div className="security-picker">
+          <Globe size={16} aria-hidden="true" />
+          <AnalyticsSelect label="Domain scan" value={domain ? "domain:" + domain : "none"}
+            onChange={value => setDomain(value === "none" ? "" : value.slice(7))} options={options} />
+        </div>
+        <button onClick={() => setReload(n => n + 1)}><RefreshCw size={16} />Muat hasil</button>
+        {isAdmin && <div className="security-actions">
+          <button className="security-primary" disabled={busy || !!pendingId || !domain}
+            onClick={() => scan(false)}><ShieldCheck size={16} />Scan domain</button>
+          <button disabled={busy || !!pendingId || !domains.length}
+            onClick={() => scan(true)}><LayoutGrid size={16} />Scan semua</button>
+        </div>}
+      </div>
+      {job && <JobStatus job={job} />}
+      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
     </section>
-    {data && <section className="nw-card p-5 space-y-4" aria-label="Hasil security scan"><h2 className="font-semibold break-all">{domain}</h2><p className="text-sm">Skor {data.overall_score ?? "unknown"} · grade {data.overall_grade ?? "unknown"} · kelengkapan {data.completeness ?? "unknown"}</p><p className="text-sm text-nw-text-secondary">Observasi: {data.scanned_at || data.checked_at || data.timestamp || "unknown"}. Hasil parsial tidak membuktikan target bersih.</p>{["tls", "headers", "paths", "ports", "issues", "evidence"].filter(key => data[key] != null).map(key => <details key={key} open={key === "issues"}><summary className="cursor-pointer py-3 min-h-11 font-medium">{key.toUpperCase()}</summary><pre className="text-xs whitespace-pre-wrap break-all border-t border-nw-border py-3">{JSON.stringify(data[key], null, 2)}</pre></details>)}</section>}
+    {data ? <SecurityResults key={domain} data={data} domain={domain} /> : !error &&
+      <p role="status">{domain ? "Memuat hasil tersimpan…" :
+        domains.length ? "Pilih domain untuk melihat hasil tersimpan." : "Belum ada domain terdaftar."}</p>}
   </div>;
 }
