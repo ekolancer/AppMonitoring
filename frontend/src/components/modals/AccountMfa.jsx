@@ -1,3 +1,5 @@
+import { StatusBadge } from "@/components/StatusBadge";
+import { ShieldCheck as MfaOn, LockKeyhole as MfaOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { ShieldCheck, Shield, KeyRound, LockKeyhole } from "lucide-react";
@@ -85,7 +87,7 @@ export function AccountMfa({ enabled, busy, setBusy }) {
       <Icon size={22} aria-hidden />
       <div className="session-identity">
         <h3 id="mfa-title">Autentikasi dua faktor (MFA)</h3>
-        <span className="session-badge">{enabled ? "Aktif" : "Nonaktif"}</span>
+        <StatusBadge tone={enabled ? "ok" : "idle"} icon={enabled ? MfaOn : MfaOff}>{enabled ? "Aktif" : "Nonaktif"}</StatusBadge>
         <p>{auth.username}</p>
       </div>
       <p>

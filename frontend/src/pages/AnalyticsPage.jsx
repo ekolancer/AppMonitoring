@@ -1,3 +1,4 @@
+import { HealthBadge, StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { useEffect, useRef, useState } from "react";
 import { jakartaMonth, wibTimestamp } from "../lib/period";
@@ -14,7 +15,6 @@ import "./noc-dashboard.css";
 import "./noc-sla.css";
 import { latencyBuckets } from "../lib/sla-chart";
 
-import { domainHealthLabels } from "../lib/helpers";
 import { domainHealthScore, healthIndicators, HEALTH_MIN_COVERAGE, HEALTH_MIN_LATENCY_SAMPLES, HEALTH_P95_REFERENCE_MS } from "../lib/domain-health-score";
 
 const number = (value, suffix = "") => value == null ? "Tidak ada data" : `${Number(value).toLocaleString("id-ID", { maximumFractionDigits: 4 })}${suffix}`;
@@ -34,7 +34,7 @@ function MetricBar({ value, coverage, partial }) {
   if (value == null) return number(value);
   return (
     <div className={`sla-meter${partial ? " is-partial" : coverage ? " is-coverage" : ""}`}>
-      <div><strong>{number(value, "%")}</strong>{partial && <span>Parsial</span>}</div>
+      <div><strong>{number(value, "%")}</strong>{partial && <StatusBadge compact tone="warn">Parsial</StatusBadge>}</div>
       <span className="sla-meter-track" aria-hidden="true">
         <span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
       </span>
@@ -61,10 +61,10 @@ function DowntimeTolerance({ value, detail = false }) {
   if (!value) return <span className="sla-muted">Belum dapat dihitung</span>;
   const partial = value.reason === "incomplete_observations";
   return <div className="sla-tolerance">
-    <span className={`sla-tag${value.status === "exceeded" ? " is-danger" :
-      ["at_limit", "uncertain"].includes(value.status) ? " is-warning" : ""}`}>
+    <StatusBadge tone={value.status === "exceeded" ? "bad" :
+      ["at_limit", "uncertain"].includes(value.status) ? "warn" : value.status === "within" ? "ok" : "idle"}>
       {toleranceLabels[value.status]}
-    </span>
+    </StatusBadge>
     {detail && value.allowed_secs != null && <span>Toleransi {number(value.allowed_secs, " s")}</span>}
     {value.remaining_secs != null && value.status !== "exceeded" && <span>
       {partial ? "Sisa maksimum" : "Sisa"} {number(value.remaining_secs, " s")}
@@ -97,10 +97,7 @@ const healthScoreReasons = {
 
 function CurrentHealth({ observation }) {
   return <span className="sla-status-group">{healthIndicators(observation).map(status =>
-    <span key={status} data-health={status} className={`sla-tag${["down", "application_error"].includes(status) ? " is-danger" :
-      ["unstable", "degraded"].includes(status) ? " is-warning" : ""}`}>
-      {domainHealthLabels[status]}
-    </span>,
+    <HealthBadge key={status} health={status} />,
   )}</span>;
 }
 

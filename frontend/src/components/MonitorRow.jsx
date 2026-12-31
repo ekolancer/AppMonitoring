@@ -1,16 +1,15 @@
+import { HealthBadge, StatusBadge } from "@/components/StatusBadge";
+import { LockKeyhole, ShieldCheck } from "lucide-react";
 import { memo } from "react";
 import { RefreshCw, Ellipsis, Activity, Clock, Satellite, Star, LoaderCircle, GlobeOff, PauseCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { statusOf, fmtShort, sslDaysV, gradeV, monitoringFailure, monitoringStatusLabels, domainHealth, domainHealthLabels, domainHealthTones } from "../lib/helpers";
+import { statusOf, fmtShort, sslDaysV, gradeV, monitoringFailure, monitoringStatusLabels, domainHealth } from "../lib/helpers";
 import { DomainLatency } from "./DomainLatency";
-import { Pill } from "./ui/Pill";
-import { PulseDot } from "./LivePulse";
 
 function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck, onActions, index = 0, layout = "cards" }) {
   const st = statusOf(entry);
   const health = domainHealth(entry);
-  const healthTone = domainHealthTones[health];
   const paused = entry.monitoring_paused === true;
   const neverChecked = st === "never";
   const latency = entry.http?.latency_ms;
@@ -33,22 +32,15 @@ function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck
           : "text-nw-danger-ink";
 
   const httpBadge = paused ? (
-          <Pill v="neutral" className="monitor-domain-http gap-1 px-1.5 py-0.5 text-[10px]">
-            <PauseCircle size={10} />
-            Dijeda
-          </Pill>
-        ) : entry.http && (
-          <span className={cn(
-            !entry.http.status_code && "monitor-domain-http-empty",
-            "monitor-domain-http px-1.5 py-0.5 text-[10px] font-semibold rounded-sm tabular-nums",
-            st === "online" ? "bg-nw-success/15 text-nw-success-ink"
-              : st === "offline" ? "bg-nw-danger/15 text-nw-danger-ink"
-                : "text-nw-text-secondary"
-          )}>
-            {entry.http.status_code || "—"}
-            {entry.http.status_mismatch === true && " · tidak sesuai"}
-          </span>
-        );
+    <StatusBadge compact tone="pause" icon={PauseCircle}>Dijeda</StatusBadge>
+  ) : entry.http && (
+    <StatusBadge compact icon={null}
+      className={entry.http.status_code ? "" : "monitor-domain-http-empty"}
+      tone={st === "online" ? "ok" : st === "offline" ? "bad" : "idle"}>
+      {entry.http.status_code || "—"}
+      {entry.http.status_mismatch === true && " · tidak sesuai"}
+    </StatusBadge>
+  );
 
   return (
     <div
@@ -81,17 +73,7 @@ function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck
           </button>
           <button type="button" onClick={(event)=>{event.stopPropagation();onSelect(entry.domain);}} className="text-left max-w-full text-[13.5px] font-bold text-nw-text truncate group-hover:text-nw-primary-ink transition-colors duration-150 leading-tight mb-0.5">{entry.domain}</button>
           <div className="monitor-domain-status flex items-center gap-1">
-            <PulseDot status={st === "checking" ? st : { green: "online", red: "offline" }[healthTone] ?? "unknown"} size={6} />
-            <span className={cn(
-              "text-[9.5px] font-semibold uppercase tracking-wider",
-              {
-                green: "text-nw-success-ink",
-                amber: "text-nw-warning",
-                red: "text-nw-danger-ink",
-              }[healthTone] || "text-nw-text-muted"
-            )}>
-              {domainHealthLabels[health]}
-            </span>
+            <HealthBadge compact health={health} checking={st === "checking"} />
           </div>
         </div>
         {layout !== "list" && httpBadge}
@@ -146,24 +128,14 @@ function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck
                 {entry.ssl.valid === false ? "SSL bermasalah" : "SSL"}
               </span>
               {entry.ssl.grade && (
-                <div className={cn(
-                  "h-6 px-1.5 flex items-center justify-center rounded-sm font-bold text-[9px] uppercase tracking-wider",
-                  gradeV(entry.ssl.grade) === "green" ? "bg-nw-success/20 text-nw-success-ink"
-                    : gradeV(entry.ssl.grade) === "blue" ? "bg-nw-primary/20 text-nw-primary-ink"
-                      : "bg-nw-warning/20 text-nw-warning"
-                )}>
+                <StatusBadge compact tone={gradeV(entry.ssl.grade)} icon={ShieldCheck}>
                   Grade {entry.ssl.grade}
-                </div>
+                </StatusBadge>
               )}
               {entry.ssl.days_remaining != null && (
-                <span className={cn(
-                  "h-6 px-1.5 flex items-center justify-center rounded-sm font-bold text-[9px] tabular-nums uppercase tracking-wider",
-                  sslTone === "green" ? "bg-nw-success/20 text-nw-success-ink"
-                    : sslTone === "amber" ? "bg-nw-warning/20 text-nw-warning"
-                      : "bg-nw-danger/20 text-nw-danger-ink"
-                )}>
+                <StatusBadge compact tone={sslTone === "amber" ? "info" : sslTone} icon={LockKeyhole}>
                   {entry.ssl.days_remaining} Hari
-                </span>
+                </StatusBadge>
               )}
             </div>
           )}

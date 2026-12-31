@@ -1,3 +1,5 @@
+import { StatusBadge } from "@/components/StatusBadge";
+import { Server as BackendIcon, Radio as WorkerIcon } from "lucide-react";
 import { workerState } from "../../lib/engine-health";
 import { accountRoleLabel } from "../../lib/account-roles";
 import { HardDrive as StorageIcon } from "lucide-react";
@@ -147,12 +149,12 @@ export function SidebarFooter({
     <StorageSummary health={health} loading={!systemHealth} />
     <section className="shell-footer-health" aria-label="Status backend dan worker monitoring">
       <div className="shell-footer-connection" data-tone={connection.tone}>
-        <span aria-hidden="true" />{connection.label}
+        <StatusBadge compact icon={connection.tone === "warning" ? undefined : BackendIcon} tone={connection.tone}>{connection.label}</StatusBadge>
         {connection.tone === "ok" && <span className="sr-only"> Rust terhubung</span>}
       </div>
       <div className="shell-footer-service-meta">
         <span className="shell-footer-meta" title="Waktu respons permintaan kesehatan dari browser">{apiStatus}</span>
-        <span className="shell-worker-badge" data-tone={workerStatus.tone}><span className="sr-only">Worker: </span>{workerStatus.label}</span>
+        <StatusBadge compact tone={workerStatus.tone} icon={workerStatus.tone === "ok" ? WorkerIcon : undefined}><span className="sr-only">Worker: </span>{workerStatus.label}</StatusBadge>
       </div>
       {loadError && <p className="shell-footer-meta">Data monitoring mungkin lama.</p>}
     </section>

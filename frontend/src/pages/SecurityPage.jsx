@@ -1,3 +1,5 @@
+import { gradeV } from "../lib/helpers";
+import { JobBadge, RoleBadge, StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
@@ -51,7 +53,7 @@ function SecurityResults({ data, domain }) {
       </div>
       <div className="security-domain">
         <h2>{domain}</h2>
-        <span className="security-badge">Grade {data.overall_grade ?? "—"}</span>
+        <StatusBadge icon={ShieldCheck} tone={gradeV(typeof data.overall_grade === "string" ? data.overall_grade : null)}>Grade {data.overall_grade ?? "—"}</StatusBadge>
       </div>
       <div className="security-quality">
         <span>Kelengkapan</span>
@@ -90,7 +92,7 @@ function JobStatus({ job }) {
   const labels = { pending: "Antrean", running: "Berjalan", completed: "Selesai", failed: "Gagal", cancelled: "Dibatalkan" };
   return <div className="security-job" role="status">
     <header><strong>Job {job.id}</strong>
-      <span className="security-badge" data-status={job.status}>{labels[job.status] ?? job.status}</span>
+      <JobBadge status={job.status}>{labels[job.status] ?? job.status}</JobBadge>
     </header>
     <p>{completed} / {total ?? "—"} selesai · {failed} gagal {job.error_code && " · " + job.error_code}</p>
     {total > 0 && <progress aria-label="Progres pekerjaan" max={total} value={completed} />}
@@ -146,7 +148,7 @@ export function SecurityPage({ domains = [], username }) {
   return <div className="security-noc">
     <header>
       <h1>Security Scan</h1>
-      <span className="security-badge">{isAdmin ? "Admin" : "Operator"}</span>
+      <RoleBadge admin={isAdmin}>{isAdmin ? "Admin" : "Operator"}</RoleBadge>
       <p>Periksa hasil TLS, header, path, dan port untuk domain terdaftar sesuai kebijakan admin.</p>
     </header>
     <section className="security-panel security-controls" aria-label="Kontrol security scan">

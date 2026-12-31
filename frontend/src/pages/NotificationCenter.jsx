@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
 import {
@@ -266,7 +267,7 @@ export function NotificationCenter({
                   <strong>
                     {severityLabels[item.severity] ?? "Informasi"}
                   </strong>
-                  <span>{incidentStatuses[item.incident_status]}</span>
+                  <StatusBadge tone={({ open: "bad", resolved: "ok" })[item.incident_status]}>{incidentStatuses[item.incident_status]}</StatusBadge>
                 </div>
                 {item.incidents.length > 0 && (
                   <ul

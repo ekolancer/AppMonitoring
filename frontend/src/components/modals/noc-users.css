@@ -300,11 +300,11 @@ body:has(.users-noc) .reauth-dialog {
   .users-avatar {
     grid-row: 1/3;
   }
-  .users-state {
+  .users-account-status {
     grid-column: 3;
     grid-row: 1/3;
   }
-  .users-role {
+  .users-noc [data-role-badge] {
     grid-column: 2;
     font-size: 12px;
   }

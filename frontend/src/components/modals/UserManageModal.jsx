@@ -1,3 +1,4 @@
+import { RoleBadge, StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { useEffect, useState, useRef } from "react";
 import { Users, UserPlus, Trash2, LockKeyhole } from "lucide-react";
@@ -157,12 +158,12 @@ export function UserManageModal({ onClose }) {
                             .toUpperCase()}
                         </span>
                         <strong>{username}</strong>
-                        <span className="users-role">
+                        <RoleBadge admin={role === "admin"}>
                           {accountRoleLabel(role)}
-                        </span>
-                        <span className="users-state" data-active={enabled}>
+                        </RoleBadge>
+                        <StatusBadge className="users-account-status" tone={enabled ? "ok" : "pause"}>
                           {enabled ? "Aktif" : "Ditangguhkan"}
-                        </span>
+                        </StatusBadge>
                         <div className="users-actions">
                           <button
                             type="button"

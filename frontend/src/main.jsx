@@ -11,6 +11,7 @@ import "./noc-forms.css"
 import "./noc-tables.css"
 import "./noc-states.css"
 import "./noc-actions.css"
+import "./noc-badges.css"
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

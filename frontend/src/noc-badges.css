@@ -1,0 +1,51 @@
+/* Page 22 — native status values stay with the source feature. */
+.noc-badge[data-badge="ok"] { --badge-fg: #4cddba; --badge-bg: #143a37; }
+.noc-badge[data-badge="info"] { --badge-fg: #77baff; --badge-bg: #182f49; }
+.noc-badge[data-badge="warn"] { --badge-fg: #ffca74; --badge-bg: #3b3020; }
+.noc-badge[data-badge="bad"] { --badge-fg: #ff818d; --badge-bg: #3b2432; }
+.noc-badge[data-badge="idle"] { --badge-fg: #b5c4d8; --badge-bg: #243244; }
+.noc-badge[data-badge="pause"] { --badge-fg: #c3adff; --badge-bg: #312949; }
+
+body span.noc-badge[data-badge] {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  height: fit-content;
+  justify-content: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--badge-fg) 24%, var(--badge-bg));
+  border-radius: 8px;
+  color: var(--badge-fg);
+  background: var(--badge-bg);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  text-transform: none;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+body span.noc-badge[data-compact] { min-height: 24px; padding: 3px 6px; font-size: 12px; line-height: 16px; gap: 4px; }
+body .noc-badge[data-badge] > svg { flex: none; color: inherit; }
+body .noc-badge[data-badge] > span { min-width: 0; font: inherit; color: inherit; }
+@media (prefers-reduced-motion: no-preference) {
+  .noc-badge > .lucide-loader-circle { animation: badge-spin 1.2s linear infinite; }
+}
+@keyframes badge-spin { to { transform: rotate(1turn); } }
+
+[data-theme="light"] .noc-badge[data-badge="ok"] { --badge-fg: #065f4a; --badge-bg: #daf6ed; }
+[data-theme="light"] .noc-badge[data-badge="info"] { --badge-fg: #144e91; --badge-bg: #e1eeff; }
+[data-theme="light"] .noc-badge[data-badge="warn"] { --badge-fg: #794302; --badge-bg: #fff0cf; }
+[data-theme="light"] .noc-badge[data-badge="bad"] { --badge-fg: #991735; --badge-bg: #ffe5ec; }
+[data-theme="light"] .noc-badge[data-badge="idle"] { --badge-fg: #394d66; --badge-bg: #edf2f8; }
+[data-theme="light"] .noc-badge[data-badge="pause"] { --badge-fg: #573197; --badge-bg: #efe8ff; }

@@ -1,3 +1,5 @@
+import { StatusBadge } from "@/components/StatusBadge";
+import { Globe as ScopeIcon, List as ListIcon } from "lucide-react";
 import { ContentState } from "@/components/ContentState";
 import { useToast } from "../components/useToast";
 import { useState } from "react";
@@ -95,7 +97,7 @@ export function ReportsPage({ domains = [] }) {
     <div className="data-stack">
       <header className="report-intro">
         <h1>Laporan PDF</h1>
-        <span className="report-badge">{reports.length} jenis</span>
+        <StatusBadge tone="info" icon={ListIcon}>{reports.length} jenis</StatusBadge>
         <p className="data-muted">Unduh hasil tersimpan. Waktu observasi dan batas data tercantum di setiap PDF.</p>
       </header>
 
@@ -134,7 +136,7 @@ export function ReportsPage({ domains = [] }) {
                 <p className="data-muted">{description}</p>
               </div>
             </div>
-            <p id={`report-scope-${kind}`} className="report-badge report-card-scope" data-required={kind === "Performa" && !domain}><span className="sr-only">Cakupan: </span>{kind === "Performa" && !domain ? "Pilih satu domain" : scope}</p>
+            <p id={`report-scope-${kind}`} className="report-card-scope"><StatusBadge tone={kind === "Performa" && !domain ? "warn" : "info"} icon={kind === "Performa" && !domain ? undefined : ScopeIcon}><span className="sr-only">Cakupan: </span>{kind === "Performa" && !domain ? "Pilih satu domain" : scope}</StatusBadge></p>
             <button className="data-action report-download" type="button"
               data-action={kind === "Performa" ? "primary" : "secondary"}
               aria-label={pending === kind ? "Menyiapkan PDF " + kind : "Unduh PDF " + kind}

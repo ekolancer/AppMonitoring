@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
 import { useEffect, useRef, useState } from "react";
@@ -189,7 +190,7 @@ function IncidentDrawer({ incident, open, onClose, onRestoreFocus, domain }) {
         </header>
         <div className="da-drawer-body">
           {incident && <>
-            <span className="da-state" data-resolved={incident.resolved}>{incident.resolved ? "Pulih" : "Aktif"}</span>
+            <StatusBadge tone={incident.resolved ? "ok" : "bad"}>{incident.resolved ? "Pulih" : "Aktif"}</StatusBadge>
             <strong data-severity={incident.severity}> {severityLabel(incident.severity)}</strong>
             <div className="da-drawer-duration"><span>Durasi dalam periode</span><strong>{exactSeconds(incident.monthly_duration_secs)}</strong></div>
             <section className="da-drawer-section"><h3>Kronologi</h3>
@@ -269,8 +270,8 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
         <h1>Analitik Domain</h1>
         <div className="da-identity">
           <span>{domain}</span>
-          {!entry?.stale && typeof entry?.http?.online === "boolean" && <span className="da-state" data-resolved={entry.http.online}>{entry.http.online ? "Online" : "Offline"}</span>}
-          {entry?.ssl?.valid === true && <span className="da-ssl"><ShieldCheck size={13} aria-hidden="true" />SSL valid</span>}
+          {!entry?.stale && typeof entry?.http?.online === "boolean" && <StatusBadge tone={entry.http.online ? "ok" : "bad"}>{entry.http.online ? "Online" : "Offline"}</StatusBadge>}
+          {entry?.ssl?.valid === true && <StatusBadge tone="ok" icon={null}><ShieldCheck size={13} aria-hidden="true" />SSL valid</StatusBadge>}
         </div>
         <p className="da-notice" role="status">{data
           ? "Data hingga " + time(data.period_end) + " WIB" + (data.completeness === "partial" ? " · Histori parsial" : "")
@@ -335,7 +336,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
             <tbody>{!incidents.length && <tr><td colSpan={8}>{!current ? "Memuat daftar insiden…" : current.error ? "Daftar insiden gagal dimuat." : "Tidak ada insiden tercatat pada periode ini."}</td></tr>}{incidents.slice(offset, offset + pageSize).map(item => <tr key={item.id}>
               <td data-label="Mulai">{time(item.started_at)}</td><td data-label="Pulih">{time(item.resolved_at)}</td>
               <td data-label="Durasi">{exactSeconds(item.monthly_duration_secs)}</td>
-              <td data-label="Status"><span className="da-state" data-resolved={item.resolved}>{item.resolved ? "Pulih" : "Aktif"}</span></td>
+              <td data-label="Status"><StatusBadge tone={item.resolved ? "ok" : "bad"}>{item.resolved ? "Pulih" : "Aktif"}</StatusBadge></td>
               <td data-label="Severity" data-severity={item.severity}>{severityLabel(item.severity)}</td>
               <td data-label="Acknowledge">{acknowledgementLabel(item)}</td>
               <td data-label="Penyebab terverifikasi">{item.known_cause || "Belum diketahui"}</td>

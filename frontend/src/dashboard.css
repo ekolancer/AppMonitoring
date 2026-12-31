@@ -81,30 +81,9 @@
 }
 
 .is-list .monitor-domain-name button { margin: 0; white-space: normal; overflow-wrap: anywhere; }
-.is-list .monitor-domain-status { justify-self: start; padding: 3px 8px; border-radius: 999px; background: var(--nw-surface); }
-.is-list [data-domain-health="healthy"] .monitor-domain-status { background: rgb(var(--nw-success-rgb) / .14); }
-.is-list :is([data-domain-health="down"], [data-domain-health="application_error"]) .monitor-domain-status { background: rgb(var(--nw-danger-rgb) / .16); }
-.is-list :is([data-domain-health="degraded"], [data-domain-health="unstable"]) .monitor-domain-status { background: rgb(var(--nw-warning-rgb) / .14); }
 .is-list [data-domain-status="offline"] .monitor-domain-latency .tabular-nums { color: var(--nw-warning); }
 .is-list .monitor-domain-ssl { grid-area: 2 / 1 / 3 / 3; min-width: 0; flex-wrap: wrap; justify-content: center; }
-.is-list .monitor-domain-ssl > div { flex-wrap: wrap; }
-.is-list .monitor-domain-http,
-.is-list .monitor-domain-ssl [class*="tracking-wider"] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 48px;
-  height: 22px;
-  padding: 0 5px;
-  border-radius: 7px;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0;
-  text-transform: uppercase;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
+.monitor-domain-ssl, .monitor-domain-ssl > div { flex-wrap: wrap; }
 
 .is-list .monitor-domain-latency { grid-area: 1 / 3; min-width: 0; margin: 0; justify-self: end; align-items: flex-start; }
 .is-list .monitor-domain-latency > div:first-child { align-items: flex-start; }
@@ -118,7 +97,7 @@
   .is-list .monitor-domain-actions button { width: 44px; height: 44px; }
 }
 
-.is-list .monitor-domain-http-empty,
+body .is-list span.noc-badge.monitor-domain-http-empty,
 .is-list .monitor-domain-unavailable > svg { display: none; }
 
 .is-list .monitor-domain-unavailable > span { text-align: left; }

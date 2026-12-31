@@ -1,5 +1,6 @@
+import { StatusBadge } from "./StatusBadge";
 import { useState } from "react";
-import { CircleCheck, RefreshCw, TriangleAlert } from "lucide-react";
+import { CircleCheck, RefreshCw } from "lucide-react";
 import { newestObservation, observationAge } from "../lib/observation-freshness.js";
 import { dashboardFilters } from "../lib/dashboard-summary.js";
 
@@ -23,8 +24,7 @@ export function MonitoringFreshness({ entries, updatedAt, now, error, onRetry, s
   return (
     <section className="monitor-sync" aria-label="Kesegaran data monitoring" data-failed={Boolean(error)}>
       <div className="monitor-sync-state">
-        <TriangleAlert size={18} aria-hidden="true" />
-        Pembaruan gagal
+        <StatusBadge compact tone="warn">Pembaruan gagal</StatusBadge>
       </div>
       <dl>
         <div>

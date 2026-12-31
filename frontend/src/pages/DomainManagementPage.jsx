@@ -1,3 +1,5 @@
+import { StatusBadge } from "@/components/StatusBadge";
+import { Server as ServiceIcon } from "lucide-react";
 import { ContentState, DomainEmpty } from "@/components/ContentState";
 import { useToast } from "../components/useToast";
 import {
@@ -1133,22 +1135,16 @@ export function DomainDetailPanel({
           <div className="dm-detail-title-row">
             <h2>{onBack ? domain.domain : "Konfigurasi monitoring"}</h2>
             <div className="dm-detail-badges">
-              <span
-                className="dm-badge"
-                data-tone={currentActive ? "success" : "neutral"}
-              >
+              <StatusBadge tone={currentActive ? "ok" : "pause"}>
                 {onBack ? (currentActive ? "Aktif" : "Dijeda") : (currentActive ? "Active" : "Paused")}
-              </span>
-              <span className="dm-badge dm-service-badge">
+              </StatusBadge>
+              <StatusBadge icon={ServiceIcon}>
                 {(editing ? form.service_type : domain.service_type) ||
                   "Belum diatur"}
-              </span>
-              <span
-                className="dm-badge"
-                data-tone={currentInUse ? "warning" : "neutral"}
-              >
+              </StatusBadge>
+              <StatusBadge tone={currentInUse ? "warn" : "idle"}>
                 {currentInUse ? t.dmStatInUse : t.dmStatUnused}
-              </span>
+              </StatusBadge>
               {isAdmin && !editing && (
                 <button className="dm-button" onClick={() => resetEditor(true)}>
                   <Edit2 size={15} />
@@ -1760,9 +1756,9 @@ function DomainTableRowFull({
       <div className="dm-row-service dm-cell">
         <span className="dm-cell-label">Kategori layanan</span>
         {domain.service_type ? (
-          <span className="dm-badge dm-service-badge">
+          <StatusBadge icon={ServiceIcon}>
             {domain.service_type}
-          </span>
+          </StatusBadge>
         ) : (
           <Muted>—</Muted>
         )}

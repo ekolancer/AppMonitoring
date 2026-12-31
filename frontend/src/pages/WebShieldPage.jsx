@@ -1,3 +1,4 @@
+import { RoleBadge, StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { useToast } from "../components/useToast";
 import { ShieldAlert as OverlayAlert } from "lucide-react";
@@ -204,9 +205,9 @@ function Agents({ isAdmin }) {
             <div>
               <h3 className="font-semibold break-all">
                 {agent.name}{" "}
-                <span className="ws-tag" data-tone={agent.status}>
+                <StatusBadge tone={({ online: "ok", offline: "bad", degraded: "warn" })[agent.status]}>
                   {agent.status}
-                </span>
+                </StatusBadge>
               </h3>
               <p className="text-sm break-all">
                 {agent.hostname || agent.server_hostname || "Hostname unknown"} ·{" "}
@@ -326,9 +327,9 @@ function Results({ isAdmin, initialRisk }) {
                 <div>
                   <h3 className="font-semibold break-all">{item.file_path || item.url || item.id}</h3>
                   <p className="text-sm">
-                    <span className="ws-tag" data-tone={item.risk_level || item.severity}>
+                    <StatusBadge tone={({ critical: "bad", high: "warn", medium: "info" })[item.risk_level || item.severity]}>
                       {item.risk_level || item.severity || "unknown"}
-                    </span>{" "}
+                    </StatusBadge>{" "}
                     · skor {item.risk_score ?? item.score ?? "unknown"} · keputusan {item.status || "unknown"}
                   </p>
                   <p className="text-sm break-all">
@@ -466,9 +467,9 @@ function Rules({ isAdmin }) {
             <h3 className="font-semibold break-all">{rule.name}</h3>
             <p className="text-sm">
               {rule.category} · versi {rule.version ?? "unknown"} ·{" "}
-              <span className="ws-tag" data-tone={rule.is_active ? "online" : "medium"}>
+              <StatusBadge tone={rule.is_active ? "ok" : "idle"}>
                 {rule.is_active ? "aktif" : "draft/nonaktif"}
-              </span>{" "}
+              </StatusBadge>{" "}
               · validasi {rule.validation_status || "unknown"}
             </p>
             <details>
@@ -781,9 +782,9 @@ export function WebShieldPage({ domains = [], username }) {
     <div className="ws-noc">
       <header>
         <h1>WebShield</h1>
-        <span className="ws-tag" data-tone="online">
+        <RoleBadge admin={isAdmin}>
           {isAdmin ? "Admin" : "Operator"}
-        </span>
+        </RoleBadge>
         <p>Agent, bukti deteksi, dan keputusan operator.</p>
       </header>
       <nav aria-label="Bagian WebShield">

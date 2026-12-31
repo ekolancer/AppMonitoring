@@ -1,3 +1,5 @@
+import { DeliveryBadge, StatusBadge } from "@/components/StatusBadge";
+import { RefreshCw as RepeatIcon, Clock as AckIcon } from "lucide-react";
 import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
 import { Activity as OverlayIcon } from "lucide-react";
@@ -32,9 +34,6 @@ const eventLabels = { offline: "Gangguan HTTP", recovery: "Pemulihan", downtime_
   latency: "Latensi", flapping: "Flapping", ssl_digest: "Pengingat SSL", daily_summary: "Ringkasan harian AppMon",
   weekly_summary: "Ringkasan mingguan AppMon", monthly_summary: "Ringkasan bulanan AppMon", monthly_sla_pdf: "Laporan SLA bulanan (PDF)" };
 
-function Badge({ children, tone = "neutral" }) {
-  return <span className="inc-badge" data-tone={tone}><span aria-hidden="true" />{children}</span>;
-}
 
 function SummaryMetric({ icon: Icon, label, value, unit, tone, meter, children }) {
   return (
@@ -344,7 +343,7 @@ function IncidentRca({ incidentId, rca, revision, onSaved, onConflict }) {
     <section className="inc-note-form" aria-labelledby={`${inputId}-heading`}>
       <h3 id={`${inputId}-heading`}>Analisis akar masalah (RCA)</h3>
       {rca ? <>
-        <div><Badge tone={rca.status === "verified" ? "success" : "warning"}>{rcaLabels[rca.status]}</Badge></div>
+        <div><StatusBadge tone={rca.status === "verified" ? "success" : "warning"}>{rcaLabels[rca.status]}</StatusBadge></div>
         <span className="inc-note-body">{rca.body}</span>
         <small className="inc-muted">{rca.updated_by} · {fmtDt(rca.updated_at)} WIB</small>
       </> : <small className="inc-muted">Belum ada RCA.</small>}
@@ -686,16 +685,16 @@ function IncidentTable({ incidents, onSelect, busy, onAcknowledge }) {
               <small className="inc-secondary">{failureLabels[item.failure_kind] ??
                 (item.trigger_reason === "HTTP unavailable" ? "HTTP tidak tersedia" : item.trigger_reason)}</small>
               <div className="noc-flags">
-                {severityLabels[item.severity] && <Badge tone={({critical:"danger", high:"warning", medium:"info"})[item.severity]}>
+                {severityLabels[item.severity] && <StatusBadge tone={({critical:"danger", high:"warning", medium:"info"})[item.severity]}>
                   <span className="sr-only">Severity </span>{severityLabels[item.severity]}
-                </Badge>}
-                {item.recurring && <Badge tone="warning">Berulang</Badge>}
+                </StatusBadge>}
+                {item.recurring && <StatusBadge tone="warning" icon={RepeatIcon}>Berulang</StatusBadge>}
               </div>
             </th>
             <td>
-              <Badge tone={item.resolved ? "success" : item.acknowledged_at ? "warning" : "danger"}>
+              <StatusBadge icon={!item.resolved && item.acknowledged_at ? AckIcon : undefined} tone={item.resolved ? "success" : item.acknowledged_at ? "warning" : "danger"}>
                 {item.resolved ? "Pulih" : item.acknowledged_at ? "Diakui" : "Terbuka"}
-              </Badge>
+              </StatusBadge>
               {item.acknowledged_at && <>
                 <small className="inc-secondary">Diakui oleh {item.acknowledged_by}</small>
                 <small className="inc-secondary">{fmtDt(item.acknowledged_at)} WIB</small>
@@ -770,7 +769,7 @@ function AlertStates({ alerts, error, admin, busy, onReset }) {
           return <li key={item.domain}>
             <div className="inc-row-heading">
               <h3>{item.domain}</h3>
-              <Badge tone={tone}>{item.status === "online" ? "Online" : item.status === "offline" ? "Offline" : item.status || "Belum diketahui"}</Badge>
+              <StatusBadge tone={tone}>{item.status === "online" ? "Online" : item.status === "offline" ? "Offline" : item.status || "Belum diketahui"}</StatusBadge>
             </div>
             <div className="inc-alert-meta">
               <span>{item.consecutive_failures} kegagalan berturut-turut</span>
@@ -826,7 +825,7 @@ function NotificationQueue({ outbox, error, admin, busy, onRetry }) {
             <li key={item.id}>
               <div className="inc-row-heading">
                 <h3>#{item.id} · {item.domain}</h3>
-                <Badge tone={deliveryStatuses[item.status]?.color}>{deliveryStatuses[item.status]?.label ?? item.status}</Badge>
+                <DeliveryBadge status={item.status}>{deliveryStatuses[item.status]?.label ?? item.status}</DeliveryBadge>
               </div>
               <p className="inc-muted">{eventLabels[item.event_type] ?? (item.event_type || "Event")} · {item.attempts} percobaan</p>
               {(item.last_error_code || (admin && item.status === "failed")) && (

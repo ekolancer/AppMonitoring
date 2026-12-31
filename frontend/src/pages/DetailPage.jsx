@@ -1,3 +1,4 @@
+import { HealthBadge, StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
 import { Archive as OverlayIcon } from "lucide-react";
@@ -47,13 +48,11 @@ import {
   statusOf,
   domainHealth,
   domainHealthLabels,
-  domainHealthTones,
   sslDaysV,
   gradeV,
   fmtDt,
   monitoringFailure,
 } from "../lib/helpers";
-import { Pill } from "../components/ui/Pill";
 import { PBar } from "../components/ui/PBar";
 import { DomainTimeline } from "../components/DomainTimeline";
 import { HealthMatrix } from "../components/HealthMatrix";
@@ -180,10 +179,7 @@ function displayNumber(value) {
 
 function MonitoringBadge({ tone = "neutral", dot = true, children }) {
   return (
-    <Pill v={tone} className={`monitoring-badge tone-${tone}`}>
-      {dot && <span className="monitoring-status-dot" aria-hidden="true" />}
-      {children}
-    </Pill>
+    <StatusBadge tone={tone} icon={dot ? undefined : null}>{children}</StatusBadge>
   );
 }
 
@@ -363,8 +359,6 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
   const paused = entry.monitoring_paused === true;
   const sslV = sslDaysV(ssl?.days_remaining, ssl?.warn_days, ssl?.critical_days);
   const health = domainHealth(entry);
-  const statusLabel = domainHealthLabels[health];
-  const statusPill = domainHealthTones[health] ?? "neutral";
   const securityLabel = security?.data
     ? security.data.completeness === "partial" ? "Pemindaian parsial"
       : security.data.overall_grade ? `Grade ${security.data.overall_grade}`
@@ -537,9 +531,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
               </div>
               <div className="monitoring-identity-meta">
                 <div className="monitoring-identity-badges">
-                  <MonitoringBadge tone={statusPill}>
-                    {statusLabel}
-                  </MonitoringBadge>
+                  <HealthBadge health={health} />
                   {paused && (
                     <MonitoringBadge dot={false}>
                       <PauseCircle size={14} />
@@ -1101,12 +1093,12 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                     </div>
                     <span className="monitoring-history-grade">
                       <span className="monitoring-mobile-label">Grade </span>
-                      <Pill
-                        v={gradeV(sample.ssl?.grade)}
+                      <StatusBadge compact icon={null}
+                        tone={gradeV(sample.ssl?.grade)}
                         className="monitoring-grade-value"
                       >
                         {sample.ssl?.grade || "—"}
-                      </Pill>
+                      </StatusBadge>
                     </span>
                     <span
                       className={cn(

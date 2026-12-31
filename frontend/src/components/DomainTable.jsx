@@ -1,13 +1,15 @@
+import { HealthBadge, StatusBadge } from "@/components/StatusBadge";
+import { LockKeyhole } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Ellipsis, LoaderCircle, Star } from "lucide-react";
-import { domainHealth, domainHealthLabels, domainHealthTones } from "../lib/helpers";
+import { domainHealth } from "../lib/helpers";
 import { sslStatus } from "../lib/dashboard-summary";
 import { PAGE_SIZE, tableTarget } from "../lib/table-navigation";
 import { DomainLatency } from "./DomainLatency";
 import "./domain-table.css";
 
 const headers = ["Favorit", "Domain", "Kesehatan", "HTTP", "Latensi", "Tren", "SSL", "Umur data", "Aksi"];
-const sslLabels = { critical: "Kritis", invalid: "Tidak valid", warning: "Peringatan", valid: "Valid", unknown: "—" };
+const sslLabels = { critical: "Kritis", invalid: "Tidak valid", warning: "Peringatan", valid: "Valid", unknown: "Tidak diketahui" };
 const latency = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 
 export function DomainTable({ groups, onSelect, onFavorite, saving, onActions, warnDays, criticalDays }) {
@@ -89,14 +91,18 @@ export function DomainTable({ groups, onSelect, onFavorite, saving, onActions, w
             <button tabIndex={tabIndex} onClick={() => onSelect(domain)}>{domain}</button>
             {label && <small>{label}</small>}
           </div>
-          <span role="cell" className="ft-state" data-tone={domainHealthTones[health]}>{domainHealthLabels[health]}</span>
+          <span role="cell" className="ft-state"><HealthBadge compact health={health} /></span>
           <span role="cell" className="ft-http"><small>HTTP </small>{entry.http?.status_code ?? "—"}</span>
           <span role="cell" className="ft-ms"><small>Latensi </small>{Number.isFinite(ms) ? latency.format(ms) + " ms" : "—"}</span>
           <div role="cell" className="ft-chart">
             <DomainLatency samples={entry.latency_samples} interval={entry.interval}
               paused={entry.monitoring_paused} stale={entry.observationState === "stale"} />
           </div>
-          <span role="cell" className="ft-ssl" data-ssl={ssl} title={sslLabels[ssl]}><small>SSL </small>{ssl === "valid" || ssl === "warning" || ssl === "critical" ? entry.ssl.days_remaining + " hari" : sslLabels[ssl]}</span>
+          <span role="cell" className="ft-ssl" data-ssl={ssl} title={sslLabels[ssl]}>
+            <StatusBadge compact icon={LockKeyhole} tone={({ valid: "ok", warning: "info", critical: "bad", invalid: "bad" })[ssl]}>
+              <span className="sr-only">SSL {["valid", "warning", "critical"].includes(ssl) ? sslLabels[ssl] : ""} </span>{ssl === "valid" || ssl === "warning" || ssl === "critical" ? entry.ssl.days_remaining + " hari" : sslLabels[ssl]}
+            </StatusBadge>
+          </span>
           <span role="cell" className="ft-age">{entry.refreshFailed ? "Gagal refresh · " : ""}{entry.ageLabel}</span>
           <div role="cell" className="ft-menu">
             <button tabIndex={tabIndex} aria-label={`Aksi cepat ${domain}`} aria-haspopup="dialog"

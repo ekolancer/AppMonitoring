@@ -1,3 +1,4 @@
+import { JobBadge, RoleBadge, StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { Trash2 as OverlayIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -166,7 +167,7 @@ export function BackupPage({ username }) {
   return <div className="data-page backup-noc">
     <div className="data-stack">
       <header className="backup-intro">
-        <h1>Backup &amp; Pemulihan</h1><span className="backup-badge">Admin</span>
+        <h1>Backup &amp; Pemulihan</h1><RoleBadge admin>Admin</RoleBadge>
         <p className="data-muted">Kelola arsip AppMon Rust atau pulihkan histori dari NetWatch.</p>
       </header>
       <nav className="backup-nav" aria-label="Bagian backup">
@@ -190,9 +191,9 @@ export function BackupPage({ username }) {
               <section className="data-panel backup-operations" aria-labelledby="backup-operations">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 id="backup-operations"><Database />Operasi backup</h2>
-                  <span className="backup-badge" data-inactive={!status.deployment_enabled}>
+                  <StatusBadge tone={status.deployment_enabled ? "ok" : "idle"}>
                     <span className="sr-only">Deployment </span>{status.deployment_enabled ? "Aktif" : "Nonaktif"}
-                  </span>
+                  </StatusBadge>
                 </div>
                 <p className="data-muted">Backup lokal terverifikasi terakhir
                   <strong className="backup-age">{backupAge(status.last_valid_backup_age_seconds)}</strong>
@@ -207,7 +208,7 @@ export function BackupPage({ username }) {
                 <div className="data-rule space-y-2 pt-4">
                   <h3 className="text-sm font-medium">Pekerjaan backup</h3>
                   {job ? <p role="status" className="data-muted break-all">
-                    Job {job.job_id}: {job.status}{job.error_code && ` · ${job.error_code}`}{job.result?.file && ` · ${job.result.file}`}
+                    Job {job.job_id}: <JobBadge status={job.status}>{job.status}</JobBadge>{job.error_code && ` · ${job.error_code}`}{job.result?.file && ` · ${job.result.file}`}
                   </p> : <p className="data-muted">ID, status, dan hasil muncul setelah pekerjaan dimulai.</p>}
                 </div>
                 <button className="data-action data-action-primary mt-auto self-start" type="button"

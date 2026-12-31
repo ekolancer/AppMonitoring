@@ -1,7 +1,8 @@
+import { DeliveryBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
 import { IncidentSelect } from "./IncidentFilters";
-import { Bell, CircleCheck, CircleX, Clock, List, TriangleAlert, Send as OverlayIcon } from "lucide-react";
+import { Bell, Clock, List, TriangleAlert, Send as OverlayIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "../lib/api";
@@ -13,12 +14,7 @@ const statusLabels = {
   unconfirmed: "Belum terkonfirmasi",
 };
 function DeliveryStatus({ status }) {
-  const Icon = status === "sent" ? CircleCheck
-    : status === "failed" || status === "cancelled" ? CircleX
-    : status === "unconfirmed" ? TriangleAlert : Clock;
-  return <span className="delivery-status" data-status={status}>
-    <Icon size={16} aria-hidden="true" />{statusLabels[status] ?? "Tidak diketahui"}
-  </span>;
+  return <DeliveryBadge status={status}>{statusLabels[status] ?? "Tidak diketahui"}</DeliveryBadge>;
 }
 
 const reasons = {

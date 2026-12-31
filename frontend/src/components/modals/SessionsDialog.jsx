@@ -1,3 +1,5 @@
+import { StatusBadge } from "@/components/StatusBadge";
+import { Radio as RadioIcon } from "lucide-react";
 import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
 import {
@@ -79,7 +81,7 @@ function SessionList({ rows, active = false }) {
                 <div>
                   <Client agent={row.user_agent} />
                 </div>
-                {row.current && <span className="session-badge">Sesi ini</span>}
+                {row.current && <StatusBadge tone="ok" icon={RadioIcon}>Sesi ini</StatusBadge>}
               </div>
               <span className="session-factor">
                 {factors[row.factor] ?? row.factor}

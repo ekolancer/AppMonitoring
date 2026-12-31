@@ -46,7 +46,7 @@
 .fleet-head, .fleet-row {
   display: grid;
   align-items: center;
-  grid-template-columns: 42px minmax(140px, 1fr) 108px 44px 78px minmax(88px, .55fr) 74px 100px 36px;
+  grid-template-columns: 42px minmax(140px, 1fr) 158px 44px 78px minmax(88px, .55fr) 138px 100px 36px;
   column-gap: 9px;
   padding: 4px 8px;
   border-top: 1px solid var(--nw-border);
@@ -75,7 +75,7 @@
 .ft-chart .domain-trace span { display: none; }
 .ft-chart .domain-trace.empty { font-size: 11px; }
 .fleet-row span small { display: none; }
-@container (max-width: 805px) {
+@container (max-width: 945px) {
   .fleet-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .fleet-row {
     grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 36px;
@@ -98,7 +98,7 @@
   .fleet-row span small { display: inline; color: var(--nw-text-secondary); font-size: 11px; }
   .fleet-table button, .fleet-row { scroll-margin-block: 8px; }
 }
-@container (max-width: 460px) {
+@container (max-width: 570px) {
   .fleet-tools { justify-content: center; }
   .fleet-row {
     grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 36px;
