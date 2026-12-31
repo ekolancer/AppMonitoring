@@ -260,12 +260,12 @@ function DeleteConfirmModal({ domain, onConfirm, onCancel, busy, error }) {
             {error}
           </p>
         )}
-        <DialogFooter>
-          <button className="dm-button" disabled={busy} onClick={onCancel}>
+        <DialogFooter className="noc-archive-actions">
+          <button type="button" className="dm-button" disabled={busy} onClick={onCancel}>
             Batal
           </button>
           <button
-            className="dm-button dm-button-danger"
+            type="button" className="dm-button dm-button-danger" aria-busy={busy}
             disabled={busy}
             onClick={onConfirm}
           >
@@ -1281,7 +1281,7 @@ export function DomainDetailPanel({
               {t.cancel}
             </button>
             <button
-              className="dm-button dm-button-primary"
+              type="button" className="dm-button dm-button-primary" aria-busy={saving}
               disabled={saving}
               onClick={save}
             >
@@ -1512,11 +1512,11 @@ function BulkDomainDialog({ domains, mode, sourceOptions, onClose, onSaved }) {
         <DialogFooter>
           {!applied && preview && <button className="dm-button" disabled={busy} onClick={() => setPreview(null)}>Ubah pilihan</button>}
           <button className="dm-button" disabled={busy} onClick={onClose}>{applied ? "Tutup" : "Batal"}</button>
-          {!preview && <button className="dm-button dm-button-primary"
-            disabled={busy || (copyMode ? !source : profileMode ? !profile : Object.keys(draft).length === 0)} onClick={review}>Pratinjau</button>}
-          {preview && !applied && <button className="dm-button dm-button-primary"
+          {!preview && <button type="button" className="dm-button dm-button-primary" aria-busy={busy}
+            disabled={busy || (copyMode ? !source : profileMode ? !profile : Object.keys(draft).length === 0)} onClick={review}>{busy ? "Menyiapkan…" : "Pratinjau"}</button>}
+          {preview && !applied && <button type="button" className="dm-button dm-button-primary" aria-busy={busy}
             disabled={busy || !preview.results.some(({ status }) => status === "ready")}
-            onClick={apply}>Terapkan perubahan</button>}
+            onClick={apply}>{busy ? "Menerapkan…" : "Terapkan perubahan"}</button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

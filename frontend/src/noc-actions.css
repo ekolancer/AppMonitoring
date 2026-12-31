@@ -1,0 +1,166 @@
+/* Page 21. Only action controls take the button geometry. Tables, chart points,
+   calendar cells and navigation keep their own sizing and state semantics. */
+:root {
+  --action-accent: #4cddba;
+  --action-ink: #f1f6fc;
+  --action-line: #35475d;
+  --action-surface: #1b293b;
+  --action-danger: #ff818d;
+}
+
+body button:focus-visible,
+body [role="button"]:focus-visible {
+  outline: 2px solid var(--action-accent);
+  outline-offset: 3px;
+}
+
+html body button:is(
+  [data-action], .session-primary, .session-mfa > button, .quick-checks button, .quick-history-toggle, .nw-btn-primary, .nw-btn-secondary, .dm-button,
+  .monitoring-button, .inc-button, .data-action, .da-action, .ws-button,
+  .noc-check, .noc-filter, .wall-button, .login-submit, .noc-state-action,
+  .security-toolbar > button, .security-actions button, .quick-save, .quick-archive,
+  .users-primary, .users-actions button, .users-delete button, .session-danger,
+  .session-actions button, .session-retry, .noc-add-footer button,
+  .dashboard-layout-toggle button, .monitor-sync button
+):not([role="combobox"], .data-file, .monitoring-range-trigger) {
+  --fill: var(--action-surface);
+  --ink: var(--action-ink);
+  --line: var(--action-line);
+  --hover: #24384f;
+  --pressed: #162437;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--ink);
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms, border-color 140ms, color 140ms;
+
+  & > svg { flex: none; color: currentColor; }
+  &:is([data-action="primary"], .session-primary, .inc-button[type="submit"], .data-action[type="submit"], .nw-btn-primary, .dm-button-primary, .monitoring-button-primary,
+    .monitoring-range-apply, .inc-button-confirm, .data-action-primary,
+    .da-export, .ws-primary, .security-primary, .login-submit, .noc-add-submit,
+    .users-primary, .quick-save, .noc-check, .noc-state-action:not(.is-compact *)) {
+    --fill: var(--action-accent);
+    --ink: #0d1521;
+    --line: transparent;
+    --hover: #79efcf;
+    --pressed: #2cb599;
+  }
+  &:is([data-action="quiet"], .dm-reset-filters) {
+    --fill: transparent;
+    --ink: #77baff;
+    --line: transparent;
+    --hover: #172f43;
+    --pressed: #203e54;
+  }
+  &:is([data-action="danger"], .dm-button-danger, .monitoring-button-danger,
+    .data-action-danger, .quick-archive, .session-danger, .users-trash,
+    .users-delete button:last-child, .ws-dialog button:last-child) {
+    --fill: #382431;
+    --ink: var(--action-danger);
+    --line: #743b50;
+    --hover: #502b3b;
+    --pressed: #612d41;
+  }
+  &:is([aria-pressed="true"], [aria-expanded="true"]) {
+    --fill: #184640;
+    --ink: var(--action-accent);
+    --line: #25715e;
+    --hover: #1c554c;
+    --pressed: #123931;
+  }
+  &:is(.users-trash, .dm-refresh, .da-icon) { width: 40px; padding: 0; }
+  &:focus-visible {
+    outline: 2px solid var(--action-accent);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #0d1521;
+  }
+  @media (hover: hover) {
+    &:enabled:hover { background: var(--hover); filter: none; }
+  }
+  &:enabled:active { background: var(--pressed); transform: none; }
+  &:disabled {
+    background: #1a2738;
+    border-color: #2e4056;
+    color: #95a8be;
+    cursor: not-allowed;
+    opacity: 1;
+    filter: none;
+  }
+  &[aria-busy="true"]:disabled { color: #c0cfdf; cursor: progress; }
+  @media (max-width: 640px) {
+    min-height: 44px;
+    padding-inline: 12px;
+    &:is(.users-trash, .dm-refresh, .da-icon) { width: 44px; padding: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    & > .animate-spin { animation: none; }
+  }
+}
+
+body .noc-dashboard .dashboard-layout-toggle {
+  background: none;
+  border: 0;
+  padding: 4px;
+  gap: 6px;
+}
+body .noc-add-submit > span { background: #0d152129; color: inherit; font-size: 12px; }
+body button:is(.dm-icon-button, .domain-actions-trigger, .monitor-domain-icon:not(.domain-star), .noc-dismiss) {
+  border-radius: 8px;
+  color: #a4b5c9;
+}
+body button.dm-delete-action { color: var(--action-danger); }
+body button:is(.dm-icon-button, .domain-actions-trigger, .monitor-domain-icon:not(.domain-star), .noc-dismiss):enabled:hover {
+  background: #24384f;
+  color: var(--action-ink);
+}
+body button.dm-delete-action:enabled:hover { background: #382431; color: var(--action-danger); }
+
+/* Confirmation controls stay separated even when the footer wraps. */
+body .dm-delete-dialog .noc-archive-actions,
+body .monitoring-delete-actions,
+body .noc-add-footer {
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+body :is(.noc-archive-actions, .monitoring-delete-actions, .noc-add-footer) > button {
+  margin: 0;
+}
+html body .noc-records .noc-row-actions button.inc-button {
+  font-size: 13px;
+  padding-inline: 8px;
+  white-space: normal;
+}
+html body .inc-calendar .inc-month button.inc-button {
+  padding: 0;
+  width: 36px;
+  min-height: 36px;
+}
+body .ws-noc > nav button[aria-current="page"],
+body :is(.sla-sections, .backup-nav, .noc-incident-nav) button[aria-pressed="true"],
+body .domain-sections button[aria-selected="true"] {
+  background-color: #184640;
+  border-color: #25715e;
+  color: var(--action-accent);
+}
+@media (max-width: 359px) {
+  body .dm-delete-dialog .noc-archive-actions > button { width: 100%; }
+}

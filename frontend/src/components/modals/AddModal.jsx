@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Plus, AlertCircle, CheckCircle2 } from "lucide-react";
+import { RefreshCw, Plus, AlertCircle, CheckCircle2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -186,7 +186,7 @@ export function AddModal({ onClose, onAdd, className }) {
 
         <DialogFooter className="noc-add-footer border-t border-[#2E3A47] pt-4 flex items-center justify-end gap-2">
           <button
-            onClick={onClose}
+            type="button" onClick={onClose}
             disabled={saving}
             className="px-5 py-2 h-9 rounded-sm text-[11px] font-bold text-[#DEE4EE] bg-transparent border border-[#2E3A47] uppercase tracking-widest hover:bg-white/5 transition-colors"
           >
@@ -199,11 +199,11 @@ export function AddModal({ onClose, onAdd, className }) {
                 ? "bg-[#3C50E0] hover:bg-[#3C50E0]/90"
                 : "bg-[#3C50E0]/50 cursor-not-allowed"
             )}
-            onClick={submit}
+            type="button" aria-busy={saving} onClick={submit}
             disabled={previewCount === 0 || saving}
           >
-            <Plus size={14} />
-            {t.add}
+            {saving ? <RefreshCw size={16} className="animate-spin" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+            {saving ? "Menambahkan…" : t.add}
             {previewCount > 1 && (
               <span className="ml-0.5 bg-white/20 text-white text-[9px] px-1.5 py-0.5 rounded-sm">
                 {previewCount}

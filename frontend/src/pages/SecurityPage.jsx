@@ -156,11 +156,11 @@ export function SecurityPage({ domains = [], username }) {
           <AnalyticsSelect label="Domain scan" value={domain ? "domain:" + domain : "none"}
             onChange={value => setDomain(value === "none" ? "" : value.slice(7))} options={options} />
         </div>
-        <button onClick={() => setReload(n => n + 1)}><RefreshCw size={16} />Muat hasil</button>
+        <button type="button" onClick={() => setReload(n => n + 1)}><RefreshCw size={16} />Muat hasil</button>
         {isAdmin && <div className="security-actions">
-          <button className="security-primary" disabled={busy || !!pendingId || !domain}
+          <button type="button" className="security-primary" disabled={busy || !!pendingId || !domain}
             onClick={() => scan(false)}><ShieldCheck size={16} />Scan domain</button>
-          <button disabled={busy || !!pendingId || !domains.length}
+          <button type="button" disabled={busy || !!pendingId || !domains.length}
             onClick={() => scan(true)}><LayoutGrid size={16} />Scan semua</button>
         </div>}
       </div>

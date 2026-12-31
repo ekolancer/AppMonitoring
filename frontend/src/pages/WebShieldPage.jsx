@@ -107,8 +107,8 @@ function Confirm({ request, close, execute, pending }) {
           </Dialog.Description>
           <div className="flex flex-wrap gap-3">
             <Dialog.Close className={button}>Batal</Dialog.Close>
-            <button className={button} disabled={pending} onClick={execute}>
-              Konfirmasi
+            <button type="button" className={button} disabled={pending} aria-busy={pending} onClick={execute}>
+              {pending ? "Memproses…" : "Konfirmasi"}
             </button>
           </div>
         </Dialog.Content>
@@ -175,7 +175,7 @@ function Agents({ isAdmin }) {
             IP server · maks. 64
             <input name="ip" maxLength={64} className={input} />
           </label>
-          <button className={button + " ws-primary"} disabled={pending}>
+          <button type="submit" className={button + " ws-primary"} disabled={pending}>
             Daftarkan agent
           </button>
         </form>
@@ -366,7 +366,7 @@ function Results({ isAdmin, initialRisk }) {
                   Alasan triage · wajib · 1–1.000 karakter
                   <textarea name="reason" required minLength={1} maxLength={1000} className={input} />
                 </label>
-                <button disabled={pending} className="ws-button ws-primary">
+                <button type="submit" disabled={pending} className="ws-button ws-primary">
                   Simpan triage
                 </button>
               </form>
@@ -447,7 +447,7 @@ function Rules({ isAdmin }) {
           </label>
           {!editing && <DataCheck name="active">Aktifkan setelah lolos validasi</DataCheck>}
           <div className="flex gap-3">
-            <button className="ws-button ws-primary" disabled={pending}>
+            <button type="submit" className="ws-button ws-primary" disabled={pending}>
               Simpan rule
             </button>
             {editing && (
@@ -600,7 +600,7 @@ function Blackbox({ isAdmin, domains, username }) {
               ))}
             </datalist>
           </label>
-          <button disabled={pending || !!pendingId} className="ws-button ws-primary">
+          <button type="submit" disabled={pending || !!pendingId} className="ws-button ws-primary">
             Mulai blackbox scan
           </button>
         </form>
@@ -653,7 +653,7 @@ function Reports() {
       <p className="text-sm text-nw-text-secondary">
         Laporan mengambil temuan tersimpan dan keputusan operator. Laporan tidak memulai scan.
       </p>
-      <button className="ws-button ws-primary" disabled={pending} onClick={download}>
+      <button className="ws-button ws-primary" type="button" aria-busy={pending} disabled={pending} onClick={download}>
         <Download />
         {pending ? "Menyiapkan…" : "Unduh PDF WebShield"}
       </button>

@@ -354,7 +354,7 @@ function SlaTargetEditor({ domain, onSaved }) {
           <input className="sla-target-input" type="number" min="0.0001" max="100" step="0.0001"
             value={target} required disabled={saving} onChange={event => setTarget(event.target.value)} />
         </label>
-        <button type="submit" className="nw-btn-secondary" disabled={saving || Number(target) === current?.target_pct}>
+        <button type="submit" data-action="primary" aria-busy={saving} className="nw-btn-secondary" disabled={saving || Number(target) === current?.target_pct}>
           {saving ? "Menyimpan…" : "Simpan target"}
         </button>
         <small className="sla-muted">Target baru berlaku sejak disimpan.</small>

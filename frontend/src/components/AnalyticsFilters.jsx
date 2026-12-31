@@ -167,7 +167,7 @@ export function ReportDateRangePicker({ value, onChange, disabled = false, place
             }} />
           {error && <p role="alert">{error}</p>}
           <div className="sla-date-range-actions">
-            <button type="submit" className="nw-btn-secondary">Terapkan rentang</button>
+            <button type="submit" data-action="primary" className="nw-btn-secondary">Terapkan rentang</button>
             {value && <button type="button" className="nw-btn-secondary" onClick={() => { onChange(null); setOpen(false); }}>
               Gunakan bulan laporan
             </button>}

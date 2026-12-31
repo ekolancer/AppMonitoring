@@ -372,9 +372,9 @@ export function DashboardPage({
                 <SlidersHorizontal size={15} />Filter{filter !== "all" || activeDomain ? " aktif" : ""}
               </button>
               <div className="dashboard-layout-toggle" role="group" aria-label="Layout domain">
-                <button type="button" aria-pressed={layout === "cards"} onClick={() => setDashboardLayout("cards")}><LayoutGrid size={16} aria-hidden="true" /><span>Kartu</span></button>
-                <button type="button" aria-pressed={layout === "list"} onClick={() => setDashboardLayout("list")}><List size={16} aria-hidden="true" /><span>List</span></button>
-                <button type="button" aria-pressed={layout === "table"} onClick={() => setDashboardLayout("table")}><Table2 size={16} aria-hidden="true" /><span>Tabel</span></button>
+                <button type="button" aria-label="Kartu" title="Kartu" aria-pressed={layout === "cards"} onClick={() => setDashboardLayout("cards")}><LayoutGrid size={16} aria-hidden="true" /><span>Kartu</span></button>
+                <button type="button" aria-label="List" title="List" aria-pressed={layout === "list"} onClick={() => setDashboardLayout("list")}><List size={16} aria-hidden="true" /><span>List</span></button>
+                <button type="button" aria-label="Tabel" title="Tabel" aria-pressed={layout === "table"} onClick={() => setDashboardLayout("table")}><Table2 size={16} aria-hidden="true" /><span>Tabel</span></button>
               </div>
             </div>
           </div>
@@ -385,7 +385,7 @@ export function DashboardPage({
               options={Object.fromEntries(Object.entries(dashboardFilters).map(([id, name]) => [id, name + " · " + scope.counts[id]]))} />
             <DashboardPreferenceBar preferences={preferences} />
             <span role="status">{filtered.length} dari {fleet.total} domain{activeTag && " · " + activeTag}</span>
-            {(preferences.filter.status !== "all" || activeTag !== null || preferences.filter.domain_id) && <button type="button" onClick={resetFilters}>Hapus filter</button>}
+            {(preferences.filter.status !== "all" || activeTag !== null || preferences.filter.domain_id) && <button type="button" data-action="quiet" onClick={resetFilters}>Hapus filter</button>}
           </div>
           )}
           {favoriteError && <p role="alert" className="favorite-error">{favoriteError}</p>}

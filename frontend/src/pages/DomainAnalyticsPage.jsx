@@ -281,7 +281,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
         <ReportDateRangePicker placeholder="Rentang WIB" value={range} onChange={selectRange} disabled={exporting} />
         <button type="button" className="da-action da-icon" title="Muat ulang laporan" aria-label="Muat ulang laporan"
           onClick={() => setReload(value => value + 1)} disabled={!current}><RefreshCw size={17} aria-hidden="true" /></button>
-        <button type="button" className="da-action da-export" title="Unduh laporan PDF" aria-label="Unduh laporan PDF"
+        <button type="button" className="da-action da-export" aria-busy={exporting} title="Unduh laporan PDF" aria-label={exporting ? "Menyiapkan PDF" : "Unduh laporan PDF"}
           onClick={exportReport} disabled={!data || exporting}><Download size={17} aria-hidden="true" />{exporting ? "Proses…" : <span><span>Unduh </span>PDF</span>}</button>
       </div>
     </header>

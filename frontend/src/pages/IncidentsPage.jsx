@@ -738,7 +738,7 @@ function IncidentTable({ incidents, onSelect, busy, onAcknowledge }) {
 function ConfirmAction({ label, title, target, description, busy, pending, onConfirm }) {
   return (
     <Dialog.Root>
-      <Dialog.Trigger className="inc-button" disabled={busy}>{pending ? "Menyimpan…" : label}</Dialog.Trigger>
+      <Dialog.Trigger className="inc-button" aria-busy={pending} disabled={busy}>{pending ? "Menyimpan…" : label}</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="inc-dialog-scrim" />
         <Dialog.Content className="inc-dialog">
@@ -995,7 +995,7 @@ export function IncidentsPage({ unread, notificationRequest, onSelect, linkedInc
               <IncidentChoice name="failureKind" label="Jenis gangguan" empty="Semua jenis"
                 options={{ ...failureLabels, unclassified: "Belum diklasifikasikan" }}
                 value={historyFilters.failureKind} onChange={updateHistoryFilter} />
-              <button type="button" className="inc-button" onClick={() => {
+              <button type="button" className="inc-button" data-action="quiet" onClick={() => {
                 setHistoryFilters({ from: "", to: "", severity: "", failureKind: "" });
                 setOffset(0);
               }}>Reset filter</button>

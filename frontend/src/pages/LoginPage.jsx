@@ -305,6 +305,7 @@ export function LoginPage({ onLoginIntent }) {
                 <button
                   className="login-submit"
                   type="submit"
+                  aria-busy={loading}
                   disabled={!canSubmit}
                 >
                   {loading ? (

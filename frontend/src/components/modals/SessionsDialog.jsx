@@ -227,7 +227,7 @@ export function SessionsDialog({ onClose }) {
                     </button>
                     <button
                       className="session-danger"
-                      onClick={revokeAll}
+                      type="button" aria-busy={busy} onClick={revokeAll}
                       disabled={busy}
                     >
                       {busy ? "Mencabut sesi…" : "Cabut semua sesi"}

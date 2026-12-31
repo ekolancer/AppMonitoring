@@ -119,13 +119,13 @@ function CalendarEditor({ domain, onSaved }) {
           </label>
           <label><input type="checkbox" checked={row.closed} onChange={event => updateException(row.id, { closed: event.target.checked })} /> Tutup</label>
           {!row.closed && <TimeFields times={row} onChange={value => updateException(row.id, value)} />}
-          <button type="button" className="nw-btn-secondary" onClick={() => setExceptions(rows => rows.filter(item => item.id !== row.id))}>Hapus</button>
+          <button type="button" data-action="danger" className="nw-btn-secondary" onClick={() => setExceptions(rows => rows.filter(item => item.id !== row.id))}>Hapus</button>
         </fieldset>)}
         <button type="button" className="nw-btn-secondary" disabled={exceptions.length >= 366} onClick={() => {
           setExceptions(rows => [...rows, { id: globalThis.crypto?.randomUUID?.() ?? String(Date.now()), date: "", closed: true, ...toTimes(defaultHours) }]);
         }}>Tambah pengecualian</button>
       </>}
-      <button type="submit" className="nw-btn-secondary">{saving ? "Menyimpan…" : "Simpan kalender"}</button>
+      <button type="submit" data-action="primary" aria-busy={saving} className="nw-btn-secondary">{saving ? "Menyimpan…" : "Simpan kalender"}</button>
       <p className="sla-muted">Perubahan berlaku sejak disimpan. Gunakan 24:00 untuk tutup pada tengah malam.</p>
     </fieldset>}
     {error && <p role="alert">{error} {current === undefined && <button type="button" className="underline" onClick={() => {

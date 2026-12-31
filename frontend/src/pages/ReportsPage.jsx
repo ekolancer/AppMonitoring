@@ -2,7 +2,7 @@ import { ContentState } from "@/components/ContentState";
 import { useToast } from "../components/useToast";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { CalendarDays, ChevronDown, Download, ChartNoAxesCombined, LockKeyhole, Activity, ShieldCheck, Clock3, SlidersHorizontal, Globe2 } from "lucide-react";
+import { CalendarDays, ChevronDown, Download, RefreshCw, ChartNoAxesCombined, LockKeyhole, Activity, ShieldCheck, Clock3, SlidersHorizontal, Globe2 } from "lucide-react";
 import { jakartaMonth } from "../lib/period";
 import { wsApi } from "../lib/webshield_api";
 import { api } from "../lib/api";
@@ -134,9 +134,14 @@ export function ReportsPage({ domains = [] }) {
                 <p className="data-muted">{description}</p>
               </div>
             </div>
-            <p className="report-badge report-card-scope" data-required={kind === "Performa" && !domain}><span className="sr-only">Cakupan: </span>{kind === "Performa" && !domain ? "Pilih satu domain" : scope}</p>
-            <button className="data-action report-download" aria-label={pending === kind ? "Menyiapkan PDF " + kind : "Unduh PDF " + kind} type="button" disabled={!!pending || (kind === "Performa" && !domain)} onClick={() => download(kind)}>
-              <Download size={16} aria-hidden="true" />{pending === kind ? "Menyiapkan…" : "Unduh PDF"}
+            <p id={`report-scope-${kind}`} className="report-badge report-card-scope" data-required={kind === "Performa" && !domain}><span className="sr-only">Cakupan: </span>{kind === "Performa" && !domain ? "Pilih satu domain" : scope}</p>
+            <button className="data-action report-download" type="button"
+              data-action={kind === "Performa" ? "primary" : "secondary"}
+              aria-label={pending === kind ? "Menyiapkan PDF " + kind : "Unduh PDF " + kind}
+              aria-describedby={`report-scope-${kind}`} aria-busy={pending === kind}
+              disabled={!!pending || (kind === "Performa" && !domain)} onClick={() => download(kind)}>
+              {pending === kind ? <><RefreshCw className="animate-spin" size={16} aria-hidden="true" />Menyiapkan…</>
+                : <><Download size={16} aria-hidden="true" />Unduh PDF</>}
             </button>
           </li>)}
         </ul>

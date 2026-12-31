@@ -202,6 +202,7 @@ export function AccountMfa({ enabled, busy, setBusy }) {
                   Batal
                 </button>
                 <button
+                  type="submit" aria-busy={busy}
                   className={enabled ? "session-danger" : "session-primary"}
                   disabled={
                     busy ||
