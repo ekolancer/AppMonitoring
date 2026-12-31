@@ -1,8 +1,9 @@
+import { ContentState } from "@/components/ContentState";
 import { useMemo, useRef, useState } from "react";
 
 import {
   Activity, Bell, ChartNoAxesCombined, ChevronRight, CircleX, Clock3,
-  Database, Globe, List, PanelsTopLeft, Search, ShieldCheck,
+  Database, Globe, PanelsTopLeft, Search, ShieldCheck,
 } from "lucide-react";
 import "./noc-dashboard.css";
 import "./noc-help.css";
@@ -104,11 +105,8 @@ export function HelpPage() {
           </article>;
         })}
       </div>
-      {!results.length && <div className="help-empty">
-        <Search aria-hidden="true" />
-        <p>Tidak ada topik yang cocok. Ubah kata pencarian.</p>
-        <button type="button" onClick={() => applyQuery("")}><List size={16} />Tampilkan semua topik</button>
-      </div>}
+      {!results.length && <ContentState kind="filtered" title="Tidak ada topik yang cocok"
+        action="Tampilkan semua topik" onAction={() => applyQuery("")}>Ubah kata pencarian.</ContentState>}
     </section>
   );
 }

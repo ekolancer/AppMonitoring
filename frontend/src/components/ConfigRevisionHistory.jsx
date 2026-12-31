@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { fmtDt } from "../lib/helpers";
@@ -34,8 +35,8 @@ function RevisionPage({ domain, beforeId, setBeforeId }) {
 
   return (
     <section aria-label="Riwayat konfigurasi" className="max-h-64 overflow-auto rounded border border-nw-border p-3 text-sm">
-      {error ? <p role="alert">{error}</p> : !page ? <p role="status">Memuat revisi…</p>
-        : page.revisions.length === 0 ? <p>Belum ada revisi tercatat.</p> : (
+      {error ? <ContentState compact kind="error" title={error} /> : !page ? <ContentState compact kind="loading" title="Memuat revisi…" />
+        : page.revisions.length === 0 ? <ContentState compact kind="empty" title="Belum ada revisi tercatat." /> : (
           <ul className="space-y-3">
             {page.revisions.map((item) => (
               <li key={item.id} className="border-b border-nw-border pb-2">

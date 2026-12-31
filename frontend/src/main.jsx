@@ -9,6 +9,7 @@ import App from './App.jsx'
 import './noc-overlays.css'
 import "./noc-forms.css"
 import "./noc-tables.css"
+import "./noc-states.css"
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

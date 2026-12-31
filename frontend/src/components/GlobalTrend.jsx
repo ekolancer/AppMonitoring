@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -117,11 +118,9 @@ export function GlobalTrend() {
             <span>{active.label} · {active.value === null ? "Tanpa data" : `${active.days} hari dengan data`}</span>
         </div>}
       </div>
-      {!snapshot ? <p className="dashboard-trend-message" role="status">Memuat histori tahunan…</p>
-        : snapshot.error ? <div className="dashboard-trend-message" role="alert">
-          <p>Global Trend gagal dimuat.</p>
-          <button type="button" className="nw-btn-secondary" onClick={() => setRetry(value => value + 1)}>Coba lagi</button>
-        </div> : <>
+      {!snapshot ? <ContentState compact className="dashboard-trend-message" kind="loading" title="Memuat histori tahunan…" />
+        : snapshot.error ? <ContentState compact className="dashboard-trend-message" kind="error"
+          title="Global Trend gagal dimuat." action="Coba lagi" onAction={() => setRetry(value => value + 1)} /> : <>
           <div className="dashboard-trend-year" aria-label="Rata-rata persentase online per bulan">
             {series.map(month => <MonthColumn key={month.index} month={month}
               selected={selection === month.index} onPreview={setPreview} onSelect={() => setSelection(selected => selected === month.index ? null : month.index)} />)}

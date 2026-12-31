@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
 import { api } from "../lib/api";
@@ -57,9 +58,9 @@ export function DomainTimeline({ domain, checkedAt }) {
         <Clock size={20} aria-hidden="true" />
         <h2 id="domain-timeline-heading">Timeline perubahan domain</h2>
       </div>
-      {!current && <p role="status">Memuat timeline…</p>}
-      {current?.error && <p role="alert">Timeline gagal dimuat. {current.error}</p>}
-      {current?.data?.events.length === 0 && <p>Belum ada perubahan tercatat.</p>}
+      {!current && <ContentState compact kind="loading" title="Memuat timeline…" />}
+      {current?.error && <ContentState compact kind="error" title="Timeline gagal dimuat.">{current.error}</ContentState>}
+      {current?.data?.events.length === 0 && <ContentState compact kind="empty" title="Belum ada perubahan tercatat." />}
       {current?.data?.events.length > 0 && (
         <ol className="monitoring-timeline-list">
           {current.data.events.map((event) => (

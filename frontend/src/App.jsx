@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useWallboard } from "./components/useWallboard";
 import { WallboardHeader } from "./components/WallboardHeader";
 import { useDashboardFilter } from "./components/useDashboardFilter";
@@ -7,7 +8,7 @@ import { ToastProvider, SystemNotice, JobNotices } from "./components/Notificati
 import * as Dialog from "@radix-ui/react-dialog";
 import { AuthProvider, useAuth, useRole } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
-import { MonitoringFreshness } from "./components/MonitoringFreshness";
+
 import { Sidebar } from "./components/shell/Sidebar";
 import { Topbar } from "./components/shell/Topbar";
 import { api } from "./lib/api";
@@ -46,12 +47,10 @@ class ModuleBoundary extends Component {
   render() {
     const position = this.props.overlay ? "fixed inset-x-0 top-0 z-50 bg-nw-bg" : "";
     if (this.state.failed) {
-      return <div role="alert" className={`p-6 text-sm ${position}`}>
-        Tampilan gagal dimuat.
-        <button className="nw-btn-secondary ml-3" onClick={() => window.location.reload()}>Muat ulang</button>
-      </div>;
+      return <ContentState kind="error" compact className={position} title="Tampilan gagal dimuat"
+        action="Muat ulang" onAction={() => window.location.reload()} />;
     }
-    return <Suspense fallback={<div role="status" className={`p-6 text-sm ${position}`}>Memuat tampilan…</div>}>
+    return <Suspense fallback={<ContentState kind="loading" compact className={position} title="Memuat tampilan…" />}>
       {this.props.children}
     </Suspense>;
   }
@@ -434,10 +433,12 @@ function AppInner({ DashboardPage }) {
       <JobNotices jobs={jobs} terminal={terminal} onDismiss={id => setJobs(items => items.filter(item => item.id !== id))} />
       <main className="flex-1 overflow-hidden relative min-h-0" aria-busy={loading || submitting}>
         <ModuleBoundary key={page}>
-        {loading && !snapshot ? <div role="status" className="p-8 text-sm">{text("Loading monitoring data…", "Memuat data monitoring…")}</div> : !snapshot ? (
-          <div className="p-4 sm:p-6">
-            <MonitoringFreshness entries={[]} now={observationNow}
-              error={loadError || "Data monitoring belum dapat dimuat."} onRetry={() => refresh()} />
+        {loading && !snapshot ? <div className="noc-initial-state">
+          <ContentState kind="loading" title={text("Loading monitoring data…", "Memuat data monitoring…")} />
+        </div> : !snapshot ? (
+          <div className="noc-initial-state">
+            <ContentState kind="error" title="Data monitoring belum dapat dimuat"
+              action={text("Retry", "Coba lagi")} onAction={() => refresh()}>{loadError}</ContentState>
           </div>
         ) :
           page === "domain-management" ? <DomainManagementPage key={addRequest} onMetadataSaved={updateDomainMetadata} initialAddOpen={addRequest > 0} entries={entries} onAdd={isAdmin ? addDomains : null} onRemove={isAdmin ? removeDomain : null} onRecheck={isAdmin ? check : null} /> :

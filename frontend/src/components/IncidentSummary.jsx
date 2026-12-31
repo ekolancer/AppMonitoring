@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useEffect, useEffectEvent, useState } from "react";
 import { ArrowUpRight, ChevronRight, RadioTower } from "lucide-react";
 import { api } from "../lib/api";
@@ -82,7 +83,7 @@ export function IncidentSummary({ observedAt, onIncident }) {
         {data ? "Pembaruan gagal. Data terakhir masih ditampilkan." : "Insiden gagal dimuat."}
         <button type="button" onClick={() => setRetry(n => n + 1)}>Coba lagi</button>
       </div>}
-      {!failed && !data && <p className="watch-message" role="status">Memuat insiden…</p>}
+      {!failed && !data && <ContentState compact kind="loading" title="Memuat insiden…" />}
       {page && <>
         {page.total === 0 && <p className="watch-message">
           {view === "active" ? "Tidak ada insiden aktif." : "Tidak ada insiden baru dalam 24 jam terakhir."}

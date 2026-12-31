@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
 import { IncidentSelect } from "./IncidentFilters";
 import { Bell, CircleCheck, CircleX, Clock, List, TriangleAlert, Send as OverlayIcon } from "lucide-react";
@@ -85,9 +86,9 @@ function AttemptHistory({ delivery }) {
     {delivery.historical_attempts > 0 && <p className="inc-muted">
       {delivery.historical_attempts} percobaan historis tercatat sebagai jumlah.
     </p>}
-    {error ? <p role="alert" className="inc-error">{error}</p>
-      : !data ? <p role="status">Memuat percobaan…</p>
-        : data.items.length === 0 ? <p className="inc-muted">Belum ada detail percobaan.</p>
+    {error ? <ContentState compact kind="error" title={error} />
+      : !data ? <ContentState compact kind="loading" title="Memuat percobaan…" />
+        : data.items.length === 0 ? <ContentState compact kind="empty" title="Belum ada detail percobaan." />
           : <ol className="inc-list inc-timeline">{data.items.map(attempt => <li key={attempt.id}>
             <DeliveryStatus status={attempt.status} />
             <span>Mulai <DeliveryTime at={attempt.started_at} /></span>

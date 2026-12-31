@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -75,10 +76,10 @@ function AvailabilityTrend({ domain, start, end, incidents, reportError }) {
   return <section className="da-plot">
     <h2><Activity />Tren Ketersediaan & Insiden</h2>
     <p>Uptime sampel per hari · Arsiran menandai hari mulai gangguan</p>
-    {reportError ? <p className="da-chart-message">Tren belum tersedia.</p> : !current ? <p className="da-chart-message" role="status">Memuat tren harian…</p> :
-      current.error ? <div className="da-chart-message" role="alert"><p>Tren gagal dimuat. {current.error}</p>
-        <button type="button" className="da-action" onClick={() => setAttempt(attempt + 1)}>Coba lagi</button></div> :
-      !current.points.some(point => point.uptime !== null) ? <p className="da-chart-message">Belum ada sampel pada periode ini.</p> :
+    {reportError ? <p className="da-chart-message">Tren belum tersedia.</p> : !current ? <ContentState compact kind="loading" title="Memuat tren harian…" /> :
+      current.error ? <ContentState compact kind="error" title="Tren gagal dimuat"
+        action="Coba lagi" onAction={() => setAttempt(attempt + 1)}>{current.error}</ContentState> :
+      !current.points.some(point => point.uptime !== null) ? <ContentState compact kind="empty" title="Belum ada sampel pada periode ini." /> :
       <div className="da-chart" role="img" aria-label="Grafik persentase sampel berhasil per hari dalam WIB">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={current.points} margin={{ top: 12, right: 10, bottom: 0, left: -18 }}>
@@ -100,7 +101,7 @@ function AvailabilityTrend({ domain, start, end, incidents, reportError }) {
           </AreaChart>
         </ResponsiveContainer>
       </div>}
-    {current?.partial && <p>Tren memakai sampel yang masih tersedia.</p>}
+    {current?.partial && <ContentState compact kind="partial" title="Histori tidak lengkap">Tren memakai sampel yang masih tersedia.</ContentState>}
   </section>;
 }
 
@@ -130,7 +131,7 @@ function HttpResponseDistribution({ data }) {
       <h2 id="domain-http-distribution"><Server />Distribusi respons HTTP</h2>
       <span>{numberFormat.format(distribution.sample_count)} sampel pemeriksaan</span>
     </header>
-    {distribution.sample_count === 0 ? <p className="da-notice">Tidak ada sampel pemeriksaan pada periode ini.</p> : <>
+    {distribution.sample_count === 0 ? <ContentState compact kind="empty" title="Tidak ada sampel pemeriksaan pada periode ini." /> : <>
       <div className="da-stack" aria-hidden="true">
         {httpResponseGroups.map(([key], index) => <span key={key}
           style={{ flex: distribution.categories[key].count, background: httpColors[index] }} />)}
@@ -284,9 +285,9 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
           onClick={exportReport} disabled={!data || exporting}><Download size={17} aria-hidden="true" />{exporting ? "Proses…" : <span><span>Unduh </span>PDF</span>}</button>
       </div>
     </header>
-    {exportError && <p role="alert" className="da-feedback">{exportError}</p>}
-    {current?.error && <div className="da-feedback" role="alert"><p>{current.error}</p>
-      <button type="button" className="da-action" onClick={() => setReload(value => value + 1)}>Coba lagi</button></div>}
+    {exportError && <ContentState compact kind="error" title={exportError} />}
+    {current?.error && <ContentState compact kind="error" title={current.error}
+      action="Coba lagi" onAction={() => setReload(value => value + 1)} />}
     <div aria-busy={!current}>
         <dl className="da-metrics" aria-label="Metrik SLA dan performa">
           {[

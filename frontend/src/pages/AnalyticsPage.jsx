@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useEffect, useRef, useState } from "react";
 import { jakartaMonth, wibTimestamp } from "../lib/period";
 import { api } from "../lib/api";
@@ -261,7 +262,7 @@ function MonthlySla({ records, domain, onDomainChange, sort, onSortChange, obser
         Peringkat mensyaratkan cakupan minimal {MIN_STABILITY_COVERAGE}%, riwayat lengkap, dan minimal {MIN_STABILITY_LATENCY_SAMPLES} sampel latency.
         Domain tanpa insiden tidak memerlukan MTTR.
       </p>}
-      {records.length === 0 ? <p className="sla-muted">Belum ada domain terkelola.</p> : (
+      {records.length === 0 ? <ContentState compact kind="empty" title="Belum ada domain terkelola." /> : (
         <div className="sla-table-scroll" role="region" aria-label="Tabel perbandingan SLA" tabIndex={0}>
           <table className="sla-monthly-table">
             <thead><tr>{["Domain", "Status terkini", ...headings, "Detail"].map(label =>
@@ -358,7 +359,7 @@ function SlaTargetEditor({ domain, onSaved }) {
         </button>
         <small className="sla-muted">Target baru berlaku sejak disimpan.</small>
       </>}
-      {current === undefined && !error && <p role="status">Memuat target saat ini…</p>}
+      {current === undefined && !error && <ContentState compact kind="loading" title="Memuat target saat ini…" />}
       {error && <p role="alert">{error} {current === undefined && <button type="button" className="underline" onClick={() => {
         setError(null);
         setAttempt(value => value + 1);
@@ -540,9 +541,8 @@ function SlaComparison({ domain, period, reload }) {
       {" "}Samakan durasi dari awal masing-masing bulan
     </label>
     {baseline === period ? <p className="sla-muted">Pilih bulan pembanding yang berbeda.</p>
-      : active?.error ? <p role="alert">{active.error} <button type="button" className="underline"
-        onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
-      : !data ? <p role="status">Memuat perbandingan SLA…</p>
+      : active?.error ? <ContentState compact kind="error" title={active.error} action="Coba lagi" onAction={() => setAttempt(value => value + 1)} />
+      : !data ? <ContentState compact kind="loading" title="Memuat perbandingan SLA…" />
       : <>
         {equalDuration && <p className="sla-muted">Durasi setiap periode {number(data.duration_secs / 3600, " jam")}.</p>}
         <div className="sla-table-scroll" role="region" aria-label="Perbandingan SLA antarperiode" tabIndex={0}>
@@ -630,8 +630,8 @@ function HistoricalLatencyBaseline({ domain }) {
       <small className="sla-muted">Kosongkan untuk memakai waktu saat ini.</small>
       <button type="submit" className="nw-btn-secondary">Tampilkan baseline</button>
     </form>
-    {open && (current?.error ? <p role="alert">{current.error}</p>
-      : !data ? <p role="status">Memuat baseline historis…</p>
+    {open && (current?.error ? <ContentState compact kind="error" title={current.error} />
+      : !data ? <ContentState compact kind="loading" title="Memuat baseline historis…" />
       : <>
         <p>{baselineHour.format(new Date(data.hour_start))} WIB · Acuan {fmtTargetTime(data.reference_at)} WIB</p>
         <dl className="sla-latency-metrics">
@@ -651,7 +651,7 @@ const hourWib = new Intl.DateTimeFormat("id-ID", {
 
 function LatencyBuckets({ aggregate }) {
   const points = latencyBuckets(aggregate.buckets);
-  if (!points.some(p => p.avg_ms != null)) return <p>Tidak ada sampel latensi untuk sumber ini.</p>;
+  if (!points.some(p => p.avg_ms != null)) return <ContentState compact kind="empty" title="Tidak ada sampel latensi untuk sumber ini." />;
   const ticks = points.map(point => point.at);
   return <div className="sla-plot" aria-label="Latensi per jam dalam milidetik">
     <ResponsiveContainer width="100%" height="100%">
@@ -716,7 +716,7 @@ function SeriesSummary({ domain, latency, windows }) {
               <div><dt>Coverage</dt><dd>{number(window.coverage_pct, "%")}</dd></div>
             </dl>
           </li>
-        ))}</ul> : <p className="sla-muted">Belum ada jendela yang tersedia.</p>}
+        ))}</ul> : <ContentState compact kind="empty" title="Belum ada jendela yang tersedia." />}
       </div>
     </section>
   );
@@ -761,9 +761,8 @@ export function NetworkStageTrend({ domain, period, dnsOnly = false, visible = t
       </div>
       <p className="sla-muted break-all">{domain} · {period} WIB</p>
       {metric.definition && <p className="sla-muted">{metric.definition}</p>}
-      {current?.error ? <p role="alert">{current.error} <button type="button" className="underline"
-        onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
-        : !data ? <p role="status">Memuat tren {metric.label}…</p>
+      {current?.error ? <ContentState compact kind="error" title={current.error} action="Coba lagi" onAction={() => setAttempt(value => value + 1)} />
+        : !data ? <ContentState compact kind="loading" title={`Memuat tren ${metric.label}…`} />
         : <>
           <p>{metric.failure && <>Kegagalan tercatat <strong>{number(data.failure_count)}</strong> · </>}
             Sampel durasi <strong>{number(data.duration_count)}</strong></p>
@@ -873,7 +872,7 @@ export function AnalyticsPage({ domains = [], observations = [] }) {
     onChange={value => selectDomain(value === "none" ? "" : value.slice("domain:".length))}
     options={domainOptions} />;
   const showDetail = !comparing && view === "domain";
-  const missing = data && !selectedReport && <p role="status">Tidak ada laporan domain untuk bulan ini.</p>;
+  const missing = data && !selectedReport && <ContentState compact kind="empty" title="Tidak ada laporan domain untuk bulan ini." />;
 
   return <div className="sla-page sla-noc" ref={pageRef}>
     <header className="sla-page-header">
@@ -892,9 +891,9 @@ export function AnalyticsPage({ domains = [], observations = [] }) {
       <AnalyticsMonthPicker value={period} onChange={setPeriod} />
     </header>
     <div hidden={!comparing}><DomainSlaComparison domains={domains} month={period} /></div>
-    {!comparing && (error ? <div role="alert" className="sla-panel"><p>{error}</p>
-      <button className="nw-btn-secondary mt-3" onClick={() => setReload(v => v + 1)}>Coba lagi</button></div>
-      : !data && <p role="status">Memuat perhitungan SLA…</p>)}
+    {!comparing && (error ? <ContentState kind="error" title="Perhitungan SLA gagal dimuat" action="Coba lagi"
+      onAction={() => setReload(v => v + 1)}>{error}</ContentState>
+      : !data && <ContentState kind="loading" title="Memuat perhitungan SLA…" />)}
     <div hidden={comparing || view !== "overview"}>
       {data ? <MonthlySla records={records} domain={domain} onDomainChange={selectDomain}
         sort={slaSort} onSortChange={setSlaSort} observations={currentObservations} picker={picker} /> : picker}
@@ -919,15 +918,15 @@ export function AnalyticsPage({ domains = [], observations = [] }) {
             <h2>Latensi rata-rata · 24 jam WIB</h2>
             <AnalyticsSelect label="Sumber bucket" value={source} onChange={setSource} options={sourceOptions} />
           </div>
-          {seriesError ? <p role="alert">{seriesError} <button className="underline" onClick={() => setReload(v => v + 1)}>Coba lagi</button></p>
-            : !series ? <p role="status">Memuat time-series…</p>
+          {seriesError ? <ContentState compact kind="error" title={seriesError} action="Coba lagi" onAction={() => setReload(v => v + 1)} />
+            : !series ? <ContentState compact kind="loading" title="Memuat time-series…" />
             : section === "series" && showDetail && <LatencyBuckets aggregate={series.aggregate} />}
         </div>
         {series && !seriesError && <>
           <SeriesSummary domain={domain} latency={series.latency} windows={series.uptime.windows} />
           <details className="sla-panel">
             <summary>Bucket 60 menit · {series.aggregate.source} · {series.aggregate.completeness === "complete" ? "Lengkap" : series.aggregate.completeness === "partial" ? "Parsial" : "Belum diketahui"}</summary>
-            <div className="nw-card overflow-x-auto"><p className="px-4 pt-4 text-sm text-nw-text-secondary">Kelengkapan bucket: {series.aggregate.completeness === "complete" ? "lengkap untuk observasi tersedia" : series.aggregate.completeness === "partial" ? "parsial" : "belum dapat dipastikan"}.{source === "hourly" && " Aggregate historis bergantung pada refresh; bandingkan Raw bila masih tersedia."}{series.aggregate.quality_reasons?.includes("raw_retention_boundary") && " Sebagian raw pada rentang ini dapat sudah dihapus oleh retention."}</p><table className="w-full text-sm"><caption className="text-left p-4">Bucket 60 menit · {series.aggregate.source} · jumlah observasi, bukan SLA lifecycle</caption><thead><tr>{["Waktu WIB", "Sampel", "Up", "Down", "Rata-rata (ms)"].map(s => <th scope="col" className={cell} key={s}>{s}</th>)}</tr></thead><tbody>{series.aggregate.buckets.map(b => <tr key={b.bucket}><th scope="row" className={cell}>{new Date(b.bucket).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}</th><td className={cell}>{b.total}</td><td className={cell}>{b.online}</td><td className={cell}>{b.offline}</td><td className={cell}>{number(b.avg_ms)}</td></tr>)}</tbody></table>{series.aggregate.buckets.length === 0 && <p className="p-4">Tidak ada bucket yang tersedia untuk sumber ini.</p>}</div>
+            <div className="nw-card overflow-x-auto"><p className="px-4 pt-4 text-sm text-nw-text-secondary">Kelengkapan bucket: {series.aggregate.completeness === "complete" ? "lengkap untuk observasi tersedia" : series.aggregate.completeness === "partial" ? "parsial" : "belum dapat dipastikan"}.{source === "hourly" && " Aggregate historis bergantung pada refresh; bandingkan Raw bila masih tersedia."}{series.aggregate.quality_reasons?.includes("raw_retention_boundary") && " Sebagian raw pada rentang ini dapat sudah dihapus oleh retention."}</p><table className="w-full text-sm"><caption className="text-left p-4">Bucket 60 menit · {series.aggregate.source} · jumlah observasi, bukan SLA lifecycle</caption><thead><tr>{["Waktu WIB", "Sampel", "Up", "Down", "Rata-rata (ms)"].map(s => <th scope="col" className={cell} key={s}>{s}</th>)}</tr></thead><tbody>{series.aggregate.buckets.map(b => <tr key={b.bucket}><th scope="row" className={cell}>{new Date(b.bucket).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}</th><td className={cell}>{b.total}</td><td className={cell}>{b.online}</td><td className={cell}>{b.offline}</td><td className={cell}>{number(b.avg_ms)}</td></tr>)}</tbody></table>{series.aggregate.buckets.length === 0 && <ContentState compact kind="empty" title="Tidak ada bucket yang tersedia untuk sumber ini." />}</div>
           </details>
         </>}
         <HistoricalLatencyBaseline key={domain} domain={domain} />

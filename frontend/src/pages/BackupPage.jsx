@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { Trash2 as OverlayIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -179,13 +180,11 @@ export function BackupPage({ username }) {
         <NetwatchRestore disabled={busy} onBusyChange={setRestoringNetwatch} />
       </div>
       {notice?.message && notice.section === section && !deleting && <p role="status" className="backup-notice">{notice.message}</p>}
-      {error && !deleting && section !== "NetWatch" && <div role="alert" className="data-panel flex flex-wrap items-center justify-between gap-3">
-        <p className="break-all text-sm text-nw-danger">{error}</p>
-        <button className="data-action" type="button" disabled={nativeBusy} onClick={() => action(async () => {})}>Muat ulang</button>
-      </div>}
+      {error && !deleting && section !== "NetWatch" && <ContentState compact kind="error" title={error}
+        disabled={nativeBusy} onAction={() => action(async () => {})} action="Muat ulang" />}
       <section hidden={section === "NetWatch"} className="data-stack" aria-labelledby="appmon-backup-title">
         <h2 id="appmon-backup-title" className="sr-only">Backup AppMon Rust</h2>
-        {!data ? !error && <p role="status" className="data-muted">Memuat backup…</p> : <>
+        {!data ? !error && <ContentState kind="loading" title="Memuat backup…" /> : <>
           <div hidden={section !== "Operasi"} className="data-stack">
             <div className="backup-panels">
               <section className="data-panel backup-operations" aria-labelledby="backup-operations">

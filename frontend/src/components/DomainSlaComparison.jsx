@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { api } from "../lib/api";
@@ -96,8 +97,8 @@ export function DomainSlaComparison({ domains, month }) {
       </ul>}
       {!active && <p className="sla-muted">Pilih 2–{LIMIT} domain. {range ? "Periode mengikuti rentang yang dipilih." : `Periode mengikuti bulan laporan ${month} WIB.`}</p>}
     </div>
-    {loading && <p role="status">Memuat perbandingan domain…</p>}
-    {output?.error && <p role="alert">{output.error}</p>}
+    {loading && <ContentState compact kind="loading" title="Memuat perbandingan domain…" />}
+    {output?.error && <ContentState compact kind="error" title={output.error} />}
     {output?.data && <ComparisonTable result={output.data} />}
   </section>;
 }

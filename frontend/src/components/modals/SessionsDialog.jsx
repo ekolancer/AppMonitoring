@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
 import {
   Dialog,
@@ -51,7 +52,7 @@ function Client({ agent }) {
 }
 
 function SessionList({ rows, active = false }) {
-  if (!rows.length) return <p className="session-empty">Belum ada data.</p>;
+  if (!rows.length) return <ContentState compact kind="empty" title="Belum ada data." />;
   return (
     <div className="session-table" data-history={!active}>
       <div className="session-row session-labels" aria-hidden="true">
@@ -158,9 +159,7 @@ export function SessionsDialog({ onClose }) {
           </DialogDescription>
         </header>
         {error && (
-          <p className="session-error" role="alert">
-            {error}
-          </p>
+          <ContentState compact kind="error" title={error} />
         )}
         {data ? (
           <>
@@ -249,9 +248,7 @@ export function SessionsDialog({ onClose }) {
             Muat ulang
           </button>
         ) : (
-          <p className="session-empty" role="status">
-            Memuat sesi…
-          </p>
+          <ContentState compact kind="loading" title="Memuat sesi…" />
         )}
       </DialogContent>
     </Dialog>

@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useToast } from "../components/useToast";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -141,7 +142,7 @@ export function ReportsPage({ domains = [] }) {
         </ul>
       </section>
 
-      {error && <p role="alert" className="data-panel text-nw-danger">{error}</p>}
+      {error && <ContentState kind="error" compact title={error} />}
       <p className="report-note data-muted">
         <span>Laporan yang melebihi batas data ditolak. Laporan WebShield juga tersedia dari menu WebShield → Laporan.</span>
       </p>

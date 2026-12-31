@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
 import {
   Area,
@@ -121,16 +122,12 @@ export function LatencyChart({ domain, checkedAt, baseline, config, onClose }) {
         </div>
       </div>
       {!snapshot ? (
-        <p role="status" className="monitoring-empty">Memuat tren latency…</p>
+        <ContentState compact kind="loading" title="Memuat tren latency…" />
       ) : snapshot.error ? (
-        <div className="monitoring-notice tone-red" role="alert">
-          Tren latency gagal dimuat.{" "}
-          <button type="button" className="monitoring-button" onClick={() => setRetry((count) => count + 1)}>
-            Coba lagi
-          </button>
-        </div>
+        <ContentState compact kind="error" title="Tren latency gagal dimuat"
+          action="Coba lagi" onAction={() => setRetry((count) => count + 1)} />
       ) : !hasSamples ? (
-        <p className="monitoring-empty">Belum ada sampel latency pada periode ini.</p>
+        <ContentState compact kind="empty" title="Belum ada sampel latency pada periode ini." />
       ) : (
         <>
           <p className="monitoring-chart-axis-label">Latency (ms) · {chartResolution}</p>

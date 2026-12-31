@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useEffect, useState, useRef } from "react";
 import { Users, UserPlus, Trash2, LockKeyhole } from "lucide-react";
 import {
@@ -117,9 +118,7 @@ export function UserManageModal({ onClose }) {
           </DialogDescription>
         </header>
         {error && (
-          <p className="users-error" role="alert">
-            {error}
-          </p>
+          <ContentState compact kind="error" title={error} />
         )}
         <div className="users-scroll">
           <section aria-labelledby="users-list-title">
@@ -133,9 +132,9 @@ export function UserManageModal({ onClose }) {
             </div>
             <div className="users-table">
               {loading ? (
-                <p role="status">Memuat pengguna…</p>
+                <ContentState kind="loading" title="Memuat pengguna…" />
               ) : !users.length ? (
-                <p>{error ? "Data belum tersedia" : "Belum ada pengguna"}</p>
+                error ? <p>Data belum tersedia</p> : <ContentState compact kind="empty" title="Belum ada pengguna" />
               ) : (
                 <>
                   <div className="users-row users-labels" aria-hidden="true">

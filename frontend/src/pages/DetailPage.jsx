@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
 import { Archive as OverlayIcon } from "lucide-react";
 import { EndpointResults } from "../components/EndpointResults";
@@ -693,9 +694,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
               </p>
             )}
             {detailLoading && (
-              <p role="status" className="monitoring-notice">
-                Memuat detail…
-              </p>
+              <ContentState compact kind="loading" title="Memuat detail…" />
             )}
             {detailError && (
               <p role="alert" className="monitoring-notice tone-red">
@@ -708,9 +707,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
               </p>
             )}
             {pdfState.error && (
-              <p role="alert" className="monitoring-notice tone-red">
-                {pdfState.error}
-              </p>
+              <ContentState compact kind="error" title={pdfState.error} />
             )}
           </div>
 
@@ -933,7 +930,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                     </div>
                   )}
                 {!detail.endpoints?.length && !detail.http_header_change &&
-                  <p className="monitoring-empty">Belum ada hasil endpoint tambahan atau perubahan header.</p>}
+                  <ContentState compact kind="empty" title="Belum ada hasil endpoint tambahan atau perubahan header." />}
               </section>
             </>}
           {dHttp?.headers && Object.keys(dHttp.headers).length > 0 && (
@@ -1000,19 +997,13 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
             </div>
 
           {historyError && (
-            <p role="alert" className="monitoring-notice tone-red">
-              Histori gagal dimuat: {historyError}
-            </p>
+            <ContentState compact kind="error" title="Histori gagal dimuat">{historyError}</ContentState>
           )}
           {!historyError && histData === null && (
-            <p role="status" className="monitoring-notice">
-              Memuat histori…
-            </p>
+            <ContentState compact kind="loading" title="Memuat histori…" />
           )}
           {!historyError && histData?.length === 0 && (
-            <p className="monitoring-notice">
-              Belum ada histori pada halaman ini.
-            </p>
+            <ContentState compact kind="empty" title="Belum ada histori pada halaman ini." />
           )}
           {histData && histData.length > 0 && (
             <section

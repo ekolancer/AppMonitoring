@@ -1,3 +1,4 @@
+import { ContentState, DomainEmpty } from "@/components/ContentState";
 import { useToast } from "../components/useToast";
 import {
   useState,
@@ -17,7 +18,6 @@ import {
   X,
   Plus,
   Archive,
-  Satellite,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
@@ -342,10 +342,10 @@ function ArchivedDomainsDialog({ onClose, onRestore }) {
           <DialogTitle>Arsip Domain</DialogTitle>
           <DialogDescription>Aktifkan kembali domain untuk memulai periode pemantauan baru.</DialogDescription>
         </DialogHeader>
-        {busy && <p role="status">Memuat arsip…</p>}
+        {busy && <ContentState compact kind="loading" title="Memuat arsip…" />}
         {message && <p role="status">{message}</p>}
         {error && <p role="alert" className="dm-feedback dm-feedback-error">{error}</p>}
-        {!busy && !error && rows.length === 0 && !cursor && <p>Belum ada domain yang diarsipkan.</p>}
+        {!busy && !error && rows.length === 0 && !cursor && <ContentState compact kind="empty" title="Belum ada domain yang diarsipkan." />}
         {rows.length > 0 && (
           <ul className="dm-bulk-body" aria-label="Domain diarsipkan">
             {rows.map(row => (
@@ -1545,6 +1545,7 @@ function MonitoringSummary({ stats, unavailable }) {
 }
 
 function FilterPanel({
+  clearAll,
   search,
   setSearch,
   filterStatuses,
@@ -1571,15 +1572,6 @@ function FilterPanel({
     filterUsage.length +
     filterPublics.length +
     filterServiceTypes.length + filterTags.length + filterEnvironments.length;
-  function clearAll() {
-    setSearch("");
-    setFilterStatuses([]);
-    setFilterUsage([]);
-    setFilterPublics([]);
-    setFilterServiceTypes([]);
-    setFilterTags([]);
-    setFilterEnvironments([]);
-  }
   return (
     <div className="dm-filters">
       <div className="dm-search-row">
@@ -1979,6 +1971,16 @@ export function DomainManagementPage({
   const [filterServiceTypes, setFilterServiceTypes] = useState([]); // any service_type value
   const [filterTags, setFilterTags] = useState([]);
   const [filterEnvironments, setFilterEnvironments] = useState([]);
+  function clearAll() {
+    setSearch("");
+    setFilterStatuses([]);
+    setFilterUsage([]);
+    setFilterPublics([]);
+    setFilterServiceTypes([]);
+    setFilterTags([]);
+    setFilterEnvironments([]);
+  }
+
 
   // ── Sort state ─────────────────────────────────────────────────────────────
   const [sort, setSort] = useState({ column: "domain", direction: "asc" });
@@ -2324,6 +2326,7 @@ export function DomainManagementPage({
               </div>
               <MonitoringSummary stats={stats} unavailable={loading || Boolean(error)} />
               <FilterPanel
+                clearAll={clearAll}
                 search={search}
                 setSearch={setSearch}
                 filterStatuses={filterStatuses}
@@ -2350,50 +2353,17 @@ export function DomainManagementPage({
               aria-busy={loading}
             >
               {loading && (
-                <div className="dm-state" role="status">
-                  <RefreshCw size={24} className="animate-spin" />
-                  <h2>{t.dmLoading}</h2>
-                  <p>Menyiapkan daftar dan konfigurasi domain.</p>
-                </div>
+                <ContentState kind="loading" title={t.dmLoading}>
+                  Menyiapkan daftar dan konfigurasi domain.
+                </ContentState>
               )}
               {!loading && error && (
-                <div className="dm-state" role="alert">
-                  <AlertCircle size={28} />
-                  <h2>Daftar domain belum dapat dimuat</h2>
-                  <p>{error}</p>
-                  <button className="dm-button" onClick={refresh}>
-                    <RefreshCw size={16} />
-                    Coba Lagi
-                  </button>
-                </div>
+                <ContentState kind="error" title="Daftar domain belum dapat dimuat"
+                  action="Coba lagi" onAction={refresh}>{error}</ContentState>
               )}
               {!loading && !error && filtered.length === 0 && (
-                <div className="dm-state">
-                  {domains.length === 0 ? (
-                    <Satellite size={32} />
-                  ) : (
-                    <Search size={32} />
-                  )}
-                  <h2>
-                    {domains.length === 0
-                      ? "Belum ada domain"
-                      : "Domain tidak ditemukan"}
-                  </h2>
-                  <p>
-                    {domains.length === 0
-                      ? t.dmEmptyDesc
-                      : "Sesuaikan kata pencarian atau reset filter untuk melihat domain lainnya."}
-                  </p>
-                  {domains.length === 0 && isAdmin && (
-                    <button
-                      className="dm-button dm-button-primary"
-                      onClick={() => setShowAdd(true)}
-                    >
-                      <Plus size={16} />
-                      Tambah domain
-                    </button>
-                  )}
-                </div>
+                <DomainEmpty filtered={domains.length > 0} onReset={clearAll}
+                  onAdd={isAdmin ? () => setShowAdd(true) : null} />
               )}
               {!loading && !error && filtered.length > 0 && (
                 <>

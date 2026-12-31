@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
@@ -42,10 +43,9 @@ export function DomainIncidents({ domain, checkedAt, onIncident }) {
             onClick={() => { setOffset(0); setStatus(key); }}>{label}</button>)}
       </div>
     </div>
-    {!current && <p role="status">Memuat insiden…</p>}
-    {current?.error && <p role="alert">{current.error} <button className="monitoring-button"
-      onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>}
-    {page && !page.incidents.length && <p className="monitoring-empty">Tidak ada insiden untuk pilihan ini.</p>}
+    {!current && <ContentState compact kind="loading" title="Memuat insiden…" />}
+    {current?.error && <ContentState compact kind="error" title={current.error} action="Coba lagi" onAction={() => setAttempt(value => value + 1)} />}
+    {page && !page.incidents.length && <ContentState compact kind="empty" title="Tidak ada insiden untuk pilihan ini." />}
     {page?.incidents.map(item =>
       <button className="domain-event" key={item.incident_id} onClick={() => onIncident(item.incident_id)}>
         <strong data-resolved={item.resolved}>{item.resolved ? "Pulih" : item.acknowledged_at ? "Diakui" : "Aktif"}</strong>

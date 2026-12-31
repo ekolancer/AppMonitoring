@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useToast } from "./useToast";
 import { ToastProvider } from "./Notifications";
 import { EndpointResults } from "./EndpointResults";
@@ -14,10 +15,10 @@ function HistoryList({ entry }) {
   const [offset, setOffset] = useState(0);
   const size = 5;
   const page = useObservationPage(entry.domain, entry.checked_at, offset, size);
-  if (!page) return <p role="status">Memuat riwayat…</p>;
-  if (page.error) return <p role="alert">{page.error}</p>;
+  if (!page) return <ContentState compact kind="loading" title="Memuat riwayat…" />;
+  if (page.error) return <ContentState compact kind="error" title={page.error} />;
   return <>
-    {!page.data.length && <p>Belum ada riwayat pemeriksaan.</p>}
+    {!page.data.length && <ContentState compact kind="empty" title="Belum ada riwayat pemeriksaan." />}
     <ol className="quick-history">
       {page.data.map((row, index) => (
         <li key={row.id ?? index}>

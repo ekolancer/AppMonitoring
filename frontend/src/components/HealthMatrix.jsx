@@ -1,9 +1,9 @@
+import { ContentState } from "@/components/ContentState";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   Activity,
   ChevronLeft,
   ChevronRight,
-  RefreshCw,
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
@@ -317,25 +317,13 @@ export function HealthMatrix({ entry, config }) {
         </ul>
       </header>
       {error ? (
-        <div role="alert" className="health-state">
-          <h3>Health Matrix belum tersedia</h3>
-          <p>{error}</p>
-          <button
-            className="monitoring-button"
-            onClick={() => {
-              setActive(null);
-              setRetry((value) => value + 1);
-            }}
-          >
-            <RefreshCw size={16} />
-            Coba lagi
-          </button>
-        </div>
+        <ContentState kind="error" title="Health Matrix belum tersedia" action="Coba lagi"
+          onAction={() => {
+            setActive(null);
+            setRetry((value) => value + 1);
+          }}>{error}</ContentState>
       ) : loading ? (
-        <div className="health-state health-state-loading" role="status">
-          <RefreshCw size={20} className="animate-spin" />
-          <p>Memuat Health Matrix…</p>
-        </div>
+        <ContentState kind="loading" title="Memuat Health Matrix…" />
       ) : (
         <>
           {!summary.activeDays && (

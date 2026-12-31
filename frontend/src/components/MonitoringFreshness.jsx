@@ -22,9 +22,9 @@ export function MonitoringFreshness({ entries, updatedAt, now, error, onRetry, s
 
   return (
     <section className="monitor-sync" aria-label="Kesegaran data monitoring" data-failed={Boolean(error)}>
-      <div className="monitor-sync-state" role="status">
+      <div className="monitor-sync-state">
         <TriangleAlert size={18} aria-hidden="true" />
-        {error ? "Pembaruan gagal" : "Pembaruan berhasil"}
+        Pembaruan gagal
       </div>
       <dl>
         <div>
@@ -42,7 +42,7 @@ export function MonitoringFreshness({ entries, updatedAt, now, error, onRetry, s
         <button type="button" disabled={retrying} onClick={retry}>
           <RefreshCw size={15} aria-hidden="true" />{retrying ? "Memuat…" : "Coba lagi"}
         </button>
-        <p role="alert">{Number.isFinite(updatedAt) ? "Hasil terakhir tetap ditampilkan." : "Belum ada hasil tersimpan."} {error}
+        <p role="alert"><span className="sr-only">Pembaruan gagal. </span>{Number.isFinite(updatedAt) ? "Hasil terakhir tetap ditampilkan." : "Belum ada hasil tersimpan."} {error}
           {suspendedFilter && ` Filter ${dashboardFilters[suspendedFilter]} dijeda hingga pembaruan berhasil.`}
         </p>
       </>}

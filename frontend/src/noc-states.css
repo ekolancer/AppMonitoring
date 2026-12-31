@@ -1,0 +1,125 @@
+.noc-initial-state {
+  height: 100%;
+  overflow: auto;
+  padding: clamp(16px, 3vw, 40px);
+}
+body .noc-content-state {
+  --state-ink: #4cddba;
+  --state-fill: #172f43;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  min-width: 0;
+  max-width: 100%;
+  padding: clamp(32px, 5vw, 68px) 20px;
+  border: 1px solid #273648;
+  border-radius: 14px;
+  background: #141f2e;
+  color: #f1f6fc;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.noc-content-state[data-kind="loading"],
+.noc-content-state[data-kind="partial"] { --state-ink: #77baff; }
+.noc-content-state[data-kind="filtered"] { --state-ink: #b9cce0; }
+.noc-content-state[data-kind="error"] { --state-ink: #ff818d; --state-fill: #3b2432; }
+body .noc-content-state .noc-state-copy {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  max-width: 100%;
+}
+.noc-state-copy > div { min-width: 0; max-width: 100%; }
+body .noc-state-copy strong {
+  display: block;
+  color: #f1f6fc;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+body .noc-state-description {
+  margin: 8px auto 0;
+  max-width: 42ch;
+  color: #a4b5c9;
+  font-size: 14px;
+  line-height: 1.55;
+}
+body .noc-state-symbol {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: var(--state-fill);
+  color: var(--state-ink);
+}
+body .noc-state-symbol svg { width: 30px; height: 30px; }
+body .noc-content-state .noc-state-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 38px;
+  min-width: min(166px, 100%);
+  max-width: 100%;
+  padding: 8px 16px;
+  background: #4cddba;
+  color: #0d1521;
+  font-size: 14px;
+  font-weight: 650;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+body .noc-content-state .noc-state-action:hover { background: #77ebcd; }
+body .noc-state-action:focus-visible { outline: 2px solid #77baff; outline-offset: 3px; }
+body .noc-content-state.is-compact {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  padding: 14px;
+  gap: 12px;
+  text-align: left;
+  border-radius: 10px;
+  background: var(--state-fill);
+}
+body .is-compact .noc-state-copy { flex: 1 1 180px; flex-direction: row; gap: 10px; }
+body .is-compact .noc-state-symbol { width: 20px; height: 20px; }
+body .is-compact .noc-state-symbol svg { width: 18px; height: 18px; }
+body .is-compact .noc-state-copy strong { font-size: 14px; font-weight: 600; }
+body .is-compact .noc-state-description { font-size: 13px; margin: 4px 0 0; max-width: none; color: #c1d0df; }
+body .is-compact .noc-state-action { min-width: 0; color: #f1f6fc; background: #1b293b; border-color: #425670; }
+body .is-compact .noc-state-action:hover { background: #273d53; }
+.noc-placeholder-rows { width: 100%; display: grid; gap: 20px; }
+.noc-placeholder-rows span {
+  height: 16px;
+  border-radius: 8px;
+  background: radial-gradient(circle at 8px 8px, #254056 7px, transparent 8px),
+    linear-gradient(90deg, transparent 28px, #273648 28px 54%, transparent 54% 78%, #1e374b 78%);
+}
+.noc-placeholder-rows span:nth-child(even) { background-size: 100% 100%, 85% 100%; background-repeat: no-repeat; }
+body .monitor-sync[data-failed=true] {
+  background: #2c2822;
+  border: 1px solid #54432a;
+  border-radius: 10px;
+  padding: 16px;
+  min-width: 0;
+}
+body .monitor-sync[data-failed=true] .monitor-sync-state { color: #ffca74; }
+body .monitor-sync[data-failed=true] p { color: #e5d9c6; border-color: #54432a; }
+@media (prefers-reduced-motion: no-preference) {
+  .noc-content-state[data-kind="loading"] .noc-state-symbol svg { animation: noc-turn 1.6s linear infinite; }
+  @keyframes noc-turn { to { transform: rotate(360deg); } }
+}
+@media (max-width: 600px) {
+  body .noc-content-state .noc-state-action { min-height: 44px; }
+}
+body .noc-content-state .noc-state-action:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}

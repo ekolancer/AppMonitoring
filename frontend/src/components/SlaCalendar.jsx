@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 
@@ -89,7 +90,7 @@ function CalendarEditor({ domain, onSaved }) {
   }
 
   return <form onSubmit={save}>
-    {current === undefined && !error && <p role="status">Memuat kalender saat ini…</p>}
+    {current === undefined && !error && <ContentState compact kind="loading" title="Memuat kalender saat ini…" />}
     {current !== undefined && <fieldset className="sla-calendar-fields" disabled={saving}>
       <legend>Atur kalender SLA domain</legend>
       <label><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} /> Gunakan jam operasional khusus</label>

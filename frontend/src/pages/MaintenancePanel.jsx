@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { IncidentDate, IncidentSelect } from "./IncidentFilters";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
@@ -107,9 +108,9 @@ export function MaintenancePanel({ admin, revision }) {
   return <section className="inc-panel" aria-labelledby="inc-maintenance-title">
     <header className="inc-panel-heading"><h2 id="inc-maintenance-title">Jadwal maintenance</h2></header>
     {admin && <MaintenanceForm onSaved={() => setRefresh(value => value + 1)} />}
-    {error ? <p role="alert" className="inc-error">{error}</p>
-      : !data ? <p role="status">Memuat jadwal…</p>
-        : !data.windows.length ? <p className="inc-muted">Belum ada jadwal maintenance.</p>
+    {error ? <ContentState compact kind="error" title={error} />
+      : !data ? <ContentState kind="loading" title="Memuat jadwal…" />
+        : !data.windows.length ? <ContentState compact kind="empty" title="Belum ada jadwal maintenance." />
           : <ul className="inc-list inc-notification-list">{data.windows.map(window => <li key={window.id}>
             <div className="inc-row-heading"><h3>{window.target} · {scopeLabels[window.scope]}</h3>
               <strong>{statusLabels[window.status]}</strong></div>

@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useToast } from "../components/useToast";
 import { ShieldAlert as OverlayAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -194,8 +195,8 @@ function Agents({ isAdmin }) {
           {error || message}
         </p>
       )}
-      {!value && !error && <p role="status">Memuat agent…</p>}
-      {value?.length === 0 && <p>Belum ada agent terdaftar.</p>}
+      {!value && !error && <ContentState compact kind="loading" title="Memuat agent…" />}
+      {value?.length === 0 && <ContentState compact kind="empty" title="Belum ada agent terdaftar." />}
       {Array.isArray(value) && value.length > 0 && <h2>Agent terdaftar</h2>}
       {Array.isArray(value) &&
         value.map((agent) => (
@@ -317,8 +318,8 @@ function Results({ isAdmin, initialRisk }) {
       {(error || message) && <p role="status">{error || message}</p>}
       {!detail && (
         <>
-          {!value && !error && <p role="status">Memuat temuan…</p>}
-          {value?.length === 0 && <p>Belum ada temuan yang cocok.</p>}
+          {!value && !error && <ContentState compact kind="loading" title="Memuat temuan…" />}
+          {value?.length === 0 && <ContentState compact kind="empty" title="Belum ada temuan yang cocok." />}
           {Array.isArray(value) &&
             value.map((item) => (
               <article key={item.id} className="nw-card p-5 ws-row">
@@ -458,7 +459,7 @@ function Rules({ isAdmin }) {
         </form>
       )}
       {(error || message) && <p role="status">{error || message}</p>}
-      {value?.length === 0 && <p>Belum ada rule.</p>}
+      {value?.length === 0 && <ContentState compact kind="empty" title="Belum ada rule." />}
       {Array.isArray(value) &&
         value.map((rule) => (
           <article className="nw-card p-5 space-y-3" key={rule.id}>
@@ -604,7 +605,7 @@ function Blackbox({ isAdmin, domains, username }) {
           </button>
         </form>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <ContentState compact kind="error" title={error} />}
       {job && (
         <div role="status">
           <p className="break-all">
@@ -682,7 +683,7 @@ function Overview({ navigate }) {
           Muat ringkasan
         </button>
       </header>
-      {error && <p role="alert">{error}</p>}
+      {error && <ContentState compact kind="error" title={error} />}
       {value ? (
         <>
           <div className="ws-kpis">
@@ -725,7 +726,7 @@ function Overview({ navigate }) {
                   ))}
                 </ul>
               ) : (
-                <p>Belum ada data risiko per agent.</p>
+                <ContentState compact kind="empty" title="Belum ada data risiko per agent." />
               )}
             </section>
             <section className="nw-card ws-agents">
@@ -762,7 +763,7 @@ function Overview({ navigate }) {
           </div>
         </>
       ) : (
-        !error && <p role="status">Memuat ringkasan…</p>
+        !error && <ContentState compact kind="loading" title="Memuat ringkasan…" />
       )}
       <p>WebShield hanya mencatat deteksi dan keputusan. Karantina file tidak tersedia.</p>
     </section>

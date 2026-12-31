@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
 import {
   Activity,
@@ -235,25 +236,12 @@ export function NotificationCenter({
         </p>
       )}
       {error ? (
-        <p role="alert" className="inc-error">
-          Notifikasi gagal dimuat. {error}{" "}
-          <button
-            className="inc-button"
-            onClick={() => setRefresh((value) => value + 1)}
-          >
-            Coba lagi
-          </button>
-        </p>
+        <ContentState kind="error" title="Notifikasi gagal dimuat" action="Coba lagi"
+          onAction={() => setRefresh((value) => value + 1)}>{error}</ContentState>
       ) : data == null ? (
-        <p role="status" className="nt-placeholder">
-          <Clock size={18} />
-          Memuat notifikasi…
-        </p>
+        <ContentState kind="loading" title="Memuat notifikasi…" />
       ) : !data.items.length ? (
-        <p role="status" className="nt-placeholder">
-          <Bell size={18} />
-          Tidak ada notifikasi untuk filter ini.
-        </p>
+        <ContentState kind="filtered" title="Tidak ada notifikasi untuk filter ini." />
       ) : (
         <ul className="inc-list inc-notification-list">
           {data.items.map((item) => {

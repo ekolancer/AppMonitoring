@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { useRole } from "../context/AuthContext";
@@ -165,10 +166,10 @@ export function SecurityPage({ domains = [], username }) {
       </div>
       {job && <JobStatus job={job} />}
       {notice && <p role="status">{notice}</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <ContentState compact kind="error" title={error} />}
     </section>
     {data ? <SecurityResults key={domain} data={data} domain={domain} /> : !error &&
-      <p role="status">{domain ? "Memuat hasil tersimpan…" :
-        domains.length ? "Pilih domain untuk melihat hasil tersimpan." : "Belum ada domain terdaftar."}</p>}
+      <ContentState kind={domain ? "loading" : "empty"} title={domain ? "Memuat hasil tersimpan…" :
+        domains.length ? "Pilih domain untuk melihat hasil tersimpan." : "Belum ada domain terdaftar."} />}
   </div>;
 }

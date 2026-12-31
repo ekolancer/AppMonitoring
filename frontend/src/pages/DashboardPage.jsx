@@ -1,3 +1,4 @@
+import { ContentState, DomainEmpty } from "@/components/ContentState";
 import { DomainTable } from "../components/DomainTable";
 import { DashboardPreferenceBar } from "../components/DashboardPreferenceBar";
 import { useCallback, useRef, useLayoutEffect, useMemo, useState, useEffect } from "react";
@@ -5,7 +6,7 @@ import { IncidentSummary } from "../components/IncidentSummary";
 import { MonitoringFreshness } from "../components/MonitoringFreshness";
 import { MonitoringEngineHealth } from "../components/MonitoringEngineHealth";
 import {
-  Maximize2, RefreshCw, Satellite, Zap, LayoutGrid, List, Table2,
+  Maximize2, RefreshCw, LayoutGrid, List, Table2,
   ChevronDown, SlidersHorizontal
 } from "lucide-react";
 import {
@@ -339,9 +340,9 @@ export function DashboardPage({
                     </ResponsiveContainer>
                   </div>
                 ) : (
-                  <p className="dashboard-latency-message" role="status">
-                    {trendError ? `Histori gagal dimuat: ${trendError}` : trend === null ? t.loadingLabel : t.noTrendData}
-                  </p>
+                  <ContentState compact className="dashboard-latency-message"
+                    kind={trendError ? "error" : trend === null ? "loading" : "empty"}
+                    title={trendError ? `Histori gagal dimuat: ${trendError}` : trend === null ? t.loadingLabel : t.noTrendData} />
                 )}
                 <dl className="dashboard-latency-stats">
                   {[["Minimum", latStats?.min], ["Rata-rata", latStats?.avg], ["Puncak", latStats?.peak]].map(([label, value]) => (
@@ -390,28 +391,7 @@ export function DashboardPage({
           {favoriteError && <p role="alert" className="favorite-error">{favoriteError}</p>}
           {/* ── Monitor Grid ── */}
           {filtered.length === 0 ? (
-            <div className="flex flex-col items-center justify-center px-5 py-10 nw-card relative overflow-hidden">
-              <div className="w-16 h-16 rounded-xl bg-nw-primary/10 border border-nw-primary/20 flex items-center justify-center mb-6 transition-all duration-700 group-hover:scale-110">
-                <Satellite size={30} className="text-nw-primary-ink" />
-              </div>
-              <div className="text-center space-y-2">
-                <h3 className="text-lg font-semibold text-nw-text">
-                  {fleet.total === 0 ? (t.noDomainTitle || "No domains added") : (t.noResultTitle || "No results")}
-                </h3>
-                <p className="text-sm text-nw-text-secondary max-w-xs mx-auto">
-                  {fleet.total === 0 ? (t.noDomainSub || "Add a domain to start monitoring") : (t.noResultSub || "Try adjusting your filters")}
-                </p>
-              </div>
-              {fleet.total === 0 && onAddDomain && (
-                <button
-                  onClick={onAddDomain}
-                  className="mt-6 flex items-center gap-2 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-widest rounded-sm bg-[#3C50E0] text-white hover:bg-[#3C50E0]/90 active:scale-95 transition-all"
-                >
-                  <Zap size={14} />
-                  {t.addDomain || "Add Domain"}
-                </button>
-              )}
-            </div>
+            <DomainEmpty filtered={fleet.total > 0} onAdd={onAddDomain} onReset={resetFilters} />
           ) : layout === "table" ? (
             <DomainTable key={JSON.stringify([filter, activeTag, activeDomain, sortOrder, groupBy])}
               groups={groups} saving={saving} onFavorite={toggleFavorite} onSelect={onSelect}

@@ -1,3 +1,4 @@
+import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
 import { Activity as OverlayIcon } from "lucide-react";
 import { IncidentChoice, IncidentDate, IncidentSelect } from "./IncidentFilters";
@@ -361,7 +362,7 @@ function IncidentRca({ incidentId, rca, revision, onSaved, onConflict }) {
             {bytes} / {MAX_INVESTIGATION_BYTES} byte
           </small>
         </>}
-        {error && <p role="alert" className="inc-error">{error}</p>}
+        {error && <ContentState compact kind="error" title={error} />}
         <div className="inc-dialog-actions">
           <button className="inc-button" type="button" disabled={saving} onClick={() => setDraft(null)}>Batal</button>
           {draft.revision !== revision && <button className="inc-button" type="button" disabled={saving}
@@ -410,8 +411,8 @@ function IncidentCorrelations({ incidentId }) {
       <summary>Indikasi insiden terkait</summary>
       {error ? <p role="alert" className="inc-error">{error} <button type="button" className="inc-button"
         onClick={() => { setError(null); setAttempt(value => value + 1); }}>Coba lagi</button></p>
-        : !result ? <p role="status">Memuat indikasi…</p>
-          : result.candidates.length === 0 ? <p className="inc-muted">Belum ada indikasi dari bukti yang tersedia.</p>
+        : !result ? <ContentState compact kind="loading" title="Memuat indikasi…" />
+          : result.candidates.length === 0 ? <ContentState compact kind="empty" title="Belum ada indikasi dari bukti yang tersedia." />
             : <>
               <p className="inc-muted">Kesamaan pada insiden lintas domain dalam ±{result.window_minutes} menit.</p>
               <ul className="inc-list inc-timeline">
@@ -452,12 +453,12 @@ function IncidentRecurrence({ incidentId }) {
       <summary>Gangguan berulang</summary>
       {error ? <p role="alert" className="inc-error">{error} <button type="button" className="inc-button"
         onClick={() => { setError(null); setAttempt(value => value + 1); }}>Coba lagi</button></p>
-        : !result ? <p role="status">Memuat riwayat gangguan berulang…</p>
+        : !result ? <ContentState compact kind="loading" title="Memuat riwayat gangguan berulang…" />
           : !result.failure_kind ? <p className="inc-muted">Jenis kegagalan belum tercatat.</p>
           : <>
             <p className="inc-muted">Insiden {failureLabels[result.failure_kind] ?? result.failure_kind} pada domain ini
               dalam {result.window_hours} jam sebelum konfirmasi.</p>
-            {result.previous_incidents.length === 0 ? <p>Belum ada insiden sebelumnya dalam periode ini.</p>
+            {result.previous_incidents.length === 0 ? <ContentState compact kind="empty" title="Belum ada insiden sebelumnya dalam periode ini." />
               : <ul className="inc-list inc-timeline">
                 {result.previous_incidents.map(incident => <li key={incident.incident_id}>
                   <a className="inc-domain-link" href={`/incidents/${incident.incident_id}`}>
@@ -513,7 +514,7 @@ function DeploymentComparison({ incidentId, markerId }) {
       </label>
       {current?.error ? <p role="alert" className="inc-error">{current.error} <button type="button"
         className="inc-button" onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
-        : !data ? <p role="status">Memuat perbandingan…</p>
+        : !data ? <ContentState compact kind="loading" title="Memuat perbandingan…" />
         : <>
           {data.window_shortened && <p className="inc-muted">Kedua jendela diperpendek karena waktu setelah deployment belum cukup.</p>}
           <p className="inc-muted">Sebelum {fmtDt(data.before.period_start)} – {fmtDt(data.before.period_end)} WIB<br />
@@ -641,7 +642,7 @@ function IncidentTimeline({ incidentId, domain }) {
       </ol>
       </section>
       </div>
-      {loading && <p role="status">Memuat timeline…</p>}
+      {loading && <ContentState compact kind="loading" title="Memuat timeline…" />}
       {error && <p className="inc-error" role="alert">{error}</p>}
       {exportError && <p className="inc-error" role="alert">{exportError}</p>}
       <div className="inc-dialog-actions">
@@ -761,9 +762,9 @@ function AlertStates({ alerts, error, admin, busy, onReset }) {
         <h2 id="inc-alert-title">Status alert</h2>
         <p>Kegagalan beruntun dan jeda notifikasi per domain.</p>
       </header>
-      {error ? <p role="alert" className="inc-error">Status alert gagal dimuat: {error}</p>
-        : alerts === null ? <p role="status" className="inc-muted">Memuat status alert…</p>
-        : alerts.length === 0 ? <p className="inc-muted">Belum ada status alert.</p>
+      {error ? <ContentState compact kind="error" title="Status alert gagal dimuat">{error}</ContentState>
+        : alerts === null ? <ContentState compact kind="loading" title="Memuat status alert…" />
+        : alerts.length === 0 ? <ContentState compact kind="empty" title="Belum ada status alert." />
         : <ul className="inc-list">{alerts.map(item => {
           const tone = item.status === "online" ? "success" : item.status === "offline" ? "danger" : "neutral";
           return <li key={item.domain}>
@@ -806,8 +807,8 @@ function NotificationQueue({ outbox, error, admin, busy, onRetry }) {
         <h2 id="inc-queue-title">Antrean notifikasi</h2>
         {outbox && <p>Maksimal {outbox.limit} event terbaru</p>}
       </header>
-      {error ? <p role="alert" className="inc-error">Antrean gagal dimuat: {error}</p>
-        : outbox === null ? <p role="status" className="inc-muted">Memuat antrean…</p>
+      {error ? <ContentState compact kind="error" title="Antrean gagal dimuat">{error}</ContentState>
+        : outbox === null ? <ContentState compact kind="loading" title="Memuat antrean…" />
         : <>
           <div className="inc-queue-bar" aria-hidden="true">
             {states.filter(({ count }) => count > 0).map(({ status, count, color }) => (
@@ -1003,9 +1004,9 @@ export function IncidentsPage({ unread, notificationRequest, onSelect, linkedInc
           </div>
           <p className="noc-time-zone">Waktu kejadian · WIB</p>
           {invalidRange ? <p role="alert" className="inc-error">Waktu akhir harus setelah waktu mulai.</p>
-            : errors.incidents ? <p role="alert" className="inc-error">Insiden gagal dimuat: {errors.incidents}</p>
-            : data === null ? <p role="status" className="inc-muted">Memuat insiden…</p>
-            : incidents.length === 0 ? <p className="inc-muted">Tidak ada insiden pada filter dan halaman ini.</p>
+            : errors.incidents ? <ContentState kind="error" title="Insiden gagal dimuat">{errors.incidents}</ContentState>
+            : data === null ? <ContentState kind="loading" title="Memuat insiden…" />
+            : incidents.length === 0 ? <ContentState compact kind="filtered" title="Tidak ada insiden pada filter dan halaman ini." />
             : <IncidentTable incidents={incidents} onSelect={onSelect} busy={busy}
               onAcknowledge={id => action(`ack:${id}`, () => api.acknowledgeIncident(id), { allowOperator: true })} />}
 
