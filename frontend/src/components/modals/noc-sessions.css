@@ -1,0 +1,402 @@
+/* Radix mounts these dialogs outside the NOC shell. */
+[role="dialog"]:is(.session-noc, .session-prompt),
+body:has(.session-noc) .reauth-dialog {
+  --ink: #f1f6fc;
+  --muted: #a4b5c9;
+  --accent: #4cddba;
+  --edge: #273648;
+  --panel: #141f2e;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+[role="dialog"].session-noc {
+  --pad: 26px;
+  background: #0d1521;
+  padding: 22px var(--pad);
+  gap: 0;
+}
+.session-noc header {
+  padding-right: 32px;
+}
+.session-noc h2,
+.session-prompt h2,
+.session-noc footer span,
+.session-client {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+.session-noc h2 {
+  font-size: 23px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.session-noc h2 svg,
+.session-prompt h2 svg,
+.session-mfa > svg {
+  color: var(--accent);
+}
+.session-noc header p,
+.session-noc footer span,
+.session-mfa > p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.session-noc header p {
+  margin-top: 9px;
+}
+.session-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 18px var(--pad) 20px;
+  margin-inline: calc(-1 * var(--pad));
+}
+.session-mfa,
+.session-table,
+.session-empty {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.session-mfa {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  padding: 16px;
+  gap: 6px 10px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.session-identity {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 3px 14px;
+  min-width: 0;
+}
+.session-identity h3 {
+  font-size: 17px;
+  font-weight: 600;
+}
+.session-identity p {
+  grid-column: 1/-1;
+  color: #8ac4ff;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.session-mfa > svg {
+  align-self: start;
+  margin-top: 2px;
+}
+.session-mfa > p {
+  grid-column: 2;
+}
+.session-mfa button {
+  grid-column: 3;
+  grid-row: 1/3;
+  min-width: 178px;
+}
+.session-badge {
+  background: #133a35;
+  color: var(--accent);
+  border-radius: 6px;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 12px;
+  justify-self: start;
+  padding: 4px 10px;
+}
+.session-mfa[data-enabled="false"] .session-badge {
+  background: #243143;
+  color: var(--muted);
+}
+.session-noc [role="tablist"] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: none;
+  border-bottom: 1px solid #34465b;
+  padding: 0;
+  height: 42px;
+  border-radius: 0;
+}
+.session-noc [role="tab"] {
+  height: 100%;
+  border-radius: 7px 7px 0 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+.session-noc [role="tab"][data-state="active"] {
+  background: #163939;
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--accent);
+}
+.session-noc [role="tabpanel"] {
+  margin-top: 18px;
+}
+.session-row {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 0.92fr;
+  gap: 12px;
+  align-items: center;
+  min-height: 72px;
+  padding: 14px 16px;
+}
+.session-table[data-history="true"] .session-row {
+  grid-template-columns: 1.6fr 1fr 1.92fr;
+}
+.session-table li {
+  border-top: 1px solid var(--edge);
+}
+.session-labels {
+  min-height: 38px;
+  padding-block: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.session-client {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  min-width: 0;
+}
+.session-client svg {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 9px;
+  background: #20334b;
+  color: #8ac4ff;
+}
+[data-current="true"] .session-client svg {
+  background: #163939;
+  color: var(--accent);
+}
+.session-client summary {
+  cursor: pointer;
+}
+.session-client p {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 6px;
+}
+.session-factor,
+.session-date + .session-date,
+.session-empty {
+  color: var(--muted);
+}
+.session-date span {
+  display: none;
+}
+.session-empty {
+  text-align: center;
+  padding: 32px;
+  margin-top: 14px;
+}
+.session-noc footer {
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.session-noc :is(footer button, .session-retry, .session-mfa button),
+.session-prompt :is(form button, input),
+body:has(.session-noc) .reauth-dialog form :is(input, button),
+.session-actions button {
+  background: #1b293b;
+  border: 1px solid #34465b;
+  border-radius: 8px;
+  min-height: 42px;
+  padding: 9px 15px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.session-noc .session-retry {
+  margin-top: 16px;
+  align-self: start;
+}
+.session-noc footer button.session-danger,
+.session-prompt .session-actions button.session-danger {
+  background: #402432;
+  border-color: #794251;
+  color: #ff96a1;
+}
+.session-noc .session-mfa button.session-primary,
+.session-prompt .session-actions button.session-primary,
+body:has(.session-noc) .reauth-dialog form button[type="submit"] {
+  background: var(--accent);
+  color: #082520;
+}
+.session-error {
+  color: #ffa3aa;
+  overflow-wrap: anywhere;
+  margin-top: 12px;
+  max-height: 18dvh;
+  overflow: auto;
+}
+.session-warning {
+  color: #ffca74;
+  margin-bottom: 14px;
+}
+[role="dialog"].session-prompt,
+body:has(.session-noc) .reauth-dialog {
+  max-height: 90dvh;
+  overflow: auto;
+  width: min(478px, calc(100vw - 36px));
+  padding: 20px;
+}
+.session-prompt p:not(.session-warning, .session-error) {
+  color: var(--muted);
+}
+.session-actions {
+  display: flex;
+  gap: 10px;
+}
+.session-actions button {
+  flex: 1;
+}
+.session-actions button:first-child {
+  flex: 0 0 90px;
+}
+.session-prompt form input {
+  width: 100%;
+  font-weight: 400;
+  font-size: 16px;
+}
+.session-qr {
+  justify-content: center;
+}
+.session-qr code {
+  background: #1b293b;
+}
+:is(.session-noc, .session-prompt) button:not(:disabled):hover {
+  filter: brightness(1.2);
+}
+:is(.session-noc, .session-prompt) button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+:is(.session-noc, .session-prompt) :is(button, summary, input):focus-visible {
+  outline: 2px solid #82caff;
+  outline-offset: 2px;
+}
+@media (max-width: 850px) {
+  .session-table .session-row:not(.session-labels) {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .session-labels,
+  .session-noc footer span {
+    display: none;
+  }
+  .session-factor {
+    font-size: 13px;
+    margin-left: 47px;
+  }
+  .session-date {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    font-size: 13px;
+  }
+  .session-date span {
+    display: block;
+    color: var(--muted);
+  }
+  .session-factor + .session-date {
+    margin-top: 6px;
+  }
+  .session-noc footer button {
+    width: 100%;
+  }
+  .session-mfa {
+    grid-template-columns: 22px 1fr;
+    row-gap: 10px;
+  }
+  .session-mfa > p,
+  .session-mfa button {
+    grid-column: 1/-1;
+    grid-row: auto;
+  }
+}
+@media (max-width: 540px) {
+  [role="dialog"].session-noc {
+    --pad: 16px;
+    width: 100vw;
+    max-height: 100dvh;
+    border-radius: 0;
+    padding-block: 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .session-identity h3 {
+    grid-column: 1/-1;
+    font-size: 15px;
+  }
+  .session-identity p {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .session-identity {
+    grid-template-columns: 1fr auto;
+  }
+  .session-client {
+    gap: 8px;
+  }
+  .session-actions button {
+    padding-inline: 8px;
+  }
+}
+@media (max-height: 520px) {
+  [role="dialog"].session-noc {
+    display: block;
+    overflow: auto;
+  }
+}
+
+/* The heading receives initial focus for screen readers, but isn't interactive. */
+.session-noc h2[tabindex="-1"]:focus {
+  outline: none;
+}
+.session-client summary {
+  list-style: none;
+}
+.session-client summary::-webkit-details-marker {
+  display: none;
+}
+.session-client summary::after {
+  content: "";
+  display: inline-block;
+  margin: 0 0 3px 8px;
+  border: solid var(--muted);
+  border-width: 0 1px 1px 0;
+  padding: 2px;
+  transform: rotate(45deg);
+}
+.session-client details[open] summary::after {
+  transform: rotate(225deg);
+}
+@media (max-width: 540px) {
+  .session-identity .session-badge {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .session-table .session-row:not(.session-labels) {
+    padding-block: 10px;
+    row-gap: 3px;
+  }
+  .session-scroll {
+    padding-block: 12px;
+  }
+  .session-noc [role="tabpanel"] {
+    margin-top: 12px;
+  }
+  .session-mfa {
+    margin-bottom: 12px;
+  }
+}
