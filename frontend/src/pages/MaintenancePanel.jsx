@@ -1,4 +1,4 @@
-import { IncidentDate } from "./IncidentFilters";
+import { IncidentDate, IncidentSelect } from "./IncidentFilters";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { fmtDt } from "../lib/helpers";
@@ -50,27 +50,23 @@ function MaintenanceForm({ onSaved }) {
 
   return <details className="inc-maintenance">
     <summary>Jadwalkan maintenance</summary>
-    <form className="inc-filters inc-notification-filters" onSubmit={submit}>
+    <form className="inc-filters inc-notification-filters inc-schedule" onSubmit={submit}>
       <label className="inc-select-filter">Cakupan
-        <select name="scope" value={draft.scope} onChange={event =>
-          setDraft(previous => ({ ...previous, scope: event.target.value, target: "" }))}>
-          {Object.entries(scopeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
+        <IncidentSelect name="scope" label="Cakupan" value={draft.scope} options={scopeLabels}
+          onChange={event => setDraft(previous => ({ ...previous, scope: event.target.value, target: "" }))} />
       </label>
       <label className="inc-select-filter">{scopeLabels[draft.scope]}
-        {draft.scope === "environment" ? <select name="target" required value={draft.target} onChange={change}>
-          <option value="">Pilih lingkungan</option>
-          {["production", "staging", "development", "internal"].map(value => <option key={value} value={value}>{value}</option>)}
-        </select> : <input name="target" required maxLength={253} value={draft.target} onChange={change} />}
+        {draft.scope === "environment" ? <IncidentSelect name="target" label="Lingkungan" required value={draft.target}
+          onChange={change} placeholder="Pilih lingkungan"
+          options={{ production: "production", staging: "staging", development: "development", internal: "internal" }} /> : <input name="target" required maxLength={253} value={draft.target} onChange={change} />}
       </label>
       <fieldset className="inc-time-filter"><legend>Periode pertama (WIB)</legend>
         <IncidentDate label="Mulai" name="start" value={draft.start} onChange={change} required />
         <IncidentDate label="Berakhir" name="end" value={draft.end} onChange={change} required />
       </fieldset>
       <label className="inc-select-filter">Pengulangan
-        <select name="recurrence" value={draft.recurrence} onChange={change}>
-          {Object.entries(recurrenceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
+        <IncidentSelect name="recurrence" label="Pengulangan" value={draft.recurrence}
+          options={recurrenceLabels} onChange={change} />
       </label>
       {draft.recurrence !== "once" && <label className="inc-select-filter">Jumlah periode
         <input type="number" name="occurrences" min={2} max={52} required value={draft.occurrences} onChange={change} />
@@ -78,11 +74,13 @@ function MaintenanceForm({ onSaved }) {
       <label className="inc-select-filter">Alasan
         <input name="reason" required maxLength={1000} value={draft.reason} onChange={change} />
       </label>
-      <label><input type="checkbox" name="mute" checked={draft.mute} onChange={change} /> Jeda alert otomatis</label>
-      <label><input type="checkbox" name="excludeSla" checked={draft.excludeSla} onChange={change} /> Kecualikan dari SLA</label>
-      <button className="inc-button" type="submit" disabled={saving || Boolean(invalidRange)}>
-        {saving ? "Menyimpan…" : "Simpan jadwal"}
-      </button>
+      <div className="inc-schedule-actions">
+        <label><input type="checkbox" name="mute" checked={draft.mute} onChange={change} /> Jeda alert otomatis</label>
+        <label><input type="checkbox" name="excludeSla" checked={draft.excludeSla} onChange={change} /> Kecualikan dari SLA</label>
+        <button className="inc-button" type="submit" disabled={saving || Boolean(invalidRange)}>
+          {saving ? "Menyimpan…" : "Simpan jadwal"}
+        </button>
+      </div>
     </form>
     {invalidRange && <p role="alert" className="inc-error">Waktu berakhir harus setelah waktu mulai.</p>}
     {feedback && <p role={feedback.failed ? "alert" : "status"} className={feedback.failed ? "inc-error" : "inc-success"}>

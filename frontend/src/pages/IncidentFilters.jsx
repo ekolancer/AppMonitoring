@@ -1,30 +1,58 @@
 import { CalendarDays as OverlayIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
 import { jakartaDate } from "../lib/period";
 
-export function IncidentChoice({ label, name, value, options, empty, onChange }) {
+export function IncidentSelect({ label, name, value, options, empty, placeholder, onChange, id, required, disabled }) {
+  const [invalid, setInvalid] = useState(false);
+  const field = useRef(null);
+  // Radix can select the first native option while its trigger still shows a placeholder.
+  useEffect(() => {
+    if (!required) return;
+    const root = field.current;
+    const validate = () => root.querySelector("select")?.setCustomValidity(value ? "" : placeholder);
+    // The select is replaced when its options finish registering.
+    const observer = new MutationObserver(validate);
+    observer.observe(root, { childList: true });
+    validate();
+    return () => observer.disconnect();
+  }, [required, value, placeholder]);
+  const selected = empty && !value ? "all" : value;
   return (
-    <label className="inc-select-filter">{label}
-      <Select name={name} value={value || "all"}
-        onValueChange={next => onChange({ target: { name, value: next === "all" ? "" : next } })}>
-        <SelectTrigger aria-label={label} className="inc-filter-select"><SelectValue /></SelectTrigger>
+    <span ref={field} className="inc-choice" onInvalidCapture={event => {
+      event.preventDefault();
+      setInvalid(true);
+      event.currentTarget.querySelector('[role="combobox"]')?.focus();
+    }}>
+      <Select name={name} required={required} disabled={disabled} value={selected}
+        onValueChange={next => {
+          setInvalid(false);
+          onChange({ target: { name, value: next === "all" ? "" : next } });
+        }}>
+        <SelectTrigger id={id} aria-label={label} aria-invalid={invalid && !value} className="inc-filter-select">
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
         <SelectContent className="inc-filter-options">
-          <SelectItem value="all">{empty}</SelectItem>
+          {empty && <SelectItem value="all">{empty}</SelectItem>}
           {Object.entries(options).map(([key, text]) => <SelectItem key={key} value={key}>{text}</SelectItem>)}
         </SelectContent>
       </Select>
-    </label>
+      {invalid && !value && <small role="alert" className="inc-error">{placeholder}</small>}
+    </span>
   );
+}
+
+export function IncidentChoice(props) {
+  return <label className="inc-select-filter">{props.label}<IncidentSelect {...props} /></label>;
 }
 
 const monthFormat = new Intl.DateTimeFormat("id-ID", { timeZone: "UTC", year: "numeric", month: "long" });
 const pad = number => String(number).padStart(2, "0");
 
 // Dates are civil WIB values. Convert to an instant only in the API caller.
-export function IncidentDate({ label, name, value, onChange, invalid, required }) {
+export function IncidentDate({ label, name, value, onChange, invalid, required, disabled }) {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
@@ -54,10 +82,10 @@ export function IncidentDate({ label, name, value, onChange, invalid, required }
   return (
     <div className="inc-wib" data-empty={!value}>
       <label>{label}
-        <input type="datetime-local" name={name} value={value} required={required} aria-invalid={invalid} onChange={onChange} />
+        <input disabled={disabled} type="datetime-local" name={name} value={value} required={required} aria-invalid={invalid} onChange={onChange} />
       </label>
       <Dialog.Root open={open} onOpenChange={toggle}>
-        <Dialog.Trigger className="inc-calendar-trigger" aria-label={`Pilih tanggal ${label}`}><CalendarDays size={16} /></Dialog.Trigger>
+        <Dialog.Trigger disabled={disabled} className="inc-calendar-trigger" aria-label={`Pilih tanggal ${label}`}><CalendarDays size={16} /></Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay className="inc-dialog-scrim" />
           <Dialog.Content className="inc-dialog inc-calendar">

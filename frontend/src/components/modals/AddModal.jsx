@@ -73,6 +73,7 @@ export function AddModal({ onClose, onAdd, className }) {
     }
   };
 
+  const invalid = !!validationState?.invalid.length;
   const previewCount = validationState?.valid.length || 0;
 
   return (
@@ -117,7 +118,9 @@ export function AddModal({ onClose, onAdd, className }) {
                 id="add-domain-hostname"
                 aria-label={t.singleDomain || "Domain"}
                 disabled={saving}
-                aria-describedby={error ? "add-domain-error" : undefined}
+                aria-invalid={invalid || !!error}
+                data-valid={previewCount > 0 && !invalid && !error}
+                aria-describedby={error ? "add-domain-error" : invalid ? "domain-format" : undefined}
                 autoFocus
                 className={cn(
                   "w-full h-11 bg-[#1C2434] rounded-sm px-4 text-sm text-[#DEE4EE] focus:ring-0 transition-all font-mono outline-none",
@@ -129,13 +132,13 @@ export function AddModal({ onClose, onAdd, className }) {
                 placeholder={t.domainPlaceholder}
               />
               {val.trim() && validationState?.results[0]?.status === "valid" && (
-                <div className="flex items-center gap-1.5 text-[10px] text-nw-success-ink">
+                <div className="domain-feedback flex items-center gap-1.5 text-nw-success-ink">
                   <CheckCircle2 size={10} />
                   <span>{clean(val)}</span>
                 </div>
               )}
               {val.trim() && validationState?.results[0]?.status === "invalid" && (
-                <div className="flex items-center gap-1.5 text-[10px] text-nw-danger-ink">
+                <div id="domain-format" role="alert" className="domain-feedback flex items-center gap-1.5">
                   <AlertCircle size={10} />
                   <span>{t.dmInvalidFormat || "Invalid domain format (expected: example.com)"}</span>
                 </div>
@@ -144,7 +147,7 @@ export function AddModal({ onClose, onAdd, className }) {
           ) : (
             <div className="space-y-1.5">
               <label className="dm-input-label" htmlFor="add-domain-hostnames">Daftar hostname domain</label>
-              <Textarea id="add-domain-hostnames" aria-label={t.bulkDomain || "Bulk domains"} disabled={saving} aria-describedby={error ? "add-domain-error" : undefined}
+              <Textarea id="add-domain-hostnames" aria-invalid={invalid || !!error} aria-label={t.bulkDomain || "Bulk domains"} disabled={saving} aria-describedby={error ? "add-domain-error" : undefined}
                 autoFocus
                 className={cn(
                   "w-full bg-[#1C2434] rounded-sm p-4 text-sm text-[#DEE4EE] focus:ring-0 transition-all font-mono min-h-[120px] resize-none outline-none",

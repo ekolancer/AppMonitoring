@@ -7,6 +7,7 @@ import "./shell.css"
 import "./dashboard.css"
 import App from './App.jsx'
 import './noc-overlays.css'
+import "./noc-forms.css"
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

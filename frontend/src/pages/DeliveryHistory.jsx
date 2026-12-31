@@ -1,3 +1,4 @@
+import { IncidentSelect } from "./IncidentFilters";
 import { Send as OverlayIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -108,9 +109,8 @@ export function DeliveryHistory({ revision, eventLabels }) {
     <div className="inc-table-top">
       <header className="inc-panel-heading"><h2 id="delivery-history-title">Riwayat pengiriman</h2></header>
       <label className="inc-select-filter">Kanal
-        <select value={channel} onChange={event => { setChannel(event.target.value); setOffset(0); }}>
-          <option value="">Semua kanal</option><option value="telegram">Telegram</option>
-        </select>
+        <IncidentSelect label="Kanal" value={channel} empty="Semua kanal" options={{ telegram: "Telegram" }}
+          onChange={event => { setChannel(event.target.value); setOffset(0); }} />
       </label>
     </div>
     {error ? <p role="alert" className="inc-error">{error}</p>

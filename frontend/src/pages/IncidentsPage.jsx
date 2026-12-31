@@ -1,5 +1,5 @@
 import { Activity as OverlayIcon } from "lucide-react";
-import { IncidentChoice, IncidentDate } from "./IncidentFilters";
+import { IncidentChoice, IncidentDate, IncidentSelect } from "./IncidentFilters";
 import { severityLabels, failureLabels } from "../lib/incident-labels.js";
 import { useEffect, useId, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -233,13 +233,15 @@ function CorrectiveActionForm({ incidentId, onSaved, timelineLoading }) {
 }
 
 function ChangeMarkerForm({ incidentId, onSaved, timelineLoading }) {
+  const [occurredAt, setOccurredAt] = useState("");
+  const [kind, setKind] = useState("");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const inFlight = useRef(false);
 
   async function submit(event) {
     event.preventDefault();
-    if (inFlight.current || timelineLoading) return;
+    if (inFlight.current || timelineLoading || !kind) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     inFlight.current = true;
@@ -247,12 +249,14 @@ function ChangeMarkerForm({ incidentId, onSaved, timelineLoading }) {
     setFeedback(null);
     try {
       await api.addIncidentChangeMarker(incidentId, {
-        change_kind: fields.get("kind"),
+        change_kind: kind,
         version: fields.get("version"),
         note: fields.get("note"),
         occurred_at: wibTimestamp(fields.get("occurredAt")),
       });
       form.reset();
+      setKind("");
+      setOccurredAt("");
       setFeedback({ text: "Penanda perubahan tersimpan." });
       onSaved();
     } catch (error) {
@@ -267,18 +271,18 @@ function ChangeMarkerForm({ incidentId, onSaved, timelineLoading }) {
     <summary>Tambah penanda perubahan</summary>
     <form className="inc-note-form" onSubmit={submit}>
       <label className="inc-note-form-field">Jenis perubahan
-        <select name="kind" defaultValue="" required disabled={saving}>
-          <option value="" disabled>Pilih jenis</option>
-          {Object.entries(changeMarkerLabels).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
-        </select>
+        <IncidentSelect name="kind" label="Jenis perubahan" required disabled={saving}
+          value={kind} onChange={event => setKind(event.target.value)}
+          placeholder="Pilih jenis" options={changeMarkerLabels} />
       </label>
       <label className="inc-note-form-field">Versi atau revisi
         <input name="version" required maxLength={128} disabled={saving} />
       </label>
-      <label className="inc-note-form-field">Waktu kejadian (WIB)
-        <input name="occurredAt" type="datetime-local" disabled={saving} />
+      <div className="inc-note-form-field">
+        <IncidentDate label="Waktu kejadian (WIB)" name="occurredAt" disabled={saving}
+          value={occurredAt} onChange={event => setOccurredAt(event.target.value)} />
         <small className="inc-muted">Kosongkan untuk memakai waktu server saat disimpan.</small>
-      </label>
+      </div>
       <label className="inc-note-form-field">Catatan
         <textarea name="note" rows={3} required maxLength={MAX_INVESTIGATION_BYTES} disabled={saving} />
       </label>
@@ -344,12 +348,9 @@ function IncidentRca({ incidentId, rca, revision, onSaved, onConflict }) {
       </> : <small className="inc-muted">Belum ada RCA.</small>}
       {draft ? <form className="inc-rca-form" onSubmit={save}>
         <label htmlFor={`${inputId}-status`}>Status RCA</label>
-        <select id={`${inputId}-status`} value={draft.status} disabled={saving}
-          onChange={event => setDraft({ ...draft, status: event.target.value })}>
-          <option value="">Kosongkan RCA</option>
-          <option value="suspected">{rcaLabels.suspected}</option>
-          <option value="verified">{rcaLabels.verified}</option>
-        </select>
+        <IncidentSelect id={`${inputId}-status`} label="Status RCA" value={draft.status} disabled={saving}
+          empty="Kosongkan RCA" options={rcaLabels}
+          onChange={event => setDraft({ ...draft, status: event.target.value })} />
         {draft.status && <>
           <label htmlFor={inputId}>Uraian RCA</label>
           <textarea id={inputId} value={draft.body} rows={3} maxLength={MAX_INVESTIGATION_BYTES} required
@@ -505,9 +506,9 @@ function DeploymentComparison({ incidentId, markerId }) {
     <summary>Bandingkan sebelum dan sesudah deployment</summary>
     {open && <>
       <label className="inc-select-filter">Durasi per jendela
-        <select value={hours} onChange={event => setHours(Number(event.target.value))}>
-          {[1, 6, 24, 72, 168].map(option => <option key={option} value={option}>{option} jam</option>)}
-        </select>
+        <IncidentSelect label="Durasi per jendela" value={String(hours)}
+          options={Object.fromEntries([1, 6, 24, 72, 168].map(hour => [hour, hour + " jam"]))}
+          onChange={event => setHours(Number(event.target.value))} />
       </label>
       {current?.error ? <p role="alert" className="inc-error">{current.error} <button type="button"
         className="inc-button" onClick={() => setAttempt(value => value + 1)}>Coba lagi</button></p>
