@@ -94,9 +94,7 @@ function AvailabilityTrend({ domain, start, end, incidents, reportError }) {
               tick={{ fill: "#a8b9ce", fontSize: 11 }} />
             {incidentDays.map(day => <ReferenceArea key={day} x1={day} x2={Math.min(day + dayMs, lastPoint + dayMs)}
               fill="#ffcd77" fillOpacity={0.08} stroke="none" />)}
-            <Tooltip labelFormatter={value => dayLabel.format(new Date(value))} formatter={value => [percent(value), "Uptime sampel"]}
-              contentStyle={{ background: "#172338", borderColor: "#394d64", borderRadius: 8, color: "#eef4fb" }}
-              itemStyle={{ color: "#a7efdd" }} />
+            <Tooltip cursor={{ stroke: "var(--noc-guide)", strokeDasharray: "3 3" }} labelFormatter={value => dayLabel.format(new Date(value))} formatter={value => [percent(value), "Uptime sampel"]} />
             <Area dataKey="uptime" type="linear" stroke="#66d8be" strokeWidth={2} fill="url(#da-uptime-fill)"
               connectNulls={false} dot={{ r: 3.5, fill: "#4cddba", stroke: "#141f2e" }} isAnimationActive={false} />
           </AreaChart>
@@ -280,9 +278,9 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
       <div className="da-toolbar">
         <AnalyticsMonthPicker value={month} onChange={selectMonth} />
         <ReportDateRangePicker placeholder="Rentang WIB" value={range} onChange={selectRange} disabled={exporting} />
-        <button type="button" className="da-action da-icon" title="Muat ulang laporan" aria-label="Muat ulang laporan"
+        <button type="button" className="da-action da-icon" data-noc-tip="Muat ulang laporan" aria-label="Muat ulang laporan"
           onClick={() => setReload(value => value + 1)} disabled={!current}><RefreshCw size={17} aria-hidden="true" /></button>
-        <button type="button" className="da-action da-export" aria-busy={exporting} title="Unduh laporan PDF" aria-label={exporting ? "Menyiapkan PDF" : "Unduh laporan PDF"}
+        <button type="button" className="da-action da-export" aria-busy={exporting} data-noc-tip="Unduh laporan PDF" aria-label={exporting ? "Menyiapkan PDF" : "Unduh laporan PDF"}
           onClick={exportReport} disabled={!data || exporting}><Download size={17} aria-hidden="true" />{exporting ? "Proses…" : <span><span>Unduh </span>PDF</span>}</button>
       </div>
     </header>

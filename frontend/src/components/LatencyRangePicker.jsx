@@ -1,3 +1,4 @@
+import { useAnchoredPanel } from "./useAnchoredPanel";
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Clock3 } from "lucide-react";
 
@@ -8,6 +9,7 @@ export function LatencyRangePicker({ range, onChange }) {
   const root = useRef(null);
   const trigger = useRef(null);
   const [open, setOpen] = useState(false);
+  const panel = useAnchoredPanel(trigger, open, "bottom-end");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [error, setError] = useState("");
@@ -81,21 +83,21 @@ export function LatencyRangePicker({ range, onChange }) {
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       {open && (
-        <div id={id} className="monitoring-range-panel" role="group" aria-label="Rentang waktu WIB">
+        <div ref={panel} id={id} className="monitoring-range-panel" role="group" aria-label="Rentang waktu WIB">
           <form className="monitoring-range-custom" onSubmit={apply}>
             <h3>Rentang khusus</h3>
             <p>Format tanggal dan waktu WIB: YYYY-MM-DD HH:mm.</p>
             <label>
               Dari
-              <input type="text" placeholder="YYYY-MM-DD HH:mm" maxLength={16} autoComplete="off" value={from}
+              <input type="text" placeholder="YYYY-MM-DD HH:mm" aria-describedby={error ? id + "-error" : undefined} maxLength={16} autoComplete="off" value={from}
                 onChange={(event) => { setFrom(event.target.value); setError(""); }} />
             </label>
             <label>
               Sampai
-              <input type="text" placeholder="YYYY-MM-DD HH:mm" maxLength={16} autoComplete="off" value={to}
+              <input type="text" placeholder="YYYY-MM-DD HH:mm" aria-describedby={error ? id + "-error" : undefined} maxLength={16} autoComplete="off" value={to}
                 onChange={(event) => { setTo(event.target.value); setError(""); }} />
             </label>
-            {error && <p role="alert" className="monitoring-range-error">{error}</p>}
+            {error && <p role="alert" id={id + "-error"} className="monitoring-range-error">{error}</p>}
             <button type="submit" className="monitoring-button monitoring-range-apply">Terapkan rentang</button>
           </form>
           <div className="monitoring-range-presets" role="group" aria-label="Pilihan cepat">

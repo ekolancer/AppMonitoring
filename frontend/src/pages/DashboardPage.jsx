@@ -320,9 +320,7 @@ export function DashboardPage({
                           tickLine={false} minTickGap={32} tick={{ fill: "var(--nw-text-secondary)", fontSize: 11 }} />
                         <YAxis width={58} domain={[0, "auto"]} tickFormatter={value => `${value} ms`}
                           axisLine={false} tickLine={false} tick={{ fill: "var(--nw-text-secondary)", fontSize: 11 }} />
-                        <Tooltip
-                          contentStyle={{ background: "#172638", border: "1px solid #42627f", borderRadius: 8 }}
-                          labelStyle={{ color: "#e8f3ff" }} itemStyle={{ color: "#aacbff" }}
+                        <Tooltip cursor={{ stroke: "var(--noc-guide)", strokeDasharray: "3 3" }}
                           formatter={value => [`${value} ms`, "Rata-rata interval"]}
                           labelFormatter={value => `${new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB`} />
                         <Area type="linear" dataKey="latency_ms"
@@ -372,9 +370,9 @@ export function DashboardPage({
                 <SlidersHorizontal size={15} />Filter{filter !== "all" || activeDomain ? " aktif" : ""}
               </button>
               <div className="dashboard-layout-toggle" role="group" aria-label="Layout domain">
-                <button type="button" aria-label="Kartu" title="Kartu" aria-pressed={layout === "cards"} onClick={() => setDashboardLayout("cards")}><LayoutGrid size={16} aria-hidden="true" /><span>Kartu</span></button>
-                <button type="button" aria-label="List" title="List" aria-pressed={layout === "list"} onClick={() => setDashboardLayout("list")}><List size={16} aria-hidden="true" /><span>List</span></button>
-                <button type="button" aria-label="Tabel" title="Tabel" aria-pressed={layout === "table"} onClick={() => setDashboardLayout("table")}><Table2 size={16} aria-hidden="true" /><span>Tabel</span></button>
+                <button type="button" aria-label="Kartu" data-noc-tip="Kartu" aria-pressed={layout === "cards"} onClick={() => setDashboardLayout("cards")}><LayoutGrid size={16} aria-hidden="true" /><span>Kartu</span></button>
+                <button type="button" aria-label="List" data-noc-tip="List" aria-pressed={layout === "list"} onClick={() => setDashboardLayout("list")}><List size={16} aria-hidden="true" /><span>List</span></button>
+                <button type="button" aria-label="Tabel" data-noc-tip="Tabel" aria-pressed={layout === "table"} onClick={() => setDashboardLayout("table")}><Table2 size={16} aria-hidden="true" /><span>Tabel</span></button>
               </div>
             </div>
           </div>

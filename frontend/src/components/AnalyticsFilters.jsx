@@ -24,7 +24,7 @@ export function AnalyticsSelect({ label, value, onChange, options, placeholder }
           <Select.Icon asChild><ChevronDown size={15} aria-hidden="true" /></Select.Icon>
         </Select.Trigger>
         <Select.Portal>
-          <Select.Content position="popper" sideOffset={6} className="sla-filter-menu">
+          <Select.Content data-noc-menu="" collisionPadding={10} position="popper" sideOffset={6} className="sla-filter-menu">
             <Select.ScrollUpButton className="sla-filter-scroll"><ChevronUp size={15} /></Select.ScrollUpButton>
             <Select.Viewport className="sla-filter-viewport">
               {options.map(option => (

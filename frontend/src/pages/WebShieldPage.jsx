@@ -758,7 +758,7 @@ function Overview({ navigate }) {
                   <Clock3 />
                   Scan terakhir
                 </span>
-                <strong title={value.last_scan_time}>{stamp(value.last_scan_time, "Belum ada")}</strong>
+                <strong data-tip-detail="" tabIndex={0} data-noc-tip={value.last_scan_time}>{stamp(value.last_scan_time, "Belum ada")}</strong>
               </footer>
             </section>
           </div>

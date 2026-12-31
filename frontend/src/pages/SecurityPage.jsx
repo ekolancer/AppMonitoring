@@ -62,7 +62,7 @@ function SecurityResults({ data, domain }) {
       </div>
       <div className="security-time">
         <span>Waktu observasi</span>
-        <strong title={observed}>{formatTime(observed)}</strong>
+        <strong data-tip-detail="" tabIndex={0} data-noc-tip={observed}>{formatTime(observed)}</strong>
       </div>
       <p>{partial && "Hasil parsial tidak membuktikan target bersih. "}Skor adalah indikator. Tinjau bukti sebelum mengambil keputusan.</p>
     </div>

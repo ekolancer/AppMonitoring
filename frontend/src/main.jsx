@@ -5,6 +5,7 @@ import "./globals.css"
 import "./theme.css"
 import "./shell.css"
 import "./dashboard.css"
+import { TooltipLayer } from "./components/TooltipLayer"
 import App from './App.jsx'
 import './noc-overlays.css'
 import "./noc-forms.css"
@@ -12,9 +13,11 @@ import "./noc-tables.css"
 import "./noc-states.css"
 import "./noc-actions.css"
 import "./noc-badges.css"
+import "./noc-popovers.css"
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
+    <TooltipLayer />
     <App />
   </StrictMode>,
 )

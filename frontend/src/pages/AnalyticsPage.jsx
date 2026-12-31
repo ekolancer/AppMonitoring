@@ -658,9 +658,8 @@ function LatencyBuckets({ aggregate }) {
           ticks={ticks} interval="preserveStartEnd" tickFormatter={hourWib.format}
           tickLine={false} axisLine={false} stroke="var(--nw-text-secondary)" minTickGap={24} />
         <YAxis width={60} unit=" ms" tickLine={false} axisLine={false} stroke="var(--nw-text-secondary)" />
-        <Tooltip labelFormatter={at => wibDateTime.format(at) + " WIB"}
-          formatter={ms => [number(ms, " ms"), "Rata-rata"]}
-          contentStyle={{ background: "var(--nw-surface)", borderColor: "var(--nw-border)", borderRadius: 10 }} />
+        <Tooltip cursor={{ stroke: "var(--noc-guide)", strokeDasharray: "3 3" }} labelFormatter={at => wibDateTime.format(at) + " WIB"}
+          formatter={ms => [number(ms, " ms"), "Rata-rata"]} />
         <Area dataKey="avg_ms" stroke="var(--sla-blue)" strokeWidth={2} fill="var(--sla-blue)"
           fillOpacity={0.14} dot={{ r: 2 }} connectNulls={false} isAnimationActive={false} />
       </ComposedChart>
@@ -775,7 +774,7 @@ export function NetworkStageTrend({ domain, period, dnsOnly = false, visible = t
                   <XAxis dataKey="day" minTickGap={22} tickFormatter={day => day.slice(8)} />
                   <YAxis yAxisId="duration" width={55} unit=" ms" />
                   {metric.failure && <YAxis yAxisId="failures" orientation="right" width={38} allowDecimals={false} />}
-                  <Tooltip formatter={(value, label) => [number(value, label === metric.metric ? " ms" : ""), label]} />
+                  <Tooltip cursor={{ stroke: "var(--noc-guide)", strokeDasharray: "3 3" }} formatter={(value, label) => [number(value, label === metric.metric ? " ms" : ""), label]} />
                   <Legend />
                   {metric.failure && <Bar yAxisId="failures" dataKey="failure_count" name={metric.failure} fill="var(--sla-failures, var(--sla-rose))" isAnimationActive={false} />}
                   <Line yAxisId="duration" dataKey="avg_ms" name={metric.metric} stroke="var(--sla-blue)"

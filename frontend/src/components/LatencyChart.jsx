@@ -192,7 +192,7 @@ export function LatencyChart({ domain, checkedAt, baseline, config, onClose }) {
           <div className="monitoring-chart-legend">
             <span><i className={raw ? "monitoring-chart-legend-dot" : undefined} aria-hidden="true" />{seriesLabel}</span>
             {validBaseline != null && (
-              <span title="Rata-rata seluruh histori domain">
+              <span data-tip-detail="" tabIndex={0} data-noc-tip="Rata-rata seluruh histori domain">
                 <i aria-hidden="true" />Baseline {format.format(validBaseline)} ms
               </span>
             )}

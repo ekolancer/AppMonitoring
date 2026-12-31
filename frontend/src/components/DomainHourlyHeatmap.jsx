@@ -29,9 +29,9 @@ function HeatmapSlot({ date, hour, cell, mode, maximum, onInspect }) {
   }
   const strength = value > 0 ? 12 + 34 * Math.sqrt(value / maximum) : 0;
   return <td data-state={!cell ? "outside" : value == null ? "unknown" : "measured"}
-    title={`${time} · ${label}`} aria-label={`${time}, ${label}`}
+    aria-label={`${time}, ${label}`}
     style={strength > 0 ? { "--da-heat-strength": `${strength}%` } : undefined}>
-    <button type="button" aria-label={`${time}, ${label}`} onClick={() => onInspect(`${time} · ${label}`)}>
+    <button type="button" data-noc-tip={`${time} · ${label}`} aria-label={`${time}, ${label}`} onClick={() => onInspect(`${time} · ${label}`)}>
       {value != null && content.length > 4 ? compact.format(value) : content}
     </button>
   </td>;

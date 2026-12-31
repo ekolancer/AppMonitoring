@@ -1,0 +1,148 @@
+:root {
+  --noc-float: #203147;
+  --noc-edge: #425972;
+  --noc-ink: #f1f6fc;
+  --noc-muted: #b3c4d9;
+  --noc-accent: #4cddba;
+  --noc-chosen: #13413e;
+  --noc-guide: #a4b5c9;
+  --noc-lift: 0 4px 8px #050c1833, 0 12px 28px #050c1840;
+}
+[data-theme="light"] {
+  --noc-float: #fff;
+  --noc-edge: #b7c9db;
+  --noc-ink: #142437;
+  --noc-muted: #425972;
+  --noc-accent: #09644f;
+  --noc-chosen: #dcf6ed;
+  --noc-guide: #637f99;
+  --noc-lift: 0 6px 22px #19355226;
+}
+body :is(.noc-tooltip, .health-day-detail, .monitoring-chart-tooltip,
+  .monitoring-range-panel, [data-noc-menu], .dm-combobox-options),
+body .noc-dashboard .dashboard-trend-detail {
+  box-sizing: border-box;
+  color: var(--noc-ink);
+  background: var(--noc-float);
+  border: 1px solid var(--noc-edge);
+  border-radius: 11px;
+  box-shadow: var(--noc-lift);
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+body .noc-tooltip {
+  position: fixed;
+  z-index: 10000;
+  width: max-content;
+  max-width: min(278px, 100vw - 24px);
+  padding: 11px 16px;
+  font-weight: 600;
+  pointer-events: auto;
+}
+.noc-tooltip::before {
+  content: "";
+  position: absolute;
+  left: clamp(12px, var(--pointer), 100% - 12px);
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+.noc-tooltip[data-side="top"]::before { bottom: -5px; border-right: inherit; border-bottom: inherit; }
+.noc-tooltip[data-side="bottom"]::before { top: -5px; border-left: inherit; border-top: inherit; }
+[data-tip-detail][data-noc-tip] { cursor: help; }
+[data-tip-detail]:focus-visible { outline: 2px solid var(--noc-guide); outline-offset: 3px; }
+
+/* Recharts sets inline paint on its default tooltip and each series. */
+body .recharts-tooltip-wrapper .recharts-default-tooltip {
+  max-width: min(278px, 78vw);
+  background: var(--noc-float) !important;
+  border: 1px solid var(--noc-edge) !important;
+  border-radius: 11px;
+  padding: 12px 16px !important;
+  box-shadow: var(--noc-lift);
+  white-space: normal !important;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+body .recharts-default-tooltip .recharts-tooltip-label,
+body .monitoring-chart-tooltip time, body .health-day-detail h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--noc-ink);
+}
+body .recharts-default-tooltip .recharts-tooltip-item { color: var(--noc-accent) !important; }
+body .recharts-default-tooltip .recharts-tooltip-item-name,
+body .monitoring-chart-tooltip > span, body .health-day-detail dt { color: var(--noc-muted); }
+body .monitoring-chart-tooltip strong, body .health-day-detail dd { color: var(--noc-accent); }
+body .health-day-detail[role="tooltip"] { pointer-events: auto; }
+body .health-day-detail, body .monitoring-range-panel {
+  visibility: hidden;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+body .health-day-detail { padding: 16px; }
+body .monitoring-range-panel .monitoring-range-presets button[aria-pressed="true"],
+body [data-noc-menu] :is([role="option"], [role="menuitemcheckbox"])[data-state="checked"],
+body .dm-combobox-options [aria-selected="true"] {
+  color: var(--noc-accent);
+  background: var(--noc-chosen);
+  font-weight: 600;
+}
+body [data-noc-menu] { max-width: calc(100vw - 20px); padding: 5px; }
+body [data-noc-menu] :is([role="option"], [role^="menuitem"]) {
+  min-height: 36px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+body [data-noc-menu] [data-highlighted]:not([data-disabled]) {
+  outline: 1px solid var(--noc-guide);
+  outline-offset: -2px;
+}
+body .engine #engine-detail {
+  border: 1px solid var(--noc-edge);
+  background: var(--noc-float);
+  border-radius: 11px;
+  padding: 16px;
+}
+@media (pointer: coarse) {
+  body [data-noc-menu] :is([role="option"], [role^="menuitem"]),
+  body .monitoring-range-presets button, body .health-detail-close {
+    min-height: 44px;
+  }
+  body .health-detail-close { min-width: 44px; }
+}
+
+body .monitoring-range-panel {
+  max-width: calc(100vw - 24px);
+  max-height: min(100dvh - 24px, 680px);
+}
+@media (max-width: 540px) {
+  body .monitoring-range-panel { grid-template-columns: minmax(0, 1fr); }
+  body .monitoring-range-custom {
+    border-right: 0;
+    border-bottom: 1px solid var(--noc-edge);
+    gap: 6px;
+  }
+  body .monitoring-range-custom label {
+    grid-template-columns: 58px minmax(0, 1fr);
+    align-items: center;
+  }
+  body .monitoring-range-custom input { font-size: 16px; min-height: 44px; }
+  body .monitoring-range-panel .monitoring-range-apply { min-height: 44px; }
+  body .monitoring-range-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  body .monitoring-range-presets h3 { grid-column: 1 / -1; }
+  body .monitoring-range-presets button {
+    min-height: 44px;
+    padding: 4px;
+    text-align: center;
+    white-space: normal;
+    font-size: 12px;
+  }
+}

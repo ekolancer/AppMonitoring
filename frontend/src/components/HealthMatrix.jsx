@@ -1,3 +1,4 @@
+import { useAnchoredPanel } from "./useAnchoredPanel";
 import { ContentState } from "@/components/ContentState";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -87,6 +88,13 @@ export function HealthMatrix({ entry, config }) {
     lastTrigger = useRef(null);
   const skipFocus = useRef(false);
   const tooltipId = useId();
+  const leaveTimer = useRef(null);
+  const leaveDay = () => {
+    clearTimeout(leaveTimer.current);
+    leaveTimer.current = setTimeout(() => {
+      setActive(previous => previous?.pinned ? previous : null);
+    }, 200);
+  };
   const { domain, checked_at: checkedAt } = entry;
 
   useEffect(() => {
@@ -106,21 +114,6 @@ export function HealthMatrix({ entry, config }) {
     return () => controller.abort();
   }, [domain, year, checkedAt, retry]);
 
-  useEffect(() => {
-    const closeOutside = (event) => {
-      if (!root.current?.contains(event.target)) setActive(null);
-    };
-    const escape = (event) => {
-      if (event.key === "Escape") setActive(null);
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, []);
-
   const snapshot =
     result?.domain === domain &&
     result.year === year &&
@@ -130,6 +123,28 @@ export function HealthMatrix({ entry, config }) {
       : null;
   const loading = !snapshot,
     error = snapshot?.error;
+  const panel = useAnchoredPanel(lastTrigger, !loading && !error && active, "top");
+  useEffect(() => {
+    const closeOutside = (event) => {
+      if (!root.current?.contains(event.target)) setActive(null);
+    };
+    const escape = (event) => {
+      if (event.key !== "Escape") return;
+      if (panel.current?.contains(document.activeElement)) {
+        skipFocus.current = true;
+        lastTrigger.current?.focus({ preventScroll: true });
+      }
+      setActive(null);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      clearTimeout(leaveTimer.current);
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [panel]);
+
   const summary = summarizeHealth(snapshot?.days, year, today);
   const activeDay = active && summary.byDate.get(active.key);
   const activeHealth = dayHealth(activeDay, config);
@@ -185,31 +200,10 @@ export function HealthMatrix({ entry, config }) {
   };
   const showDay = (event, key, pinned = false) => {
     if (!pinned && active?.pinned) return;
-    const box = event.currentTarget.getBoundingClientRect(),
-      bounds = root.current.getBoundingClientRect();
+    clearTimeout(leaveTimer.current);
     lastTrigger.current = event.currentTarget;
-    setActive((previous) =>
-      pinned && previous?.pinned && previous.key === key
-        ? null
-        : {
-            key,
-            pinned,
-            left: Math.max(
-              16,
-              Math.min(box.left - bounds.left - 140, bounds.width - 300 - 16),
-            ),
-            top: bounds.height < 300
-              ? box.bottom - bounds.top + 8
-              : Math.max(
-                  16,
-                  Math.min(
-                    box.top - bounds.top > 290
-                      ? box.top - bounds.top - 280
-                      : box.bottom - bounds.top + 12,
-                    bounds.height - 280 - 16,
-                  ),
-                ),
-          },
+    setActive(previous =>
+      pinned && previous?.pinned && previous.key === key ? null : { key, pinned }
     );
   };
   const mobileRows = monthLength(year, month) === 31 ? DAYS_PER_COLUMN + 1 : DAYS_PER_COLUMN;
@@ -242,9 +236,7 @@ export function HealthMatrix({ entry, config }) {
         onPointerEnter={(event) => {
           if (event.pointerType === "mouse") showDay(event, key);
         }}
-        onPointerLeave={() =>
-          setActive((previous) => (previous?.pinned ? previous : null))
-        }
+        onPointerLeave={leaveDay}
         onFocus={(event) => {
           setFocusDate(key);
           if (skipFocus.current) skipFocus.current = false;
@@ -415,7 +407,9 @@ export function HealthMatrix({ entry, config }) {
           role={active.pinned ? "group" : "tooltip"}
           aria-label={`Rincian ${fullDate(active.key)}`}
           className="health-day-detail"
-          style={{ left: active.left, top: active.top }}
+          ref={panel}
+          onPointerEnter={() => clearTimeout(leaveTimer.current)}
+          onPointerLeave={leaveDay}
         >
           <h3>{fullDate(active.key)}</h3>
           <p

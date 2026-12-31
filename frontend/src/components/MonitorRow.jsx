@@ -101,7 +101,7 @@ function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck
             ) : (
               <Satellite size={22} className={cn("mb-1.5", entry._checking && "animate-pulse")} />
             )}
-            <span className="text-xs text-center text-nw-text-secondary" title={failure || undefined}>
+            <span className="text-xs text-center text-nw-text-secondary" data-tip-detail="" tabIndex={failure ? 0 : undefined} data-noc-tip={failure || undefined}>
               {["stale", "refresh_failed", "never", "checking", "paused"].includes(st) ? monitoringStatusLabels[st] : failure || (st === "offline" ? "Target offline" : "Hasil belum tersedia")}
             </span>
           </div>

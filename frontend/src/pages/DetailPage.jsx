@@ -225,7 +225,7 @@ function NetworkTimings({ timings }) {
     <section className="monitoring-panel noc-timing">
       <header className="monitoring-panel-heading">
         <h2><Activity size={18} aria-hidden="true" />Waktu jaringan</h2>
-        <strong title="Total pemeriksaan">{format(timings?.total_ms)}</strong>
+        <strong data-tip-detail="" tabIndex={0} data-noc-tip="Total pemeriksaan">{format(timings?.total_ms)}</strong>
       </header>
       <dl>
         {stages.map(([key, label]) => {
@@ -580,7 +580,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
               <button
                 className="monitoring-button"
                 disabled={pdfState.pending}
-                title="100 observasi terbaru untuk domain ini"
+                data-noc-tip="100 observasi terbaru untuk domain ini"
                 onClick={exportPdf}
               >
                 {pdfState.pending ? (

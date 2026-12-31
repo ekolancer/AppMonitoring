@@ -27,7 +27,7 @@ export function FilePicker({ label, accept, file, onChange, disabled, inputRef }
     <input hidden ref={ref} type="file" aria-label={label} accept={accept} disabled={disabled}
       onChange={event => onChange(event.target.files?.[0] || null)} />
     <button type="button" className="data-action data-file" disabled={disabled}
-      aria-label={file ? label + " (" + file.name + ")" : label} title={file?.name}
+      aria-label={file ? label + " (" + file.name + ")" : label} data-noc-tip={file?.name}
       onClick={() => ref.current?.click()}>
       <Upload size={16} aria-hidden="true" /><span>{file?.name || label}</span>
     </button>

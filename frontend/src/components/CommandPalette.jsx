@@ -90,7 +90,7 @@ export function CommandPalette({ entries = [], onTag, onIncident, onNavigate, on
   useEffect(() => { if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" }); }, [active, listId, open]);
   const choose = item => { if (item) { changeOpen(false); item.run(); } };
   return <Dialog.Root open={open} onOpenChange={changeOpen}>
-    <Dialog.Trigger ref={trigger} aria-controls={open ? `${listId}-dialog` : undefined} className="shell-search" aria-label="Cari domain, tag, atau insiden" title="Ctrl / ⌘ K"><Search size={18} aria-hidden="true" /><span className="shell-search-label">Cari domain, tag, atau insiden…</span><span className="shell-search-mobile">Pencarian</span><kbd className="shell-search-shortcut">Ctrl / ⌘ K</kbd></Dialog.Trigger>
+    <Dialog.Trigger ref={trigger} aria-controls={open ? `${listId}-dialog` : undefined} className="shell-search" aria-label="Cari domain, tag, atau insiden" data-noc-tip="Ctrl / ⌘ K"><Search size={18} aria-hidden="true" /><span className="shell-search-label">Cari domain, tag, atau insiden…</span><span className="shell-search-mobile">Pencarian</span><kbd className="shell-search-shortcut">Ctrl / ⌘ K</kbd></Dialog.Trigger>
     <Dialog.Portal><Dialog.Overlay className="noc-scrim fixed inset-0 z-[70] bg-black/60" />
       <Dialog.Content id={`${listId}-dialog`} className="noc-search"
         onOpenAutoFocus={event => { event.preventDefault(); input.current?.focus(); }}

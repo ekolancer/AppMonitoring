@@ -153,7 +153,7 @@ export function SidebarFooter({
         {connection.tone === "ok" && <span className="sr-only"> Rust terhubung</span>}
       </div>
       <div className="shell-footer-service-meta">
-        <span className="shell-footer-meta" title="Waktu respons permintaan kesehatan dari browser">{apiStatus}</span>
+        <span className="shell-footer-meta" data-tip-detail="" tabIndex={0} data-noc-tip="Waktu respons permintaan kesehatan dari browser">{apiStatus}</span>
         <StatusBadge compact tone={workerStatus.tone} icon={workerStatus.tone === "ok" ? WorkerIcon : undefined}><span className="sr-only">Worker: </span>{workerStatus.label}</StatusBadge>
       </div>
       {loadError && <p className="shell-footer-meta">Data monitoring mungkin lama.</p>}
@@ -166,7 +166,7 @@ export function SidebarFooter({
     <div className="shell-footer-account">
       <span className="shell-footer-avatar" aria-hidden="true">{initials}</span>
       <div className="shell-footer-identity">
-        <strong title={auth.username}>{auth.username}</strong>
+        <strong data-tip-detail="" tabIndex={0} data-noc-tip={auth.username}>{auth.username}</strong>
         <p className="shell-footer-meta">{accountRoleLabel(auth.role)}</p>
       </div>
     </div>

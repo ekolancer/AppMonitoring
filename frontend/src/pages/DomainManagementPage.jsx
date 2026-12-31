@@ -1720,7 +1720,7 @@ function DomainTableRowFull({
         </div>
         <div className="dm-tags">
           {tags.slice(0, 3).map((tag, index) => <span key={index}>{tag}</span>)}
-          {tags.length > 3 && <span title={tags.slice(3).join(", ")}>+{tags.length - 3}</span>}
+          {tags.length > 3 && <span data-tip-detail="" tabIndex={0} data-noc-tip={tags.slice(3).join(", ")}>+{tags.length - 3}</span>}
           <span className="dm-visibility">{visibility}</span>
         </div>
       </div>
@@ -1738,7 +1738,7 @@ function DomainTableRowFull({
         </div>
         <div className="dm-ssl-issuer dm-cell">
           <span className="dm-cell-label">Penerbit SSL</span>
-          <span title={issuer || undefined}>{issuer || "—"}</span>
+          <span data-tip-detail="" tabIndex={issuer ? 0 : undefined} data-noc-tip={issuer || undefined}>{issuer || "—"}</span>
           {changedFields && (
             <span className="dm-ssl-change">
               Perubahan SSL (443) · {changedFields}
@@ -1801,7 +1801,7 @@ function DomainTableRowFull({
               className="dm-icon-button"
               onClick={() => onEdit(domain)}
               aria-label={`Detail dan edit ${domain.domain}`}
-              title="Detail dan edit"
+              data-noc-tip="Detail dan edit"
             >
               <Edit2 size={17} />
             </button>
@@ -1810,7 +1810,7 @@ function DomainTableRowFull({
               disabled={pending}
               onClick={() => onDelete(domain)}
               aria-label={`Arsipkan ${domain.domain}`}
-              title="Arsipkan Domain"
+              data-noc-tip="Arsipkan Domain"
             >
               <Archive size={17} />
             </button>
@@ -2296,7 +2296,7 @@ export function DomainManagementPage({
                     onClick={refresh}
                     disabled={loading}
                     aria-label={t.dmRefresh}
-                    title={t.dmRefresh}
+                    data-noc-tip={t.dmRefresh}
                   >
                     <RefreshCw
                       size={17}

@@ -98,7 +98,7 @@ export function DomainTable({ groups, onSelect, onFavorite, saving, onActions, w
             <DomainLatency samples={entry.latency_samples} interval={entry.interval}
               paused={entry.monitoring_paused} stale={entry.observationState === "stale"} />
           </div>
-          <span role="cell" className="ft-ssl" data-ssl={ssl} title={sslLabels[ssl]}>
+          <span role="cell" className="ft-ssl" data-ssl={ssl} data-tip-detail="" tabIndex={tabIndex} data-noc-tip={sslLabels[ssl]}>
             <StatusBadge compact icon={LockKeyhole} tone={({ valid: "ok", warning: "info", critical: "bad", invalid: "bad" })[ssl]}>
               <span className="sr-only">SSL {["valid", "warning", "critical"].includes(ssl) ? sslLabels[ssl] : ""} </span>{ssl === "valid" || ssl === "warning" || ssl === "critical" ? entry.ssl.days_remaining + " hari" : sslLabels[ssl]}
             </StatusBadge>
