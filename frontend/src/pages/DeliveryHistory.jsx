@@ -1,5 +1,6 @@
+import { TablePager } from "@/components/TablePager";
 import { IncidentSelect } from "./IncidentFilters";
-import { Send as OverlayIcon } from "lucide-react";
+import { Bell, CircleCheck, CircleX, Clock, List, TriangleAlert, Send as OverlayIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "../lib/api";
@@ -10,6 +11,15 @@ const statusLabels = {
   grouped: "Dikelompokkan", started: "Dimulai", retry_scheduled: "Akan dicoba ulang",
   unconfirmed: "Belum terkonfirmasi",
 };
+function DeliveryStatus({ status }) {
+  const Icon = status === "sent" ? CircleCheck
+    : status === "failed" || status === "cancelled" ? CircleX
+    : status === "unconfirmed" ? TriangleAlert : Clock;
+  return <span className="delivery-status" data-status={status}>
+    <Icon size={16} aria-hidden="true" />{statusLabels[status] ?? "Tidak diketahui"}
+  </span>;
+}
+
 const reasons = {
   DELIVERY_UNCONFIRMED: "Pengiriman belum terkonfirmasi",
   INVALID_BOT_TOKEN: "Kredensial bot tidak valid",
@@ -42,16 +52,16 @@ function DeliveryTime({ at }) {
   return <time dateTime={at}>{format.format(new Date(at))} WIB</time>;
 }
 
-function Pagination({ offset, setOffset, data }) {
-  return <div className="inc-pagination">
-    <span>Halaman {Math.floor(offset / PAGE_SIZE) + 1}{data ? ` · ${data.total} hasil` : ""}</span>
-    <div>
-      <button className="inc-button" type="button" onClick={() => setOffset(offset - PAGE_SIZE)}
-        disabled={!data || offset === 0}>Sebelumnya</button>
-      <button className="inc-button" type="button" onClick={() => setOffset(offset + PAGE_SIZE)}
-        disabled={!data || offset + PAGE_SIZE >= data.total || offset + PAGE_SIZE > 100000}>Berikutnya</button>
-    </div>
-  </div>;
+function Pagination({ offset, setOffset, data, label = "Halaman pengiriman" }) {
+  return <TablePager
+    label={label}
+    previousDisabled={!data || offset === 0}
+    onPrevious={() => setOffset(offset - PAGE_SIZE)}
+    nextDisabled={!data || offset + PAGE_SIZE >= data.total || offset + PAGE_SIZE > 100000}
+    onNext={() => setOffset(offset + PAGE_SIZE)}
+  >
+    Halaman {Math.floor(offset / PAGE_SIZE) + 1}{data ? ` · ${data.total} hasil` : ""}
+  </TablePager>;
 }
 
 function AttemptHistory({ delivery }) {
@@ -79,12 +89,12 @@ function AttemptHistory({ delivery }) {
       : !data ? <p role="status">Memuat percobaan…</p>
         : data.items.length === 0 ? <p className="inc-muted">Belum ada detail percobaan.</p>
           : <ol className="inc-list inc-timeline">{data.items.map(attempt => <li key={attempt.id}>
-            <strong>{statusLabels[attempt.status]}</strong>
+            <DeliveryStatus status={attempt.status} />
             <span>Mulai <DeliveryTime at={attempt.started_at} /></span>
             {attempt.finished_at && <span>Selesai <DeliveryTime at={attempt.finished_at} /></span>}
             {attempt.error_code && <span className="inc-muted">{reasonLabel(attempt.error_code)}</span>}
           </li>)}</ol>}
-    {data?.total > PAGE_SIZE && <Pagination data={data} offset={offset} setOffset={setOffset} />}
+    {data?.total > PAGE_SIZE && <Pagination label="Halaman percobaan" data={data} offset={offset} setOffset={setOffset} />}
     <div className="inc-dialog-actions"><Dialog.Close className="inc-button">Tutup</Dialog.Close></div>
   </>;
 }
@@ -105,29 +115,36 @@ export function DeliveryHistory({ revision, eventLabels }) {
   const data = current?.data;
   const error = current?.error;
 
-  return <section className="inc-panel" aria-labelledby="delivery-history-title">
+  return <section className="inc-panel delivery-history" aria-labelledby="delivery-history-title">
     <div className="inc-table-top">
-      <header className="inc-panel-heading"><h2 id="delivery-history-title">Riwayat pengiriman</h2></header>
-      <label className="inc-select-filter">Kanal
+      <header className="inc-panel-heading"><h2 id="delivery-history-title">Riwayat pengiriman</h2><p>Insiden &amp; Alert · Waktu dalam WIB</p></header>
+      <label className="inc-select-filter"><span className="sr-only">Kanal</span>
         <IncidentSelect label="Kanal" value={channel} empty="Semua kanal" options={{ telegram: "Telegram" }}
           onChange={event => { setChannel(event.target.value); setOffset(0); }} />
       </label>
     </div>
-    {error ? <p role="alert" className="inc-error">{error}</p>
-      : !data ? <p role="status">Memuat riwayat pengiriman…</p>
-        : data.items.length === 0 ? <p className="inc-muted">Belum ada riwayat pengiriman.</p>
+    {error ? <div role="alert" className="delivery-state inc-error">
+      <TriangleAlert aria-hidden="true" />Riwayat gagal dimuat.<small>{error}</small>
+    </div>
+      : !data ? <div role="status" className="delivery-state">
+          <div className="delivery-skeleton" aria-hidden="true" />
+          <Clock aria-hidden="true" />Memuat riwayat pengiriman…
+        </div>
+        : data.items.length === 0 ? <div role="status" className="delivery-state">
+            <Bell aria-hidden="true" />Belum ada riwayat pengiriman.
+          </div>
           : <div className="inc-table-scroll" role="region" aria-label="Tabel riwayat pengiriman" tabIndex={0}>
             <table className="inc-table">
               <thead><tr><th scope="col">Notifikasi</th><th scope="col">Kanal</th><th scope="col">Percobaan</th>
                 <th scope="col">Waktu (WIB)</th><th scope="col">Status</th><th scope="col">Keterangan</th></tr></thead>
               <tbody>{data.items.map(item => <tr key={item.id}>
-                <th scope="row">#{item.id} · {item.domain}
-                  <small className="inc-secondary">{eventLabels[item.event_type] ?? "Notifikasi"}{item.report_month && ` · ${item.report_month.slice(0, 7)} WIB`}</small>
+                <th scope="row">{item.domain}
+                  <small className="inc-secondary">#{item.id} · {eventLabels[item.event_type] ?? "Notifikasi"}{item.report_month && ` · ${item.report_month.slice(0, 7)} WIB`}</small>
                 </th>
                 <td>{item.channel === "telegram" ? "Telegram" : item.channel}</td>
                 <td>
                   <Dialog.Root>
-                    <Dialog.Trigger className="inc-button">{item.attempt_count} percobaan<span className="sr-only"> #{item.id}</span></Dialog.Trigger>
+                    <Dialog.Trigger className="inc-button"><List size={16} aria-hidden="true" />{item.attempt_count} percobaan<span className="sr-only"> #{item.id}</span></Dialog.Trigger>
                     <Dialog.Portal><Dialog.Overlay className="inc-dialog-scrim" />
                       <Dialog.Content className="inc-dialog"><AttemptHistory delivery={item} /></Dialog.Content>
                     </Dialog.Portal>
@@ -138,7 +155,7 @@ export function DeliveryHistory({ revision, eventLabels }) {
                   {item.sent_at && <span className="inc-secondary">Terkirim <DeliveryTime at={item.sent_at} /></span>}
                   {item.status === "pending" && <span className="inc-secondary">Jadwal <DeliveryTime at={item.next_attempt_at} /></span>}
                 </td>
-                <td>{statusLabels[item.status] ?? "Tidak diketahui"}</td>
+                <td><DeliveryStatus status={item.status} /></td>
                 <td>{item.grouped_into_outbox_id ? `Grup #${item.grouped_into_outbox_id}` : (
                   [item.terminal_reason, item.last_error_code].filter((code, index, codes) => code && codes.indexOf(code) === index)
                     .map(reasonLabel).join(" · ") || "—"

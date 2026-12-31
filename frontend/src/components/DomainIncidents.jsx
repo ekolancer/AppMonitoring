@@ -1,3 +1,4 @@
+import { TablePager } from "@/components/TablePager";
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { api } from "../lib/api";
@@ -56,11 +57,14 @@ export function DomainIncidents({ domain, checkedAt, onIncident }) {
         </span>
         <ArrowUpRight size={17} aria-label="Buka detail insiden" />
       </button>)}
-    {(offset > 0 || page?.total > limit) && <nav aria-label="Halaman insiden domain" className="monitoring-pagination">
-      <button className="monitoring-button" disabled={!offset} onClick={() => setOffset(offset - limit)}>Sebelumnya</button>
-      <span>{1 + offset / limit}</span>
-      <button className="monitoring-button" disabled={!page || offset + limit >= page.total || offset >= 100000}
-        onClick={() => setOffset(offset + limit)}>Berikutnya</button>
-    </nav>}
+    {(offset > 0 || page?.total > limit) && <TablePager
+      label="Halaman insiden domain"
+      previousDisabled={!offset}
+      onPrevious={() => setOffset(offset - limit)}
+      nextDisabled={!page || offset + limit >= page.total || offset >= 100000}
+      onNext={() => setOffset(offset + limit)}
+    >
+      Halaman {1 + offset / limit}
+    </TablePager>}
   </section>;
 }

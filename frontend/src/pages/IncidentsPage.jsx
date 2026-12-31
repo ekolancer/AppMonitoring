@@ -1,3 +1,4 @@
+import { TablePager } from "@/components/TablePager";
 import { Activity as OverlayIcon } from "lucide-react";
 import { IncidentChoice, IncidentDate, IncidentSelect } from "./IncidentFilters";
 import { severityLabels, failureLabels } from "../lib/incident-labels.js";
@@ -522,7 +523,7 @@ function DeploymentComparison({ incidentId, markerId }) {
           {(data.before.completeness === "partial" || data.after.completeness === "partial") &&
             <p className="inc-muted">Sebagian riwayat dalam perbandingan belum lengkap.</p>}
           <div className="inc-table-scroll" role="region" aria-label="Perbandingan deployment" tabIndex={0}>
-            <table className="inc-table">
+            <table className="inc-table table-metrics">
               <thead><tr><th scope="col">Metrik</th><th scope="col">Sebelum</th><th scope="col">Sesudah</th><th scope="col">Selisih</th></tr></thead>
               <tbody>{deploymentMetrics.map(([label,key,unit]) => <tr key={key}>
                 <th scope="row">{label}</th><td>{value(data.before[key], unit)}</td>
@@ -1008,15 +1009,15 @@ export function IncidentsPage({ unread, notificationRequest, onSelect, linkedInc
             : <IncidentTable incidents={incidents} onSelect={onSelect} busy={busy}
               onAcknowledge={id => action(`ack:${id}`, () => api.acknowledgeIncident(id), { allowOperator: true })} />}
 
-          <footer className="inc-pagination">
-            <span>Halaman {Math.floor(offset / PAGE_SIZE) + 1}{data ? ` · ${data.total} insiden` : ""}</span>
-            <div>
-              <button type="button" className="inc-button" disabled={offset === 0 || data === null}
-                onClick={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}>Sebelumnya</button>
-              <button type="button" className="inc-button" disabled={data === null || offset + PAGE_SIZE >= data.total || offset + PAGE_SIZE > 100000}
-                onClick={() => setOffset(value => value + PAGE_SIZE)}>Berikutnya</button>
-            </div>
-          </footer>
+          <TablePager
+            label="Halaman insiden"
+            previousDisabled={offset === 0 || data === null}
+            onPrevious={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}
+            nextDisabled={data === null || offset + PAGE_SIZE >= data.total || offset + PAGE_SIZE > 100000}
+            onNext={() => setOffset(value => value + PAGE_SIZE)}
+          >
+            Halaman {Math.floor(offset / PAGE_SIZE) + 1}{data ? ` · ${data.total} insiden` : ""}
+          </TablePager>
         </section>
 
         {/* Keep panels mounted so drafts, pagination and filters survive navigation. */}

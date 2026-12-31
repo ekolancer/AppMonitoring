@@ -1,3 +1,4 @@
+import { TablePager } from "@/components/TablePager";
 import { Archive as OverlayIcon } from "lucide-react";
 import { EndpointResults } from "../components/EndpointResults";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -505,38 +506,15 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
   ];
 
   const paginationControls = (
-    <nav
-      className="monitoring-pagination"
-      aria-label="Halaman histori pemeriksaan"
+    <TablePager
+      label="Halaman histori pemeriksaan"
+      previousDisabled={offset === 0 || histData === null}
+      onPrevious={() => setOffset((value) => Math.max(0, value - pageSize))}
+      nextDisabled={histData === null || histData.length < pageSize || offset + pageSize > 100000 || (Number.isFinite(totalHistory) && offset + pageSize >= totalHistory)}
+      onNext={() => setOffset((value) => value + pageSize)}
     >
-      <button
-        className="monitoring-button"
-        disabled={offset === 0 || histData === null}
-        onClick={() => setOffset((value) => Math.max(0, value - pageSize))}
-      >
-        <ArrowLeft size={20} />
-        Sebelumnya
-      </button>
-      <span>
-        Halaman {Math.floor(offset / pageSize) + 1}
-        {Number.isFinite(totalHistory)
-          ? ` · ${displayNumber(totalHistory)} hasil`
-          : ""}
-      </span>
-      <button
-        className="monitoring-button"
-        disabled={
-          histData === null ||
-          histData.length < pageSize ||
-          offset + pageSize > 100000 ||
-          (Number.isFinite(totalHistory) && offset + pageSize >= totalHistory)
-        }
-        onClick={() => setOffset((value) => value + pageSize)}
-      >
-        Berikutnya
-        <ChevronRight size={20} />
-      </button>
-    </nav>
+      Halaman {Math.floor(offset / pageSize) + 1} {Number.isFinite(totalHistory) ? ` · ${displayNumber(totalHistory)} hasil` : ""}
+    </TablePager>
   );
 
   return (

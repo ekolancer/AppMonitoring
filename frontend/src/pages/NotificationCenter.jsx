@@ -1,3 +1,4 @@
+import { TablePager } from "@/components/TablePager";
 import {
   Activity,
   Bell,
@@ -318,34 +319,15 @@ export function NotificationCenter({
           })}
         </ul>
       )}
-      <footer className="inc-pagination">
-        <span>
-          Halaman {Math.floor(offset / PAGE_SIZE) + 1}
-          {data ? ` · ${data.total} notifikasi` : ""}
-        </span>
-        <div>
-          <button
-            className="inc-button"
-            type="button"
-            disabled={!data || !offset}
-            onClick={() => setOffset(offset - PAGE_SIZE)}
-          >
-            Sebelumnya
-          </button>
-          <button
-            className="inc-button"
-            type="button"
-            disabled={
-              !data ||
-              offset + PAGE_SIZE >= data.total ||
-              offset + PAGE_SIZE > 100000
-            }
-            onClick={() => setOffset(offset + PAGE_SIZE)}
-          >
-            Berikutnya
-          </button>
-        </div>
-      </footer>
+      <TablePager
+        label="Halaman notifikasi"
+        previousDisabled={!data || !offset}
+        onPrevious={() => setOffset(offset - PAGE_SIZE)}
+        nextDisabled={!data || offset + PAGE_SIZE >= data.total || offset + PAGE_SIZE > 100000}
+        onNext={() => setOffset(offset + PAGE_SIZE)}
+      >
+        Halaman {Math.floor(offset / PAGE_SIZE) + 1} {data ? ` · ${data.total} notifikasi` : ""}
+      </TablePager>
     </section>
   );
 }

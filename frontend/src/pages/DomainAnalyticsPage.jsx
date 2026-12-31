@@ -1,6 +1,7 @@
+import { TablePager } from "@/components/TablePager";
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Activity, ArrowLeft, ArrowUpRight, Server, Radio, List, ChevronLeft, ChevronRight, Clock3, Download, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { Activity, ArrowLeft, ArrowUpRight, Server, Radio, List, Clock3, Download, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { saveDownload } from "../lib/download";
 import { DomainHourlyHeatmap } from "../components/DomainHourlyHeatmap";
@@ -340,11 +341,15 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
               <td><button type="button" className="da-action" aria-label={"Detail insiden " + time(item.started_at)} onClick={event => showIncident(item, event)}>Detail<ArrowUpRight size={15} aria-hidden="true" /></button></td>
             </tr>)}</tbody>
           </table>
-          {incidents.length > pageSize && <nav aria-label="Halaman insiden" className="da-pagination">
-            <button type="button" className="da-action" disabled={offset === 0} onClick={() => setOffset(offset - pageSize)}><ChevronLeft size={16} aria-hidden="true" />Sebelumnya</button>
-            <span>Halaman {offset / pageSize + 1} dari {Math.ceil(incidents.length / pageSize)}</span>
-            <button type="button" className="da-action" disabled={offset + pageSize >= incidents.length} onClick={() => setOffset(offset + pageSize)}>Berikutnya<ChevronRight size={16} aria-hidden="true" /></button>
-          </nav>}
+          {incidents.length > pageSize && <TablePager
+            label="Halaman insiden"
+            previousDisabled={offset === 0}
+            onPrevious={() => setOffset(offset - pageSize)}
+            nextDisabled={offset + pageSize >= incidents.length}
+            onNext={() => setOffset(offset + pageSize)}
+          >
+            Halaman {offset / pageSize + 1} dari {Math.ceil(incidents.length / pageSize)}
+          </TablePager>}
         </section>
     </div>
     <IncidentDrawer incident={incident} open={drawerOpen} domain={domain} onClose={() => setDrawerOpen(false)}

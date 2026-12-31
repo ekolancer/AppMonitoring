@@ -162,7 +162,7 @@ function DomainHealthScore({ row, period }) {
     </div>
     <p>Bulan {period} WIB · <strong>{score == null ? healthScoreReasons[reason] : number(score, " / 100")}</strong></p>
     <div className="sla-table-scroll" role="region" aria-label="Kontribusi skor kesehatan" tabIndex={0}>
-      <table className="w-full text-sm">
+      <table className="w-full text-sm table-metrics">
         <thead><tr>{["Komponen", "Bobot", "Nilai komponen", "Kontribusi"].map(label =>
           <th scope="col" className={cell} key={label}>{label}</th>,
         )}</tr></thead>
@@ -546,7 +546,7 @@ function SlaComparison({ domain, period, reload }) {
       : <>
         {equalDuration && <p className="sla-muted">Durasi setiap periode {number(data.duration_secs / 3600, " jam")}.</p>}
         <div className="sla-table-scroll" role="region" aria-label="Perbandingan SLA antarperiode" tabIndex={0}>
-          <table className="w-full text-sm">
+          <table className="w-full text-sm table-metrics">
             <thead><tr>
               <th scope="col" className={cell}>Metrik</th>
               <th scope="col" className={cell}>Pembanding {baseline}</th>
@@ -792,7 +792,7 @@ export function NetworkStageTrend({ domain, period, dnsOnly = false, visible = t
               {expanded ? "Tutup" : "Lihat"} data {metric.label} per hari
             </button>
               <div hidden={!expanded} className="sla-table-scroll" role="region" aria-label={metric.title} tabIndex={0}>
-                <table className="w-full text-sm">
+                <table className="w-full text-sm table-metrics">
                   <thead><tr>{["Tanggal WIB", "Rata-rata (ms)", "Sampel durasi", ...(metric.failure ? [metric.failure] : [])].map(label =>
                     <th scope="col" className={cell} key={label}>{label}</th>,
                   )}</tr></thead>

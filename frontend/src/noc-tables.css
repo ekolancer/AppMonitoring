@@ -1,0 +1,158 @@
+/* Page 19 · Preserve page-specific column widths, virtual row heights and heatmap fills. */
+body main :is(table, .fleet-scroll, .dm-table, .monitoring-history-list) {
+  font-variant-numeric: tabular-nums;
+}
+body main :is(table:not(.da-heatmap-table) thead th, .fleet-head, .dm-table-header, .monitoring-history-columns) {
+  background-color: #1b293b;
+  color: #a4b5c9;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+body main table:not(.da-heatmap-table) tbody tr > :is(th, td) {
+  border-color: #273648;
+}
+body main :is(table:not(.da-heatmap-table) tbody tr, .fleet-row, .dm-domain-row, .monitoring-history-list li):is(:hover, :focus-within) {
+  box-shadow: inset 3px 0 #4cddba;
+}
+body main :is(.inc-table-scroll, .fleet-scroll, .dm-pagination button, table button):focus-visible,
+body .table-pager button:focus-visible {
+  outline: 2px solid #4cddba;
+  outline-offset: -2px;
+}
+body .table-pager, body .noc-domains .dm-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #273648;
+  color: #f1f6fc;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.table-pager { container-type: inline-size; }
+.table-pager > div { display: flex; gap: 8px; margin-inline-start: auto; }
+body .table-pager button, body .noc-domains .dm-pagination button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 36px;
+  gap: 7px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: #1b293b;
+  border: 1px solid #35475d;
+  color: #f1f6fc;
+  font-size: 13px;
+  cursor: pointer;
+}
+body :is(.table-pager, .noc-domains .dm-pagination) button:enabled:hover {
+  background: #203c50;
+  border-color: #57708b;
+}
+body :is(.table-pager, .noc-domains .dm-pagination) button:disabled {
+  color: #788ca4;
+  border-color: #273648;
+  background: #0d1521;
+  cursor: not-allowed;
+}
+body .noc-domains .dm-pagination button[aria-current="page"] {
+  background: #4cddba;
+  border-color: #4cddba;
+  color: #0d1521;
+}
+@container (max-width: 530px) {
+  body .table-pager button { width: 44px; height: 44px; padding: 0; }
+  .table-pager button span { display: none; }
+  .table-pager > span { font-size: 13px; }
+}
+
+body .noc-incident-page .delivery-history {
+  container-type: inline-size;
+  padding: 16px;
+  background: #141f2e;
+  border: 1px solid #273648;
+  border-radius: 14px;
+  min-width: 0;
+}
+.delivery-history .inc-panel-heading p { font-size: 13px; color: #a4b5c9; margin-top: 5px; }
+.delivery-history .inc-select-filter { min-width: 174px; }
+body .delivery-history .inc-table-scroll { border: none; border-radius: 0; background: transparent; }
+body .delivery-history .inc-table { font-size: 14px; }
+body .delivery-history .inc-table tbody :is(th,td) { padding-block: 16px; }
+.delivery-history .inc-table tbody td:nth-child(2) { color: #77baff; }
+.delivery-history .inc-secondary { font-size: 13px; font-weight: 400; }
+.delivery-history .inc-table td:last-child { overflow-wrap: anywhere; }
+body .delivery-history .inc-table td > .inc-button { margin: 0; gap: 8px; align-items: center; }
+.delivery-status { display: inline-flex; align-items: center; gap: 6px; color: #a4b5c9; font-weight: 600; font-size: 13px; }
+.delivery-status svg { flex-shrink: 0; }
+.delivery-status[data-status="sent"], .delivery-state svg { color: #4cddba; }
+.delivery-status[data-status="failed"], .delivery-state[role="alert"] svg { color: #ff818d; }
+.delivery-status:is([data-status="pending"], [data-status="retry_scheduled"], [data-status="unconfirmed"]) { color: #ffca74; }
+.delivery-state { display: grid; gap: 14px; padding: 32px 0; border-top: 1px solid #273648; overflow-wrap: anywhere; }
+.delivery-state small { color: #a4b5c9; }
+.delivery-skeleton {
+  height: 190px;
+  background: repeating-linear-gradient(#273648 0 12px, transparent 12px 40px);
+  mask: repeating-linear-gradient(90deg, black 0 65%, transparent 65% 100%) 0 0 / max(140px, 20%) 100%;
+}
+@container (max-width: 950px) {
+  body .delivery-history .inc-table, .delivery-history tbody { display: block; min-width: 0; }
+  .delivery-history thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .delivery-history tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(132px, 40%);
+    grid-template-areas: "identity status" "channel attempts" "time reason";
+    align-items: center;
+    border-top: 1px solid #273648;
+    gap: 8px;
+    padding: 16px 4px;
+  }
+  body .noc-incident-page .delivery-history .inc-table tbody tr > :is(th,td) {
+    width: auto; padding: 0; border: none; white-space: normal; overflow-wrap: anywhere;
+  }
+  .delivery-history tbody th { grid-area: identity; }
+  .delivery-history tbody td:nth-child(2) { grid-area: channel; }
+  .delivery-history tbody td:nth-child(3) { grid-area: attempts; }
+  .delivery-history tbody td:nth-child(4) { grid-area: time; }
+  .delivery-history tbody td:nth-child(5) { grid-area: status; }
+  .delivery-history tbody td:nth-child(6) { grid-area: reason; }
+  .delivery-history tbody td:nth-child(odd) { justify-self: end; }
+  .delivery-history .inc-secondary { white-space: normal; }
+  .delivery-history time { display: inline-block; }
+}
+@container (max-width: 300px) {
+  .delivery-history tbody tr {
+    grid-template-columns: 1fr;
+    grid-template-areas: "identity" "status" "channel" "time" "reason" "attempts";
+  }
+  .delivery-history tbody td:nth-child(odd) { justify-self: start; }
+}
+
+body main .table-metrics tr > :is(th,td):not(:first-child):not([colspan]),
+body main .backup-table tr > :nth-child(2),
+body main .da-breakdown table tr > :is(th,td):not(:first-child) {
+  text-align: right;
+}
+body main :is(.sla-table-scroll, .inc-table-scroll, .fleet-scroll, [role="region"][tabindex="0"]):focus-visible {
+  outline: 2px solid #4cddba;
+  outline-offset: -2px;
+}
+body .noc-domains .dm-pagination button[aria-current="page"]:is(:hover,:focus-visible) {
+  background: #74ebce;
+  outline-color: #0d1521;
+}
+@container (max-width: 530px) {
+  .delivery-history .inc-table-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  body .delivery-history .inc-table-top .inc-select-filter { width: 174px; }
+  .delivery-history .inc-panel-heading p { font-size: 13px; }
+  .delivery-history time { display: inline; }
+  body .delivery-history .inc-table td > .inc-button { min-height: 40px; }
+}
