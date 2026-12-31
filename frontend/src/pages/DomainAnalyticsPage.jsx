@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Activity, ArrowLeft, ArrowUpRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, CircleAlert, Clock3, Download, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { Activity, ArrowLeft, ArrowUpRight, Server, Radio, List, ChevronLeft, ChevronRight, Clock3, Download, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { saveDownload } from "../lib/download";
 import { DomainHourlyHeatmap } from "../components/DomainHourlyHeatmap";
 import { AnalyticsMonthPicker, ReportDateRangePicker } from "../components/AnalyticsFilters";
 import { api } from "../lib/api";
 import { jakartaMonth } from "../lib/period";
+import "./noc-dashboard.css";
+import "../analytics.css";
 import "./domain-analytics.css";
 
 const dateFormat = new Intl.DateTimeFormat("id-ID", {
@@ -70,7 +72,7 @@ function AvailabilityTrend({ domain, start, end, incidents, reportError }) {
     .filter(value => value >= Date.parse(start) && value < Date.parse(end))
     .map(dayKey))];
   return <section className="da-plot">
-    <h2>Tren Ketersediaan & Insiden</h2>
+    <h2><Activity />Tren Ketersediaan & Insiden</h2>
     <p>Uptime sampel per hari · Arsiran menandai hari mulai gangguan</p>
     {reportError ? <p className="da-chart-message">Tren belum tersedia.</p> : !current ? <p className="da-chart-message" role="status">Memuat tren harian…</p> :
       current.error ? <div className="da-chart-message" role="alert"><p>Tren gagal dimuat. {current.error}</p>
@@ -83,17 +85,17 @@ function AvailabilityTrend({ domain, start, end, incidents, reportError }) {
               <stop offset="0%" stopColor="#55ceb3" stopOpacity=".3" /><stop offset="100%" stopColor="#55ceb3" stopOpacity=".03" />
             </linearGradient></defs>
             <CartesianGrid stroke="#2a394d" vertical={false} strokeDasharray="3 4" />
-            <XAxis dataKey="day" type="number" domain={[current.points[0].day, lastPoint + dayMs]} tickCount={6}
+            <XAxis dataKey="day" type="number" domain={[current.points[0].day, lastPoint + dayMs]} ticks={current.points.map(point => point.day)} minTickGap={16}
               tickFormatter={value => dayLabel.format(new Date(value))} tick={{ fill: "#a8b9ce", fontSize: 11 }} />
             <YAxis domain={[axisFloor, 100]} ticks={axisFloor === 90 ? [90, 92.5, 95, 97.5, 100] : axisFloor === 75 ? [75, 80, 85, 90, 95, 100] : [0, 25, 50, 75, 100]} tickFormatter={value => value + "%"}
               tick={{ fill: "#a8b9ce", fontSize: 11 }} />
             {incidentDays.map(day => <ReferenceArea key={day} x1={day} x2={Math.min(day + dayMs, lastPoint + dayMs)}
-              fill="#fb817c" fillOpacity={0.16} stroke="none" />)}
+              fill="#ffcd77" fillOpacity={0.08} stroke="none" />)}
             <Tooltip labelFormatter={value => dayLabel.format(new Date(value))} formatter={value => [percent(value), "Uptime sampel"]}
               contentStyle={{ background: "#172338", borderColor: "#394d64", borderRadius: 8, color: "#eef4fb" }}
               itemStyle={{ color: "#a7efdd" }} />
             <Area dataKey="uptime" type="linear" stroke="#66d8be" strokeWidth={2} fill="url(#da-uptime-fill)"
-              connectNulls={false} dot={current.points.filter(point => point.uptime !== null).length < 2} isAnimationActive={false} />
+              connectNulls={false} dot={{ r: 3.5, fill: "#4cddba", stroke: "#141f2e" }} isAnimationActive={false} />
           </AreaChart>
         </ResponsiveContainer>
       </div>}
@@ -117,21 +119,27 @@ const httpResponseGroups = [
   ["unknown", "Hasil tidak diketahui"],
 ];
 
+const httpColors = ["#4cddba", "#78bcff", "#ffcb76", "#ff818d", "#ffad66", "#a9bace", "#b7a4ff", "#839ab1"];
+
 function HttpResponseDistribution({ data }) {
   const distribution = data?.http_response_distribution;
   if (!distribution) return null;
   return <section className="da-incidents" aria-labelledby="domain-http-distribution">
     <header className="da-table-title">
-      <h2 id="domain-http-distribution">Distribusi respons HTTP</h2>
+      <h2 id="domain-http-distribution"><Server />Distribusi respons HTTP</h2>
       <span>{numberFormat.format(distribution.sample_count)} sampel pemeriksaan</span>
     </header>
     {distribution.sample_count === 0 ? <p className="da-notice">Tidak ada sampel pemeriksaan pada periode ini.</p> : <>
+      <div className="da-stack" aria-hidden="true">
+        {httpResponseGroups.map(([key], index) => <span key={key}
+          style={{ flex: distribution.categories[key].count, background: httpColors[index] }} />)}
+      </div>
       <table className="da-table">
         <thead><tr><th scope="col">Hasil pemeriksaan</th><th scope="col">Sampel</th><th scope="col">Persentase</th></tr></thead>
-        <tbody>{httpResponseGroups.map(([key, label]) => {
+        <tbody>{httpResponseGroups.map(([key, label], index) => {
           const group = distribution.categories[key];
           return <tr key={key}>
-            <td data-label="Hasil">{label}</td>
+            <td data-label="Hasil"><i style={{ background: httpColors[index] }} />{label}</td>
             <td data-label="Sampel">{numberFormat.format(group.count)}</td>
             <td data-label="Persentase">{percent(group.pct)}</td>
           </tr>;
@@ -149,20 +157,15 @@ function HttpResponseDistribution({ data }) {
 function MonthlyIncidentRecap({ groups, custom }) {
   if (!groups?.length) return null;
   return <section className="da-incidents" aria-labelledby="monthly-incident-recap">
-    <header className="da-table-title"><h2 id="monthly-incident-recap">{custom ? "Rekap insiden periode" : "Rekap insiden bulanan"}</h2></header>
-    <table className="da-table">
-      <thead><tr>{["Severity", "Catatan insiden", "Durasi dalam periode", "Durasi belum diketahui", "Penyebab terverifikasi"].map(label =>
-        <th scope="col" key={label}>{label}</th>,
-      )}</tr></thead>
-      <tbody>{groups.map(group => <tr key={group.severity ?? "unknown"}>
-        <td data-label="Severity">{severityLabel(group.severity)}</td>
-        <td data-label="Catatan insiden">{group.count}</td>
-        <td data-label="Durasi dalam periode">{exactSeconds(group.duration_secs)}</td>
-        <td data-label="Durasi belum diketahui">{group.unknown_duration_count}</td>
-        <td data-label="Penyebab terverifikasi">{group.with_known_cause}</td>
-      </tr>)}</tbody>
-    </table>
+    <header className="da-table-title"><h2 id="monthly-incident-recap"><Radio />{custom ? "Rekap insiden periode" : "Rekap insiden bulanan"}</h2></header>
     <p className="da-notice">Durasi dihitung per catatan dan dipotong pada batas periode WIB. Catatan yang tumpang tindih dapat mencakup waktu yang sama.</p>
+    <ul className="da-recap">
+      {groups.map(group => <li key={group.severity ?? "unknown"}>
+        <strong data-severity={group.severity}><i />{severityLabel(group.severity)}</strong>
+        <b>{group.count} insiden</b><b>{exactSeconds(group.duration_secs)}</b>
+        <small>Durasi belum diketahui {group.unknown_duration_count} · Penyebab terverifikasi {group.with_known_cause}</small>
+      </li>)}
+    </ul>
   </section>;
 }
 
@@ -185,6 +188,7 @@ function IncidentDrawer({ incident, open, onClose, onRestoreFocus, domain }) {
         <div className="da-drawer-body">
           {incident && <>
             <span className="da-state" data-resolved={incident.resolved}>{incident.resolved ? "Pulih" : "Aktif"}</span>
+            <strong data-severity={incident.severity}> {severityLabel(incident.severity)}</strong>
             <div className="da-drawer-duration"><span>Durasi dalam periode</span><strong>{exactSeconds(incident.monthly_duration_secs)}</strong></div>
             <section className="da-drawer-section"><h3>Kronologi</h3>
               <ol className="da-timeline">
@@ -260,7 +264,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
     <button type="button" className="da-back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Detail Domain</button>
     <header className="da-header">
       <div>
-        <h1><ChartNoAxesCombined aria-hidden="true" />Analitik Domain</h1>
+        <h1>Analitik Domain</h1>
         <div className="da-identity">
           <span>{domain}</span>
           {!entry?.stale && typeof entry?.http?.online === "boolean" && <span className="da-state" data-resolved={entry.http.online}>{entry.http.online ? "Online" : "Offline"}</span>}
@@ -272,11 +276,11 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
       </div>
       <div className="da-toolbar">
         <AnalyticsMonthPicker value={month} onChange={selectMonth} />
-        <ReportDateRangePicker value={range} onChange={selectRange} disabled={exporting} />
+        <ReportDateRangePicker calendar placeholder="Rentang WIB" value={range} onChange={selectRange} disabled={exporting} />
         <button type="button" className="da-action da-icon" title="Muat ulang laporan" aria-label="Muat ulang laporan"
           onClick={() => setReload(value => value + 1)} disabled={!current}><RefreshCw size={17} aria-hidden="true" /></button>
-        <button type="button" className="da-action da-icon" title="Unduh laporan PDF" aria-label="Unduh laporan PDF"
-          onClick={exportReport} disabled={!data || exporting}><Download size={17} aria-hidden="true" /></button>
+        <button type="button" className="da-action da-export" title="Unduh laporan PDF" aria-label="Unduh laporan PDF"
+          onClick={exportReport} disabled={!data || exporting}><Download size={17} aria-hidden="true" />{exporting ? "Proses…" : <span><span>Unduh </span>PDF</span>}</button>
       </div>
     </header>
     {exportError && <p role="alert" className="da-feedback">{exportError}</p>}
@@ -285,32 +289,32 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
     <div aria-busy={!current}>
         <dl className="da-metrics" aria-label="Metrik SLA dan performa">
           {[
-            ["Availability", percent(data?.availability_time_pct), "Waktu tersedia dari waktu yang diketahui", Activity],
-            ["Uptime sampel", percent(data?.uptime_pct), "Pemeriksaan berhasil", null],
-            ["Coverage", percent(data?.coverage_pct), "Cakupan waktu pemantauan", null],
-            ["Downtime", exactSeconds(data?.downtime_secs), "Total durasi gangguan", CircleAlert],
-            ["MTTR", exactSeconds(data?.mttr_secs), "Konfirmasi sampai pulih, dipotong pada batas periode", Clock3],
-            ["MTTA", exactSeconds(data?.mtta_secs), "Konfirmasi sampai acknowledge pertama dalam periode", null],
+            ["Availability", percent(data?.availability_time_pct), "Waktu tersedia dari waktu yang diketahui"],
+            ["Uptime sampel", percent(data?.uptime_pct), "Pemeriksaan berhasil"],
+            ["Coverage", percent(data?.coverage_pct), "Cakupan waktu pemantauan"],
+            ["Downtime", exactSeconds(data?.downtime_secs), "Total durasi gangguan"],
+            ["MTTR", exactSeconds(data?.mttr_secs), "Konfirmasi sampai pulih, dipotong pada batas periode"],
+            ["MTTA", exactSeconds(data?.mtta_secs), "Konfirmasi sampai acknowledge pertama dalam periode"],
             ["Tanpa acknowledge", data?.unacknowledged_incident_count ?? "—",
-              data ? `${data.unknown_acknowledgement_count ?? 0} catatan dengan status belum diketahui` : "", null],
-            ["MTBF", exactSeconds(data?.mtbf_secs), "Rata-rata waktu antar gangguan", null],
-          ].map(([label, value, note, Icon]) => <div key={label} className="da-card">
-            <dt>{label}{Icon && <Icon size={16} aria-hidden="true" />}</dt>
+              data ? `${data.unknown_acknowledgement_count ?? 0} catatan dengan status belum diketahui` : ""],
+            ["MTBF", exactSeconds(data?.mtbf_secs), "Rata-rata waktu antar gangguan"],
+          ].map(([label, value, note]) => <div key={label} className="da-card">
+            <dt>{label}</dt>
             <dd>{value}</dd>
+            <dd className="da-note">{note}</dd>
             {label === "Coverage" && <div className="da-meter" aria-hidden="true">
               <span style={{ width: Math.min(100, Math.max(0, data?.coverage_pct ?? 0)) + "%" }} />
             </div>}
-            <dd className="da-note">{note}</dd>
           </div>)}
         </dl>
         <div className="da-overview">
           <AvailabilityTrend key={selection + ":" + reload} domain={domain} start={data?.period_start} end={data?.period_end} incidents={incidents} reportError={current?.error} />
           <section className="da-plot">
-            <h2>Kapan gangguan terjadi?</h2>
+            <h2><Clock3 />Kapan gangguan terjadi?</h2>
             {plot.length ? <><p>{plot.length + " insiden dengan durasi tercatat"} · Durasi per kejadian</p>
               <div className="da-bars">{plot.map(item => <button type="button" key={item.id}
                 aria-label={"Buka insiden " + time(item.started_at) + " WIB"}
-                className="da-bar" onClick={event => showIncident(item, event)}>
+                className="da-bar" data-severity={item.severity} onClick={event => showIncident(item, event)}>
                 <span>{exactSeconds(item.monthly_duration_secs)}</span><span aria-hidden="true" className="da-bar-track">
                   <span style={{ "--da-bar-size": 100 * (item.monthly_duration_secs ?? 0) / maxDuration + "%" }} />
                 </span><span>{time(item.started_at)}</span>
@@ -318,17 +322,19 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
           </section>
         </div>
         <DomainHourlyHeatmap heatmap={data?.hourly_heatmap} />
-        <HttpResponseDistribution data={data} />
-        <MonthlyIncidentRecap groups={data?.incident_summary_by_severity} custom={Boolean(range)} />
+        <div className="da-breakdown">
+          <HttpResponseDistribution data={data} />
+          <MonthlyIncidentRecap groups={data?.incident_summary_by_severity} custom={Boolean(range)} />
+        </div>
         <section className="da-incidents">
-          <header className="da-table-title"><h2>Rincian gangguan</h2><span>{!current ? "Memuat…" : current.error ? "Data belum tersedia" : incidents.length + " insiden tercatat"}</span></header>
+          <header className="da-table-title"><h2><List />Rincian gangguan</h2><span>{!current ? "Memuat…" : current.error ? "Data belum tersedia" : incidents.length + " insiden tercatat"}</span></header>
           <table className="da-table">
             <thead><tr>{["Mulai", "Pulih", "Durasi dalam periode", "Status", "Severity", "Acknowledge", "Penyebab terverifikasi", "Rincian"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
             <tbody>{!incidents.length && <tr><td colSpan={8}>{!current ? "Memuat daftar insiden…" : current.error ? "Daftar insiden gagal dimuat." : "Tidak ada insiden tercatat pada periode ini."}</td></tr>}{incidents.slice(offset, offset + pageSize).map(item => <tr key={item.id}>
               <td data-label="Mulai">{time(item.started_at)}</td><td data-label="Pulih">{time(item.resolved_at)}</td>
               <td data-label="Durasi">{exactSeconds(item.monthly_duration_secs)}</td>
               <td data-label="Status"><span className="da-state" data-resolved={item.resolved}>{item.resolved ? "Pulih" : "Aktif"}</span></td>
-              <td data-label="Severity">{severityLabel(item.severity)}</td>
+              <td data-label="Severity" data-severity={item.severity}>{severityLabel(item.severity)}</td>
               <td data-label="Acknowledge">{acknowledgementLabel(item)}</td>
               <td data-label="Penyebab terverifikasi">{item.known_cause || "Belum diketahui"}</td>
               <td><button type="button" className="da-action" aria-label={"Detail insiden " + time(item.started_at)} onClick={event => showIncident(item, event)}>Detail<ArrowUpRight size={15} aria-hidden="true" /></button></td>

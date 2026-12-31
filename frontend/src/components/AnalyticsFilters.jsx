@@ -86,7 +86,38 @@ export function AnalyticsMonthPicker({ value, onChange, label = "Bulan laporan �
   );
 }
 
-export function ReportDateRangePicker({ value, onChange, disabled = false, placeholder = "Rentang tanggal · WIB" }) {
+function RangeCalendar({ start, end, max, onPick }) {
+  const [first, setFirst] = useState(true);
+  const [view, setView] = useState(start.slice(0, 7));
+  const [year, month] = view.split("-");
+  const offset = (new Date(view + "-01").getUTCDay() + 6) % 7;
+  const count = new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate();
+  return <>
+    <div className="da-dates">
+      {[start, end].map((date, index) =>
+        <button key={index} type="button" aria-pressed={first === (index === 0)}
+          onClick={() => { setFirst(index === 0); setView(date.slice(0, 7)); }}>
+          {index ? "Sampai" : "Dari"}<br />{date}
+        </button>)}
+      <AnalyticsSelect label="Bulan" value={month} onChange={m => setView(year + "-" + m)}
+        options={monthNames.map((label, i) => ({ label, value: String(i + 1).padStart(2, "0") }))} />
+      <AnalyticsSelect label="Tahun" value={year} onChange={y => setView(y + "-" + month)}
+        options={years.filter(option => option.value <= max.slice(0, 4))} />
+    </div>
+    <div className="da-days">
+      {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map(label => <span key={label}>{label}</span>)}
+      {Array.from({ length: count }, (_, i) => {
+        const date = view + "-" + String(i + 1).padStart(2, "0");
+        return <button key={date} type="button" aria-label={date} disabled={date > max}
+          aria-pressed={date === start || date === end} data-between={date > start && date < end}
+          style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
+          onClick={() => { onPick(first, date); setFirst(false); }}>{i + 1}</button>;
+      })}
+    </div>
+  </>;
+}
+
+export function ReportDateRangePicker({ calendar = false, value, onChange, disabled = false, placeholder = "Rentang tanggal · WIB" }) {
   const [open, setOpen] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -128,10 +159,17 @@ export function ReportDateRangePicker({ value, onChange, disabled = false, place
           Kedua tanggal dihitung dalam WIB. Maksimal 31 hari. Hari ini dihitung hingga waktu laporan.
         </Dialog.Description>
         <form className="sla-date-range" onSubmit={apply} noValidate>
+          {calendar ? <RangeCalendar start={startDate} end={endDate} max={max}
+            onPick={(first, date) => {
+              if (first) setStartDate(date);
+              else setEndDate(date);
+              setError("");
+            }} /> : <>
           <label>Tanggal mulai<input className="sla-target-input" type="date" min="1970-01-01" max={max}
             required value={startDate} onChange={event => { setStartDate(event.target.value); setError(""); }} /></label>
           <label>Tanggal akhir<input className="sla-target-input" type="date" min="1970-01-01" max={max}
             required value={endDate} onChange={event => { setEndDate(event.target.value); setError(""); }} /></label>
+          </>}
           {error && <p role="alert">{error}</p>}
           <div className="sla-date-range-actions">
             <button type="submit" className="nw-btn-secondary">Terapkan rentang</button>

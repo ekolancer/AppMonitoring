@@ -411,7 +411,7 @@ function AppInner({ DashboardPage }) {
   // Failed refreshes invalidate live classifications. Keep the chosen filter for recovery.
   const requiresLiveData = !["all", "maintenance", "unknown", "stale"].includes(filter);
   const displayFilter = loadError && requiresLiveData && summary.total ? "all" : filter;
-  const noc = page === "help" || page === "webshield" || page === "security" || page === "backups" || page === "reports" || page === "analytics" || page === "incidents" || page === "dashboard" || page === "domain-management" || (Boolean(current) && !analyticsDomain);
+  const noc = page === "help" || page === "webshield" || page === "security" || page === "backups" || page === "reports" || page === "analytics" || page === "incidents" || page === "dashboard" || page === "domain-management" || Boolean(current);
   const navigation = <Sidebar noc={noc} page={page} filter={displayFilter} stats={summary.counts} isAdmin={isAdmin} auth={auth}
     loadError={loadError} connected={Boolean(snapshot)} systemHealth={systemHealth}
     worker={loadError ? null : snapshot?.status?.worker}
