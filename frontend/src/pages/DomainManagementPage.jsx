@@ -1,3 +1,4 @@
+import { useToast } from "../components/useToast";
 import {
   useState,
   useEffect,
@@ -579,7 +580,7 @@ export function DomainDetailPanel({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const [success, setSuccess] = useState(false);
+  const notify = useToast();
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -727,8 +728,7 @@ export function DomainDetailPanel({
       onSaved(updated);
       setHttpCodes(updated.accepted_http_status_codes?.join(", ") ?? "");
       setEditing(false);
-      setSuccess(true);
-      setTimeout(() => setSuccess(false), 3000);
+      notify("Metadata domain tersimpan", domain.domain, { duration: 3000 });
     } catch (e) {
       setError(e.message);
     } finally {
@@ -1249,12 +1249,6 @@ export function DomainDetailPanel({
           </div>
         </div>
       </section>
-      {success && (
-        <p role="status" className="dm-feedback dm-feedback-success">
-          <Check size={16} />
-          Metadata domain berhasil disimpan.
-        </p>
-      )}
       <section className="dm-metadata">
         {!onBack && <h3>Metadata Domain</h3>}
         {isAdmin && !editing && <ConfigRevisionHistory domain={domain.domain} revision={domain.metadata_revision} />}

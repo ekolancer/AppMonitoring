@@ -1,3 +1,4 @@
+import { useToast } from "../components/useToast";
 import { ShieldAlert as OverlayAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -116,6 +117,7 @@ function Confirm({ request, close, execute, pending }) {
 }
 function Agents({ isAdmin }) {
   const { value, error, refresh } = useCollection(wsApi.getAgents);
+  const notify = useToast();
   const [message, setMessage] = useState("");
   const [secret, setSecret] = useState(null);
   const [pending, setPending] = useState(false);
@@ -127,7 +129,7 @@ function Agents({ isAdmin }) {
       const data = await operation();
       if (data.api_key) setSecret(data);
       refresh();
-      setMessage("Perubahan agent tersimpan.");
+      notify("Perubahan agent tersimpan", "WebShield");
     } catch (e) {
       setMessage(e.message);
     } finally {
@@ -264,6 +266,7 @@ function Results({ isAdmin, initialRisk }) {
   const load = useCallback((options) => wsApi.getResults({ risk_level: risk }, options), [risk]);
   const { value, error, refresh } = useCollection(load);
   const [detail, setDetail] = useState(null);
+  const notify = useToast();
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   async function open(id) {
@@ -286,7 +289,7 @@ function Results({ isAdmin, initialRisk }) {
       await wsApi.updateResultAction(detail.id, data.get("action"), data.get("reason"));
       setDetail(await wsApi.getResultDetail(detail.id));
       refresh();
-      setMessage("Keputusan operator tersimpan; tidak ada aksi filesystem.");
+      notify("Keputusan operator tersimpan", "WebShield · Tanpa aksi filesystem");
     } catch (err) {
       setMessage(err.message);
     } finally {
@@ -376,6 +379,7 @@ function Results({ isAdmin, initialRisk }) {
 function Rules({ isAdmin }) {
   const { value, error, refresh } = useCollection(wsApi.getRules);
   const [editing, setEditing] = useState(null);
+  const notify = useToast();
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
@@ -385,7 +389,7 @@ function Rules({ isAdmin }) {
     try {
       await operation();
       refresh();
-      setMessage("Perubahan rule tersimpan. Status validasi/publikasi ditampilkan pada daftar.");
+      notify("Perubahan rule tersimpan", "Lihat status validasi dan publikasi pada daftar.");
       setEditing(null);
     } catch (e) {
       setMessage(e.message);
@@ -624,6 +628,7 @@ function Blackbox({ isAdmin, domains, username }) {
   );
 }
 function Reports() {
+  const notify = useToast();
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   async function download() {
@@ -631,7 +636,7 @@ function Reports() {
     setMessage("");
     try {
       saveDownload(await wsApi.generateReport(), "AppMon-WebShield.pdf");
-      setMessage("PDF WebShield siap diunduh.");
+      notify("Laporan WebShield siap diunduh", "WebShield · PDF", { pdf: true });
     } catch (e) {
       setMessage(e.message);
     } finally {

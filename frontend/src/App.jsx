@@ -3,7 +3,7 @@ import { WallboardHeader } from "./components/WallboardHeader";
 import { useDashboardFilter } from "./components/useDashboardFilter";
 import { useUnreadNotifications } from "./components/useUnreadNotifications";
 import { Component, lazy, Suspense, useState, useLayoutEffect, useEffect, useCallback, useMemo, useRef } from "react";
-import { RefreshCw } from "lucide-react";
+import { ToastProvider, SystemNotice, JobNotices } from "./components/Notifications";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AuthProvider, useAuth, useRole } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
@@ -424,10 +424,14 @@ function AppInner({ DashboardPage }) {
       {wall.active ? <WallboardHeader reference={serverClock} now={observationNow}
         updatedAt={snapshot?.resultsUpdatedAt} live={live} error={loadError} leave={wall.leave} />
         : <Topbar unread={unread} onNotifications={openNotifications} onTag={openTag} onIncident={openIncident} onOpenAdd={() => { setPage("domain-management"); setMobileNav(false); setAddRequest(value => value + 1); }} onOpenNavigation={() => setMobileNav(true)} entries={entries} onNavigate={navigate} onOpenConfig={() => setShowConfig(true)} onOpenUsers={() => setShowUsers(true)} isAdmin={isAdmin} onOpenSessions={() => setShowSessions(true)} onLogout={signOut} />}
-      {authNotice && <p role="status" className="p-3 text-sm border-b border-nw-border">{authNotice}</p>}
-      {loadError && snapshot && page !== "dashboard" && <div role="alert" className="p-3 border-b border-nw-danger/30 bg-nw-danger/10 text-sm flex flex-wrap gap-3 items-center"><span>Pembaruan dashboard gagal. {loadError} {snapshot && "Menampilkan data terakhir yang berhasil dimuat."}</span><button className="underline" onClick={() => refresh()}>{text("Retry", "Coba lagi")}</button></div>}
-      {actionError && <div role="alert" className="p-3 text-sm bg-nw-danger/10 border-b border-nw-danger/30 flex gap-3"><span>{actionError}</span><button className="ml-auto" onClick={() => setActionError("")} aria-label={text("Dismiss error", "Tutup pesan error")}>×</button></div>}
-      {jobs.length > 0 && <div className="border-b border-nw-border px-4 py-2 space-y-1 max-h-36 overflow-auto" aria-live="polite">{jobs.map((job) => <div key={job.id} className="text-xs flex flex-wrap gap-2 items-center"><RefreshCw size={12} className={!terminal(job.status) ? "animate-spin" : ""} /><span className="break-all">{job.domains.join(", ")}: {job.status}{job.progress ? ` ${job.progress.completed}/${job.progress.total}` : ""}{job.error ? ` · ${job.error}` : ""}</span><span className="text-nw-text-secondary">{job.id}</span>{terminal(job.status) && <button className="underline" onClick={() => setJobs((items) => items.filter((item) => item.id !== job.id))}>{text("Dismiss", "Tutup")}</button>}</div>)}</div>}
+      {authNotice && <SystemNotice tone="info" title="Status sesi">{authNotice}</SystemNotice>}
+      {loadError && snapshot && page !== "dashboard" && <SystemNotice tone="warning" title="Pembaruan dashboard gagal"
+        action={text("Retry", "Coba lagi")} onAction={() => refresh()}>
+        {loadError} Menampilkan data terakhir yang berhasil dimuat.
+      </SystemNotice>}
+      {actionError && <SystemNotice tone="error" title="Aksi tidak berhasil" action={text("Dismiss", "Tutup")}
+        onAction={() => setActionError("")}>{actionError}</SystemNotice>}
+      <JobNotices jobs={jobs} terminal={terminal} onDismiss={id => setJobs(items => items.filter(item => item.id !== id))} />
       <main className="flex-1 overflow-hidden relative min-h-0" aria-busy={loading || submitting}>
         <ModuleBoundary key={page}>
         {loading && !snapshot ? <div role="status" className="p-8 text-sm">{text("Loading monitoring data…", "Memuat data monitoring…")}</div> : !snapshot ? (
@@ -474,7 +478,7 @@ function AuthGate() {
   }
 
   return isAuth
-    ? <AppInner key={auth.sessionId} DashboardPage={DashboardPage} />
+    ? <ToastProvider key={auth.sessionId}><AppInner DashboardPage={DashboardPage} /></ToastProvider>
     : <LoginPage onLoginIntent={prepareDashboard} />;
 }
 export default function App() { return <AuthProvider><AuthGate /></AuthProvider>; }

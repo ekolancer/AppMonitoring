@@ -1,3 +1,4 @@
+import { useToast } from "../components/useToast";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { CalendarDays, ChevronDown, Download, ChartNoAxesCombined, LockKeyhole, Activity, ShieldCheck, Clock3, SlidersHorizontal, Globe2 } from "lucide-react";
@@ -64,10 +65,10 @@ export function ReportsPage({ domains = [] }) {
   const [range, setRange] = useState(null);
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const notify = useToast();
   async function download(kind) {
     if (pending) return;
-    setPending(kind); setError(""); setSuccess("");
+    setPending(kind); setError("");
     try {
       const [year, month] = period.split("-").map(Number);
       const loaders = {
@@ -78,7 +79,8 @@ export function ReportsPage({ domains = [] }) {
         SSL: () => api.exportSslCriticalPdf(),
       };
       const blob = await loaders[kind]();
-      saveDownload(blob, `AppMon-${kind}.pdf`); setSuccess(`Laporan ${kind} siap diunduh.`);
+      saveDownload(blob, `AppMon-${kind}.pdf`);
+      notify(`Laporan ${kind} siap diunduh`, `AppMon-${kind}.pdf`, { pdf: true });
     } catch (e) { setError(e.message); } finally { setPending(""); }
   }
   const domainOptions = [
@@ -140,7 +142,6 @@ export function ReportsPage({ domains = [] }) {
       </section>
 
       {error && <p role="alert" className="data-panel text-nw-danger">{error}</p>}
-      {success && <p role="status" className="data-panel">{success}</p>}
       <p className="report-note data-muted">
         <span>Laporan yang melebihi batas data ditolak. Laporan WebShield juga tersedia dari menu WebShield → Laporan.</span>
       </p>

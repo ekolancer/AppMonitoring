@@ -1,3 +1,5 @@
+import { useToast } from "./useToast";
+import { ToastProvider } from "./Notifications";
 import { EndpointResults } from "./EndpointResults";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -37,6 +39,7 @@ function DomainNote({ metadata, isAdmin, onSaved }) {
   const [edit, setEdit] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const notify = useToast();
   const note = metadata.operational_note ?? "";
   const changed = edit && edit.original !== note;
   async function save() {
@@ -46,7 +49,7 @@ function DomainNote({ metadata, isAdmin, onSaved }) {
       const updated = await api.updateDomainMeta(metadata.domain, operationalNote(edit.value));
       onSaved(updated);
       setEdit(null);
-      setMessage("Catatan tersimpan.");
+      notify("Catatan tersimpan", metadata.domain);
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -119,7 +122,7 @@ export function DomainActions({ entry, metadata, isAdmin, onSaved, onRecheck, on
         </section>}
         <section>
           <h3><ClipboardList size={16} />Catatan operasional</h3>
-          <DomainNote metadata={metadata} isAdmin={isAdmin} onSaved={onSaved} />
+          <ToastProvider local><DomainNote metadata={metadata} isAdmin={isAdmin} onSaved={onSaved} /></ToastProvider>
         </section>
         <section>
           <button className="quick-history-toggle" aria-expanded={history} onClick={() => setHistory(!history)}>

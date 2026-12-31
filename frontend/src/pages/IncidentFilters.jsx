@@ -52,7 +52,7 @@ export function IncidentDate({ label, name, value, onChange, invalid, required }
   }
 
   return (
-    <div className="inc-wib">
+    <div className="inc-wib" data-empty={!value}>
       <label>{label}
         <input type="datetime-local" name={name} value={value} required={required} aria-invalid={invalid} onChange={onChange} />
       </label>
