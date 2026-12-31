@@ -33,7 +33,7 @@ export function ReauthenticationDialog({ mfaEnabled, onConfirm, onCancel }) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
-      <DialogContent className="bg-nw-surface border-nw-border text-nw-text">
+      <DialogContent className="reauth-dialog bg-nw-surface border-nw-border text-nw-text">
         <DialogTitle>Konfirmasi identitas</DialogTitle>
         <DialogDescription className="text-nw-text-secondary">
           Masukkan kredensial akun saat ini untuk melanjutkan.
