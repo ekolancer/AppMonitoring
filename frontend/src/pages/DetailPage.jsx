@@ -1,3 +1,4 @@
+import { Archive as OverlayIcon } from "lucide-react";
 import { EndpointResults } from "../components/EndpointResults";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Activity, History, Settings2, RadioTower } from "lucide-react";
@@ -1365,7 +1366,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
             }}
           >
             <DialogHeader className="monitoring-delete-heading">
-              <DialogTitle>Arsipkan domain?</DialogTitle>
+              <DialogTitle><OverlayIcon size={19} aria-hidden="true" />Arsipkan domain?</DialogTitle>
               <DialogDescription>
                 <strong>{domain}</strong> akan dikeluarkan dari pemantauan.
                 Histori tetap tersimpan. Pemantauan dapat diaktifkan kembali dari Arsip Domain.

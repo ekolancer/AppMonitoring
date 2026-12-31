@@ -492,6 +492,19 @@ const RESPONSE_SIZE_FIELDS = [
   ["max_response_size_bytes", "Ukuran maksimum respons (byte)"],
 ];
 
+function BulkChoice({ label, value, empty, options, onChange, disabled }) {
+  // Prefix keys so a reset choice cannot collide with a domain or profile name.
+  return (
+    <Select disabled={disabled} value={"v:" + value} onValueChange={key => onChange(key.slice(2))}>
+      <SelectTrigger className="dm-select-trigger" aria-label={label}><SelectValue /></SelectTrigger>
+      <SelectContent className="dm-select-menu noc-bulk-options">
+        <SelectItem value="v:">{empty}</SelectItem>
+        {options.map(([key, name]) => <SelectItem key={key} value={"v:" + key}>{name}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function MetadataChoice({ label, value, options, onChange }) {
   return (
     <Select value={value || "default"} onValueChange={key => onChange(key === "default" ? "" : key)}>
@@ -1419,10 +1432,8 @@ function BulkDomainDialog({ domains, mode, sourceOptions, onClose, onSaved }) {
             <legend className="sr-only">Sumber konfigurasi</legend>
             <label className="dm-bulk-field">
               Domain sumber
-              <select className="dm-input" value={source} onChange={(event) => setSource(event.target.value)}>
-                <option value="">Pilih domain sumber</option>
-                {sourceOptions.map(domain => <option key={domain} value={domain}>{domain}</option>)}
-              </select>
+              <BulkChoice label="Domain sumber" value={source} onChange={setSource} disabled={busy}
+                empty="Pilih domain sumber" options={sourceOptions.map(domain => [domain, domain])} />
             </label>
             <p>Salin profil, override, ambang ukuran dan SSL, kebijakan status HTTP, serta kritikalitas.</p>
             <p>Identitas, secret, riwayat, endpoint, dan aturan konten tetap milik domain tujuan. Nilai kosong pada sumber menghapus override terkait di tujuan.</p>
@@ -1432,12 +1443,8 @@ function BulkDomainDialog({ domains, mode, sourceOptions, onClose, onSaved }) {
             <legend className="sr-only">Profil dan override</legend>
             <label className="dm-bulk-field">
               Profil monitoring
-              <select className="dm-input" value={profile} onChange={(event) => setProfile(event.target.value)}>
-                <option value="">Pilih profil</option>
-                {Object.entries(MONITORING_PROFILES).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
+              <BulkChoice label="Profil monitoring" value={profile} onChange={setProfile} disabled={busy}
+                empty="Pilih profil" options={Object.entries(MONITORING_PROFILES)} />
             </label>
             <label className="dm-bulk-field">
               <span>
@@ -1469,11 +1476,9 @@ function BulkDomainDialog({ domains, mode, sourceOptions, onClose, onSaved }) {
                     {label}
                   </label>
                   {key in draft && (choices ? (
-                    <select className="dm-input" aria-label={`Nilai ${label}`} value={draft[key]}
-                      onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}>
-                      <option value="">Kosongkan</option>
-                      {Object.entries(choices).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-                    </select>
+                    <BulkChoice label={`Nilai ${label}`} value={draft[key]} disabled={busy}
+                      empty="Kosongkan" options={Object.entries(choices)}
+                      onChange={value => setDraft({ ...draft, [key]: value })} />
                   ) : (
                     <input className="dm-input" aria-label={`Nilai ${label}`}
                       type={min == null ? "text" : "number"} min={min} max={max} value={draft[key]}

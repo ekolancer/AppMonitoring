@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LockKeyhole } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 
 export function ReauthenticationDialog({ mfaEnabled, onConfirm, onCancel }) {
@@ -34,7 +35,7 @@ export function ReauthenticationDialog({ mfaEnabled, onConfirm, onCancel }) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
       <DialogContent className="reauth-dialog bg-nw-surface border-nw-border text-nw-text">
-        <DialogTitle>Konfirmasi identitas</DialogTitle>
+        <DialogTitle><LockKeyhole size={19} aria-hidden="true" />Konfirmasi identitas</DialogTitle>
         <DialogDescription className="text-nw-text-secondary">
           Masukkan kredensial akun saat ini untuk melanjutkan.
         </DialogDescription>
@@ -53,7 +54,7 @@ export function ReauthenticationDialog({ mfaEnabled, onConfirm, onCancel }) {
           {error && <p role="alert" className="text-sm text-nw-danger">{error}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" className="nw-btn-secondary" onClick={onCancel} disabled={busy}>Batal</button>
-            <button className="nw-btn-primary" disabled={busy}>{busy ? "Memeriksa…" : "Konfirmasi"}</button>
+            <button type="submit" className="nw-btn-primary" disabled={busy}>{busy ? "Memeriksa…" : "Konfirmasi"}</button>
           </div>
         </form>
       </DialogContent>

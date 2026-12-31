@@ -1,3 +1,4 @@
+import { Activity as OverlayIcon } from "lucide-react";
 import { IncidentChoice, IncidentDate } from "./IncidentFilters";
 import { severityLabels, failureLabels } from "../lib/incident-labels.js";
 import { useEffect, useId, useRef, useState } from "react";
@@ -595,7 +596,7 @@ function IncidentTimeline({ incidentId, domain }) {
 
   return (
     <>
-      <Dialog.Title>Timeline insiden</Dialog.Title>
+      <Dialog.Title><OverlayIcon size={19} aria-hidden="true" />Timeline insiden</Dialog.Title>
       <Dialog.Description className="inc-dialog-target">{domain ?? page.domain ?? incidentId}</Dialog.Description>
       <div className="noc-investigation">
       <section className="noc-analysis">
@@ -738,7 +739,7 @@ function ConfirmAction({ label, title, target, description, busy, pending, onCon
       <Dialog.Portal>
         <Dialog.Overlay className="inc-dialog-scrim" />
         <Dialog.Content className="inc-dialog">
-          <Dialog.Title>{title}</Dialog.Title>
+          <Dialog.Title><OverlayIcon size={19} aria-hidden="true" />{title}</Dialog.Title>
           <p className="inc-dialog-target">{target}</p>
           <Dialog.Description>{description}</Dialog.Description>
           <div className="inc-dialog-actions">

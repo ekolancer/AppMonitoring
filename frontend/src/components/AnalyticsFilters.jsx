@@ -65,7 +65,7 @@ export function AnalyticsMonthPicker({ value, onChange, label = "Bulan laporan �
           <Dialog.Overlay className="sla-picker-scrim" />
           <Dialog.Content className="sla-picker">
             <div className="sla-picker-heading">
-              <Dialog.Title>Bulan laporan</Dialog.Title>
+              <Dialog.Title><CalendarDays size={19} aria-hidden="true" />Bulan laporan</Dialog.Title>
               <Dialog.Close aria-label="Tutup pemilih bulan"><X size={18} /></Dialog.Close>
             </div>
             <Dialog.Description className="sla-muted">Pilih periode laporan dalam WIB.</Dialog.Description>
@@ -117,7 +117,7 @@ function RangeCalendar({ start, end, max, onPick }) {
   </>;
 }
 
-export function ReportDateRangePicker({ calendar = false, value, onChange, disabled = false, placeholder = "Rentang tanggal · WIB" }) {
+export function ReportDateRangePicker({ value, onChange, disabled = false, placeholder = "Rentang tanggal · WIB" }) {
   const [open, setOpen] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -152,24 +152,19 @@ export function ReportDateRangePicker({ calendar = false, value, onChange, disab
       <Dialog.Overlay className="sla-picker-scrim" />
       <Dialog.Content className="sla-picker">
         <div className="sla-picker-heading">
-          <Dialog.Title>Rentang tanggal laporan</Dialog.Title>
+          <Dialog.Title><CalendarDays size={19} aria-hidden="true" />Rentang tanggal laporan</Dialog.Title>
           <Dialog.Close aria-label="Tutup pemilih tanggal"><X size={18} /></Dialog.Close>
         </div>
         <Dialog.Description className="sla-muted">
           Kedua tanggal dihitung dalam WIB. Maksimal 31 hari. Hari ini dihitung hingga waktu laporan.
         </Dialog.Description>
         <form className="sla-date-range" onSubmit={apply} noValidate>
-          {calendar ? <RangeCalendar start={startDate} end={endDate} max={max}
+          <RangeCalendar start={startDate} end={endDate} max={max}
             onPick={(first, date) => {
               if (first) setStartDate(date);
               else setEndDate(date);
               setError("");
-            }} /> : <>
-          <label>Tanggal mulai<input className="sla-target-input" type="date" min="1970-01-01" max={max}
-            required value={startDate} onChange={event => { setStartDate(event.target.value); setError(""); }} /></label>
-          <label>Tanggal akhir<input className="sla-target-input" type="date" min="1970-01-01" max={max}
-            required value={endDate} onChange={event => { setEndDate(event.target.value); setError(""); }} /></label>
-          </>}
+            }} />
           {error && <p role="alert">{error}</p>}
           <div className="sla-date-range-actions">
             <button type="submit" className="nw-btn-secondary">Terapkan rentang</button>

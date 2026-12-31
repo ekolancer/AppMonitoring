@@ -107,9 +107,7 @@
   font-weight: 600;
 }
 .da-action,
-.da-page .sla-filter-trigger,
-.da-dates > button,
-.da-days button {
+.da-page .sla-filter-trigger {
   border: 1px solid #334458;
   background: #1b293b;
   border-radius: 8px;
@@ -119,17 +117,17 @@
   font-size: 13px;
   font-weight: 600;
 }
-:is(.da-page, .da-drawer, .da-dates, .da-days) button:not(:disabled) {
+:is(.da-page, .da-drawer) button:not(:disabled) {
   cursor: pointer;
 }
-:is(.da-page, .da-drawer, .da-dates, .da-days) button:not(:disabled):hover {
+:is(.da-page, .da-drawer) button:not(:disabled):hover {
   filter: brightness(1.24);
   border-color: #4cddba;
 }
-:is(.da-page, .da-drawer, .da-dates, .da-days) button:disabled {
+:is(.da-page, .da-drawer) button:disabled {
   opacity: 0.48;
 }
-:is(.da-page, .da-drawer, .da-dates, .da-days) button:focus-visible {
+:is(.da-page, .da-drawer) button:focus-visible {
   outline: 2px solid #59e5c8;
   outline-offset: 1px;
 }
@@ -385,34 +383,6 @@
 }
 .da-hours {
   display: none;
-}
-body:has(.da-page) :is(.sla-picker, .sla-filter-menu) {
-  --nw-surface: #141f2e;
-  --sla-inner: #1b293b;
-  --sla-blue: #4cddba;
-}
-.da-dates,
-.da-days {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.da-days {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
-  font-size: 12px;
-  text-align: center;
-}
-.da-days button {
-  padding: 0;
-  border-color: transparent;
-}
-.da-days button[data-between="true"] {
-  background: #204949;
-}
-:is(.da-days, .da-dates) button[aria-pressed="true"] {
-  background: #4cddba;
-  color: #10242b;
 }
 .da-feedback,
 .da-pagination {

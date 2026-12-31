@@ -36,7 +36,7 @@ function ReportMonth({ value, onChange, disabled }) {
       <Dialog.Portal>
         <Dialog.Overlay className="data-overlay" />
         <Dialog.Content className="data-dialog space-y-4">
-          <Dialog.Title>Pilih bulan laporan</Dialog.Title>
+          <Dialog.Title><CalendarDays size={19} aria-hidden="true" />Pilih bulan laporan</Dialog.Title>
           <Dialog.Description className="data-muted">Tentukan bulan laporan dalam zona waktu Asia/Jakarta.</Dialog.Description>
           <label className="data-field"><span>Tahun</span>
             <input className="data-control" inputMode="numeric" value={draftYear} onChange={event => setDraftYear(event.target.value)} />

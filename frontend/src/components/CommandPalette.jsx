@@ -91,12 +91,16 @@ export function CommandPalette({ entries = [], onTag, onIncident, onNavigate, on
   const choose = item => { if (item) { changeOpen(false); item.run(); } };
   return <Dialog.Root open={open} onOpenChange={changeOpen}>
     <Dialog.Trigger ref={trigger} aria-controls={open ? `${listId}-dialog` : undefined} className="shell-search" aria-label="Cari domain, tag, atau insiden" title="Ctrl / ⌘ K"><Search size={18} aria-hidden="true" /><span className="shell-search-label">Cari domain, tag, atau insiden…</span><span className="shell-search-mobile">Pencarian</span><kbd className="shell-search-shortcut">Ctrl / ⌘ K</kbd></Dialog.Trigger>
-    <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-[70] bg-black/60" />
+    <Dialog.Portal><Dialog.Overlay className="noc-scrim fixed inset-0 z-[70] bg-black/60" />
       <Dialog.Content id={`${listId}-dialog`} className="noc-search"
         onOpenAutoFocus={event => { event.preventDefault(); input.current?.focus(); }}
         onCloseAutoFocus={event => { event.preventDefault(); (returnFocus.current?.isConnected ? returnFocus.current : trigger.current)?.focus(); }}>
         <Dialog.Title className="sr-only">Pencarian global</Dialog.Title>
         <Dialog.Description className="sr-only">Cari domain, tag, insiden, halaman atau perintah. Gunakan panah dan Enter untuk memilih, Escape untuk menutup.</Dialog.Description>
+        <header className="overlay-heading"><Search size={19} aria-hidden="true" />
+          <span>Cari di AppMon</span><kbd>Ctrl K</kbd>
+          <Dialog.Close aria-label="Tutup pencarian"><X size={18} /></Dialog.Close>
+        </header>
         <div className="noc-query">
         <Search size={20} aria-hidden="true" />
         <label className="sr-only" htmlFor={`${listId}-query`}>{"Cari domain, tag, atau insiden"}</label>
@@ -105,7 +109,6 @@ export function CommandPalette({ entries = [], onTag, onIncident, onNavigate, on
           if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setSelected(value => items.length ? (value + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length : 0); }
           if (event.key === "Enter") { event.preventDefault(); choose(items[active]); }
         }} />
-        <Dialog.Close aria-label="Tutup pencarian"><X size={18} /></Dialog.Close>
         </div>
         <div className="noc-results" role="listbox" id={listId} aria-label="Hasil pencarian">
           {items.map((item, index) => {
@@ -119,6 +122,7 @@ export function CommandPalette({ entries = [], onTag, onIncident, onNavigate, on
             </div>;
           })}
         </div>
+        <div className="noc-shortcuts" aria-hidden="true"><span>↑ ↓ Pilih</span><span>Enter Buka</span><span>Esc Tutup</span></div>
         <footer role="status">
           <span>{items.length ? `${items.length} hasil` : term && !incidents ? "Mencari…" : "Tidak ada hasil"}</span>
           <span>{incidents?.error || (term && !incidents ? "Mencari insiden…"

@@ -1,0 +1,500 @@
+/* Page 16. Radix portals are mounted outside the dashboard theme. */
+body > :is([role="dialog"], [role="menu"], [role="listbox"]),
+body [data-radix-popper-content-wrapper] {
+  --nw-bg: #0d1521;
+  --nw-surface: #141f2e;
+  --nw-surface-2: #1b293b;
+  --nw-border: #273648;
+  --nw-border-strong: #35475d;
+  --nw-text: #f1f6fc;
+  --nw-text-secondary: #a4b5c9;
+  --mint: #4cddba;
+  --red: #ff818d;
+  --quick-ink: var(--mint);
+  --search-accent: var(--mint);
+  --nw-primary-ink-rgb: 76 221 186;
+  --nw-danger-ink-rgb: 255 129 141;
+  --inc-surface: var(--nw-surface);
+  --inc-line: var(--nw-border);
+  --sla-inner: var(--nw-surface-2);
+  --sla-blue: var(--mint);
+}
+body
+  > :is(
+    .noc-scrim,
+    .quick-shade,
+    .data-overlay,
+    .shell-footer-overlay,
+    .sla-picker-scrim,
+    .inc-dialog-scrim,
+    .da-scrim
+  ) {
+  background: rgb(3 9 17 / 0.72);
+  backdrop-filter: blur(3px);
+}
+body > [role="dialog"]:not(.nw-sidebar) {
+  background: var(--nw-surface);
+  color: var(--nw-text);
+  border: 1px solid var(--nw-border-strong);
+  border-radius: 15px;
+  box-shadow: 0 22px 72px #02081370;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--nw-border-strong) transparent;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+body > [role="dialog"].nw-sidebar {
+  background: #111c2a;
+}
+body
+  > [role="dialog"]:is(
+    .reauth-dialog,
+    .users-delete,
+    .session-prompt,
+    .monitoring-delete-dialog,
+    .dm-delete-dialog,
+    .dm-add-dialog,
+    .ws-dialog,
+    .backup-dialog
+  ) {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 20px;
+}
+body
+  > [role="dialog"]
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="file"],
+      [type="range"],
+      [type="hidden"]
+    ),
+    textarea,
+    select
+  ):not(.noc-query input) {
+  background-color: var(--nw-surface-2);
+  color: var(--nw-text);
+  border: 1px solid var(--nw-border-strong);
+  border-radius: 8px;
+  min-width: 0;
+  max-width: 100%;
+  color-scheme: dark;
+}
+body > [role="dialog"] :is(button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+body > [role="dialog"] button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+body
+  > [role="dialog"]
+  :is(.noc-dismiss, .overlay-heading button, .quick-domain header button) {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  min-height: 32px;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  color: var(--nw-text-secondary);
+  border-radius: 7px;
+  flex: none;
+}
+body
+  > [role="dialog"]
+  :is(
+    .noc-dismiss,
+    .overlay-heading button,
+    .quick-domain header button
+  ):hover {
+  color: var(--nw-text);
+  background: var(--nw-surface-2);
+}
+body > [role="dialog"]:has(> .noc-dismiss) h2:first-of-type {
+  padding-right: 32px;
+}
+body > [role="dialog"] :is(.overlay-heading, .quick-domain h2),
+body
+  > :is(
+    .shell-footer-dialog,
+    .data-dialog,
+    .inc-dialog,
+    .sla-picker,
+    .ws-dialog,
+    .reauth-dialog,
+    .monitoring-delete-dialog,
+    .users-delete,
+    .session-prompt,
+    .dm-add-dialog,
+    .dm-bulk-dialog
+  )[role="dialog"]
+  h2:not(.sr-only) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: left;
+  letter-spacing: -0.015em;
+}
+body > [role="dialog"] :is(.overlay-heading, h2) > svg {
+  color: var(--mint);
+  flex: none;
+}
+body
+  > :is(
+    .backup-dialog:has(.data-action-danger),
+    .monitoring-delete-dialog,
+    .users-delete,
+    .ws-dialog
+  )[role="dialog"]
+  h2
+  > svg {
+  color: var(--red);
+}
+body
+  > [role="dialog"]
+  :is(.inc-dialog-target, .quick-result, [role="alert"]:not(:empty)) {
+  background: #172f43;
+  color: #9acfff;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+body > [role="dialog"] [role="alert"]:not(:empty) {
+  background: #382531;
+  color: #ffabb2;
+}
+body
+  > [role="dialog"]
+  :is(
+    .inc-button-confirm,
+    .data-action-primary,
+    .dm-button-primary,
+    .nw-btn-primary
+  ),
+body > .ws-dialog[role="dialog"] button:last-child,
+body > .dm-add-dialog[role="dialog"] .noc-add-submit {
+  border: 1px solid transparent;
+  background: var(--mint);
+  color: #0d2026;
+  border-radius: 8px;
+  font-weight: 650;
+}
+body
+  > [role="dialog"]
+  :is(.data-action-danger, .monitoring-button-danger, .quick-archive),
+body > .users-delete[role="dialog"] div > button:last-child,
+body > .ws-dialog[role="dialog"] button:last-child {
+  border: 1px solid #72404d;
+  background: #392531;
+  color: #ff98a2;
+  border-radius: 8px;
+}
+body
+  > [role="dialog"]
+  :is(
+    .inc-button,
+    .data-action,
+    .nw-btn-primary,
+    .nw-btn-secondary,
+    .shell-control,
+    .dm-button,
+    .monitoring-button
+  ) {
+  min-height: 38px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+body
+  > [role="dialog"]
+  :is(
+    .inc-button,
+    .data-action,
+    .nw-btn-primary,
+    .nw-btn-secondary,
+    .dm-button,
+    .monitoring-button
+  ):enabled:hover {
+  filter: brightness(1.14);
+}
+body > [role="dialog"] select {
+  padding: 8px 10px;
+}
+@supports (appearance: base-select) {
+  body > [role="dialog"] select,
+  body > [role="dialog"] select::picker(select) {
+    appearance: base-select;
+  }
+  body > [role="dialog"] select::picker(select) {
+    background: #141f2e;
+    border: 1px solid #35475d;
+    color: #f1f6fc;
+    border-radius: 10px;
+    padding: 5px;
+    margin-block: 4px;
+    max-height: min(320px, 50dvh);
+  }
+  body > [role="dialog"] option {
+    border-radius: 6px;
+    padding: 9px;
+    white-space: normal;
+  }
+  body > [role="dialog"] option:is(:checked, :hover, :focus-visible) {
+    background: #163939;
+    color: #4cddba;
+  }
+}
+body [data-radix-popper-content-wrapper] :is([role="menu"], [role="listbox"]) {
+  background: var(--nw-surface);
+  color: var(--nw-text);
+  border: 1px solid var(--nw-border-strong);
+  border-radius: 10px;
+  max-width: calc(100vw - 24px);
+  box-shadow: 0 12px 32px #02081355;
+}
+body
+  [data-radix-popper-content-wrapper]
+  [data-highlighted]:not([data-disabled]) {
+  background: #163939;
+  color: var(--mint);
+}
+/* Reauthentication can interrupt a higher layer such as backup activation. */
+body > .noc-scrim:has(+ .reauth-dialog) {
+  z-index: 250;
+}
+body > [role="dialog"].reauth-dialog {
+  z-index: 251;
+  gap: 14px;
+}
+body > .reauth-dialog[role="dialog"] form input {
+  height: 42px;
+  padding: 0 12px;
+}
+body > .reauth-dialog[role="dialog"] form > div:last-child {
+  border-top: 1px solid var(--nw-border);
+  padding-top: 16px;
+  margin-top: 20px;
+}
+body > .dm-add-dialog[role="dialog"] button {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 13px;
+  border-radius: 8px;
+}
+body > .dm-add-dialog[role="dialog"] button[aria-pressed="true"],
+body > .dm-add-dialog[role="dialog"] h2 > div {
+  background: #163939;
+  color: var(--mint);
+  border-color: #277267;
+}
+body > .dm-add-dialog[role="dialog"] h2 svg {
+  color: var(--mint);
+}
+body > .noc-search .overlay-heading {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--nw-border);
+}
+.overlay-heading kbd {
+  margin-left: auto;
+  color: var(--nw-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+body > .noc-search .noc-query {
+  margin: 14px 14px 4px;
+  border: 1px solid var(--nw-border-strong);
+  background: var(--nw-surface-2);
+  border-radius: 9px;
+  padding: 4px 12px;
+}
+body > .noc-search .noc-query:focus-within {
+  border-color: var(--mint);
+}
+body > .noc-search .noc-query input:focus-visible {
+  outline: none;
+}
+body > .noc-search .noc-results [role="option"] {
+  background: var(--nw-surface-2);
+  margin-bottom: 5px;
+}
+body > .noc-search .noc-results [aria-selected="true"] {
+  background: #163939;
+}
+.noc-shortcuts {
+  display: flex;
+  gap: 20px;
+  font-size: 12px;
+  color: var(--nw-text-secondary);
+  padding: 6px 16px 12px;
+}
+body > .shell-footer-dialog[role="dialog"] {
+  width: min(534px, calc(100vw - 24px));
+  gap: 14px;
+}
+body > .shell-footer-dialog .shell-control {
+  width: 100%;
+  background: var(--nw-surface-2);
+  justify-content: center;
+}
+.noc-storage-track {
+  margin: 9px 0;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--nw-border);
+}
+.noc-storage-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mint);
+}
+body > .quick-domain[role="dialog"] header {
+  background: var(--nw-surface);
+  padding: 16px 20px;
+  z-index: 1;
+}
+body > .quick-domain[role="dialog"] .quick-checks button {
+  background: var(--nw-surface-2);
+  padding-inline: 6px;
+}
+body > .quick-domain[role="dialog"] .quick-history-toggle {
+  background: var(--nw-surface-2);
+  color: var(--nw-text);
+}
+body > .quick-domain[role="dialog"] footer {
+  padding: 14px 20px;
+}
+body > .quick-domain footer[data-confirming="false"] .quick-archive {
+  width: 100%;
+  justify-content: flex-start;
+}
+body > .quick-domain footer[data-confirming="true"] p {
+  margin-bottom: 12px;
+  color: #ffca74;
+}
+@media (max-width: 540px) {
+  .noc-shortcuts,
+  .overlay-heading kbd {
+    display: none;
+  }
+  .overlay-heading button {
+    margin-left: auto;
+  }
+  body > [role="dialog"] :is(.inc-dialog-actions, .monitoring-delete-actions) {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  body > .quick-domain[role="dialog"] :is(section, footer, header) {
+    padding: 12px 14px;
+  }
+  body > .quick-domain .quick-checks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body
+    > [role="dialog"]
+    :is(.inc-dialog-actions, .monitoring-delete-actions)
+    button {
+    min-height: 42px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body > .noc-scrim,
+  body > [role="dialog"] {
+    animation: none;
+    transition: none;
+  }
+}
+body .dm-bulk-field .dm-select-trigger {
+  width: 100%;
+  min-width: 0;
+  background: var(--nw-surface-2);
+  color: var(--nw-text);
+  border: 1px solid var(--nw-border-strong);
+  border-radius: 8px;
+}
+body .dm-bulk-field .dm-select-trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body .noc-bulk-options[role="listbox"] {
+  max-height: min(340px, var(--radix-select-content-available-height));
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+/* Shared WIB date picker for reports and comparisons. */
+.da-dates > button,
+.da-days button {
+  border: 1px solid #334458;
+  background: #1b293b;
+  border-radius: 8px;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.da-dates,
+.da-days {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.da-days {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  font-size: 12px;
+  text-align: center;
+}
+.da-days button {
+  padding: 0;
+  border-color: transparent;
+}
+.da-days button[data-between="true"] {
+  background: #204949;
+}
+:is(.da-days, .da-dates) button[aria-pressed="true"] {
+  background: #4cddba;
+  color: #10242b;
+}
+:is(.da-days, .da-dates) button:enabled:hover {
+  border-color: #4cddba;
+  cursor: pointer;
+}
+body > .quick-domain[role="dialog"] h3 {
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+body > .quick-domain[role="dialog"] .quick-history-toggle {
+  padding-inline: 12px;
+}
+body > .noc-search .noc-query input:focus {
+  box-shadow: none;
+  outline: none;
+  background: transparent;
+}
+body > .dm-add-dialog .noc-add-footer {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+body > .dm-add-dialog .noc-add-footer button {
+  margin: 0;
+  flex: 1;
+  justify-content: center;
+}
+body > .sla-picker .sla-date-range-actions button[type="submit"] {
+  background: var(--mint);
+  color: #0d2026;
+}

@@ -1,3 +1,4 @@
+import { CalendarDays as OverlayIcon } from "lucide-react";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
@@ -60,7 +61,7 @@ export function IncidentDate({ label, name, value, onChange, invalid, required }
         <Dialog.Portal>
           <Dialog.Overlay className="inc-dialog-scrim" />
           <Dialog.Content className="inc-dialog inc-calendar">
-            <Dialog.Title>Pilih tanggal</Dialog.Title>
+            <Dialog.Title><OverlayIcon size={19} aria-hidden="true" />Pilih tanggal</Dialog.Title>
             <Dialog.Description>{label} · WIB</Dialog.Description>
             <div className="inc-month">
               <button type="button" aria-label="Bulan sebelumnya" className="inc-button" onClick={() => move(-1)}><ChevronLeft size={16} /></button>

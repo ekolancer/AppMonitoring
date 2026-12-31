@@ -1,7 +1,7 @@
 import { EndpointResults } from "./EndpointResults";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Archive, ClipboardList, History, RefreshCw, Stethoscope, X } from "lucide-react";
+import { Globe, Archive, ClipboardList, History, RefreshCw, Stethoscope, X } from "lucide-react";
 import { api } from "../lib/api";
 import { fmtDt } from "../lib/helpers";
 import { checkAvailability, operationalNote } from "../lib/domain-actions";
@@ -94,7 +94,7 @@ export function DomainActions({ entry, metadata, isAdmin, onSaved, onRecheck, on
         if (trigger.isConnected) trigger.focus({ preventScroll: true });
       }}>
         <header>
-          <Dialog.Title>{entry.domain}</Dialog.Title>
+          <Dialog.Title><Globe size={19} aria-hidden="true" />{entry.domain}</Dialog.Title>
           <Dialog.Close aria-label="Tutup aksi cepat"><X size={18} /></Dialog.Close>
         </header>
         <Dialog.Description className="sr-only">Aksi cepat dan informasi operasional domain</Dialog.Description>
@@ -127,7 +127,7 @@ export function DomainActions({ entry, metadata, isAdmin, onSaved, onRecheck, on
           </button>
           {history && <HistoryList entry={entry} />}
         </section>
-        {isAdmin && onRemove && <footer>
+        {isAdmin && onRemove && <footer data-confirming={archive}>
           {archive && <p>Arsipkan {entry.domain}? Pemantauan akan berhenti. Riwayat tetap tersimpan.</p>}
           <div className="quick-line">
             {archive && <button onClick={() => setArchive(false)}>Batal</button>}

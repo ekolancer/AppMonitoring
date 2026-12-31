@@ -1,3 +1,4 @@
+import { Send as OverlayIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "../lib/api";
@@ -68,7 +69,7 @@ function AttemptHistory({ delivery }) {
   const error = current?.error;
 
   return <>
-    <Dialog.Title>Percobaan pengiriman</Dialog.Title>
+    <Dialog.Title><OverlayIcon size={19} aria-hidden="true" />Percobaan pengiriman</Dialog.Title>
     <Dialog.Description className="inc-dialog-target">#{delivery.id} · {delivery.domain}</Dialog.Description>
     {delivery.historical_attempts > 0 && <p className="inc-muted">
       {delivery.historical_attempts} percobaan historis tercatat sebagai jumlah.

@@ -79,7 +79,7 @@ export function AddModal({ onClose, onAdd, className }) {
     <Dialog open onOpenChange={(open)=>{if(!open && !saving)onClose();}}>
       <DialogContent className={cn("max-w-md p-6 bg-[#24303F] border border-[#2E3A47] rounded-sm shadow-2xl text-[#DEE4EE]", className)}>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-3 text-lg font-semibold text-[#DEE4EE] uppercase tracking-tight">
+          <DialogTitle className="flex items-center gap-3 text-lg font-semibold text-[#DEE4EE] tracking-tight">
             <div className="w-9 h-9 rounded-sm bg-[#3C50E0]/15 border border-[#3C50E0]/30 flex items-center justify-center">
                <Plus size={18} className="text-[#3C50E0]" />
             </div>
@@ -96,6 +96,7 @@ export function AddModal({ onClose, onAdd, className }) {
             {[["single", t.singleDomain], ["bulk", t.bulkDomain]].map(([m, lbl]) => (
               <button
                 key={m}
+                aria-pressed={mode === m}
                 onClick={() => { setMode(m); setVal(""); setError(""); }}
                 className={`flex-1 h-9 text-[11px] font-bold uppercase tracking-widest rounded-sm transition-all ${
                   mode === m
@@ -180,7 +181,7 @@ export function AddModal({ onClose, onAdd, className }) {
           )}
         </div>
 
-        <DialogFooter className="border-t border-[#2E3A47] pt-6 mt-2 flex items-center justify-end gap-2">
+        <DialogFooter className="noc-add-footer border-t border-[#2E3A47] pt-4 flex items-center justify-end gap-2">
           <button
             onClick={onClose}
             disabled={saving}
@@ -190,7 +191,7 @@ export function AddModal({ onClose, onAdd, className }) {
           </button>
           <button
             className={cn(
-              "flex items-center gap-2 px-6 py-2 h-9 text-[11px] font-bold uppercase tracking-widest rounded-sm text-white active:scale-95 transition-all",
+              "noc-add-submit flex items-center gap-2 px-6 py-2 h-9 text-[11px] font-bold uppercase tracking-widest rounded-sm text-white active:scale-95 transition-all",
               previewCount > 0
                 ? "bg-[#3C50E0] hover:bg-[#3C50E0]/90"
                 : "bg-[#3C50E0]/50 cursor-not-allowed"

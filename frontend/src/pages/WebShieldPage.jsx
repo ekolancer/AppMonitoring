@@ -1,3 +1,4 @@
+import { ShieldAlert as OverlayAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { wsApi } from "../lib/webshield_api";
@@ -96,9 +97,9 @@ function Confirm({ request, close, execute, pending }) {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
+        <Dialog.Overlay className="noc-scrim fixed inset-0 z-50 bg-black/60" />
         <Dialog.Content className="ws-dialog fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 nw-card p-6 w-[calc(100%_-_2rem)] max-w-md space-y-4">
-          <Dialog.Title className="font-semibold">{request?.title}</Dialog.Title>
+          <Dialog.Title className="font-semibold"><OverlayAlert size={20} aria-hidden="true" />{request?.title}</Dialog.Title>
           <Dialog.Description className="text-sm text-nw-text-secondary">
             {request?.description}
           </Dialog.Description>

@@ -1,5 +1,6 @@
 import { workerState } from "../../lib/engine-health";
 import { accountRoleLabel } from "../../lib/account-roles";
+import { HardDrive as StorageIcon } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpRight, HelpCircle } from "lucide-react";
 
@@ -70,6 +71,9 @@ export function StorageDetails({ health }) {
           {storage.length ? <dl className="shell-storage-details">
             {storage.map(volume => <div key={volume.scope}>
               <dt>{storageLabels[volume.scope]}</dt>
+              {hasCapacity(volume) && <dd className="noc-storage-track" aria-hidden="true">
+                <span style={{ width: Math.min(100, 100 * volume.storage_used / volume.storage_total) + "%" }} />
+              </dd>}
               <dd>{hasCapacity(volume)
                 ? `${formatBytes(volume.storage_used)} / ${formatBytes(volume.storage_total)} · ${formatBytes(volume.storage_free)} tersedia`
                 : "Kapasitas tidak tersedia"}</dd>
@@ -96,7 +100,7 @@ function StorageSummary({ health, loading }) {
       <Dialog.Portal>
         <Dialog.Overlay className="shell-footer-overlay" />
         <Dialog.Content className="shell-footer-dialog">
-          <Dialog.Title>Rincian penyimpanan</Dialog.Title>
+          <Dialog.Title><StorageIcon size={20} aria-hidden="true" />Rincian penyimpanan</Dialog.Title>
           <Dialog.Description>Kapasitas dilaporkan per filesystem. Host backend dan direktori backup bisa berada pada filesystem yang sama.</Dialog.Description>
           <StorageDetails health={health} />
           <Dialog.Close className="shell-control">Tutup</Dialog.Close>

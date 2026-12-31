@@ -1,3 +1,4 @@
+import { Trash2 as OverlayIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Archive, CalendarDays, Database, ShieldCheck, Trash2 } from "lucide-react";
@@ -272,7 +273,7 @@ export function BackupPage({ username }) {
       <Dialog.Portal>
         <Dialog.Overlay className="data-overlay" />
         <Dialog.Content className="data-dialog backup-dialog space-y-4">
-          <Dialog.Title>Hapus file backup?</Dialog.Title>
+          <Dialog.Title><OverlayIcon size={19} aria-hidden="true" />Hapus file backup?</Dialog.Title>
           <Dialog.Description className="data-muted break-all">{deleting} akan dihapus. Database aktif tidak berubah.</Dialog.Description>
           {error && <p role="alert" className="text-sm text-nw-danger">{error}</p>}
           <div className="flex flex-wrap justify-end gap-3">
