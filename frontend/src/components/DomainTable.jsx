@@ -1,3 +1,4 @@
+import { latencyFormat } from "../lib/latency-format";
 import { HealthBadge, StatusBadge } from "@/components/StatusBadge";
 import { LockKeyhole } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +11,6 @@ import "./domain-table.css";
 
 const headers = ["Favorit", "Domain", "Kesehatan", "HTTP", "Latensi", "Tren", "SSL", "Umur data", "Aksi"];
 const sslLabels = { critical: "Kritis", invalid: "Tidak valid", warning: "Peringatan", valid: "Valid", unknown: "Tidak diketahui" };
-const latency = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 
 export function DomainTable({ groups, onSelect, onFavorite, saving, onActions, warnDays, criticalDays }) {
   const rows = useMemo(() => groups.flatMap(group =>
@@ -93,7 +93,7 @@ export function DomainTable({ groups, onSelect, onFavorite, saving, onActions, w
           </div>
           <span role="cell" className="ft-state"><HealthBadge compact health={health} /></span>
           <span role="cell" className="ft-http"><small>HTTP </small>{entry.http?.status_code ?? "—"}</span>
-          <span role="cell" className="ft-ms"><small>Latensi </small>{Number.isFinite(ms) ? latency.format(ms) + " ms" : "—"}</span>
+          <span role="cell" className="ft-ms"><small>Latensi </small>{Number.isFinite(ms) ? latencyFormat.format(ms) + " ms" : "—"}</span>
           <div role="cell" className="ft-chart">
             <DomainLatency samples={entry.latency_samples} interval={entry.interval}
               paused={entry.monitoring_paused} stale={entry.observationState === "stale"} />

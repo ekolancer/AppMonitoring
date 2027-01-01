@@ -1,3 +1,4 @@
+import { latencyFormat } from "../lib/latency-format";
 import { PageScope } from "../components/PageScope";
 import { CalendarDays as HeaderIcon } from "lucide-react";
 import { areaStyle, chartGrid, chartGuide, seriesStyle } from "../components/chart-style";
@@ -20,7 +21,7 @@ import { latencyBuckets } from "../lib/sla-chart";
 
 import { domainHealthScore, healthIndicators, HEALTH_MIN_COVERAGE, HEALTH_MIN_LATENCY_SAMPLES, HEALTH_P95_REFERENCE_MS } from "../lib/domain-health-score";
 
-const number = (value, suffix = "") => value == null ? "Tidak ada data" : `${Number(value).toLocaleString("id-ID", { maximumFractionDigits: 4 })}${suffix}`;
+const number = (value, suffix = "") => value == null ? "Tidak ada data" : `${suffix === " ms" ? latencyFormat.format(value) : Number(value).toLocaleString("id-ID", { maximumFractionDigits: 4 })}${suffix}`;
 const latencyPercentiles = ["P50", "P95", "P99"];
 const wibDateTime = new Intl.DateTimeFormat("id-ID", {
   dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta",
@@ -875,7 +876,7 @@ export function AnalyticsPage({ domains = [], observations = [] }) {
     <header className="sla-page-header">
       <div>
         <PageScope icon={HeaderIcon}>Ketersediaan</PageScope>
-        <h1>SLA &amp; Time-series</h1>
+        <h1>SLA &amp; time-series</h1>
         <p className="sla-muted">Ketersediaan, pemulihan insiden, dan latensi per domain.</p>
       </div>
       <button type="button" className="nw-btn-secondary" aria-pressed={comparing}
@@ -924,7 +925,7 @@ export function AnalyticsPage({ domains = [], observations = [] }) {
           <SeriesSummary domain={domain} latency={series.latency} windows={series.uptime.windows} />
           <details className="sla-panel">
             <summary>Bucket 60 menit · {series.aggregate.source} · {series.aggregate.completeness === "complete" ? "Lengkap" : series.aggregate.completeness === "partial" ? "Parsial" : "Belum diketahui"}</summary>
-            <div className="nw-card overflow-x-auto"><p className="px-4 pt-4 text-sm text-nw-text-secondary">Kelengkapan bucket: {series.aggregate.completeness === "complete" ? "lengkap untuk observasi tersedia" : series.aggregate.completeness === "partial" ? "parsial" : "belum dapat dipastikan"}.{source === "hourly" && " Aggregate historis bergantung pada refresh; bandingkan Raw bila masih tersedia."}{series.aggregate.quality_reasons?.includes("raw_retention_boundary") && " Sebagian raw pada rentang ini dapat sudah dihapus oleh retention."}</p><table className="w-full text-sm"><caption className="text-left p-4">Bucket 60 menit · {series.aggregate.source} · jumlah observasi, bukan SLA lifecycle</caption><thead><tr>{["Waktu WIB", "Sampel", "Up", "Down", "Rata-rata (ms)"].map(s => <th scope="col" className={cell} key={s}>{s}</th>)}</tr></thead><tbody>{series.aggregate.buckets.map(b => <tr key={b.bucket}><th scope="row" className={cell}>{new Date(b.bucket).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}</th><td className={cell}>{b.total}</td><td className={cell}>{b.online}</td><td className={cell}>{b.offline}</td><td className={cell}>{number(b.avg_ms)}</td></tr>)}</tbody></table>{series.aggregate.buckets.length === 0 && <ContentState compact kind="empty" title="Tidak ada bucket yang tersedia untuk sumber ini." />}</div>
+            <div className="nw-card overflow-x-auto"><p className="px-4 pt-4 text-sm text-nw-text-secondary">Kelengkapan bucket: {series.aggregate.completeness === "complete" ? "lengkap untuk observasi tersedia" : series.aggregate.completeness === "partial" ? "parsial" : "belum dapat dipastikan"}.{source === "hourly" && " Aggregate historis bergantung pada refresh; bandingkan Raw bila masih tersedia."}{series.aggregate.quality_reasons?.includes("raw_retention_boundary") && " Sebagian raw pada rentang ini dapat sudah dihapus oleh retention."}</p><table className="w-full text-sm"><caption className="text-left p-4">Bucket 60 menit · {series.aggregate.source} · jumlah observasi, bukan SLA lifecycle</caption><thead><tr>{["Waktu WIB", "Sampel", "Up", "Down", "Rata-rata (ms)"].map(s => <th scope="col" className={cell} key={s}>{s}</th>)}</tr></thead><tbody>{series.aggregate.buckets.map(b => <tr key={b.bucket}><th scope="row" className={cell}>{new Date(b.bucket).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}</th><td className={cell}>{b.total}</td><td className={cell}>{b.online}</td><td className={cell}>{b.offline}</td><td className={cell}>{b.avg_ms == null ? "Tidak ada data" : latencyFormat.format(b.avg_ms)}</td></tr>)}</tbody></table>{series.aggregate.buckets.length === 0 && <ContentState compact kind="empty" title="Tidak ada bucket yang tersedia untuk sumber ini." />}</div>
           </details>
         </>}
         <HistoricalLatencyBaseline key={domain} domain={domain} />

@@ -1,3 +1,4 @@
+import { latencyFormat } from "../lib/latency-format";
 import { HealthBadge, StatusBadge } from "@/components/StatusBadge";
 import { LockKeyhole, ShieldCheck } from "lucide-react";
 import { memo } from "react";
@@ -88,7 +89,7 @@ function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck
               latencyColor
             )}>
               {layout === "list" && <Activity size={13} aria-hidden="true" className="mr-1.5 inline-block text-nw-text-muted" />}
-              {Number.isFinite(latency) ? latency.toFixed(1) : "—"}
+              {Number.isFinite(latency) ? latencyFormat.format(latency) : "—"}
               <span className="text-[11px] ml-1 font-semibold text-nw-text-muted">ms</span>
             </span>
           </div>

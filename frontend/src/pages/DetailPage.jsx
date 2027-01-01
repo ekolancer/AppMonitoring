@@ -1,3 +1,4 @@
+import { latencyFormat } from "../lib/latency-format";
 import { HealthBadge, StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
@@ -220,7 +221,7 @@ function NetworkTimings({ timings }) {
   const stages = NETWORK_STAGES.filter(([key]) => key !== "total_ms");
   const peak = Math.max(0, ...stages.map(([key]) => Number.isFinite(timings?.[key]) ? timings[key] : 0));
   const format = value => Number.isFinite(value)
-    ? `${displayNumber(Number(value.toFixed(2)))} ms` : "Tidak diukur";
+    ? `${latencyFormat.format(value)} ms` : "Tidak diukur";
   return (
     <section className="monitoring-panel noc-timing">
       <header className="monitoring-panel-heading">
@@ -495,7 +496,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
       value:
         histStats?.avg_latency == null
           ? "—"
-          : `${displayNumber(histStats.avg_latency)} ms`,
+          : `${latencyFormat.format(histStats.avg_latency)} ms`,
     },
     { label: "Total observasi", value: displayNumber(histStats?.total), note: "Observasi tersimpan" },
   ];
@@ -657,7 +658,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                   ...NETWORK_STAGES.map(([key, label]) => {
                     const value = diagnostic.result.evidence?.timings_ms?.[key];
                     return { label, value: Number.isFinite(value)
-                      ? `${displayNumber(Number(value.toFixed(2)))} ms` : "Tidak diukur" };
+                      ? `${latencyFormat.format(value)} ms` : "Tidak diukur" };
                   }),
                 ]} />
               )}
@@ -770,7 +771,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                 )}
                 {dHttp?.latency_ms != null && (
                   <strong className={latColor(dHttp.latency_ms)}>
-                    {displayNumber(dHttp.latency_ms)} ms
+                    {latencyFormat.format(dHttp.latency_ms)} ms
                   </strong>
                 )}
               </div>
@@ -1071,7 +1072,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
                       <span className="sr-only">Latency </span>
                       {sample.http?.latency_ms == null
                         ? "—"
-                        : `${displayNumber(sample.http.latency_ms)} ms`}
+                        : `${latencyFormat.format(sample.http.latency_ms)} ms`}
                     </span>
                     <div className="monitoring-history-ssl">
                       <span className="monitoring-mobile-label">SSL </span>
@@ -1330,7 +1331,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
               <DialogTitle><OverlayIcon size={19} aria-hidden="true" />Arsipkan domain?</DialogTitle>
               <DialogDescription>
                 <strong>{domain}</strong> akan dikeluarkan dari pemantauan.
-                Histori tetap tersimpan. Pemantauan dapat diaktifkan kembali dari Arsip Domain.
+                Histori tetap tersimpan. Pemantauan dapat diaktifkan kembali dari Arsip domain.
               </DialogDescription>
             </DialogHeader>
             {deleteState.error && (

@@ -265,7 +265,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
     <header className="da-header">
       <div>
         <PageScope icon={HeaderIcon}>Monitoring</PageScope>
-        <h1>Analitik Domain</h1>
+        <h1>Analitik domain</h1>
         <div className="da-identity">
           <span>{domain}</span>
           {!entry?.stale && typeof entry?.http?.online === "boolean" && <StatusBadge tone={entry.http.online ? "ok" : "bad"}>{entry.http.online ? "Online" : "Offline"}</StatusBadge>}

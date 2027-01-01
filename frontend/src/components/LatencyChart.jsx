@@ -1,3 +1,4 @@
+import { latencyFormat as format } from "../lib/latency-format";
 import { areaStyle, chartGrid, chartGuide } from "./chart-style";
 import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
@@ -18,7 +19,7 @@ import { latencyPreset } from "../lib/latency-range";
 
 const clock = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 const fullDate = { day: "numeric", month: "short", year: "numeric" };
-const format = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
+
 const wib = (value, options) =>
   new Intl.DateTimeFormat("id-ID", {
     ...options,

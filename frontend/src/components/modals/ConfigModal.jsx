@@ -252,7 +252,7 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
                 <label htmlFor="config-network" className="sr-only">Kebijakan jaringan target internal</label>
                 <textarea id="config-network" rows={9} className={`${control} font-mono text-xs resize-y`} value={networkText} onChange={(event) => setNetworkText(event.target.value)} aria-describedby="network-help" spellCheck={false} />
               </details>
-              <p className="text-xs text-nw-text-secondary">Security Scan dan WebShield tersedia di navigasi. Jadwal dan file backup ada di Backup &amp; Pemulihan.</p>
+              <p className="text-xs text-nw-text-secondary">Security scan dan WebShield tersedia di navigasi. Jadwal dan file backup ada di Backup &amp; pemulihan.</p>
             </TabsContent>
             <TabsContent forceMount data-panel="tls" value="tls" className="space-y-5 pt-3">
               <h3><ShieldCheck />Masa berlaku sertifikat</h3>

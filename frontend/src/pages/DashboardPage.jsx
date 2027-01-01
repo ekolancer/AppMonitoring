@@ -1,3 +1,4 @@
+import { latencyFormat } from "../lib/latency-format";
 import { PageScope } from "../components/PageScope";
 import { Activity as ScopeIcon } from "lucide-react";
 import { areaStyle, chartGrid, chartGuide } from "../components/chart-style";
@@ -150,7 +151,7 @@ export function DashboardPage({
         count += 1;
       }
     }
-    return count ? Math.round(sum / count) : null;
+    return count ? sum / count : null;
   }, [entries]);
 
   // OPT-010: real fleet latency trend from /history (no synthetic data).
@@ -185,7 +186,7 @@ export function DashboardPage({
           const bucket = buckets.get(index);
           return {
             ts: minTs + index * bucketMs,
-            latency_ms: bucket ? Math.round(bucket.sum / bucket.count) : null,
+            latency_ms: bucket ? bucket.sum / bucket.count : null,
           };
         });
         setTrend(points);
@@ -214,7 +215,7 @@ export function DashboardPage({
     const sum = vals.reduce((a, b) => a + b, 0);
     return {
       min: Math.min(...vals),
-      avg: Math.round(sum / vals.length),
+      avg: sum / vals.length,
       peak: Math.max(...vals),
     };
   }, [trend]);
@@ -304,7 +305,7 @@ export function DashboardPage({
                   <div>
                     <h2>Latensi rata-rata</h2>
                     <div className="dashboard-latency-reading">
-                      <strong className="dashboard-latency-current">{avgLat === null ? "—" : `${avgLat} ms`}</strong>
+                      <strong className="dashboard-latency-current">{avgLat === null ? "—" : `${latencyFormat.format(avgLat)} ms`}</strong>
                       <p>Pemeriksaan terkini</p>
                     </div>
                   </div>
@@ -315,17 +316,17 @@ export function DashboardPage({
                 {hasTrend ? (
                   <div className="dashboard-latency-chart">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                      <AreaChart data={chartData} margin={{ top: 8, right: showDate ? 52 : 24, left: 0, bottom: 0 }}>
                         <CartesianGrid {...chartGrid} syncWithTicks />
                         <XAxis dataKey="ts" type="number" scale="time"
                           domain={singleTime == null ? ["dataMin", "dataMax"] : [singleTime - 60000, singleTime + 60000]}
                           ticks={singleTime == null ? undefined : [singleTime]} tickCount={5}
                           tickFormatter={value => axisTime.format(value)} axisLine={false}
                           tickLine={false} minTickGap={32} tick={{ fill: "var(--nw-text-secondary)", fontSize: 11 }} />
-                        <YAxis width={58} domain={[0, "auto"]} tickFormatter={value => `${value} ms`}
+                        <YAxis width={58} domain={[0, "auto"]} tickFormatter={value => `${latencyFormat.format(value)} ms`}
                           axisLine={false} tickLine={false} tick={{ fill: "var(--nw-text-secondary)", fontSize: 11 }} />
                         <Tooltip cursor={chartGuide}
-                          formatter={value => [`${value} ms`, "Rata-rata interval"]}
+                          formatter={value => [`${latencyFormat.format(value)} ms`, "Rata-rata interval"]}
                           labelFormatter={value => `${new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB`} />
                         <Area {...areaStyle} type="linear" dataKey="latency_ms"
                           baseValue={0}
@@ -345,7 +346,7 @@ export function DashboardPage({
                 )}
                 <dl className="dashboard-latency-stats">
                   {[["Minimum", latStats?.min], ["Rata-rata", latStats?.avg], ["Puncak", latStats?.peak]].map(([label, value]) => (
-                    <div key={label}><dt>{label}</dt><dd>{value == null ? "—" : `${value} ms`}</dd></div>
+                    <div key={label}><dt>{label}</dt><dd>{value == null ? "—" : `${latencyFormat.format(value)} ms`}</dd></div>
                   ))}
                 </dl>
               </section>

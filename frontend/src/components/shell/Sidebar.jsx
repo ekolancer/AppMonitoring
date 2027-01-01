@@ -18,7 +18,7 @@ export function Sidebar({ noc, page, filter, stats, isAdmin, auth, loadError, co
   return <>
     <div className="shell-brand"><img src="/AppMonLogo.png" alt="" /><div><strong>AppMon</strong><p>Domain Monitoring</p></div></div>
     <nav className="shell-nav" aria-label={text("Main navigation", "Navigasi utama")}>
-      {!noc && item("domain-management", Database, text("Domain Management", "Manajemen Domain"))}
+      {!noc && item("domain-management", Database, text("Domain Management", "Manajemen domain"))}
       <p className="shell-section">Monitoring</p>
       <div className="shell-monitor-parent" data-filter-active={collapsedFilter ? "" : undefined}>
         <button type="button" onClick={() => onFilter("all")} className={cn("shell-nav-item", page === "dashboard" && filter === "all" && "active")} aria-current={page === "dashboard" && filter === "all" ? "page" : undefined}><Globe size={18} aria-hidden="true" /><span>{text("All domains", "Semua domain")}
@@ -29,7 +29,7 @@ export function Sidebar({ noc, page, filter, stats, isAdmin, auth, loadError, co
       <div id={childrenId} className="shell-children" hidden={!expanded}>
         {filters.map(([key, label]) => <button type="button" key={key} onClick={() => onFilter(key)} className={cn("shell-nav-item shell-child", page === "dashboard" && filter === key && "active")} aria-current={page === "dashboard" && filter === key ? "page" : undefined}><span className={`shell-dot shell-dot-${key}`} aria-hidden="true" /><span>{label}</span><span className="shell-count">{stats[key]}</span></button>)}
       </div>
-      {noc && item("domain-management", Database, text("Domain Management", "Manajemen Domain"))}
+      {noc && item("domain-management", Database, text("Domain Management", "Manajemen domain"))}
       <p className="shell-section">{text("Operations", "Operasional")}</p>
       {item("incidents", Bell, text("Incidents & alerts", "Insiden & alert"))}
       {item("analytics", BarChart3, "SLA & time-series")}

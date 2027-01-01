@@ -948,7 +948,7 @@ export function IncidentsPage({ unread, notificationRequest, onSelect, linkedInc
         <header className="inc-header">
           <div>
             <PageScope icon={HeaderIcon}>Operasional</PageScope>
-            <h1>Insiden &amp; Alert</h1>
+            <h1>Insiden &amp; alert</h1>
             <p>Pantau gangguan layanan, respons tim, dan pengiriman notifikasi.</p>
           </div>
           <div className="inc-header-actions">

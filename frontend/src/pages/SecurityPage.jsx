@@ -150,7 +150,7 @@ export function SecurityPage({ domains = [], username }) {
   return <div className="security-noc">
     <header>
       <PageScope icon={HeaderIcon}>Keamanan</PageScope>
-      <h1>Security Scan</h1>
+      <h1>Security scan</h1>
       <RoleBadge admin={isAdmin}>{isAdmin ? "Admin" : "Operator"}</RoleBadge>
       <p>Periksa hasil TLS, header, path, dan port untuk domain terdaftar sesuai kebijakan admin.</p>
     </header>

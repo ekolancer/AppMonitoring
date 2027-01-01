@@ -110,7 +110,7 @@ export function UserManageModal({ onClose }) {
         <header>
           <DialogTitle ref={titleRef} tabIndex={-1}>
             <Users aria-hidden size={22} />
-            Manajemen Pengguna<span>Admin</span>
+            Manajemen pengguna<span>Admin</span>
           </DialogTitle>
           <DialogDescription>
             Operator dapat melihat monitoring, insiden, dan laporan.

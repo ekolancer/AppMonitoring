@@ -254,7 +254,7 @@ function DeleteConfirmModal({ domain, onConfirm, onCancel, busy, error }) {
           </div>
           <DialogDescription>
             Domain <strong>{domainName}</strong> akan dikeluarkan dari
-            pemantauan. Histori tetap tersimpan. Gunakan Arsip Domain untuk
+            pemantauan. Histori tetap tersimpan. Gunakan Arsip domain untuk
             mengaktifkan kembali pemantauan.
           </DialogDescription>
         </DialogHeader>
@@ -343,7 +343,7 @@ function ArchivedDomainsDialog({ onClose, onRestore }) {
         if (restoring) event.preventDefault();
       }}>
         <DialogHeader>
-          <DialogTitle>Arsip Domain</DialogTitle>
+          <DialogTitle>Arsip domain</DialogTitle>
           <DialogDescription>Aktifkan kembali domain untuk memulai periode pemantauan baru.</DialogDescription>
         </DialogHeader>
         {busy && <ContentState compact kind="loading" title="Memuat arsip…" />}
@@ -2308,7 +2308,7 @@ export function DomainManagementPage({
                   </button>
                   {isAdmin && (
                     <button className="dm-button" onClick={() => setShowArchive(true)}>
-                      <Archive size={17} aria-hidden="true" /> Arsip Domain
+                      <Archive size={17} aria-hidden="true" /> Arsip domain
                     </button>
                   )}
                   {isAdmin && (

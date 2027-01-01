@@ -114,7 +114,7 @@ export function DeliveryHistory({ revision, eventLabels }) {
 
   return <section className="inc-panel delivery-history" aria-labelledby="delivery-history-title">
     <div className="inc-table-top">
-      <header className="inc-panel-heading"><h2 id="delivery-history-title">Riwayat pengiriman</h2><p>Insiden &amp; Alert · Waktu dalam WIB</p></header>
+      <header className="inc-panel-heading"><h2 id="delivery-history-title">Riwayat pengiriman</h2><p>Insiden &amp; alert · Waktu dalam WIB</p></header>
       <label className="inc-select-filter"><span className="sr-only">Kanal</span>
         <IncidentSelect label="Kanal" value={channel} empty="Semua kanal" options={{ telegram: "Telegram" }}
           onChange={event => { setChannel(event.target.value); setOffset(0); }} />

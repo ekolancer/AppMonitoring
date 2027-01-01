@@ -170,7 +170,7 @@ export function BackupPage({ username }) {
     <div className="data-stack">
       <header className="backup-intro">
         <PageScope icon={HeaderIcon}>Administrasi</PageScope>
-        <h1>Backup &amp; Pemulihan</h1><RoleBadge admin>Admin</RoleBadge>
+        <h1>Backup &amp; pemulihan</h1><RoleBadge admin>Admin</RoleBadge>
         <p className="data-muted">Kelola arsip AppMon Rust atau pulihkan histori dari NetWatch.</p>
       </header>
       <nav className="backup-nav" data-noc-tabs="" aria-label="Bagian backup">

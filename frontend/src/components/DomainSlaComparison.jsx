@@ -1,3 +1,4 @@
+import { latencyFormat } from "../lib/latency-format";
 import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
@@ -9,7 +10,7 @@ const formatNumber = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 4 }
 const formatTime = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "medium",
 });
-const metric = (value, suffix = "") => value == null ? "Tidak ada data" : formatNumber.format(value) + suffix;
+const metric = (value, suffix = "") => value == null ? "Tidak ada data" : (suffix === " ms" ? latencyFormat : formatNumber).format(value) + suffix;
 
 function ComparisonTable({ result }) {
   return <>

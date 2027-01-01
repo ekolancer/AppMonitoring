@@ -155,7 +155,10 @@ body .monitoring-detail .monitoring-actions {
   padding-top: 12px;
   border-top: 1px solid var(--nw-border);
 }
-body .monitoring-detail .monitoring-actions .monitoring-button-danger { flex: 0 0 44px; }
+body .monitoring-detail .monitoring-actions .monitoring-button-danger { flex: 0 0 auto; }
+@container monitoring-detail (max-width: 780px) {
+  body .monitoring-detail .monitoring-actions .monitoring-button-danger { flex-basis: 44px; }
+}
 body .noc-domains .dm-selection-bar { gap: 8px; flex-wrap: wrap; }
 body .noc-domains .dm-selection-bar button { white-space: normal; }
 body :is(.noc-incident-page .inc-panel-heading, .monitoring-detail .monitoring-chart-topline,

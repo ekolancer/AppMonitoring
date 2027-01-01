@@ -60,13 +60,13 @@
 .noc-domains .dm-domain-name { width: auto; font-size: 16px; line-height: 1.35; min-height: 26px; }
 .noc-domains .dm-domain-identity {
   display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
+  grid-template-columns: minmax(0,1fr);
   align-items: center;
   gap: 4px 10px;
   overflow-wrap: anywhere;
 }
 .dm-identity-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px; font-size: 12px; color: var(--dm-muted); }
-.noc-domains .dm-domain-identity .dm-tags { grid-area: 1 / 2 / 3; flex-direction:column; align-items:flex-start; max-width: 86px; }
+.noc-domains .dm-domain-identity .dm-tags { flex-flow: row wrap; gap: 4px; max-width: 100%; }
 .noc-domains .dm-domain-identity .dm-tags span { background:#143b37; color:var(--mint); border:none; font-size:12px; font-weight:600; }
 .noc-domains .dm-domain-identity .dm-tags .dm-visibility { background:#1b324c; color:#91caff; }
 .noc-domains .dm-ssl-days { display: inline-flex; align-items:center; gap:6px; font-size:14px; }
@@ -98,7 +98,6 @@
   .noc-domains .dm-domain-row { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 16px; gap: 4px 14px; }
   .noc-domains .dm-domain-identity { min-height:0; padding:0 0 8px; display:flex; flex-flow:row wrap; justify-content:space-between; }
   .noc-domains .dm-domain-name { width:100%; padding:0 84px 0 33px; min-height:34px; }
-  .noc-domains .dm-domain-identity .dm-tags { flex-direction:row; max-width:100%; }
   .noc-domains .dm-row-selection { top:11px; left:8px; }
   .noc-domains .dm-row-actions { position:absolute; inset:12px 12px auto auto; grid-area:auto; }
   .noc-domains .dm-ssl-cell { display:flex; grid-area:2 / 1 / 4; }
