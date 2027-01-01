@@ -17,3 +17,8 @@ coverage
 **/*.key
 **/*.p12
 **/*.pfx
+
+visual/
+test-results/
+playwright-report/
+playwright.config.mjs

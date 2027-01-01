@@ -9,7 +9,9 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "node --test src/lib/sla-chart.test.js src/lib/engine-health.test.js src/lib/domain-actions.test.js src/lib/global-search.test.js src/lib/dashboard-incidents.test.js src/lib/dashboard-summary.test.js src/lib/api.test.js src/lib/sla-pagination.test.js src/lib/clipboard.test.js src/lib/health-matrix.test.js src/lib/monitoring-results.test.js src/lib/monitoring-stream.test.js src/lib/observation-freshness.test.js src/lib/domain-tags.test.js src/lib/domain-groups.test.js",
-    "lint:pilot": "node scripts/lint-pilot.mjs"
+    "lint:pilot": "node scripts/lint-pilot.mjs",
+    "test:visual": "playwright test",
+    "test:visual:update": "playwright test --update-snapshots=all"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.7.5",
@@ -31,6 +33,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@fontsource/outfit": "^6.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",

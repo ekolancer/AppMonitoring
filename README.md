@@ -44,6 +44,7 @@ To stop the local services and keep your data, run `docker compose -p appmon-lab
 
 The [frontend](frontend) uses React and Vite. Nginx serves the built application. The [backend](backend/src) uses Rust, Axum, and Tokio to serve the API and run background checks. PostgreSQL and TimescaleDB store configuration and observation history.
 
+- [Run visual regression tests on desktop, tablet and mobile](frontend/visual/README.md)
 - [Set up a development environment](docs/03-technical/deployment-guide.md#development)
 - [Follow a check from the dashboard to the database](docs/03-technical/system-architecture.md)
 - [Explore the architecture and data model](docs/02-architecture/README.md)
