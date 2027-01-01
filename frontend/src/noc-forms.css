@@ -10,7 +10,9 @@
 body :is(main, form, [role="dialog"]) :is(
   textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"]),
   button[role="combobox"], .data-file
-):not(.login-otp input, .noc-query input, .dm-search input, .help-search input, .sr-only, [hidden]) {
+):not(.login-otp input, .sr-only, [hidden],
+  :is(.login-field, .noc-query, .dm-search, .help-field, .inc-domain-filter) input
+) {
   min-width: 0;
   max-width: 100%;
   background-color: var(--field-bg);
@@ -62,7 +64,17 @@ body [role="listbox"] [role="option"][data-highlighted] {
   color: #d0f8ff;
 }
 body [role="listbox"] [role="option"][data-state="checked"] { color: var(--field-focus); }
-body :is(.dm-search, .help-search, .noc-query):focus-within {
+/* Icon fields own the surface and focus indicator as a single unit. */
+body :is(.login-field, .dm-search, .help-field, .noc-query, .inc-domain-filter) input {
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  caret-color: var(--field-focus);
+}
+body :is(.dm-search, .help-field, .noc-query, .inc-domain-filter > span:last-child):focus-within {
   border-color: var(--field-focus);
   box-shadow: 0 0 0 3px #184640;
 }

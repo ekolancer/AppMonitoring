@@ -101,6 +101,7 @@ html body button:is(
     opacity: 1;
     filter: none;
   }
+  &.login-submit:disabled { background: #223447; color: #aec0d3; border-color: transparent; }
   &[aria-busy="true"]:disabled { color: #c0cfdf; cursor: progress; }
   @media (max-width: 640px) {
     min-height: 44px;

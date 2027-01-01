@@ -35,7 +35,7 @@ body .page-scope {
   margin-bottom: 6px;
 }
 body :is(.page-scope + h1, .monitoring-detail .monitoring-domain-heading h1,
-  .login-panel h1, .settings-noc .settings-header h2, .users-noc > header h2,
+  .settings-noc .settings-header h2, .users-noc > header h2,
   .session-noc > header h2) {
   font-size: var(--header-title);
   letter-spacing: -.025em;
