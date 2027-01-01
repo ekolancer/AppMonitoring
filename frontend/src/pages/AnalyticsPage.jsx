@@ -1,3 +1,4 @@
+import { areaStyle, chartGrid, chartGuide, seriesStyle } from "../components/chart-style";
 import { HealthBadge, StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { useEffect, useRef, useState } from "react";
@@ -653,15 +654,14 @@ function LatencyBuckets({ aggregate }) {
   return <div className="sla-plot" aria-label="Latensi per jam dalam milidetik">
     <ResponsiveContainer width="100%" height="100%">
       <ComposedChart data={points} margin={{ top: 18, right: 22, bottom: 4 }}>
-        <CartesianGrid vertical={false} stroke="var(--nw-border)" strokeDasharray="4 4" />
+        <CartesianGrid {...chartGrid} syncWithTicks />
         <XAxis type="number" dataKey="at" domain={points.length === 1 ? [ticks[0] - 1800000, ticks[0] + 1800000] : ["dataMin", "dataMax"]}
           ticks={ticks} interval="preserveStartEnd" tickFormatter={hourWib.format}
           tickLine={false} axisLine={false} stroke="var(--nw-text-secondary)" minTickGap={24} />
         <YAxis width={60} unit=" ms" tickLine={false} axisLine={false} stroke="var(--nw-text-secondary)" />
-        <Tooltip cursor={{ stroke: "var(--noc-guide)", strokeDasharray: "3 3" }} labelFormatter={at => wibDateTime.format(at) + " WIB"}
+        <Tooltip cursor={chartGuide} labelFormatter={at => wibDateTime.format(at) + " WIB"}
           formatter={ms => [number(ms, " ms"), "Rata-rata"]} />
-        <Area dataKey="avg_ms" stroke="var(--sla-blue)" strokeWidth={2} fill="var(--sla-blue)"
-          fillOpacity={0.14} dot={{ r: 2 }} connectNulls={false} isAnimationActive={false} />
+        <Area {...areaStyle} type="linear" dataKey="avg_ms" dot={{ r: 2.5, fill: "var(--plot-series)", stroke: "var(--plot-surface)" }} />
       </ComposedChart>
     </ResponsiveContainer>
   </div>;
@@ -770,15 +770,14 @@ export function NetworkStageTrend({ domain, period, dnsOnly = false, visible = t
             {visible && <div className="sla-network-stage-chart" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={data.days}>
-                  <CartesianGrid vertical={false} stroke="var(--nw-border)" />
-                  <XAxis dataKey="day" minTickGap={22} tickFormatter={day => day.slice(8)} />
-                  <YAxis yAxisId="duration" width={55} unit=" ms" />
-                  {metric.failure && <YAxis yAxisId="failures" orientation="right" width={38} allowDecimals={false} />}
-                  <Tooltip cursor={{ stroke: "var(--noc-guide)", strokeDasharray: "3 3" }} formatter={(value, label) => [number(value, label === metric.metric ? " ms" : ""), label]} />
-                  <Legend />
-                  {metric.failure && <Bar yAxisId="failures" dataKey="failure_count" name={metric.failure} fill="var(--sla-failures, var(--sla-rose))" isAnimationActive={false} />}
-                  <Line yAxisId="duration" dataKey="avg_ms" name={metric.metric} stroke="var(--sla-blue)"
-                    connectNulls={false} dot={{ r: 2 }} isAnimationActive={false} />
+                  <CartesianGrid {...chartGrid} syncWithTicks />
+                  <XAxis axisLine={false} tickLine={false} dataKey="day" minTickGap={22} tickFormatter={day => day.slice(8)} />
+                  <YAxis stroke="var(--plot-series)" axisLine={false} tickLine={false} yAxisId="duration" width={55} unit=" ms" />
+                  {metric.failure && <YAxis stroke="var(--plot-fail)" axisLine={false} tickLine={false} yAxisId="failures" orientation="right" width={38} allowDecimals={false} />}
+                  <Tooltip cursor={chartGuide} formatter={(value, label) => [number(value, label === metric.metric ? " ms" : ""), label]} />
+                  <Legend align="left" iconSize={10} />
+                  {metric.failure && <Bar yAxisId="failures" dataKey="failure_count" name={metric.failure} fill="var(--plot-fail)" radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false} />}
+                  <Line yAxisId="duration" dataKey="avg_ms" name={metric.metric} {...seriesStyle} dot={{ r: 2 }} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>}

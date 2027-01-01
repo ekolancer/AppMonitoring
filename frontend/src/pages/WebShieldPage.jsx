@@ -721,7 +721,7 @@ function Overview({ navigate }) {
                       <span>{item.agent_name}</span>
                       <strong>{count(item.high_risks)}</strong>
                       <div aria-hidden="true">
-                        <div style={{ width: ((item.high_risks ?? 0) / max) * 100 + "%" }} />
+                        <div className="plot-risk-bar" style={{ width: ((item.high_risks ?? 0) / max) * 100 + "%" }} />
                       </div>
                     </li>
                   ))}
@@ -744,7 +744,7 @@ function Overview({ navigate }) {
                       cy="9"
                       r="2.7"
                       transform={`rotate(${i * 5} 88 88)`}
-                      fill={i < Math.round(fraction * 72) ? "var(--mint)" : "#34465b"}
+                      fill={i < Math.round(fraction * 72) ? "var(--plot-mint)" : "var(--plot-track)"}
                     />
                   ))}
                 </svg>

@@ -45,11 +45,11 @@ function SecurityResults({ data, domain }) {
         <svg viewBox="0 0 120 120" aria-hidden="true">
           {Array.from({ length: 60 }, (_, i) => (
             <circle key={i} cx="60" cy="6" r="2.1" transform={`rotate(${i * 6} 60 60)`}
-              fill={score != null && i < Math.round(score * 0.6) ? "currentColor" : "var(--nw-border-strong)"} />
+              fill={score != null && i < Math.round(score * 0.6) ? "currentColor" : "var(--plot-track)"} />
           ))}
         </svg>
         <strong>{score ?? "—"}</strong>
-        <span>Skor</span>
+        <span>Skor / 100</span>
       </div>
       <div className="security-domain">
         <h2>{domain}</h2>

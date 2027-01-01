@@ -1,3 +1,4 @@
+import { areaStyle, chartGrid, chartGuide } from "../components/chart-style";
 import { ContentState, DomainEmpty } from "@/components/ContentState";
 import { DomainTable } from "../components/DomainTable";
 import { DashboardPreferenceBar } from "../components/DashboardPreferenceBar";
@@ -258,7 +259,7 @@ export function DashboardPage({
                     <svg viewBox="0 0 140 140" aria-hidden="true">
                       {Array.from({ length: 48 }, (_, i) =>
                         <path key={i} d="M70 5v9" transform={`rotate(${-128 + i * 256 / 47} 70 70)`}
-                          stroke={i < Math.round(uptime * .48) ? "var(--mint)" : "#394c61"} strokeWidth="4" />)}
+                          stroke={i < Math.round(uptime * .48) ? "var(--dial-ink)" : "var(--plot-track)"} strokeWidth="4" />)}
                     </svg>
                     <strong>{uptimeDisplay}</strong>
                     <span>{healthTone === "critical" ? "Critical" : healthTone === "unknown" ? "—" : healthLabel}</span>
@@ -312,7 +313,7 @@ export function DashboardPage({
                   <div className="dashboard-latency-chart">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                        <CartesianGrid vertical={false} syncWithTicks stroke="var(--dashboard-chart-grid)" />
+                        <CartesianGrid {...chartGrid} syncWithTicks />
                         <XAxis dataKey="ts" type="number" scale="time"
                           domain={singleTime == null ? ["dataMin", "dataMax"] : [singleTime - 60000, singleTime + 60000]}
                           ticks={singleTime == null ? undefined : [singleTime]} tickCount={5}
@@ -320,20 +321,17 @@ export function DashboardPage({
                           tickLine={false} minTickGap={32} tick={{ fill: "var(--nw-text-secondary)", fontSize: 11 }} />
                         <YAxis width={58} domain={[0, "auto"]} tickFormatter={value => `${value} ms`}
                           axisLine={false} tickLine={false} tick={{ fill: "var(--nw-text-secondary)", fontSize: 11 }} />
-                        <Tooltip cursor={{ stroke: "var(--noc-guide)", strokeDasharray: "3 3" }}
+                        <Tooltip cursor={chartGuide}
                           formatter={value => [`${value} ms`, "Rata-rata interval"]}
                           labelFormatter={value => `${new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB`} />
-                        <Area type="linear" dataKey="latency_ms"
-                          stroke="var(--dashboard-latency-series)" strokeWidth={2.5}
-                          fill="var(--dashboard-latency-series)" fillOpacity={0.13}
-                          baseValue={0} connectNulls={false}
+                        <Area {...areaStyle} type="linear" dataKey="latency_ms"
+                          baseValue={0}
                           dot={({ cx, cy, index }) => {
                             if (!Number.isFinite(cx) || !Number.isFinite(cy) ||
                               !Number.isFinite(chartData[index]?.latency_ms)) return null;
                             return <circle key={index} cx={cx} cy={cy} r={3} strokeWidth={2}
                               fill="var(--nw-surface)" stroke="var(--dashboard-latency-series)" />;
-                          }}
-                          isAnimationActive={false} />
+                          }} />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>

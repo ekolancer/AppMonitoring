@@ -35,9 +35,9 @@ function display(value) {
 }
 
 function MonthColumn({ month, selected, onSelect, onPreview }) {
-  const height = Math.round((month.value ?? 0) * scaleSteps / 100);
+  const height = month.value > 0 ? Math.max(1, Math.round(month.value * scaleSteps / 100)) : 0;
   return (
-    <button type="button" className="dashboard-trend-month"
+    <button type="button" className="dashboard-trend-month" data-empty={month.value === null}
       onMouseEnter={() => onPreview(month.index)} onMouseLeave={() => onPreview(null)}
       onFocus={() => onPreview(month.index)} onBlur={() => onPreview(null)}
       aria-pressed={selected} onClick={onSelect}
@@ -104,7 +104,7 @@ export function GlobalTrend() {
       </header>
       <div className="dashboard-trend-summary">
         <div className="dashboard-trend-reading">
-          <div><strong>{display(average)}</strong><span>Uptime tahunan</span></div>
+          <div><strong>{display(average)}</strong><span tabIndex={0} data-noc-tip="Rata-rata bulan yang memiliki data">Uptime tahunan</span></div>
 
         </div>
         {active && <div className="dashboard-trend-detail" aria-live="polite">

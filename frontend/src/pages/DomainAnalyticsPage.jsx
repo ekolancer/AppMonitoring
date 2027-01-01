@@ -1,3 +1,4 @@
+import { areaStyle, chartGrid, chartGuide } from "../components/chart-style";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { TablePager } from "@/components/TablePager";
@@ -84,19 +85,15 @@ function AvailabilityTrend({ domain, start, end, incidents, reportError }) {
       <div className="da-chart" role="img" aria-label="Grafik persentase sampel berhasil per hari dalam WIB">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={current.points} margin={{ top: 12, right: 10, bottom: 0, left: -18 }}>
-            <defs><linearGradient id="da-uptime-fill" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#55ceb3" stopOpacity=".3" /><stop offset="100%" stopColor="#55ceb3" stopOpacity=".03" />
-            </linearGradient></defs>
-            <CartesianGrid stroke="#2a394d" vertical={false} strokeDasharray="3 4" />
+            <CartesianGrid {...chartGrid} syncWithTicks />
             <XAxis dataKey="day" type="number" domain={[current.points[0].day, lastPoint + dayMs]} ticks={current.points.map(point => point.day)} minTickGap={16}
-              tickFormatter={value => dayLabel.format(new Date(value))} tick={{ fill: "#a8b9ce", fontSize: 11 }} />
+              tickFormatter={value => dayLabel.format(new Date(value))} axisLine={false} tickLine={false} tick={{ fill: "var(--plot-label)", fontSize: 11 }} />
             <YAxis domain={[axisFloor, 100]} ticks={axisFloor === 90 ? [90, 92.5, 95, 97.5, 100] : axisFloor === 75 ? [75, 80, 85, 90, 95, 100] : [0, 25, 50, 75, 100]} tickFormatter={value => value + "%"}
-              tick={{ fill: "#a8b9ce", fontSize: 11 }} />
+              axisLine={false} tickLine={false} tick={{ fill: "var(--plot-label)", fontSize: 11 }} />
             {incidentDays.map(day => <ReferenceArea key={day} x1={day} x2={Math.min(day + dayMs, lastPoint + dayMs)}
-              fill="#ffcd77" fillOpacity={0.08} stroke="none" />)}
-            <Tooltip cursor={{ stroke: "var(--noc-guide)", strokeDasharray: "3 3" }} labelFormatter={value => dayLabel.format(new Date(value))} formatter={value => [percent(value), "Uptime sampel"]} />
-            <Area dataKey="uptime" type="linear" stroke="#66d8be" strokeWidth={2} fill="url(#da-uptime-fill)"
-              connectNulls={false} dot={{ r: 3.5, fill: "#4cddba", stroke: "#141f2e" }} isAnimationActive={false} />
+              fill="var(--plot-warn)" fillOpacity={0.18} stroke="none" />)}
+            <Tooltip cursor={chartGuide} labelFormatter={value => dayLabel.format(new Date(value))} formatter={value => [percent(value), "Uptime sampel"]} />
+            <Area {...areaStyle} type="linear" dataKey="uptime" dot={{ r: 2.5, fill: "var(--plot-series)", stroke: "var(--plot-surface)" }} />
           </AreaChart>
         </ResponsiveContainer>
       </div>}

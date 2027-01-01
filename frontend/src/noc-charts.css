@@ -1,0 +1,145 @@
+/* Page 25 · Plot colours are independent of operational status badges. */
+:root {
+  --plot-surface: #141f2e;
+  --plot-label: #a4b5c9;
+  --plot-grid: #273648;
+  --plot-track: #35465b;
+  --plot-guide: #8298af;
+  --plot-series: #77baff;
+  --plot-mint: #4cddba;
+  --plot-warn: #ffca74;
+  --plot-baseline: #ff9a53;
+  --plot-fail: #ff818d;
+}
+[data-theme="light"] {
+  --plot-surface: #fff;
+  --plot-label: #465d74;
+  --plot-grid: #dce5ee;
+  --plot-track: #d0ddea;
+  --plot-guide: #63788e;
+  --plot-series: #1769b5;
+  --plot-mint: #008468;
+  --plot-warn: #aa7100;
+  --plot-baseline: #b74b00;
+  --plot-fail: #c62c44;
+}
+.recharts-cartesian-axis-tick-value,
+.recharts-legend-item-text,
+.dashboard-trend-month-label,
+.health-day-number {
+  font-variant-numeric: tabular-nums;
+}
+.recharts-cartesian-axis-tick-value { font-size: 11px; }
+.recharts-xAxis .recharts-cartesian-axis-tick-value { fill: var(--plot-label); }
+.recharts-legend-wrapper .recharts-default-legend { font-size: 12px; line-height: 20px; }
+body .monitoring-detail .monitoring-chart {
+  --monitoring-chart-series: var(--plot-series);
+  --monitoring-baseline: var(--plot-baseline);
+}
+body .noc-dashboard .dashboard-overview { --dashboard-latency-series: var(--plot-series); }
+.noc-dial { --dial-ink: var(--plot-mint); }
+.noc-dial:is([data-health="unstable"],[data-health="degraded"]) { --dial-ink: var(--plot-warn); }
+.noc-dial[data-health="critical"] { --dial-ink: var(--plot-fail); }
+.noc-dial[data-health="unknown"] { --dial-ink: var(--plot-track); }
+
+/* Keep all fourteen rows inside the latency panel's height. */
+body .noc-dashboard .dashboard-trend-dots i {
+  width: auto;
+  height: min(76%, 9px);
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--plot-track);
+  place-self: center;
+}
+body .noc-dashboard .dashboard-trend-dots i[data-filled=true] {
+  background: color-mix(in srgb, var(--plot-mint) 66%, var(--plot-surface));
+}
+body .noc-dashboard .dashboard-trend-dots i[data-tip=true][data-filled=true] {
+  background: var(--plot-mint);
+}
+body .noc-dashboard .dashboard-trend-month[data-empty=false] i[data-zero=true] {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--plot-fail);
+}
+.dashboard-trend-month:is(:focus-visible,:hover,[aria-pressed=true]) i[data-tip=true] {
+  outline: 1px solid var(--nw-text);
+  outline-offset: 2px;
+}
+.health-month-grid .health-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+}
+.health-month-grid .health-day .health-day-shape {
+  position: static;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.health-day.is-selected .health-day-shape { box-shadow: 0 0 0 1px var(--nw-text); }
+.da-heatmap-table td[data-state="measured"] button {
+  background: color-mix(in srgb, var(--plot-mint) var(--da-heat-strength, 0%), var(--plot-surface));
+  color: var(--nw-text);
+}
+.da-heatmap-table td[data-state="unknown"] button { color: var(--plot-label); }
+.da-heatmap-table td[data-state="measured"] button:is(:focus-visible,:hover) {
+  outline: 2px solid var(--plot-mint);
+  outline-offset: -2px;
+}
+.noc-dashboard .noc-meter { mask: none; border-radius: 5px; overflow: hidden; }
+.noc-dashboard .noc-meter > *,
+.noc-incident-page .inc-summary-value .inc-queue-bar > span { min-width: 0; }
+body .noc-timing i { background: var(--plot-series); }
+body .noc-timing i[data-peak=true] { background: var(--plot-mint); }
+body :is(.sla-meter-track,.da-meter,.inc-duration-track,.noc-timing dd span,.noc-storage-track) {
+  background-color: var(--plot-track);
+  border-radius: 6px;
+}
+body .plot-risk-bar { background-color: var(--plot-fail); border-radius: 4px; }
+:is(.security-job,.nt-notice) progress {
+  appearance: none;
+  background: var(--plot-track);
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+:is(.security-job,.nt-notice) progress::-webkit-progress-bar { background: var(--plot-track); }
+:is(.security-job,.nt-notice) progress::-webkit-progress-value { background: var(--plot-mint); }
+:is(.security-job,.nt-notice) progress::-moz-progress-bar { background: var(--plot-mint); }
+.health-month-calendar .health-month-grid { grid-template-rows: repeat(var(--health-month-rows), 44px); }
+.domain-trace svg { color: var(--plot-series); }
+.domain-trace .trace-axis { stroke: var(--plot-track); }
+.domain-trace .trace-gap { stroke: var(--plot-warn); }
+.monitoring-detail .monitoring-sparkline.tone-green { color: var(--plot-mint); }
+.monitoring-detail .monitoring-sparkline.tone-cyan { color: var(--plot-series); }
+
+.shell-storage-meter {
+  --nw-border-strong: var(--plot-track);
+  --shell-storage-accent: var(--plot-mint);
+}
+.shell-storage-meter[data-level="warning"] { --shell-storage-accent: var(--plot-warn); }
+.shell-storage-meter[data-level="critical"] { --shell-storage-accent: var(--plot-fail); }
+.monitoring-detail .monitoring-timeline-list > li {
+  position: relative;
+  padding-inline-start: 20px;
+  border-top: 0;
+}
+.monitoring-timeline-list > li::before {
+  content: "";
+  position: absolute;
+  inset: 18px auto auto 1px;
+  width: 8px;
+  height: 8px;
+  background: var(--plot-series);
+  border-radius: 50%;
+}
+.monitoring-timeline-list > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 30px auto -14px 4px;
+  width: 2px;
+  background: var(--plot-track);
+}

@@ -15,6 +15,7 @@ import "./noc-actions.css"
 import "./noc-badges.css"
 import "./noc-popovers.css"
 import "./noc-navigation.css"
+import "./noc-charts.css"
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -1,3 +1,4 @@
+import { areaStyle, chartGrid, chartGuide } from "./chart-style";
 import { ContentState } from "@/components/ContentState";
 import { useEffect, useState } from "react";
 import {
@@ -134,7 +135,7 @@ export function LatencyChart({ domain, checkedAt, baseline, config, onClose }) {
           <div className="monitoring-chart-plot">
             <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={50} onResize={setPlotWidth}>
               <AreaChart data={points} margin={{ top: 8, right: validBaseline == null ? 12 : 54, bottom: 4 }}>
-                <CartesianGrid syncWithTicks stroke="var(--monitoring-chart-grid)" />
+                <CartesianGrid {...chartGrid} syncWithTicks />
                 <XAxis dataKey="time" type="number" scale="time" domain={[start, end]}
                   allowDataOverflow ticks={timeTicks} interval="preserveStartEnd" minTickGap={12} axisLine={false}
                   tickLine={false} tickMargin={10} height={30}
@@ -144,7 +145,7 @@ export function LatencyChart({ domain, checkedAt, baseline, config, onClose }) {
                   axisLine={false} tickLine={false}
                   tick={{ fill: "var(--nw-text-secondary)", fontSize: 11 }}
                   tickFormatter={(value) => format.format(value)} />
-                <Tooltip filterNull={false} cursor={{ stroke: "var(--nw-border)", strokeDasharray: "3 3" }}
+                <Tooltip filterNull={false} cursor={chartGuide}
                   content={({ active, label, payload }) => {
                     if (!active || label == null) return null;
                     const point = payload?.[0]?.payload || points.find(({ time }) => time === Number(label));
@@ -174,18 +175,17 @@ export function LatencyChart({ domain, checkedAt, baseline, config, onClose }) {
                     label={{ position: "right", value: format.format(validBaseline),
                       fill: "var(--monitoring-baseline)", fontSize: 11, fontWeight: 700 }} />
                 )}
-                <Area type="linear" dataKey="latency_ms" name={seriesLabel}
-                  stroke={raw ? "none" : "var(--monitoring-chart-series)"} strokeWidth={2.5}
-                  fill={raw ? "none" : "var(--monitoring-chart-series)"} fillOpacity={0.15}
-                  baseValue={ticks[0]} connectNulls={false}
+                <Area {...areaStyle} type="linear" dataKey="latency_ms" name={seriesLabel}
+                  stroke={raw ? "none" : "var(--monitoring-chart-series)"}
+                  fill={raw ? "none" : "var(--monitoring-chart-series)"}
+                  baseValue={ticks[0]}
                   dot={({ cx, cy, index }) => {
                     if (!Number.isFinite(cx) || !Number.isFinite(cy) ||
                       !Number.isFinite(points[index]?.latency_ms)) return null;
                     if (!raw && points.length > 48 && (Number.isFinite(points[index - 1]?.latency_ms) ||
                       Number.isFinite(points[index + 1]?.latency_ms))) return null;
                     return <circle key={index} cx={cx} cy={cy} r={2.5} fill="var(--monitoring-chart-series)" />;
-                  }}
-                  activeDot={{ r: 4, fill: "var(--monitoring-chart-series)" }} isAnimationActive={false} />
+                  }} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
