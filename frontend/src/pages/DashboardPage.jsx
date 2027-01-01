@@ -8,7 +8,7 @@ import { MonitoringFreshness } from "../components/MonitoringFreshness";
 import { MonitoringEngineHealth } from "../components/MonitoringEngineHealth";
 import {
   Maximize2, RefreshCw, LayoutGrid, List, Table2,
-  ChevronDown, SlidersHorizontal
+  ChevronDown, SlidersHorizontal, Globe, ShieldAlert, Activity
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
@@ -29,9 +29,9 @@ import { dashboardGroups } from "../lib/domain-groups";
 
 import "./noc-dashboard.css";
 
-function Metric({ title, value, segments, children }) {
+function Metric({ icon: Icon, title, value, segments, children }) {
   return <div className="noc-metric">
-    <h2>{title}</h2>
+    <h2><Icon size={18} aria-hidden="true" />{title}</h2>
     <div><strong>{value}</strong>
       <span className="noc-meter" aria-hidden="true">
         {segments.map(([count, color], i) => count > 0 &&
@@ -269,15 +269,15 @@ export function DashboardPage({
                     <small>Auto scan {schedStatus?.enabled && schedStatus.interval_label ? "setiap " + schedStatus.interval_label : autoScanStatus}</small>
                   </div>
                 </div>
-                <Metric title="Total domain" value={stats.total}
+                <Metric icon={Globe} title="Total domain" value={stats.total}
                   segments={[[stats.online,"var(--mint)"],[stats.offline,"var(--red)"],[stats.total-observed,"var(--nw-border)"]]}>
                   {stats.online} online · {stats.offline} offline{stats.total > observed && ` · ${stats.total-observed} lainnya`}
                 </Metric>
-                <Metric title="Peringatan SSL" value={sslWarn}
+                <Metric icon={ShieldAlert} title="Peringatan SSL" value={sslWarn}
                   segments={[[ssl.invalid+ssl.critical,"var(--red)"],[ssl.warning,"#ffca74"],[stats.total-sslWarn,"var(--nw-border)"]]}>
                   {ssl.critical} kritis · {ssl.warning} informasi{ssl.invalid > 0 && ` · ${ssl.invalid} tidak valid`}
                 </Metric>
-                <Metric title="Kesehatan aplikasi" value={stats.counts.healthy}
+                <Metric icon={Activity} title="Kesehatan aplikasi" value={stats.counts.healthy}
                   segments={[[stats.counts.healthy,"#77baff"],[stats.total-stats.counts.healthy,"var(--nw-border)"]]}>
                   Healthy · {stats.total-stats.counts.healthy} lainnya
                 </Metric>

@@ -50,8 +50,8 @@ function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck
       data-domain-status={paused ? "paused" : st}
       data-domain-health={health}
       className={cn(
-        "monitor-domain-card group relative flex flex-col p-4 rounded-md border bg-nw-surface h-[200px] cursor-pointer overflow-hidden transition-all duration-300 animate-in fade-in slide-in-from-bottom-3 fill-mode-both",
-        "hover:-translate-y-1 hover:shadow-lg hover:border-nw-primary/30",
+        "monitor-domain-card group relative flex flex-col p-4 rounded-md border bg-nw-surface h-[200px] cursor-pointer overflow-hidden transition-colors duration-150 animate-in fade-in slide-in-from-bottom-3 fill-mode-both",
+        "hover:border-nw-primary/30",
         borderColor,
         entry._checking && "border-nw-primary",
         paused && "border-dashed"
