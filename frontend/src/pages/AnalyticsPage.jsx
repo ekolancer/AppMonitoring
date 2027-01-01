@@ -112,7 +112,7 @@ function Summary({ items }) {
 }
 
 function Sections({ label, items, current, onChange }) {
-  return <nav className="sla-sections" aria-label={label}>
+  return <nav className="sla-sections" data-noc-tabs="" aria-label={label}>
     {items.map(([key, text]) => <button key={key} type="button" aria-pressed={key === current}
       onClick={() => onChange(key)}>{text}</button>)}
   </nav>;

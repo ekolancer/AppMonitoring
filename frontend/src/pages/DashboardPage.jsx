@@ -369,7 +369,7 @@ export function DashboardPage({
               <button className="noc-filter" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
                 <SlidersHorizontal size={15} />Filter{filter !== "all" || activeDomain ? " aktif" : ""}
               </button>
-              <div className="dashboard-layout-toggle" role="group" aria-label="Layout domain">
+              <div className="dashboard-layout-toggle" data-noc-segments="" role="group" aria-label="Layout domain">
                 <button type="button" aria-label="Kartu" data-noc-tip="Kartu" aria-pressed={layout === "cards"} onClick={() => setDashboardLayout("cards")}><LayoutGrid size={16} aria-hidden="true" /><span>Kartu</span></button>
                 <button type="button" aria-label="List" data-noc-tip="List" aria-pressed={layout === "list"} onClick={() => setDashboardLayout("list")}><List size={16} aria-hidden="true" /><span>List</span></button>
                 <button type="button" aria-label="Tabel" data-noc-tip="Tabel" aria-pressed={layout === "table"} onClick={() => setDashboardLayout("table")}><Table2 size={16} aria-hidden="true" /><span>Tabel</span></button>

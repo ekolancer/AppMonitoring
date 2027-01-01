@@ -732,7 +732,7 @@ export function DetailPage({ metadata, isAdmin, serviceTypes, onMetadataSaved, o
               if (value === "config") setConfigVisited(true);
               setSection(value);
             }}>
-            <Tabs.List className="domain-sections" aria-label="Bagian detail domain">
+            <Tabs.List className="domain-sections" data-noc-tabs="" aria-label="Bagian detail domain">
               {sections.map(([key, label, Icon]) =>
                 <Tabs.Trigger value={key} key={key}>
                   <Icon size={16} aria-hidden="true" />{label}

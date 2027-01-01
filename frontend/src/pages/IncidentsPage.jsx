@@ -958,7 +958,7 @@ export function IncidentsPage({ unread, notificationRequest, onSelect, linkedInc
         {actionError && <p role="alert" className="inc-feedback inc-error">{actionError}</p>}
         {notice && <p role="status" className="inc-feedback inc-success">{notice}</p>}
 
-        <nav className="noc-incident-nav" aria-label="Bagian Insiden dan Alert">
+        <nav className="noc-incident-nav" data-noc-tabs="" aria-label="Bagian Insiden dan Alert">
           {sections.map(([id, label]) => <button key={id} type="button" aria-pressed={section === id}
             onClick={() => setSection(id)}>{label}</button>)}
         </nav>

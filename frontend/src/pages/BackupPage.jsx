@@ -170,7 +170,7 @@ export function BackupPage({ username }) {
         <h1>Backup &amp; Pemulihan</h1><RoleBadge admin>Admin</RoleBadge>
         <p className="data-muted">Kelola arsip AppMon Rust atau pulihkan histori dari NetWatch.</p>
       </header>
-      <nav className="backup-nav" aria-label="Bagian backup">
+      <nav className="backup-nav" data-noc-tabs="" aria-label="Bagian backup">
         {sections.map(name => <button key={name} type="button" aria-pressed={section === name}
           onClick={() => showSection(name)}>{name}</button>)}
       </nav>

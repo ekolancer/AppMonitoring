@@ -93,7 +93,7 @@ export function AddModal({ onClose, onAdd, className }) {
 
         <div className="space-y-4 py-4">
           {/* Mode Switcher */}
-          <div className="flex gap-2 p-1.5 bg-[#1C2434] border border-[#2E3A47] rounded-sm">
+          <div data-noc-segments="" role="group" aria-label="Mode tambah domain" className="flex gap-2 p-1.5 rounded-sm">
             {[["single", t.singleDomain], ["bulk", t.bulkDomain]].map(([m, lbl]) => (
               <button
                 key={m}

@@ -225,7 +225,7 @@ export function LoginPage({ onLoginIntent }) {
                     <div
                       role="group"
                       aria-label="Metode verifikasi"
-                      className="login-method"
+                      className="login-method" data-noc-segments=""
                     >
                       {["Autentikator", "Kode pemulihan"].map(
                         (label, index) => (

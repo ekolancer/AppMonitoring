@@ -787,7 +787,7 @@ export function WebShieldPage({ domains = [], username }) {
         </RoleBadge>
         <p>Agent, bukti deteksi, dan keputusan operator.</p>
       </header>
-      <nav aria-label="Bagian WebShield">
+      <nav aria-label="Bagian WebShield" data-noc-tabs="">
         {tabs.map(([name, Icon]) => (
           <button key={name} aria-current={name === tab ? "page" : undefined} onClick={() => navigate(name)}>
             <Icon />

@@ -73,7 +73,7 @@ export function IncidentSummary({ observedAt, onIncident }) {
         <h2><RadioTower size={18} aria-hidden="true" /> Insiden</h2>
         <button type="button" onClick={() => onIncident(null)}>Semua insiden <ChevronRight size={16} /></button>
       </header>
-      <div className="watch-switch" role="group" aria-label="Tampilkan insiden">
+      <div className="watch-switch" data-noc-segments="" role="group" aria-label="Tampilkan insiden">
         {Object.entries({ active: "Aktif", recent: "Dikonfirmasi dalam 24 jam" }).map(([key, label]) =>
           <button key={key} type="button" aria-pressed={view === key} onClick={() => setSelection(key)}>
             {label}<strong>{data?.[key].total ?? "—"}</strong>

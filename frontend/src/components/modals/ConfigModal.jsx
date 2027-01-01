@@ -267,7 +267,7 @@ export function ConfigModal({ onClose, config, schedStatus, onSave, intervalOpti
               </details>
             </TabsContent>
             <TabsContent forceMount data-panel="alerts" value="alerts" className="space-y-5 pt-3">
-              <div className="settings-groups" role="group" aria-label="Kategori alert">
+              <div className="settings-groups" data-noc-segments="" role="group" aria-label="Kategori alert">
                 {Object.entries({telegram: "Telegram", credentials: "Kredensial & bot", offline: "Offline & flapping", latency: "Latensi"}).map(([key, label]) =>
                   <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</button>)}
               </div>

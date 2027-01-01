@@ -54,7 +54,7 @@ export function DomainHourlyHeatmap({ heatmap }) {
   return <section className="da-incidents da-heatmap" aria-labelledby="domain-hourly-heatmap">
     <header className="da-table-title">
       <h2 id="domain-hourly-heatmap"><LayoutGrid />Heatmap insiden dan latensi</h2>
-      <div className="da-heatmap-controls" role="group" aria-label="Metrik heatmap">
+      <div className="da-heatmap-controls" data-noc-segments="" role="group" aria-label="Metrik heatmap">
         {modes.map(item => <button key={item.key} type="button" className="da-action"
           aria-pressed={mode === item.key} onClick={() => { setMode(item.key); setDetail(""); }}>{item.label}</button>)}
       </div>
@@ -80,7 +80,7 @@ export function DomainHourlyHeatmap({ heatmap }) {
         </tr>)}</tbody>
       </table>
     </div>
-    <div className="da-hours" role="group" aria-label="Jam WIB">
+    <div className="da-hours" data-noc-segments="" role="group" aria-label="Jam WIB">
       {["00–07", "08–15", "16–23"].map((label, index) =>
         <button type="button" className="da-action" key={label} aria-pressed={block === index}
           onClick={() => { setBlock(index); setDetail(""); }}>{label}</button>)}

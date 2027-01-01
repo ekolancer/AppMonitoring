@@ -16,12 +16,12 @@ body [role="button"]:focus-visible {
 
 html body button:is(
   [data-action], .session-primary, .session-mfa > button, .quick-checks button, .quick-history-toggle, .nw-btn-primary, .nw-btn-secondary, .dm-button,
-  .monitoring-button, .inc-button, .data-action, .da-action, .ws-button,
+  .monitoring-button, .inc-button, .data-action, .da-action:where(:not([data-noc-segments] > button)), .ws-button,
   .noc-check, .noc-filter, .wall-button, .login-submit, .noc-state-action,
   .security-toolbar > button, .security-actions button, .quick-save, .quick-archive,
   .users-primary, .users-actions button, .users-delete button, .session-danger,
   .session-actions button, .session-retry, .noc-add-footer button,
-  .dashboard-layout-toggle button, .monitor-sync button
+  .monitor-sync button
 ):not([role="combobox"], .data-file, .monitoring-range-trigger) {
   --fill: var(--action-surface);
   --ink: var(--action-ink);
@@ -113,12 +113,6 @@ html body button:is(
   }
 }
 
-body .noc-dashboard .dashboard-layout-toggle {
-  background: none;
-  border: 0;
-  padding: 4px;
-  gap: 6px;
-}
 body .noc-add-submit > span { background: #0d152129; color: inherit; font-size: 12px; }
 body button:is(.dm-icon-button, .domain-actions-trigger, .monitor-domain-icon:not(.domain-star), .noc-dismiss) {
   border-radius: 8px;
@@ -153,13 +147,6 @@ html body .inc-calendar .inc-month button.inc-button {
   padding: 0;
   width: 36px;
   min-height: 36px;
-}
-body .ws-noc > nav button[aria-current="page"],
-body :is(.sla-sections, .backup-nav, .noc-incident-nav) button[aria-pressed="true"],
-body .domain-sections button[aria-selected="true"] {
-  background-color: #184640;
-  border-color: #25715e;
-  color: var(--action-accent);
 }
 @media (max-width: 359px) {
   body .dm-delete-dialog .noc-archive-actions > button { width: 100%; }
