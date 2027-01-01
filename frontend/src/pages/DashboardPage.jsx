@@ -1,3 +1,5 @@
+import { PageScope } from "../components/PageScope";
+import { Activity as ScopeIcon } from "lucide-react";
 import { areaStyle, chartGrid, chartGuide } from "../components/chart-style";
 import { ContentState, DomainEmpty } from "@/components/ContentState";
 import { DomainTable } from "../components/DomainTable";
@@ -229,6 +231,7 @@ export function DashboardPage({
         {/* ── Page Header ── */}
         <div className="noc-heading">
           <div>
+            <PageScope icon={ScopeIcon}>Monitoring</PageScope>
             <h1 className="text-xl font-semibold text-nw-text">{t.dashboard || "Dashboard"}</h1>
             <MonitoringFreshness entries={entries} updatedAt={updatedAt} now={now}
               error={refreshError} onRetry={onRetry} suspendedFilter={suspendedFilter} />
@@ -356,7 +359,7 @@ export function DashboardPage({
 
 
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-3 duration-500">
-          <div className="dashboard-toolbar">
+          <div className="dashboard-toolbar" role="group" aria-label="Tampilan dan filter domain">
             <h2 className="noc-domain-title">Domain <small>{filtered.length} hasil</small></h2>
             <div className="dashboard-toolbar-tags"><TagFilterBar entries={domainScope.rows[filter]} activeTag={activeTag} onTagChange={setActiveTag} /></div>
             <div className="dashboard-toolbar-actions">

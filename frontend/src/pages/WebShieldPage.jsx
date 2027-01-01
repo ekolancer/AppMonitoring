@@ -1,3 +1,5 @@
+import { PageScope } from "../components/PageScope";
+import { ShieldAlert as HeaderIcon } from "lucide-react";
 import { RoleBadge, StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { useToast } from "../components/useToast";
@@ -781,6 +783,7 @@ export function WebShieldPage({ domains = [], username }) {
   return (
     <div className="ws-noc">
       <header>
+        <PageScope icon={HeaderIcon}>Keamanan</PageScope>
         <h1>WebShield</h1>
         <RoleBadge admin={isAdmin}>
           {isAdmin ? "Admin" : "Operator"}

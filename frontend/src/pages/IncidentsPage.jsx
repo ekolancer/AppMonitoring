@@ -1,3 +1,5 @@
+import { PageScope } from "../components/PageScope";
+import { Bell as HeaderIcon } from "lucide-react";
 import { DeliveryBadge, StatusBadge } from "@/components/StatusBadge";
 import { RefreshCw as RepeatIcon, Clock as AckIcon } from "lucide-react";
 import { ContentState } from "@/components/ContentState";
@@ -944,7 +946,11 @@ export function IncidentsPage({ unread, notificationRequest, onSelect, linkedInc
           </Dialog.Portal>
         </Dialog.Root>}
         <header className="inc-header">
-          <div><h1>Insiden &amp; Alert</h1><p>Pantau gangguan layanan, respons tim, dan pengiriman notifikasi.</p></div>
+          <div>
+            <PageScope icon={HeaderIcon}>Operasional</PageScope>
+            <h1>Insiden &amp; Alert</h1>
+            <p>Pantau gangguan layanan, respons tim, dan pengiriman notifikasi.</p>
+          </div>
           <div className="inc-header-actions">
             <button type="button" className="inc-button" aria-label="Pusat notifikasi" aria-pressed={section === "notifications"}
               onClick={() => setSection(section === "notifications" ? "incidents" : "notifications")}>

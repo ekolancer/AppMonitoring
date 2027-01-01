@@ -1,3 +1,5 @@
+import { PageScope } from "../components/PageScope";
+import { CalendarDays as HeaderIcon } from "lucide-react";
 import { areaStyle, chartGrid, chartGuide, seriesStyle } from "../components/chart-style";
 import { HealthBadge, StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
@@ -872,6 +874,7 @@ export function AnalyticsPage({ domains = [], observations = [] }) {
   return <div className="sla-page sla-noc" ref={pageRef}>
     <header className="sla-page-header">
       <div>
+        <PageScope icon={HeaderIcon}>Ketersediaan</PageScope>
         <h1>SLA &amp; Time-series</h1>
         <p className="sla-muted">Ketersediaan, pemulihan insiden, dan latensi per domain.</p>
       </div>

@@ -1,3 +1,5 @@
+import { PageScope } from "../components/PageScope";
+import { Search as HeaderIcon } from "lucide-react";
 import { ContentState } from "@/components/ContentState";
 import { useMemo, useRef, useState } from "react";
 
@@ -44,6 +46,7 @@ export function HelpPage() {
   return (
     <section className="help-noc" aria-labelledby="help-title">
       <header>
+        <PageScope icon={HeaderIcon}>Bantuan</PageScope>
         <h1 id="help-title">Bantuan &amp; Panduan</h1>
         <p>Panduan perilaku aplikasi Rust yang tersedia pada pilot saat ini.</p>
       </header>

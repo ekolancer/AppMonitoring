@@ -1,3 +1,5 @@
+import { PageScope } from "../components/PageScope";
+import { ShieldCheck as HeaderIcon } from "lucide-react";
 import { gradeV } from "../lib/helpers";
 import { JobBadge, RoleBadge, StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
@@ -147,6 +149,7 @@ export function SecurityPage({ domains = [], username }) {
   ];
   return <div className="security-noc">
     <header>
+      <PageScope icon={HeaderIcon}>Keamanan</PageScope>
       <h1>Security Scan</h1>
       <RoleBadge admin={isAdmin}>{isAdmin ? "Admin" : "Operator"}</RoleBadge>
       <p>Periksa hasil TLS, header, path, dan port untuk domain terdaftar sesuai kebijakan admin.</p>

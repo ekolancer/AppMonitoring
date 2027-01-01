@@ -1,3 +1,5 @@
+import { PageScope } from "../components/PageScope";
+import { ChartNoAxesCombined as HeaderIcon } from "lucide-react";
 import { areaStyle, chartGrid, chartGuide } from "../components/chart-style";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
@@ -262,6 +264,7 @@ export function DomainAnalyticsPage({ domain, entry, onBack }) {
     <button type="button" className="da-back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Detail Domain</button>
     <header className="da-header">
       <div>
+        <PageScope icon={HeaderIcon}>Monitoring</PageScope>
         <h1>Analitik Domain</h1>
         <div className="da-identity">
           <span>{domain}</span>

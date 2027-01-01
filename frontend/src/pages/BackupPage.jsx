@@ -1,3 +1,5 @@
+import { PageScope } from "../components/PageScope";
+import { Database as HeaderIcon } from "lucide-react";
 import { JobBadge, RoleBadge, StatusBadge } from "@/components/StatusBadge";
 import { ContentState } from "@/components/ContentState";
 import { Trash2 as OverlayIcon } from "lucide-react";
@@ -167,6 +169,7 @@ export function BackupPage({ username }) {
   return <div className="data-page backup-noc">
     <div className="data-stack">
       <header className="backup-intro">
+        <PageScope icon={HeaderIcon}>Administrasi</PageScope>
         <h1>Backup &amp; Pemulihan</h1><RoleBadge admin>Admin</RoleBadge>
         <p className="data-muted">Kelola arsip AppMon Rust atau pulihkan histori dari NetWatch.</p>
       </header>

@@ -1,0 +1,225 @@
+/* Page 27 · Header surfaces and local actions. Keep menu content, table
+   controls and form buttons under their own component rules. */
+:root {
+  --header-fill: #19283a;
+  --header-edge: #31445a;
+  --header-label: #77baff;
+  --header-pad: 18px;
+  --header-title: 29px;
+}
+[data-theme="light"] {
+  --header-fill: var(--nw-surface-2);
+  --header-edge: var(--nw-border);
+  --header-label: var(--plot-series);
+}
+body :is(.noc-heading, .monitoring-detail .monitoring-toolbar, .noc-domains .dm-page-heading,
+  .noc-incident-page .inc-header, .sla-noc .sla-page-header, .report-intro, .backup-intro,
+  .security-noc > header, .ws-noc > header, .help-noc > header, .da-page .da-header) {
+  min-width: 0;
+  padding: var(--header-pad);
+  background: var(--nw-surface);
+  border: 1px solid var(--nw-border);
+  border-radius: 14px;
+  box-shadow: none;
+}
+body .page-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  grid-column: 1 / -1;
+  flex: 0 0 100%;
+  color: var(--header-label);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  margin-bottom: 6px;
+}
+body :is(.page-scope + h1, .monitoring-detail .monitoring-domain-heading h1,
+  .login-panel h1, .settings-noc .settings-header h2, .users-noc > header h2,
+  .session-noc > header h2) {
+  font-size: var(--header-title);
+  letter-spacing: -.025em;
+  line-height: 1.22;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+body :is(.page-scope + h1 + p, .report-intro > p, .backup-intro > p,
+  .ws-noc > header > p, .security-noc > header > p) {
+  display: block;
+  line-height: 1.5;
+  font-size: 14px;
+  color: var(--nw-text-secondary);
+  overflow-wrap: anywhere;
+}
+body .noc-dashboard .noc-heading > div:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+body .noc-dashboard .noc-heading .monitor-sync { flex-wrap: wrap; }
+body :is(.noc-heading, .inc-header, .dm-page-heading, .sla-page-header, .da-header) > div:first-child {
+  min-width: 0;
+}
+body :is(.dm-page-actions, .inc-header-actions, .monitoring-actions, .monitoring-chart-actions,
+  .dashboard-toolbar-actions, .noc-heading > div:last-child, .security-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Retain primary, destructive, disabled and pending colours from Page 21. */
+html body :is(.noc-heading, .monitoring-toolbar, .dm-page-actions, .dm-selection-bar,
+  .inc-header-actions, .sla-page-header, .security-toolbar, .da-toolbar, .dashboard-toolbar-actions,
+  .monitoring-chart-actions, .inc-panel-heading, .dm-list-toolbar, .report-filters)
+  :is(button, [role="combobox"]):not([role="option"],[role="menuitem"]) {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+html body :is(.dm-page-actions, .noc-heading, .inc-header-actions, .sla-page-header,
+  .security-toolbar, .monitoring-actions, .monitoring-chart-actions, .da-toolbar,
+  .dashboard-toolbar-actions) button:where(:not(:disabled, :hover, :active,
+  [aria-pressed="true"],[aria-expanded="true"],[data-action="primary"],
+  .nw-btn-primary,.dm-button-primary,.noc-check,.da-export,.security-primary,
+  .monitoring-button-primary,.monitoring-button-danger)) {
+  --fill: var(--header-fill);
+  --line: var(--header-edge);
+}
+html body .shell-topbar :is(.shell-control,.shell-search) {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 9px;
+}
+html body .shell-topbar .shell-control { padding-inline: 0; width: 44px; }
+html body .shell-topbar .shell-search:not(:hover) {
+  background: var(--header-fill);
+  border: 1px solid var(--header-edge);
+  color: var(--nw-text-secondary);
+}
+.shell-topbar .shell-search:focus-visible { outline-offset: 2px; }
+body .noc-search .overlay-heading, body .settings-noc .settings-header,
+body :is(.users-noc,.session-noc) > header {
+  border-bottom: 1px solid var(--nw-border);
+  padding: var(--header-pad);
+}
+body :is(.settings-noc .settings-header, .users-noc > header, .session-noc > header) h2 {
+  font-size: min(24px, var(--header-title));
+  flex-wrap: wrap;
+  padding-inline-end: 32px;
+}
+body .noc-dashboard .dashboard-toolbar {
+  padding: 14px var(--header-pad);
+  background: var(--nw-surface);
+  border: 1px solid var(--nw-border);
+  border-radius: 14px;
+  gap: 12px;
+}
+body .noc-dashboard .dashboard-toolbar-actions { justify-content: flex-start; }
+html body .dashboard-toolbar .dashboard-layout-toggle[data-noc-segments] {
+  display: flex;
+  gap: 6px;
+  border: none;
+  padding: 0;
+  background: transparent;
+}
+html body .dashboard-toolbar .dashboard-layout-toggle[data-noc-segments] button {
+  padding-inline: 10px;
+  border: 1px solid var(--header-edge);
+  background: var(--header-fill);
+}
+html body .dashboard-toolbar .dashboard-layout-toggle[data-noc-segments] button[aria-pressed="true"] {
+  color: var(--action-accent);
+  background: #143a3a;
+  border-color: #29665e;
+}
+body .monitoring-detail .monitoring-toolbar {
+  grid-template-columns: minmax(0,1fr);
+  gap: 12px;
+}
+body .monitoring-detail .monitoring-breadcrumb { color: var(--header-label); }
+body .monitoring-detail .monitoring-toolbar .monitoring-domain-heading { padding-right: 0; }
+html body .monitoring-detail .monitoring-toolbar .monitoring-actions .monitoring-button {
+  position: static;
+  width: auto;
+  max-width: 100%;
+  white-space: normal;
+}
+body .monitoring-detail .monitoring-actions {
+  justify-content: flex-start;
+  padding-top: 12px;
+  border-top: 1px solid var(--nw-border);
+}
+body .monitoring-detail .monitoring-actions .monitoring-button-danger { flex: 0 0 44px; }
+body .noc-domains .dm-selection-bar { gap: 8px; flex-wrap: wrap; }
+body .noc-domains .dm-selection-bar button { white-space: normal; }
+body :is(.noc-incident-page .inc-panel-heading, .monitoring-detail .monitoring-chart-topline,
+  .da-page .da-toolbar) { flex-wrap: wrap; gap: 10px; }
+
+@media (max-width: 760px) {
+  :root { --header-pad: 14px; --header-title: 23px; }
+  body :is(.inc-header, .dm-page-heading, .noc-heading) { flex-wrap: wrap; gap: 12px; }
+  body :is(.inc-header-actions, .dm-page-actions, .noc-heading > div:last-child) {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  html body :is(.dm-page-actions, .noc-heading > div:last-child, .inc-header-actions) button {
+    padding-inline: 9px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  body .noc-dashboard .dashboard-toolbar-tags { flex: auto; }
+  body .noc-dashboard .dashboard-toolbar-actions { width: 100%; gap: 8px; }
+  html body .dashboard-toolbar .dashboard-layout-toggle[data-noc-segments] {
+    flex: 1 0 100%;
+    width: 100%;
+  }
+  html body .dashboard-toolbar .dashboard-layout-toggle[data-noc-segments] button {
+    flex: 1;
+    padding-inline: 3px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  body .security-noc .security-toolbar { grid-template-columns: minmax(0,1fr); }
+  body .security-noc .security-actions { grid-column: 1 / -1; }
+  body .security-noc .security-actions button { flex: 1 1 auto; white-space: normal; }
+}
+@media (max-width: 639px) {
+  html body .shell-topbar {
+    display: grid;
+    grid-template-columns: 44px minmax(0,1fr);
+    height: auto;
+    padding: 8px 12px;
+    gap: 6px 8px;
+  }
+  html body .shell-topbar .shell-search { justify-content: flex-start; padding: 0 12px; }
+  html body .shell-topbar .shell-search-mobile { display: inline; }
+  html body .shell-topbar .shell-utilities {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}
+
+/* Leave space for notification counts inside the utility strip. */
+body .shell-topbar .shell-bell span { inset: -3px 0 auto auto; }
+body .noc-domains .dm-search,
+body .noc-domains .dm-search-row .dm-filter-toggle,
+body .dashboard-toolbar .dashboard-tag-options button {
+  min-height: 44px;
+  border-radius: 9px;
+}
+body .dashboard-toolbar .dashboard-choice { max-width: 100%; }
+body .dashboard-toolbar .dashboard-choice > span { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  body .noc-incident-page .inc-header-actions button { width: auto; }
+  body .noc-incident-page .inc-header-actions button:first-child span { display: inline; }
+  body .dashboard-toolbar-actions > .dashboard-choice { flex: 1 1 105px; }
+  body .dashboard-toolbar-actions > .noc-filter { flex: 1 1 auto; justify-content: center; }
+  body .dashboard-toolbar-tags .dashboard-tag-options { flex-wrap: wrap; width: auto; }
+}

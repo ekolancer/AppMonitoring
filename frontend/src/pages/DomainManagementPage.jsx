@@ -1,3 +1,5 @@
+import { PageScope } from "../components/PageScope";
+import { Server as ScopeIcon } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Server as ServiceIcon } from "lucide-react";
 import { ContentState, DomainEmpty } from "@/components/ContentState";
@@ -2287,6 +2289,7 @@ export function DomainManagementPage({
             <header className="dm-page-header">
               <div className="dm-page-heading">
                 <div>
+                  <PageScope icon={ScopeIcon}>Inventaris</PageScope>
                   <h1>Manajemen domain</h1>
                   <p>Kelola inventaris, pemantauan, dan kebijakan tiap domain.</p>
                 </div>

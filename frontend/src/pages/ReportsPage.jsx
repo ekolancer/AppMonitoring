@@ -1,3 +1,5 @@
+import { PageScope } from "../components/PageScope";
+import { FileText as HeaderIcon } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Globe as ScopeIcon, List as ListIcon } from "lucide-react";
 import { ContentState } from "@/components/ContentState";
@@ -96,6 +98,7 @@ export function ReportsPage({ domains = [] }) {
   return <div className="data-page reports-page">
     <div className="data-stack">
       <header className="report-intro">
+        <PageScope icon={HeaderIcon}>Pelaporan</PageScope>
         <h1>Laporan PDF</h1>
         <StatusBadge tone="info" icon={ListIcon}>{reports.length} jenis</StatusBadge>
         <p className="data-muted">Unduh hasil tersimpan. Waktu observasi dan batas data tercantum di setiap PDF.</p>
