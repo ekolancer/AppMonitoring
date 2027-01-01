@@ -2,9 +2,9 @@
    calendar cells and navigation keep their own sizing and state semantics. */
 :root {
   --action-accent: #4cddba;
-  --action-ink: #f1f6fc;
-  --action-line: #35475d;
-  --action-surface: #1b293b;
+  --action-ink: #f1f4f6;
+  --action-line: #404c57;
+  --action-surface: #222a32;
   --action-danger: #ff818d;
 }
 
@@ -55,7 +55,7 @@ html body button:is(
     .da-export, .ws-primary, .security-primary, .login-submit, .noc-add-submit,
     .users-primary, .quick-save, .noc-check, .noc-state-action:not(.is-compact *)) {
     --fill: var(--action-accent);
-    --ink: #0d1521;
+    --ink: #101418;
     --line: transparent;
     --hover: #79efcf;
     --pressed: #2cb599;
@@ -87,7 +87,7 @@ html body button:is(
   &:focus-visible {
     outline: 2px solid var(--action-accent);
     outline-offset: 2px;
-    box-shadow: 0 0 0 2px #0d1521;
+    box-shadow: 0 0 0 2px #101418;
   }
   @media (hover: hover) {
     &:enabled:hover { background: var(--hover); filter: none; }
@@ -114,10 +114,10 @@ html body button:is(
   }
 }
 
-body .noc-add-submit > span { background: #0d152129; color: inherit; font-size: 12px; }
+body .noc-add-submit > span { background: #10141829; color: inherit; font-size: 12px; }
 body button:is(.dm-icon-button, .domain-actions-trigger, .monitor-domain-icon:not(.domain-star), .noc-dismiss) {
   border-radius: 8px;
-  color: #a4b5c9;
+  color: #adb9c4;
 }
 body button.dm-delete-action { color: var(--action-danger); }
 body button:is(.dm-icon-button, .domain-actions-trigger, .monitor-domain-icon:not(.domain-star), .noc-dismiss):enabled:hover {

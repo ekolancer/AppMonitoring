@@ -12,7 +12,7 @@ export function PBar({ value, max, v = "green" }) {
   return (
     <div className="h-1.5 w-full rounded-full" style={{ background: "var(--plot-track)" }}>
       <div
-        className="h-full rounded-full transition-all duration-700"
+        className="h-full rounded-full"
         style={{ width: `${pct}%`, background: barColor }}
       />
     </div>

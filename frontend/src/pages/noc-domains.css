@@ -11,7 +11,7 @@
 .noc-domains .dm-page-heading p { font-size: 15px; color: var(--dm-muted); }
 .noc-domains .dm-content { padding: 16px var(--gutter) 24px; }
 .noc-domains :is(.dm-button,.dm-icon-button,.dm-select-trigger) {
-  border: 1px solid #34465b;
+  border: 1px solid #404c57;
   border-radius: 7px;
   background: var(--nw-surface-2);
   color: var(--nw-text);
@@ -21,7 +21,7 @@
 }
 .noc-domains .dm-icon-button,.noc-domains .dm-refresh { width: 36px; height: 36px; padding: 0; }
 .noc-domains .dm-row-actions { gap: 6px; }
-.noc-domains :is(.dm-button-primary,.dm-detail-badges button) { color: var(--nw-bg); background: var(--mint); border-color: transparent; font-weight: 650; }
+.noc-domains :is(.dm-button-primary,.dm-detail-badges button) { color: var(--nw-bg); background: var(--mint); border-color: transparent; font-weight: 600; }
 .noc-domains :is(.dm-button,.dm-icon-button):enabled:hover { filter: brightness(1.15); border-color: var(--mint); }
 .noc-domains .dm-delete-action:enabled:hover { color: var(--red); border-color: currentColor; }
 .dm-overview {
@@ -38,7 +38,7 @@
 .dm-overview dl { display: grid; grid-template-columns: repeat(3,1fr); }
 .dm-overview dl > div + div { border-left: var(--dm-edge); padding-left: 18px; }
 .dm-overview dt,.dm-schedule p,.dm-page-size { font-size: 13px; color: var(--dm-muted); }
-.dm-overview dd { font-size: 31px; font-weight: 650; line-height: 1.3; }
+.dm-overview dd { font-size: 31px; font-weight: 600; line-height: 1.3; }
 .dm-overview dl div:nth-child(2) dd,.dm-schedule strong { color: var(--mint); }
 .dm-overview dl div:last-child dd { color: var(--dm-amber); }
 .dm-schedule > div:first-child { display:flex; justify-content:space-between; font-weight:600; }
@@ -118,7 +118,7 @@
 .noc-domains .dm-detail-summary,.noc-domains .dm-metadata-fields section { border-radius:12px; border:var(--dm-edge); background:var(--nw-surface); }
 .noc-domains .dm-metadata-fields { padding:0; gap:16px; align-items:start; }
 .noc-domains .dm-metadata-fields section { padding:16px; min-width:0; }
-.noc-domains .dm-metadata-fields h3 { font-size:16px; font-weight:650; padding-bottom:12px; }
+.noc-domains .dm-metadata-fields h3 { font-size:16px; font-weight:600; padding-bottom:12px; }
 .noc-domains .dm-field { display:grid; grid-template-columns:minmax(0,43fr) minmax(0,57fr); font-size:14px; gap:8px; padding-block:10px; border-top:var(--dm-edge); line-height:1.45; align-items:center; }
 .noc-domains .dm-field > * { min-width:0; }
 .noc-domains .dm-field small { grid-column:1/-1; }
@@ -127,14 +127,14 @@
 .noc-domains .dm-field :is(input,textarea,select) { max-width:100%; }
 .noc-domains .dm-edit-actions { position:sticky; bottom:0; z-index:2; margin-top:14px; }
 body:has(.noc-domains) :is(.dm-dialog,.dm-menu,.dm-select-menu) {
-  --nw-bg:#0d1521;
-  --nw-surface:#141f2e;
-  --nw-border:#273648;
-  --nw-text:#f1f6fc;
-  --nw-text-secondary:#a4b5c9;
+  --nw-bg:#101418;
+  --nw-surface:#191f25;
+  --nw-border:#303942;
+  --nw-text:#f1f4f6;
+  --nw-text-secondary:#adb9c4;
   background:var(--nw-surface); border-color:var(--nw-border); border-radius:12px;
 }
-body:has(.noc-domains) .dm-dialog .dm-button-primary { background:#4cddba; color:#0d1521; border-color:transparent; }
+body:has(.noc-domains) .dm-dialog .dm-button-primary { background:#4cddba; color:#101418; border-color:transparent; }
 @container domain-management (max-width:900px) {
   .noc-domains .dm-page-heading { flex-wrap:wrap; gap:14px; }
   .noc-domains .dm-metadata-fields { grid-template-columns:minmax(0,1fr); }
@@ -162,7 +162,7 @@ body:has(.noc-domains) .dm-dialog .dm-button-primary { background:#4cddba; color
 }
 .noc-domains .dm-selection-bar button {
   margin:0; padding:6px 10px;
-  border:1px solid #34465b; border-radius:7px;
+  border:1px solid #404c57; border-radius:7px;
   background:var(--nw-surface-2); color:var(--nw-text);
   font-size:13px; font-weight:600; text-decoration:none;
 }

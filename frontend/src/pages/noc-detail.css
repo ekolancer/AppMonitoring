@@ -19,7 +19,7 @@
   min-height: 36px;
   padding: 6px 12px;
   border-radius: 7px;
-  border-color: #34465b;
+  border-color: #404c57;
   background: var(--nw-surface-2);
   color: var(--nw-text);
   font-size: 13px;
@@ -130,7 +130,7 @@
 .monitoring-detail .health-month-grid .health-day-shape { position: static; width: 8px; height: 8px; }
 .monitoring-detail .health-month-grid .health-day[aria-pressed=true] { border-color: var(--health-color); }
 .monitoring-detail .monitoring-chart { --monitoring-baseline:#ffca74; --monitoring-chart-series:var(--monitoring-cyan); }
-.monitoring-detail .domain-config { --nw-surface: #141f2e; }
+.monitoring-detail .domain-config { --nw-surface: #191f25; }
 .monitoring-detail .domain-config :is(.dm-detail-hero,.dm-panel) { border-color: var(--monitoring-edge); background: var(--nw-surface); }
 @container monitoring-detail (min-width: 850px) {
   .monitoring-detail .domain-workspace .noc-overview[role=tabpanel][data-state=active] { grid-template-columns: repeat(2,minmax(0,1fr)); }

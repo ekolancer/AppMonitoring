@@ -3,11 +3,11 @@
 .nt-notice,
 #notification-center {
   --nt-accent: #4cddba;
-  --nt-panel: #141f2e;
-  --nt-line: #273648;
-  --nt-input: #1b293b;
-  --nt-muted: #a4b5c9;
-  color: #f1f6fc;
+  --nt-panel: #191f25;
+  --nt-line: #303942;
+  --nt-input: #222a32;
+  --nt-muted: #adb9c4;
+  color: #f1f4f6;
   font-variant-numeric: tabular-nums;
 }
 .nt-stack {
@@ -142,8 +142,8 @@
 }
 .nt-notice button {
   background: var(--nt-input);
-  border: 1px solid #35475d;
-  color: #f1f6fc;
+  border: 1px solid #404c57;
+  color: #f1f4f6;
   font-weight: 600;
   border-radius: 8px;
   padding: 8px 12px;
@@ -166,13 +166,13 @@
 }
 .shell-utilities .shell-bell:not([data-stale="true"]) span[data-empty="false"] {
   background: #4cddba;
-  color: #0d1521;
+  color: #101418;
 }
 .shell-utilities .shell-bell[data-stale="true"] span {
   background: #ffca74;
 }
 .shell-utilities .shell-bell span[data-empty="true"] {
-  color: #0d1521;
+  color: #101418;
 }
 :is(.nt-notice, .nt-stack, #notification-center) button:focus-visible {
   outline: 2px solid #4cddba;
@@ -255,7 +255,7 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  color: #f1f6fc;
+  color: #f1f4f6;
 }
 #notification-center .inc-read label span {
   padding: 8px 14px;
@@ -263,9 +263,9 @@
 #notification-center .inc-read input:checked + span,
 #notification-center .inc-notification-filters button[type="submit"] {
   background: var(--nt-accent);
-  color: #0d1521;
+  color: #101418;
   border-color: transparent;
-  font-weight: 650;
+  font-weight: 600;
 }
 #notification-center .inc-notification-filters button[type="submit"] {
   grid-column: 5;
@@ -320,9 +320,9 @@
 }
 #notification-center .nt-event h3 {
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.4;
-  color: #f1f6fc;
+  color: #f1f4f6;
   margin: 0 0 4px;
 }
 .nt-meta {

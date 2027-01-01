@@ -99,7 +99,7 @@ export function AddModal({ onClose, onAdd, className }) {
                 key={m}
                 aria-pressed={mode === m}
                 onClick={() => { setMode(m); setVal(""); setError(""); }}
-                className={`flex-1 h-9 text-[11px] font-bold uppercase tracking-widest rounded-sm transition-all ${
+                className={`flex-1 h-9 text-[11px] font-semibold rounded-sm transition-colors ${
                   mode === m
                     ? "bg-[#3C50E0] text-white"
                     : "text-[#98a2b3] hover:text-[#DEE4EE]"
@@ -123,7 +123,7 @@ export function AddModal({ onClose, onAdd, className }) {
                 aria-describedby={error ? "add-domain-error" : invalid ? "domain-format" : undefined}
                 autoFocus
                 className={cn(
-                  "w-full h-11 bg-[#1C2434] rounded-sm px-4 text-sm text-[#DEE4EE] focus:ring-0 transition-all font-mono outline-none",
+                  "w-full h-11 bg-[#1C2434] rounded-sm px-4 text-sm text-[#DEE4EE] focus:ring-0 transition-colors font-mono outline-none",
                   error ? "border-red-500/60 focus:border-red-500" : "border-[#2E3A47] focus:border-[#3C50E0]"
                 )}
                 value={val}
@@ -150,7 +150,7 @@ export function AddModal({ onClose, onAdd, className }) {
               <Textarea id="add-domain-hostnames" aria-invalid={invalid || !!error} aria-label={t.bulkDomain || "Bulk domains"} disabled={saving} aria-describedby={error ? "add-domain-error" : undefined}
                 autoFocus
                 className={cn(
-                  "w-full bg-[#1C2434] rounded-sm p-4 text-sm text-[#DEE4EE] focus:ring-0 transition-all font-mono min-h-[120px] resize-none outline-none",
+                  "w-full bg-[#1C2434] rounded-sm p-4 text-sm text-[#DEE4EE] focus:ring-0 transition-colors font-mono min-h-[120px] resize-none outline-none",
                   error ? "border-red-500/60 focus:border-red-500" : "border-[#2E3A47] focus:border-[#3C50E0]"
                 )}
                 value={val}
@@ -188,13 +188,13 @@ export function AddModal({ onClose, onAdd, className }) {
           <button
             type="button" onClick={onClose}
             disabled={saving}
-            className="px-5 py-2 h-9 rounded-sm text-[11px] font-bold text-[#DEE4EE] bg-transparent border border-[#2E3A47] uppercase tracking-widest hover:bg-white/5 transition-colors"
+            className="px-5 py-2 h-9 rounded-sm text-[11px] font-semibold text-[#DEE4EE] bg-transparent border border-[#2E3A47] hover:bg-white/5 transition-colors"
           >
             {t.cancel}
           </button>
           <button
             className={cn(
-              "noc-add-submit flex items-center gap-2 px-6 py-2 h-9 text-[11px] font-bold uppercase tracking-widest rounded-sm text-white active:scale-95 transition-all",
+              "noc-add-submit flex items-center gap-2 px-6 py-2 h-9 text-[11px] font-semibold rounded-sm text-white transition-colors",
               previewCount > 0
                 ? "bg-[#3C50E0] hover:bg-[#3C50E0]/90"
                 : "bg-[#3C50E0]/50 cursor-not-allowed"

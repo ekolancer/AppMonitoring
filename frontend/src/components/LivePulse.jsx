@@ -52,15 +52,12 @@ export function LivePulseRing({ schedStatus, size = 32 }) {
           strokeWidth={2}
           strokeDasharray={`${dash} ${gap}`}
           strokeLinecap="round"
-          className="transition-all duration-1000 ease-linear"
-          style={{ 
-            filter: `drop-shadow(0 0 3px ${strokeColor})`,
-          }}
+          className="transition-[stroke-dasharray] duration-1000 ease-linear"
         />
       </svg>
       {secsLeft !== null && (
         <span
-          className="absolute text-center font-black leading-none uppercase tracking-tighter"
+          className="absolute text-center font-semibold leading-none"
           style={{
             fontSize: size < 36 ? 8 : 10,
             color: strokeColor,
@@ -73,27 +70,17 @@ export function LivePulseRing({ schedStatus, size = 32 }) {
   );
 }
 
-/**
- * Pulsing dot for online status with softer feel than StatusDot
- */
 export function PulseDot({ status, size = 8, className = "" }) {
-  const config = {
-    online:   { color: "bg-emerald-500", glow: "shadow-emerald-500/50", pulse: true  },
-    offline:  { color: "bg-red-500",    glow: "shadow-red-500/50",    pulse: false },
-    checking: { color: "bg-indigo-500",   glow: "shadow-indigo-500/50",   pulse: true  },
-    unknown:  { color: "bg-slate-700",  glow: "shadow-transparent",    pulse: false },
-  }[status] ?? { color: "bg-slate-700", glow: "shadow-transparent", pulse: false };
+  const color = {
+    online: "var(--plot-mint)",
+    offline: "var(--plot-fail)",
+    checking: "var(--plot-series)",
+  }[status] ?? "var(--plot-guide)";
 
   return (
     <span
-      className={cn(
-        "rounded-full flex-shrink-0 inline-block shadow-[0_0_8px]",
-        config.color,
-        config.glow,
-        config.pulse && "animate-pulse",
-        className
-      )}
-      style={{ width: size, height: size }}
+      className={cn("rounded-full flex-shrink-0 inline-block", className)}
+      style={{ width: size, height: size, backgroundColor: color }}
     />
   );
 }

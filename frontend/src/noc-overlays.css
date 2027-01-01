@@ -1,13 +1,13 @@
 /* Page 16. Radix portals are mounted outside the dashboard theme. */
 body > :is([role="dialog"], [role="menu"], [role="listbox"]),
 body [data-radix-popper-content-wrapper] {
-  --nw-bg: #0d1521;
-  --nw-surface: #141f2e;
-  --nw-surface-2: #1b293b;
-  --nw-border: #273648;
-  --nw-border-strong: #35475d;
-  --nw-text: #f1f6fc;
-  --nw-text-secondary: #a4b5c9;
+  --nw-bg: #101418;
+  --nw-surface: #191f25;
+  --nw-surface-2: #222a32;
+  --nw-border: #303942;
+  --nw-border-strong: #404c57;
+  --nw-text: #f1f4f6;
+  --nw-text-secondary: #adb9c4;
   --mint: #4cddba;
   --red: #ff818d;
   --quick-ink: var(--mint);
@@ -45,7 +45,7 @@ body > [role="dialog"]:not(.nw-sidebar) {
   font-variant-numeric: tabular-nums;
 }
 body > [role="dialog"].nw-sidebar {
-  background: #111c2a;
+  background: #14191e;
 }
 body
   > [role="dialog"]:is(
@@ -139,7 +139,7 @@ body
   align-items: center;
   gap: 10px;
   font-size: 18px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.35;
   text-align: left;
   letter-spacing: -0.015em;
@@ -187,7 +187,7 @@ body > .dm-add-dialog[role="dialog"] .noc-add-submit {
   background: var(--mint);
   color: #0d2026;
   border-radius: 8px;
-  font-weight: 650;
+  font-weight: 600;
 }
 body
   > [role="dialog"]
@@ -236,9 +236,9 @@ body > [role="dialog"] select {
     appearance: base-select;
   }
   body > [role="dialog"] select::picker(select) {
-    background: #141f2e;
-    border: 1px solid #35475d;
-    color: #f1f6fc;
+    background: #191f25;
+    border: 1px solid #404c57;
+    color: #f1f4f6;
     border-radius: 10px;
     padding: 5px;
     margin-block: 4px;
@@ -437,7 +437,7 @@ body .noc-bulk-options[role="listbox"] {
 .da-dates > button,
 .da-days button {
   border: 1px solid #334458;
-  background: #1b293b;
+  background: #222a32;
   border-radius: 8px;
   justify-content: center;
   min-height: 40px;

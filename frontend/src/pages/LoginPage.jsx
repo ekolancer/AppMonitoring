@@ -108,7 +108,6 @@ export function LoginPage({ onLoginIntent }) {
   const describedBy = error ? "login-error" : undefined;
   return (
     <main className="login-noc">
-      <Signal />
       <div className="login-wrap">
         <section className="login-panel" aria-labelledby="login-title">
           <header>
@@ -149,12 +148,12 @@ export function LoginPage({ onLoginIntent }) {
           ) : (
             <>
               <h1 id="login-title">
-                {needsMfa ? "Verifikasi masuk" : "Selamat datang kembali"}
+                {needsMfa ? "Verifikasi masuk" : "Masuk ke AppMon"}
               </h1>
               <p>
                 {needsMfa
                   ? "Pilih metode verifikasi untuk melanjutkan."
-                  : "Masuk ke dashboard monitoring."}
+                  : "Gunakan akun Anda untuk memantau layanan"}
               </p>
               {sessionMessage && (
                 <p className="login-note" role="status">
@@ -174,7 +173,7 @@ export function LoginPage({ onLoginIntent }) {
                       autoComplete="username"
                       maxLength={100}
                       disabled={loading}
-                      placeholder="Masukkan nama pengguna"
+                      placeholder="Nama pengguna"
                       value={username}
                       aria-invalid={!!error}
                       aria-describedby={describedBy}
@@ -199,7 +198,7 @@ export function LoginPage({ onLoginIntent }) {
                       autoComplete="current-password"
                       disabled={loading}
                       type={showPw ? "text" : "password"}
-                      placeholder="Masukkan kata sandi"
+                      placeholder="Kata sandi"
                       value={password}
                       aria-invalid={!!error}
                       aria-describedby={describedBy}
@@ -411,41 +410,6 @@ function OtpField({ inputRef, value, onChange, disabled, error }) {
           </span>
         ))}
       </div>
-    </div>
-  );
-}
-function Signal() {
-  return (
-    <div className="login-signal" aria-hidden="true">
-      {[false, true].map((right) => (
-        <svg
-          key={String(right)}
-          viewBox="0 0 472 256"
-          preserveAspectRatio="none"
-        >
-          <path
-            d="M0 128H76L99 112L127 146L155 60L182 195L207 119L221 128H305L334 106L354 138L375 128H472"
-            fill="none"
-            stroke="#1f635f"
-            strokeWidth="2"
-          />
-          {[
-            [76, 128],
-            [155, 60],
-            [305, 128],
-          ].map(([cx, cy]) => (
-            <circle
-              key={cx}
-              cx={cx}
-              cy={cy}
-              r="6"
-              stroke="#103435"
-              strokeWidth="4"
-              fill="#4cddba"
-            />
-          ))}
-        </svg>
-      ))}
     </div>
   );
 }

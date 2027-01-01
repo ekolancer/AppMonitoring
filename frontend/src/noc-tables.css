@@ -3,13 +3,13 @@ body main :is(table, .fleet-scroll, .dm-table, .monitoring-history-list) {
   font-variant-numeric: tabular-nums;
 }
 body main :is(table:not(.da-heatmap-table) thead th, .fleet-head, .dm-table-header, .monitoring-history-columns) {
-  background-color: #1b293b;
-  color: #a4b5c9;
+  background-color: #222a32;
+  color: #adb9c4;
   font-weight: 600;
   letter-spacing: normal;
 }
 body main table:not(.da-heatmap-table) tbody tr > :is(th, td) {
-  border-color: #273648;
+  border-color: #303942;
 }
 body main :is(table:not(.da-heatmap-table) tbody tr, .fleet-row, .dm-domain-row, .monitoring-history-list li):is(:hover, :focus-within) {
   box-shadow: inset 3px 0 #4cddba;
@@ -27,8 +27,8 @@ body .table-pager, body .noc-domains .dm-pagination {
   gap: 12px;
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px solid #273648;
-  color: #f1f6fc;
+  border-top: 1px solid #303942;
+  color: #f1f4f6;
   font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -43,9 +43,9 @@ body .table-pager button, body .noc-domains .dm-pagination button {
   gap: 7px;
   padding: 0 12px;
   border-radius: 8px;
-  background: #1b293b;
-  border: 1px solid #35475d;
-  color: #f1f6fc;
+  background: #222a32;
+  border: 1px solid #404c57;
+  color: #f1f4f6;
   font-size: 13px;
   cursor: pointer;
 }
@@ -55,14 +55,14 @@ body :is(.table-pager, .noc-domains .dm-pagination) button:enabled:hover {
 }
 body :is(.table-pager, .noc-domains .dm-pagination) button:disabled {
   color: #788ca4;
-  border-color: #273648;
-  background: #0d1521;
+  border-color: #303942;
+  background: #101418;
   cursor: not-allowed;
 }
 body .noc-domains .dm-pagination button[aria-current="page"] {
   background: #4cddba;
   border-color: #4cddba;
-  color: #0d1521;
+  color: #101418;
 }
 @container (max-width: 530px) {
   body .table-pager button { width: 44px; height: 44px; padding: 0; }
@@ -73,12 +73,12 @@ body .noc-domains .dm-pagination button[aria-current="page"] {
 body .noc-incident-page .delivery-history {
   container-type: inline-size;
   padding: 16px;
-  background: #141f2e;
-  border: 1px solid #273648;
+  background: #191f25;
+  border: 1px solid #303942;
   border-radius: 14px;
   min-width: 0;
 }
-.delivery-history .inc-panel-heading p { font-size: 13px; color: #a4b5c9; margin-top: 5px; }
+.delivery-history .inc-panel-heading p { font-size: 13px; color: #adb9c4; margin-top: 5px; }
 .delivery-history .inc-select-filter { min-width: 174px; }
 body .delivery-history .inc-table-scroll { border: none; border-radius: 0; background: transparent; }
 body .delivery-history .inc-table { font-size: 14px; }
@@ -87,16 +87,16 @@ body .delivery-history .inc-table tbody :is(th,td) { padding-block: 16px; }
 .delivery-history .inc-secondary { font-size: 13px; font-weight: 400; }
 .delivery-history .inc-table td:last-child { overflow-wrap: anywhere; }
 body .delivery-history .inc-table td > .inc-button { margin: 0; gap: 8px; align-items: center; }
-.delivery-status { display: inline-flex; align-items: center; gap: 6px; color: #a4b5c9; font-weight: 600; font-size: 13px; }
+.delivery-status { display: inline-flex; align-items: center; gap: 6px; color: #adb9c4; font-weight: 600; font-size: 13px; }
 .delivery-status svg { flex-shrink: 0; }
 .delivery-status[data-status="sent"], .delivery-state svg { color: #4cddba; }
 .delivery-status[data-status="failed"], .delivery-state[role="alert"] svg { color: #ff818d; }
 .delivery-status:is([data-status="pending"], [data-status="retry_scheduled"], [data-status="unconfirmed"]) { color: #ffca74; }
-.delivery-state { display: grid; gap: 14px; padding: 32px 0; border-top: 1px solid #273648; overflow-wrap: anywhere; }
-.delivery-state small { color: #a4b5c9; }
+.delivery-state { display: grid; gap: 14px; padding: 32px 0; border-top: 1px solid #303942; overflow-wrap: anywhere; }
+.delivery-state small { color: #adb9c4; }
 .delivery-skeleton {
   height: 190px;
-  background: repeating-linear-gradient(#273648 0 12px, transparent 12px 40px);
+  background: repeating-linear-gradient(#303942 0 12px, transparent 12px 40px);
   mask: repeating-linear-gradient(90deg, black 0 65%, transparent 65% 100%) 0 0 / max(140px, 20%) 100%;
 }
 @container (max-width: 950px) {
@@ -107,7 +107,7 @@ body .delivery-history .inc-table td > .inc-button { margin: 0; gap: 8px; align-
     grid-template-columns: minmax(0, 1fr) minmax(132px, 40%);
     grid-template-areas: "identity status" "channel attempts" "time reason";
     align-items: center;
-    border-top: 1px solid #273648;
+    border-top: 1px solid #303942;
     gap: 8px;
     padding: 16px 4px;
   }
@@ -143,7 +143,7 @@ body main :is(.sla-table-scroll, .inc-table-scroll, .fleet-scroll, [role="region
 }
 body .noc-domains .dm-pagination button[aria-current="page"]:is(:hover,:focus-visible) {
   background: #74ebce;
-  outline-color: #0d1521;
+  outline-color: #101418;
 }
 @container (max-width: 530px) {
   .delivery-history .inc-table-top {

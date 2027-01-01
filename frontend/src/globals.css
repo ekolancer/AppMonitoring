@@ -199,16 +199,11 @@ html {
   animation: fadeInUp 0.35s ease forwards;
 }
 
-@keyframes pulseSubtle {
-  0%,
-  100% {
-    opacity: 1;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-  50% {
-    opacity: 0.6;
-  }
-}
-
-.animate-pulse-subtle {
-  animation: pulseSubtle 1.2s ease-in-out infinite;
 }

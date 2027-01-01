@@ -1,9 +1,9 @@
 /* Page 18. Keep sizing and icon insets local to compact and composite controls. */
 :root {
-  --field-bg: #1b293b;
-  --field-line: #35475d;
+  --field-bg: #222a32;
+  --field-line: #404c57;
   --field-focus: #4cddba;
-  --field-muted: #a4b5c9;
+  --field-muted: #adb9c4;
   --field-error: #ff818d;
 }
 
@@ -18,7 +18,7 @@ body :is(main, form, [role="dialog"]) :is(
   background-color: var(--field-bg);
   border: 1px solid var(--field-line);
   border-radius: 8px;
-  color: #f1f6fc;
+  color: #f1f4f6;
   color-scheme: dark;
   caret-color: var(--field-focus);
 

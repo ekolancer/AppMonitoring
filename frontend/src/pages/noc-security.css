@@ -7,7 +7,7 @@
   background: var(--nw-bg);
   color: var(--nw-text);
   font-size: 14px;
-  --nw-border-strong: #34465b;
+  --nw-border-strong: #404c57;
   --accent: var(--mint);
   --tint: #133a35;
 }
@@ -17,8 +17,8 @@
   gap: 12px;
 }
 .security-noc header { justify-content: space-between; flex-wrap: wrap; gap: 6px; }
-.security-noc h1 { font-size: clamp(24px,3cqw,30px); letter-spacing: -.025em; line-height: 1.2; font-weight: 700; }
-.security-noc h2 { font-size: 17px; font-weight: 650; }
+.security-noc h1 { font-size: clamp(24px,3cqw,30px); letter-spacing: -.025em; line-height: 1.2; font-weight: 600; }
+.security-noc h2 { font-size: 17px; font-weight: 600; }
 .security-noc :is(p,header > span:not(.security-badge)) { color: var(--nw-text-secondary); }
 .security-noc > header p { flex-basis: 100%; font-size: 15px; }
 .security-badge {

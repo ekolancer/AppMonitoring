@@ -71,7 +71,7 @@ function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck
             {savingFavorite ? <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />
               : <Star size={17} fill={entry.favorite ? "currentColor" : "none"} aria-hidden="true" />}
           </button>
-          <button type="button" onClick={(event)=>{event.stopPropagation();onSelect(entry.domain);}} className="text-left max-w-full text-[13.5px] font-bold text-nw-text truncate group-hover:text-nw-primary-ink transition-colors duration-150 leading-tight mb-0.5">{entry.domain}</button>
+          <button type="button" onClick={(event)=>{event.stopPropagation();onSelect(entry.domain);}} className="text-left max-w-full text-[13.5px] font-semibold text-nw-text truncate group-hover:text-nw-primary-ink transition-colors duration-150 leading-tight mb-0.5">{entry.domain}</button>
           <div className="monitor-domain-status flex items-center gap-1">
             <HealthBadge compact health={health} checking={st === "checking"} />
           </div>
@@ -95,7 +95,7 @@ function MonitorRowBase({ entry, onFavorite, savingFavorite, onSelect, onRecheck
         ) : (
           <div className="monitor-domain-unavailable flex flex-col items-center justify-center">
             {st === "offline" ? (
-              <GlobeOff size={22} className="mb-1.5 text-nw-danger-ink animate-pulse" />
+              <GlobeOff size={22} className="mb-1.5 text-nw-danger-ink" />
             ) : neverChecked ? (
               <Satellite size={22} className="mb-1.5" />
             ) : (

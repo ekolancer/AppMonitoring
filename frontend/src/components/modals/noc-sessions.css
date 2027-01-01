@@ -1,11 +1,11 @@
 /* Radix mounts these dialogs outside the NOC shell. */
 [role="dialog"]:is(.session-noc, .session-prompt),
 body:has(.session-noc) .reauth-dialog {
-  --ink: #f1f6fc;
-  --muted: #a4b5c9;
+  --ink: #f1f4f6;
+  --muted: #adb9c4;
   --accent: #4cddba;
-  --edge: #273648;
-  --panel: #141f2e;
+  --edge: #303942;
+  --panel: #191f25;
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--edge);
@@ -16,7 +16,7 @@ body:has(.session-noc) .reauth-dialog {
 }
 [role="dialog"].session-noc {
   --pad: 26px;
-  background: #0d1521;
+  background: #101418;
   padding: 22px var(--pad);
   gap: 0;
 }
@@ -119,7 +119,7 @@ body:has(.session-noc) .reauth-dialog {
   display: grid;
   grid-template-columns: 1fr 1fr;
   background: none;
-  border-bottom: 1px solid #34465b;
+  border-bottom: 1px solid #404c57;
   padding: 0;
   height: 42px;
   border-radius: 0;
@@ -210,8 +210,8 @@ body:has(.session-noc) .reauth-dialog {
 .session-prompt :is(form button, input),
 body:has(.session-noc) .reauth-dialog form :is(input, button),
 .session-actions button {
-  background: #1b293b;
-  border: 1px solid #34465b;
+  background: #222a32;
+  border: 1px solid #404c57;
   border-radius: 8px;
   min-height: 42px;
   padding: 9px 15px;
@@ -275,7 +275,7 @@ body:has(.session-noc) .reauth-dialog {
   justify-content: center;
 }
 .session-qr code {
-  background: #1b293b;
+  background: #222a32;
 }
 :is(.session-noc, .session-prompt) button:not(:disabled):hover {
   filter: brightness(1.2);

@@ -1,18 +1,18 @@
 :root {
-  --nw-bg-rgb: 28 36 52;
-  --nw-surface-rgb: 36 48 63;
-  --nw-surface-2-rgb: 28 36 52;
-  --nw-surface-muted-rgb: 16 24 40;
-  --nw-border-rgb: 46 58 71;
-  --nw-border-muted-rgb: 29 41 57;
-  --nw-border-strong-rgb: 113 128 150;
-  --nw-text-rgb: 222 228 238;
-  --nw-text-secondary-rgb: 163 173 188;
-  --nw-text-tertiary-rgb: 208 213 221;
-  --nw-text-muted-rgb: 163 173 188;
-  --nw-primary-rgb: 60 80 224;
-  --nw-primary-dim-rgb: 51 71 204;
-  --nw-primary-ink-rgb: 165 180 252;
+  --nw-bg-rgb: 16 20 24;
+  --nw-surface-rgb: 25 31 37;
+  --nw-surface-2-rgb: 34 42 50;
+  --nw-surface-muted-rgb: 21 27 33;
+  --nw-border-rgb: 48 57 66;
+  --nw-border-muted-rgb: 48 57 66;
+  --nw-border-strong-rgb: 64 76 87;
+  --nw-text-rgb: 241 244 246;
+  --nw-text-secondary-rgb: 173 185 196;
+  --nw-text-tertiary-rgb: 173 185 196;
+  --nw-text-muted-rgb: 150 165 178;
+  --nw-primary-rgb: 8 115 95;
+  --nw-primary-dim-rgb: 6 94 78;
+  --nw-primary-ink-rgb: 76 221 186;
   --nw-success-ink-rgb: 110 231 183;
   --nw-danger-ink-rgb: 252 165 165;
   --nw-info-ink-rgb: 147 197 253;
@@ -50,3 +50,15 @@ html[data-theme] .bg-\[\#24303F\] { background-color: var(--nw-surface); }
 html[data-theme] .border-\[\#2E3A47\] { border-color: var(--nw-border); }
 html[data-theme] .text-\[\#DEE4EE\] { color: var(--nw-text); }
 html[data-theme] .text-\[\#8A99AF\] { color: var(--nw-text-secondary); }
+
+body {
+  font-variant-numeric: tabular-nums;
+}
+body .lucide {
+  stroke-width: 1.5;
+}
+:is(.shell-nav-item, .shell-control, .page-scope, [data-action]) > svg.lucide {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}

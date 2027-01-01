@@ -13,7 +13,7 @@ export function Pill({ v = "neutral", children, className = "" }) {
 
   return (
     <span className={cn(
-      "inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-semibold rounded-md transition-all",
+      "inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-semibold rounded-md transition-colors",
       variants[v] || variants.neutral,
       className
     )}>

@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@100;200;300;400;500;600;700;800;900&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -133,7 +131,7 @@
     font-size: 14px;
     font-weight: 500;
     color: var(--nw-text-secondary);
-    transition: all var(--dur-instant) ease;
+    transition: color 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out;
     cursor: pointer;
     user-select: none;
     border: 1px solid transparent;
@@ -154,9 +152,8 @@
   /* === Section Label (MENU, SUPPORT) === */
   .nw-section-label {
     font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
+    font-weight: 600;
+    letter-spacing: normal;
     color: var(--nw-text-muted);
     padding: 0 12px;
     margin-bottom: 4px;
@@ -195,7 +192,7 @@
     padding: 9px 18px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--nw-border);
-    transition: all var(--dur-instant) ease;
+    transition: color 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out;
     cursor: pointer;
   }
   .nw-btn-secondary:hover {
@@ -215,7 +212,7 @@
     padding: 7px 12px;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
-    transition: all var(--dur-instant) ease;
+    transition: color 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out;
     cursor: pointer;
   }
   .nw-btn-ghost:hover {
@@ -272,9 +269,9 @@
   }
 
   /* === Status Dot === */
-  .nw-dot-online  { width: 8px; height: 8px; border-radius: 50%; background: var(--nw-success); box-shadow: 0 0 0 3px rgba(16,185,129,0.2); }
-  .nw-dot-offline { width: 8px; height: 8px; border-radius: 50%; background: var(--nw-danger);  box-shadow: 0 0 0 3px rgba(239,68,68,0.2); }
-  .nw-dot-check   { width: 8px; height: 8px; border-radius: 50%; background: var(--nw-primary); box-shadow: 0 0 0 3px rgba(60,80,224,0.2); }
+  .nw-dot-online  { width: 8px; height: 8px; border-radius: 50%; background: var(--nw-success); }
+  .nw-dot-offline { width: 8px; height: 8px; border-radius: 50%; background: var(--nw-danger);  }
+  .nw-dot-check   { width: 8px; height: 8px; border-radius: 50%; background: var(--nw-primary); }
 
   /* === Scrollbar === */
   .custom-scrollbar::-webkit-scrollbar { width: 5px; }
@@ -299,14 +296,6 @@
     border-radius: 10px;
     transition: width 0.6s ease;
   }
-
-  /* === Animate Pulse Ring === */
-  @keyframes pulse-ring {
-    0%   { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(60, 80, 224, 0.4); }
-    70%  { transform: scale(1);    box-shadow: 0 0 0 10px rgba(60, 80, 224, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0  rgba(60, 80, 224, 0); }
-  }
-  .nw-pulse { animation: pulse-ring 2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite; }
 
   /* Fade in animation */
   @keyframes nw-fadein {

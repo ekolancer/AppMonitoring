@@ -133,7 +133,7 @@ body .is-list span.noc-badge.monitor-domain-http-empty,
   --dashboard-panel-border: #2b3c53;
   --dashboard-chart-grid: #304257;
   --dashboard-latency-series: #9ac0e4;
-  --dashboard-track: #34465b;
+  --dashboard-track: #404c57;
   --dashboard-gauge-accent: #80e5e4;
   display: grid;
   gap: 16px;
@@ -170,8 +170,7 @@ body .is-list span.noc-badge.monitor-domain-http-empty,
 .dashboard-panel-heading h2 {
   font-size: .875rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: .015em;
+  letter-spacing: normal;
 }
 
 .dashboard-insights {
@@ -192,7 +191,7 @@ body .is-list span.noc-badge.monitor-domain-http-empty,
 .dashboard-latency-header h2 { font-size: 1.125rem; font-weight: 600; }
 .dashboard-latency-header p, .dashboard-latency-stats dt { color: var(--nw-text-secondary); font-size: .75rem; }
 .dashboard-latency-reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
-.dashboard-latency-current { font-size: 2rem; font-weight: 650; line-height: 1.25; }
+.dashboard-latency-current { font-size: 2rem; font-weight: 600; line-height: 1.25; }
 .dashboard-latency-chart > .recharts-responsive-container { min-width: 0; }
 .dashboard-latency-chart { height: 168px; }
 .dashboard-latency-message { min-height: 168px; display: grid; place-items: center; color: var(--nw-text-secondary); text-align: center; }
@@ -232,7 +231,7 @@ body .is-list span.noc-badge.monitor-domain-http-empty,
   gap: 6px 12px;
 }
 
-.dashboard-global-trend h2 { font-size: 1.125rem; font-weight: 650; line-height: 1.25; }
+.dashboard-global-trend h2 { font-size: 1.125rem; font-weight: 600; line-height: 1.25; }
 .dashboard-global-trend .dashboard-trend-year-trigger {
   width: auto;
   min-height: 38px;
@@ -277,7 +276,7 @@ body .is-list span.noc-badge.monitor-domain-http-empty,
 .dashboard-trend-summary strong {
   display: block;
   font-size: clamp(1.6rem, 9cqi, 2.125rem);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.05;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
@@ -352,7 +351,7 @@ body .is-list span.noc-badge.monitor-domain-http-empty,
 
 .dashboard-trend-month[aria-pressed="true"] .dashboard-trend-month-label {
   color: var(--nw-text);
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }

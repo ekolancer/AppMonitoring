@@ -3,9 +3,9 @@
   --nav-selected: #13413e;
   --nav-accent: #4cddba;
   --nav-focus: #77baff;
-  --nav-hover: #203147;
-  --nav-muted: #b5c4d8;
-  --nav-track: #141f2e;
+  --nav-hover: #29323a;
+  --nav-muted: #bdc7d0;
+  --nav-track: #191f25;
 }
 [data-theme="light"] {
   --nav-selected: #d7f5ed;
@@ -150,4 +150,12 @@ html body .restore-steps li[aria-current=step] svg { background: var(--nav-selec
   html body [data-noc-segments][role="group"] > button { padding-inline: 6px; }
   html body :is(.table-pager,.monitoring-breadcrumb,.dm-breadcrumb) button,
   html body .da-back { min-height: 44px; }
+}
+
+@media (min-width: 1024px) and (pointer: fine) {
+  html body .shell-nav :is(.shell-nav-item, .shell-expand),
+  html body .shell-footer-help .shell-nav-item {
+    min-height: 36px;
+    padding-block: 4px;
+  }
 }

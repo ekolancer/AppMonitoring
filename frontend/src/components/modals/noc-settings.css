@@ -1,14 +1,14 @@
 /* Dialog and select menus render outside the NOC shell. */
 [role="dialog"].settings-noc,
 .settings-menu {
-  --nw-bg: #0d1521;
-  --nw-surface: #141f2e;
-  --nw-surface-2: #1b293b;
-  --nw-text: #f1f6fc;
-  --nw-text-secondary: #a4b5c9;
-  --nw-border: #273648;
+  --nw-bg: #101418;
+  --nw-surface: #191f25;
+  --nw-surface-2: #222a32;
+  --nw-text: #f1f4f6;
+  --nw-text-secondary: #adb9c4;
+  --nw-border: #303942;
   --mint: #4cddba;
-  --line: #34465b;
+  --line: #404c57;
   background: var(--nw-bg);
   color: var(--nw-text);
   border: 1px solid var(--nw-border);
@@ -36,7 +36,7 @@
 }
 .settings-header h2 {
   font-size: 24px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 .settings-header h2 span {
@@ -162,7 +162,7 @@
   border-radius: 8px;
 }
 .settings-noc button:disabled {
-  background: #1b293b;
+  background: #222a32;
   color: #899ab1;
   opacity: 1;
   cursor: not-allowed;

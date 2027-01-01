@@ -4,11 +4,11 @@
   background: var(--nw-bg);
   color: var(--nw-text);
   --report-green: #133a35;
-  --report-control-border: #34465b;
+  --report-control-border: #404c57;
 }
 .reports-page .data-stack { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .report-intro { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
-.report-intro h1 { font-size: clamp(24px, 3cqw, 30px); font-weight: 700; }
+.report-intro h1 { font-size: clamp(24px, 3cqw, 30px); font-weight: 600; }
 .report-intro p { grid-column: 1 / -1; font-size: 15px; }
 .report-badge {
   display: inline-flex;
@@ -28,7 +28,7 @@
   background: var(--nw-surface);
   padding: 16px;
 }
-.reports-page h2, .report-card h3 { font-size: 17px; font-weight: 650; }
+.reports-page h2, .report-card h3 { font-size: 17px; font-weight: 600; }
 .report-scope h2 { display: flex; align-items: center; gap: 10px; }
 .report-scope h2 svg { color: var(--mint); }
 .report-filters {

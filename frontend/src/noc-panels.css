@@ -1,14 +1,14 @@
 /* FigCraft 26. Keep surface styling separate from page-specific grids and scrolling. */
 :root {
   --panel-radius: 12px;
-  --card-radius: 14px;
-  --panel-inset: 18px;
-  --card-value: clamp(27px, 2.5vw, 32px);
-  --panel-context: #101c2b;
+  --card-radius: 12px;
+  --panel-inset: 20px;
+  --card-value: clamp(28px, 2.5vw, 32px);
+  --panel-context: #151b21;
 }
 [data-theme="light"] { --panel-context: color-mix(in srgb, var(--nw-surface) 60%, var(--nw-bg)); }
 @media (max-width: 600px) {
-  :root { --panel-inset: 14px; }
+  :root { --panel-inset: 16px; }
 }
 
 /* Summary cards share a quiet outline. Status colour belongs to the data. */
@@ -131,7 +131,7 @@ body :is(.settings-noc .settings-summary, .session-noc .session-mfa,
   border-radius: var(--panel-radius);
   min-width: 0;
 }
-body .login-panel { border-radius: var(--card-radius); border-color: #273648; }
+body .login-panel { border-radius: var(--card-radius); border-color: #303942; }
 body .login-panel footer { font-variant-numeric: tabular-nums; }
 body .nt-notice, body .shell-storage-trigger, body .noc-content-state:not(.is-compact) {
   border-radius: var(--panel-radius);

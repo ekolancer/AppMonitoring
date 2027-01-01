@@ -1,11 +1,11 @@
 /* Page 27 · Header surfaces and local actions. Keep menu content, table
    controls and form buttons under their own component rules. */
 :root {
-  --header-fill: #19283a;
-  --header-edge: #31445a;
-  --header-label: #77baff;
-  --header-pad: 18px;
-  --header-title: 29px;
+  --header-fill: #20272e;
+  --header-edge: #39434c;
+  --header-label: var(--nw-text-secondary);
+  --header-pad: 20px;
+  --header-title: 28px;
 }
 [data-theme="light"] {
   --header-fill: var(--nw-surface-2);
@@ -32,7 +32,7 @@ body .page-scope {
   font-size: 13px;
   font-weight: 600;
   line-height: 20px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 body :is(.page-scope + h1, .monitoring-detail .monitoring-domain-heading h1,
   .settings-noc .settings-header h2, .users-noc > header h2,
@@ -40,7 +40,7 @@ body :is(.page-scope + h1, .monitoring-detail .monitoring-domain-heading h1,
   font-size: var(--header-title);
   letter-spacing: -.025em;
   line-height: 1.22;
-  font-weight: 700;
+  font-weight: 600;
   overflow-wrap: anywhere;
   min-width: 0;
 }
@@ -114,7 +114,7 @@ body :is(.settings-noc .settings-header, .users-noc > header, .session-noc > hea
   padding-inline-end: 32px;
 }
 body .noc-dashboard .dashboard-toolbar {
-  padding: 14px var(--header-pad);
+  padding: 16px var(--header-pad);
   background: var(--nw-surface);
   border: 1px solid var(--nw-border);
   border-radius: 14px;
@@ -162,7 +162,7 @@ body :is(.noc-incident-page .inc-panel-heading, .monitoring-detail .monitoring-c
   .da-page .da-toolbar) { flex-wrap: wrap; gap: 10px; }
 
 @media (max-width: 760px) {
-  :root { --header-pad: 14px; --header-title: 23px; }
+  :root { --header-pad: 16px; --header-title: 24px; }
   body :is(.inc-header, .dm-page-heading, .noc-heading) { flex-wrap: wrap; gap: 12px; }
   body :is(.inc-header-actions, .dm-page-actions, .noc-heading > div:last-child) {
     flex-wrap: wrap;

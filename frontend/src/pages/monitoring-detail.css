@@ -293,7 +293,7 @@
 .monitoring-summary-stats dd {
   color: var(--nw-text);
   font-size: 24px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -1023,7 +1023,7 @@
 .monitoring-range-panel h3 {
   margin: 0 0 4px;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
 }
 .monitoring-range-custom label {
   display: grid;
@@ -1063,7 +1063,7 @@
   color: var(--nw-text);
 }
 .monitoring-range-presets button[aria-pressed="true"] {
-  font-weight: 700;
+  font-weight: 600;
 }
 .monitoring-range-panel .monitoring-range-apply {
   margin-top: 4px;

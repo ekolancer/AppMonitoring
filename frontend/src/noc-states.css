@@ -14,10 +14,10 @@ body .noc-content-state {
   min-width: 0;
   max-width: 100%;
   padding: clamp(32px, 5vw, 68px) 20px;
-  border: 1px solid #273648;
+  border: 1px solid #303942;
   border-radius: 14px;
-  background: #141f2e;
-  color: #f1f6fc;
+  background: #191f25;
+  color: #f1f4f6;
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -36,15 +36,15 @@ body .noc-content-state .noc-state-copy {
 .noc-state-copy > div { min-width: 0; max-width: 100%; }
 body .noc-state-copy strong {
   display: block;
-  color: #f1f6fc;
+  color: #f1f4f6;
   font-size: 20px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.35;
 }
 body .noc-state-description {
   margin: 8px auto 0;
   max-width: 42ch;
-  color: #a4b5c9;
+  color: #adb9c4;
   font-size: 14px;
   line-height: 1.55;
 }
@@ -69,9 +69,9 @@ body .noc-content-state .noc-state-action {
   max-width: 100%;
   padding: 8px 16px;
   background: #4cddba;
-  color: #0d1521;
+  color: #101418;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   border: 1px solid transparent;
   border-radius: 8px;
   cursor: pointer;
@@ -93,14 +93,14 @@ body .is-compact .noc-state-symbol { width: 20px; height: 20px; }
 body .is-compact .noc-state-symbol svg { width: 18px; height: 18px; }
 body .is-compact .noc-state-copy strong { font-size: 14px; font-weight: 600; }
 body .is-compact .noc-state-description { font-size: 13px; margin: 4px 0 0; max-width: none; color: #c1d0df; }
-body .is-compact .noc-state-action { min-width: 0; color: #f1f6fc; background: #1b293b; border-color: #425670; }
+body .is-compact .noc-state-action { min-width: 0; color: #f1f4f6; background: #222a32; border-color: #425670; }
 body .is-compact .noc-state-action:hover { background: #273d53; }
 .noc-placeholder-rows { width: 100%; display: grid; gap: 20px; }
 .noc-placeholder-rows span {
   height: 16px;
   border-radius: 8px;
   background: radial-gradient(circle at 8px 8px, #254056 7px, transparent 8px),
-    linear-gradient(90deg, transparent 28px, #273648 28px 54%, transparent 54% 78%, #1e374b 78%);
+    linear-gradient(90deg, transparent 28px, #303942 28px 54%, transparent 54% 78%, #1e374b 78%);
 }
 .noc-placeholder-rows span:nth-child(even) { background-size: 100% 100%, 85% 100%; background-repeat: no-repeat; }
 body .monitor-sync[data-failed=true] {

@@ -1,11 +1,11 @@
 :root {
-  --noc-float: #203147;
+  --noc-float: #29323a;
   --noc-edge: #425972;
-  --noc-ink: #f1f6fc;
+  --noc-ink: #f1f4f6;
   --noc-muted: #b3c4d9;
   --noc-accent: #4cddba;
   --noc-chosen: #13413e;
-  --noc-guide: #a4b5c9;
+  --noc-guide: #adb9c4;
   --noc-lift: 0 4px 8px #050c1833, 0 12px 28px #050c1840;
 }
 [data-theme="light"] {

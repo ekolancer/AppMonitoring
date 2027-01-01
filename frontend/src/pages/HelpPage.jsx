@@ -47,8 +47,8 @@ export function HelpPage() {
     <section className="help-noc" aria-labelledby="help-title">
       <header>
         <PageScope icon={HeaderIcon}>Bantuan</PageScope>
-        <h1 id="help-title">Bantuan &amp; Panduan</h1>
-        <p>Panduan perilaku aplikasi Rust yang tersedia pada pilot saat ini.</p>
+        <h1 id="help-title">Panduan AppMon</h1>
+        <p>Pelajari cara membaca hasil pemantauan, menelusuri insiden, dan mengelola domain</p>
       </header>
       <div className="help-search" role="search" aria-label="Bantuan AppMon">
         <label htmlFor="help-query">Cari topik bantuan</label>
@@ -65,7 +65,7 @@ export function HelpPage() {
           }}>
           <Search size={18} aria-hidden="true" />
           <input id="help-query" ref={input} value={query} autoComplete="off"
-            placeholder="Cari judul atau isi panduan…"
+            placeholder="Cari dalam panduan"
             onFocus={() => setShowExamples(!term)}
             onClick={() => setShowExamples(!term)}
             onChange={event => {

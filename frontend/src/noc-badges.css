@@ -3,7 +3,7 @@
 .noc-badge[data-badge="info"] { --badge-fg: #77baff; --badge-bg: #182f49; }
 .noc-badge[data-badge="warn"] { --badge-fg: #ffca74; --badge-bg: #3b3020; }
 .noc-badge[data-badge="bad"] { --badge-fg: #ff818d; --badge-bg: #3b2432; }
-.noc-badge[data-badge="idle"] { --badge-fg: #b5c4d8; --badge-bg: #243244; }
+.noc-badge[data-badge="idle"] { --badge-fg: #bdc7d0; --badge-bg: #243244; }
 .noc-badge[data-badge="pause"] { --badge-fg: #c3adff; --badge-bg: #312949; }
 
 body span.noc-badge[data-badge] {

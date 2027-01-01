@@ -1,5 +1,5 @@
 /* FigCraft shared shell; semantic colors are defined in theme.css. */
-:root { --nw-radius-sm:8px; --nw-radius-md:12px; --nw-radius-lg:16px; --nw-space-1:4px; --nw-space-2:8px; --nw-space-3:12px; --nw-space-4:16px; --nw-space-6:24px; --nw-control-height:44px; --nw-shell-header-height:70px; --nw-shell-sidebar-width:260px; --nw-motion-hover:80ms; --nw-motion-selection:120ms; }
+:root { --nw-radius-sm:8px; --nw-radius-md:12px; --nw-radius-lg:16px; --nw-space-1:4px; --nw-space-2:8px; --nw-space-3:12px; --nw-space-4:16px; --nw-space-6:24px; --nw-control-height:44px; --nw-shell-header-height:64px; --nw-shell-sidebar-width:260px; --nw-motion-hover:80ms; --nw-motion-selection:120ms; }
 .shell-topbar { display:flex; align-items:center; justify-content:space-between; gap:24px; min-height:var(--nw-shell-header-height); padding:12px 24px; background:var(--nw-surface); border-bottom:1px solid var(--nw-border); flex-shrink:0; }
 .shell-control { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-width:44px; height:var(--nw-control-height); padding:0 12px; flex-shrink:0; border:1px solid var(--nw-border-muted); border-radius:var(--nw-radius-sm); background:var(--nw-surface-2); color:var(--nw-text-secondary); font-size:13px; font-weight:500; cursor:pointer; transition:background-color var(--nw-motion-hover),color var(--nw-motion-hover),border-color var(--nw-motion-hover); }
 .shell-control:hover { color:var(--nw-text); border-color:var(--nw-border-strong); }
@@ -8,7 +8,7 @@
 .shell-search:focus-within { outline:2px solid rgb(var(--nw-primary-ink-rgb)); outline-offset:2px; }
 .shell-search svg { flex-shrink:0; }
 .shell-utilities { display:flex; align-items:center; gap:8px; }
-.shell-brand { display:flex; align-items:center; gap:12px; height:70px; flex-shrink:0; padding:0 20px; border-bottom:1px solid var(--nw-border); }
+.shell-brand { display:flex; align-items:center; gap:12px; height:var(--nw-shell-header-height); flex-shrink:0; padding:0 20px; border-bottom:1px solid var(--nw-border); }
 .shell-brand img { width:36px; height:36px; object-fit:contain; }
 .shell-brand strong { display:block; font-size:14px; line-height:20px; }
 .shell-brand p { color:var(--nw-text-secondary); font-size:12px; line-height:16px; }
@@ -17,7 +17,7 @@
 .shell-nav-item > svg { flex-shrink:0; }
 .shell-nav-item:hover { background:var(--nw-surface-2); color:var(--nw-text); }
 .shell-nav-item.active { background:var(--nw-primary); color:white; }
-.shell-section { padding:16px 12px 8px; font-size:11px; font-weight:600; line-height:16px; color:var(--nw-text-secondary); }
+.shell-section { padding:20px 12px 8px; font-size:12px; font-weight:600; line-height:16px; color:var(--nw-text-secondary); }
 .shell-monitor-parent { position:relative; }
 .shell-monitor-parent > .shell-nav-item { padding-right:44px; }
 .shell-count { margin-left:auto; font-size:12px; font-variant-numeric:tabular-nums; }
@@ -178,7 +178,7 @@
   border-radius: 10px;
   background: rgb(var(--nw-info-ink-rgb));
   color: var(--nw-surface-2);
-  font-size: 11px; font-weight: 700; line-height: 16px;
+  font-size: 11px; font-weight: 600; line-height: 16px;
   font-variant-numeric: tabular-nums;
 }
 .shell-bell span[data-empty="true"] { background: var(--nw-text-secondary); }

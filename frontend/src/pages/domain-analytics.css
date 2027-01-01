@@ -19,7 +19,7 @@
 .da-page h1 {
   font-size: 30px;
   letter-spacing: -0.025em;
-  font-weight: 700;
+  font-weight: 600;
 }
 .da-page h2,
 .da-drawer h3 {
@@ -27,7 +27,7 @@
   align-items: center;
   gap: 9px;
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 600;
 }
 .da-page h2 svg {
   width: 18px;
@@ -66,7 +66,7 @@
 .da-identity {
   flex-wrap: wrap;
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .da-state,
@@ -77,7 +77,7 @@
   padding: 3px 11px;
   border-radius: 6px;
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   background: #18354d;
   color: #82c6ff;
 }
@@ -109,7 +109,7 @@
 .da-action,
 .da-page .sla-filter-trigger {
   border: 1px solid #334458;
-  background: #1b293b;
+  background: #222a32;
   border-radius: 8px;
   justify-content: center;
   min-height: 40px;
@@ -161,7 +161,7 @@
 }
 .da-card dd:first-of-type {
   font-size: clamp(20px, 2.3cqi, 26px);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.025em;
 }
 .da-card:is(:first-child, :nth-child(3)) {
@@ -212,7 +212,7 @@
   border-radius: 5px;
 }
 .da-bar:hover {
-  background: #1b293b;
+  background: #222a32;
 }
 .da-bar span:first-child {
   grid-column: 3;
@@ -283,7 +283,7 @@
 }
 .da-table th {
   font-size: 12px;
-  color: #a4b5c9;
+  color: #adb9c4;
 }
 .da-table tr:last-child td {
   border: 0;
@@ -362,14 +362,14 @@
 .da-heatmap-table thead th {
   position: sticky;
   top: 0;
-  background: #141f2e;
+  background: #191f25;
   padding: 4px 0;
 }
 .da-heatmap-table td button {
   display: block;
   width: 100%;
   min-height: 24px;
-  background: color-mix(in srgb, #fa6d62 var(--da-heat-strength, 0%), #1b293b);
+  background: color-mix(in srgb, #fa6d62 var(--da-heat-strength, 0%), #222a32);
   border-radius: 4px;
 }
 .da-heatmap-table td[style] button {
@@ -431,7 +431,7 @@
 }
 .da-drawer-head h2 {
   font-size: 1.55rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 .da-drawer-head .da-action {
   flex: none;
@@ -530,7 +530,7 @@
   width: min(calc(100% - 24px), 460px);
   inset: 12px 12px 12px auto;
   height: auto;
-  background: #141f2e;
+  background: #191f25;
   border: 1px solid #334458;
   border-radius: 14px;
   overflow-wrap: anywhere;
@@ -541,7 +541,7 @@
 }
 .da-evidence {
   padding: 12px;
-  background: #1b293b;
+  background: #222a32;
   margin-top: 10px;
   border-radius: 8px;
 }
@@ -604,7 +604,7 @@
         [data-label="Status"]
       )::before {
       content: attr(data-label);
-      color: #a4b5c9;
+      color: #adb9c4;
     }
     & td:last-child {
       margin-left: auto;

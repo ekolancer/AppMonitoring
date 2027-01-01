@@ -18,7 +18,7 @@
 .sla-noc :is(.sla-page-header,.sla-panel-heading) { gap: 12px; align-items: center; margin: 0; }
 .sla-noc :is(.sla-page-header > div:first-child,.sla-panel-heading h2) { margin-right: auto; overflow-wrap: anywhere; }
 .sla-noc h1 { letter-spacing: -.03em; }
-.sla-noc h2 { font-size: 17px; font-weight: 650; overflow-wrap: anywhere; }
+.sla-noc h2 { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .sla-noc :is(.sla-page-header,.sla-panel-heading) .sla-filter > span { display: none; }
 .sla-noc :is(.sla-page-header,.sla-panel-heading) .sla-filter { width: min(214px,100%); }
 .sla-noc .sla-inventory .sla-filter:last-child { width: 184px; }
@@ -40,7 +40,7 @@
 .sla-noc [data-tone="mint"] { --tone: var(--sla-mint); }
 .sla-noc .sla-overview dt { display: flex; align-items: center; gap: 7px; font-weight: 600; }
 .sla-noc .sla-overview svg { color: var(--tone); }
-.sla-noc .sla-overview dd:first-of-type { font-size: 32px; font-weight: 650; letter-spacing: -.02em; line-height: 1.3; color: var(--tone); }
+.sla-noc .sla-overview dd:first-of-type { font-size: 32px; font-weight: 600; letter-spacing: -.02em; line-height: 1.3; color: var(--tone); }
 .sla-noc .sla-overview dd:last-child, .sla-noc .sla-values dt { color: var(--nw-text-secondary); font-size: 13px; }
 .sla-noc .sla-values > div { display:flex; justify-content:space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--nw-border); }
 .sla-noc .sla-sections { display: grid; grid-template-columns: repeat(3,minmax(0,180px)); border-bottom: 1px solid var(--nw-border); }

@@ -7,13 +7,13 @@
   color: var(--nw-text);
   background: var(--nw-bg);
   font-size: 14px;
-  --nw-border-strong: #34465b;
+  --nw-border-strong: #404c57;
   --amber: #ffca74;
 }
 .ws-noc > * + * { margin-top: 20px; }
 .ws-noc header, .ws-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ws-noc h1 { font-size: clamp(25px,3cqw,30px); font-weight: 700; letter-spacing: -.03em; line-height: 1.2; }
-.ws-noc :is(h2,h3) { font-weight: 650; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+.ws-noc h1 { font-size: clamp(25px,3cqw,30px); font-weight: 600; letter-spacing: -.03em; line-height: 1.2; }
+.ws-noc :is(h2,h3) { font-weight: 600; font-size: 17px; display: flex; align-items: center; gap: 10px; }
 .ws-noc svg:not(.ws-gauge svg) { flex: none; width: 17px; height: 17px; }
 .ws-noc :is(h2,h3) svg { color: var(--mint); }
 .ws-noc > header p { flex-basis: 100%; font-size: 15px; }
@@ -34,15 +34,15 @@
 .ws-noc nav button[aria-current] { color: var(--mint); border-color: currentColor; background: #163939; }
 .ws-button, .ws-noc :is(.nw-input,.data-control) {
   min-height: 38px; border-radius: 7px; padding: 8px 13px;
-  border: 1px solid #34465b; background: #1b293b; color: #f1f6fc; font-size: 13px;
+  border: 1px solid #404c57; background: #222a32; color: #f1f4f6; font-size: 13px;
 }
 .ws-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; }
-.ws-button.ws-primary { color: #0d1521; background: #4cddba; border-color: transparent; }
+.ws-button.ws-primary { color: #101418; background: #4cddba; border-color: transparent; }
 .ws-button:hover:not(:disabled), .ws-noc :is(.nw-input,.data-control):hover { border-color: #4cddba; }
 .ws-button.ws-primary:hover:not(:disabled) { background: #83efd4; }
 .ws-button:disabled { opacity: .55; cursor: not-allowed; }
-.ws-dialog { background: #141f2e; color: #f1f6fc; border-color: #34465b; }
-.ws-dialog p { color: #a4b5c9; }
+.ws-dialog { background: #191f25; color: #f1f4f6; border-color: #404c57; }
+.ws-dialog p { color: #adb9c4; }
 .ws-noc .nw-card { border-radius: 12px; min-width: 0; }
 .ws-overview { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr); }
 .ws-kpis, .ws-charts { display: grid; gap: 16px; grid-template-columns: repeat(4,minmax(0,1fr)); }
