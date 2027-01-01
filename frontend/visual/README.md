@@ -26,7 +26,7 @@ npm run test:visual -- --project=mobile
 npm run test:visual -- --project=desktop --grep Dashboard
 ```
 
-Gambar acuan ada di `visual/baseline/<project>`. Jika pengujian gagal, periksa berkas `expected`, `actual` dan `diff` di `test-results/`. Perubahan yang melebihi 20 piksel dengan ambang perbedaan warna 0,15 menggagalkan perbandingan. Gambar acuan yang hilang juga menyebabkan kegagalan.
+Gambar acuan ada di `visual/baseline/<project>`. Jika pengujian gagal, periksa berkas `expected`, `actual` dan `diff` di `test-results/`. Perubahan yang melebihi 48 piksel per gambar dengan ambang perbedaan warna 0,20 menggagalkan perbandingan. Gambar acuan yang hilang juga menyebabkan kegagalan.
 
 Setelah perubahan desain ditinjau, perbarui hanya bagian yang disengaja, misalnya dashboard ponsel.
 
