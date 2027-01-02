@@ -113,7 +113,7 @@ jobs:
         run: bash visual/run.sh compare
       - name: Upload Playwright report and visual differences
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-visual-${{ github.run_attempt }}
           path: |
