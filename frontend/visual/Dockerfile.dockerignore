@@ -1,0 +1,10 @@
+**
+!package*.json
+!index.html
+!vite.config.js
+!postcss.config.js
+!tailwind.config.js
+!playwright.config.mjs
+!public/
+!src/
+!visual/*.mjs
